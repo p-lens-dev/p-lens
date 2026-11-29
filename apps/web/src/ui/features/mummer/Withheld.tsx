@@ -9,7 +9,8 @@ import { WITHHELD } from "../../wording/mummer"
  * phone a frame to draw and can be read through. A `silent` one leaves
  * nothing in its place: a press that would open what is withheld, which
  * is better not there than opening onto a line with no way back. An
- * `inline` one says it under a heading of its own, with no room around it.
+ * `inline` one says it under a heading or in a frame of its own, with no
+ * room around it.
  */
 export function Withheld(props: { readonly kind: KindWith<"whole">; readonly silent?: boolean; readonly inline?: boolean; readonly children: JSX.Element }): JSX.Element {
   return (

@@ -79,25 +79,23 @@ export const createParlorNote = (bookId: BookId, parlorName: string): ParlorNote
   }
 }
 
-/** The way to a parlor's note, at a row's end: tinted while anything is noted, and not there while mumming, nor for who may only read and has nothing to. */
+/** The way to a parlor's note, at a row's end: tinted while anything is noted, while mumming too, and not there for who may only read and has nothing to. */
 export function ParlorNoteButton(props: { readonly note: ParlorNoteHeld }): JSX.Element {
   return (
     <Show when={props.note.read() && (props.note.writable() || props.note.text().trim() !== "")}>
-      <Withheld kind="parlorNote" silent>
-        <button type="button" class={cn(ROW_BUTTON, props.note.text().trim() !== "" && SWITCHED_ON)} onClick={() => props.note.show()}>
-          {PARLOR_NOTE}
-        </button>
-      </Withheld>
+      <button type="button" class={cn(ROW_BUTTON, props.note.text().trim() !== "" && SWITCHED_ON)} onClick={() => props.note.show()}>
+        {PARLOR_NOTE}
+      </button>
     </Show>
   )
 }
 
-/** A parlor's note, read and typed in one field: closed, it is kept, with no button to say so. Who may only read the book reads it there. */
+/** A parlor's note, read and typed in one field: closed, it is kept, with no button to say so. Who may only read the book reads it there. While mumming, the field's frame stands as large as ever, saying that what is in it is withheld. */
 export function ParlorNoteDialog(props: { readonly note: ParlorNoteHeld }): JSX.Element {
   return (
-    <Withheld kind="parlorNote" silent>
-      <PanelDialog open={props.note.open()} title={parlorNoteTitle(parlorNameText(seal.parlor(props.note.parlorName)))} onClosed={() => props.note.close()}>
-        <div class="flex rounded-[3px] bg-surface-input focus-within:outline-2 focus-within:outline-focus-ring">
+    <PanelDialog open={props.note.open()} title={parlorNoteTitle(parlorNameText(seal.parlor(props.note.parlorName)))} onClosed={() => props.note.close()}>
+      <div class="flex min-h-46 items-center justify-center rounded-[3px] bg-surface-input focus-within:outline-2 focus-within:outline-focus-ring">
+        <Withheld kind="parlorNote" inline>
           <textarea
             aria-label={PARLOR_NOTE}
             rows={7}
@@ -110,9 +108,9 @@ export function ParlorNoteDialog(props: { readonly note: ParlorNoteHeld }): JSX.
             spellcheck={false}
             class="block min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base leading-6 text-text-primary outline-none placeholder:text-text-muted"
           />
-        </div>
-        <p class="text-xs text-text-muted">{PARLOR_NOTE_REACH}</p>
-      </PanelDialog>
-    </Withheld>
+        </Withheld>
+      </div>
+      <p class="text-xs text-text-muted">{PARLOR_NOTE_REACH}</p>
+    </PanelDialog>
   )
 }

@@ -2846,7 +2846,8 @@ books, and is never written over until it is put right by hand.
   the book's, plain text in its backups and in what a person let into the
   book is given, so everyone who may read the book is shown it and whoever
   may write the book writes it; the dialog says so, and so does where
-  people are let in. It is veiled whole while mumming.
+  people are let in. What it says is withheld while mumming, in the
+  dialog's own frame, as large as ever; whether anything is noted is not.
 - **The order of books is the device's** (`p-lens.book-order`): as they
   came, until a person swaps a book with the next, whoever's either is
   (設定 → 帳簿の管理, the arrows at the edge between two; `swapWithNext`).
