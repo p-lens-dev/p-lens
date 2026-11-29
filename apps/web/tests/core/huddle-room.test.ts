@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { IsoDate } from "../../src/core/calendar/calendar"
+import { decimal, ZERO } from "../../src/core/decimal/decimal"
 import type { Huddle } from "../../src/core/huddle/huddle"
 import type { HuddlePlay } from "../../src/core/huddle/post"
 import { ofHuddleDay, playsOfChosen, roomMembersOf, roomPlaysOf, roomTotalOf } from "../../src/core/huddle/room"
@@ -69,11 +70,11 @@ describe("a huddle's room", () => {
       { member: "b", name: "name-b", own: false },
       { member: "c", name: "ゴエモン", own: false },
     ])
-    expect(roomTotalOf(playsOfChosen(roomPlaysOf(HUDDLE, [], others, new Set()), ["c"]), 500).outlay).toBe(0)
+    expect(roomTotalOf(playsOfChosen(roomPlaysOf(HUDDLE, [], others, new Set()), ["c"]), ZERO).outlay).toBe(0)
   })
 
   test("adds up the cash of every play, and the balls in hand of the play each is on alone, with the special prizes they exchange for", () => {
-    const total = roomTotalOf(roomPlaysOf(HUDDLE, own, others, new Set()), 500)
+    const total = roomTotalOf(roomPlaysOf(HUDDLE, own, others, new Set()), ZERO)
     expect(total.outlay).toBe(5000 + 2000 + 1000 + 7000)
     expect(total.held.pachinko).toEqual({ tokens: 560 + 280, specialPrizes: 2000 + 1000, oddTokens: 0 })
     expect(total.held.pachislot).toEqual({ tokens: 0, specialPrizes: 0, oddTokens: 0 })
@@ -81,14 +82,30 @@ describe("a huddle's room", () => {
 
   test("counts medals apart from balls, and no special prizes where the corner is not known", () => {
     const medals: PachislotDraft = { ...draft("slot", "2026-10-20T05:00:00Z", '{"spins":0,"outlay":0}\n{"spins":100,"outlay":3000,"held":150}\n'), gameKind: "pachislot", venue: { type: "none", terms: undefined } }
-    expect(roomTotalOf(roomPlaysOf(HUDDLE, [medals], [], new Set()), 500).held).toEqual({ pachinko: { tokens: 0, specialPrizes: 0, oddTokens: 0 }, pachislot: { tokens: 150, specialPrizes: 0, oddTokens: 0 } })
+    expect(roomTotalOf(roomPlaysOf(HUDDLE, [medals], [], new Set()), ZERO).held).toEqual({ pachinko: { tokens: 0, specialPrizes: 0, oddTokens: 0 }, pachislot: { tokens: 150, specialPrizes: 0, oddTokens: 0 } })
   })
 
-  test("counts the balls in hand out as special prizes a smallest one of the step apart, and the odd balls beside them apart", () => {
+  test("counts the balls in hand out as special prizes of ¥500, and the odd balls beside them apart", () => {
     const odd = draft("odd", "2026-10-20T05:00:00Z", '{"spins":0,"outlay":0}\n{"spins":100,"outlay":1000,"held":300}\n')
-    expect(roomTotalOf(roomPlaysOf(HUDDLE, [odd], [], new Set()), 500).held.pachinko).toEqual({ tokens: 300, specialPrizes: 1000, oddTokens: 20 })
-    expect(roomTotalOf(roomPlaysOf(HUDDLE, [odd], [], new Set()), 100).held.pachinko).toEqual({ tokens: 300, specialPrizes: 1000, oddTokens: 20 })
-    expect(roomTotalOf(roomPlaysOf(HUDDLE, [{ ...odd, venue: { type: "none", terms: undefined } }], [], new Set()), 500).held.pachinko).toEqual({ tokens: 300, specialPrizes: 0, oddTokens: 0 })
+    expect(roomTotalOf(roomPlaysOf(HUDDLE, [odd], [], new Set()), ZERO).held.pachinko).toEqual({ tokens: 300, specialPrizes: 1000, oddTokens: 20 })
+    expect(roomTotalOf(roomPlaysOf(HUDDLE, [{ ...odd, venue: { type: "none", terms: undefined } }], [], new Set()), ZERO).held.pachinko).toEqual({ tokens: 300, specialPrizes: 0, oddTokens: 0 })
+  })
+
+  test("takes a fee off what the special prizes are paid for, the balls counted out by the board, whether a play's terms hold the board's exchange or one the fee was taken off", () => {
+    const held = { tokens: 1405, specialPrizes: 4900, oddTokens: 5 }
+    const board = draft("board", "2026-10-20T05:00:00Z", '{"spins":0,"outlay":0}\n{"spins":100,"outlay":1000,"held":1405}\n')
+    const less: PachinkoDraft = { ...board, venue: { type: "none", terms: { ...TERMS, exchange: { yen: 10_000_000, tokens: 2_857_143 } } } }
+    expect([board, less].map((each) => roomTotalOf(roomPlaysOf(HUDDLE, [each], [], new Set()), decimal(2n, 0)).held.pachinko)).toEqual([held, held])
+    expect(roomTotalOf(roomPlaysOf(HUDDLE, [board], [], new Set()), ZERO).held.pachinko).toEqual({ ...held, specialPrizes: 5000 })
+  })
+
+  test("takes the fee off the savings drawn on as off the special prizes, whichever exchange a play's terms hold", () => {
+    const board = draft("board", "2026-10-20T05:00:00Z", '{"spins":0,"outlay":0}\n{"spins":100,"outlay":0,"replay":280}\n')
+    const less: PachinkoDraft = { ...board, venue: { type: "none", terms: { ...TERMS, exchange: { yen: 10_000_000, tokens: 2_857_143 } } } }
+    const unknown: PachinkoDraft = { ...board, venue: { type: "none", terms: undefined } }
+    const drawn = (play: PachinkoDraft, feePercent = ZERO): number => roomTotalOf(roomPlaysOf(HUDDLE, [play], [], new Set()), feePercent).savings
+    expect([board, less, unknown].map((each) => drawn(each, decimal(2n, 0)))).toEqual([980, 980, 0])
+    expect([board, less, unknown].map((each) => drawn(each))).toEqual([1000, 980, 0])
   })
 
   test("keeps out plays of a day before, one's own left unrecorded and any a member still shows, from the room and what it comes to", () => {
@@ -97,13 +114,13 @@ describe("a huddle's room", () => {
     const theirsBefore: HuddlePlay = { post: { member: "b", name: "name-b", postedAt: "2026-10-20T02:00:00Z", play: { ...draft("b-0", "2026-10-19T12:00:00Z", '{"spins":0,"outlay":20000}\n'), date: yesterday } }, latest: false, departed: false }
     const plays = roomPlaysOf(HUDDLE, [...own, leftOver], [...others, theirsBefore], new Set())
     expect(plays.map(({ play }) => String(play.id)).toSorted()).toEqual(["b-1", "b-2", "mine-1", "mine-2"])
-    expect(roomTotalOf(plays, 500).outlay).toBe(5000 + 2000 + 1000 + 7000)
+    expect(roomTotalOf(plays, ZERO).outlay).toBe(5000 + 2000 + 1000 + 7000)
     expect([ofHuddleDay(HUDDLE, leftOver), ofHuddleDay(HUDDLE, own[0] ?? leftOver)]).toEqual([false, true])
   })
 
   test("adds up only those chosen, and everyone where nothing is left out", () => {
     const plays = roomPlaysOf(HUDDLE, own, others, new Set())
-    expect(roomTotalOf(playsOfChosen(plays, ["me"]), 500).outlay).toBe(7000)
+    expect(roomTotalOf(playsOfChosen(plays, ["me"]), ZERO).outlay).toBe(7000)
     expect(playsOfChosen(plays, undefined)).toBe(plays)
     expect(playsOfChosen(plays, [])).toEqual([])
   })

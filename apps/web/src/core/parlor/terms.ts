@@ -1,4 +1,4 @@
-import { compare, decimal, isNegative, isZero, parseDecimal, quotient, rounded, toPlainString, type Decimal } from "../decimal/decimal"
+import { compare, decimal, isNegative, isZero, multiply, negate, parseDecimal, quotient, rounded, subtract, toPlainString, type Decimal } from "../decimal/decimal"
 import { tokenKindOf, type PlayGameKind } from "../play/play"
 import { RATE_PLACES, type WrittenRate } from "../valuation/valuation"
 import type { SavingsPool } from "./parlor"
@@ -87,6 +87,26 @@ export const exchangeLessFee = (exchange: PlayTerms["exchange"], feePercent: Dec
 }
 
 const whole = (value: number): Decimal => decimal(BigInt(value), 0)
+
+/** The fewest places an exchange is stated to by a fee taken off it and by no board or hand: 25玉 less 2% is 25.510204玉, 26玉 26.5306玉. */
+const FEWEST_FEE_PLACES = 4
+
+/**
+ * The board's exchange behind one a broker's fee was taken off already: the
+ * 28玉 behind 28.57143玉 at 2%. It is taken for one only where it is stated
+ * to `FEWEST_FEE_PLACES` and a board's less the fee is it, within one in the
+ * last place it is stated to, being rounded on its way; any other is the
+ * board's as it stands.
+ */
+export const boardExchangeOf = (gameKind: PlayGameKind, exchange: PlayTerms["exchange"], feePercent: Decimal): PlayTerms["exchange"] => {
+  const parsed = parseDecimal(statedExchangeOf(gameKind, exchange))
+  if (!parsed.ok || parsed.value.places < FEWEST_FEE_PLACES) return exchange
+  const kept = multiply(subtract(whole(100), feePercent), decimal(1n, 2))
+  const board = rounded(multiply(parsed.value, kept), EXCHANGE_STATED[gameKind].places)
+  const apart = subtract(quotient(board, kept, parsed.value.places), parsed.value)
+  const isIt = compare(isNegative(apart) ? negate(apart) : apart, decimal(1n, parsed.value.places)) <= 0
+  return isIt ? (exchangeOfStated(gameKind, toPlainString(board)) ?? exchange) : exchange
+}
 
 /** Yen per token the corner exchanges at, as the journal writes a rate. */
 export const exchangeRateOf = (terms: Pick<PlayTerms, "exchange">): Decimal => quotient(whole(terms.exchange.yen), whole(terms.exchange.tokens), RATE_PLACES)

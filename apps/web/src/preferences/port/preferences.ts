@@ -38,7 +38,7 @@ export interface Preferences {
   /** Whether the consolidation of several books is shown on the rail; not, until it is turned on. */
   readonly consolidationShown: () => boolean
   readonly setConsolidationShown: (shown: boolean) => void
-  /** The step the odd-prize calculator's stages go by, as last chosen, either game alike. */
+  /** The step the odd-prize calculator's stages go by, as last chosen, either game alike: the calculator's alone. */
   readonly stageStep: () => StageStep
   readonly setStageStep: (step: StageStep) => void
   /** How many tokens one box held at each parlor, as last used to count by the box there, as written, or none yet. */

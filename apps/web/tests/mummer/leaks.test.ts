@@ -13,8 +13,8 @@ const NUMBERS = "wording/numbers.ts"
 /** Where a count beside 玉 or 枚 is a machine's own figure — what a bonus pays out, what a game gains — and no one's money or tokens. */
 const MACHINE_FIGURES = ["features/pachinko/formulas/", "features/pachislot/formulas/"] as const
 
-/** A count beside 円 that is no one's money: a step to choose prizes by, and the one chosen. */
-const STEPS = ["formatCount(each)", "formatCount(app.services.preferences.stageStep())"] as const
+/** A count beside 円 that is no one's money: a step to choose prizes by, and the one a room's tokens are counted out in. */
+const STEPS = ["formatCount(stepPaid(each))", "formatCount(ROOM_PRIZE_STEP)"] as const
 
 /** Every screen's source, wherever it is, by its path from `src/ui/`: a walled-off feature's as `../its-folder/ui/…`. */
 const sources = async (): Promise<readonly { readonly path: string; readonly text: string }[]> => {

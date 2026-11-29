@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { toPlainString } from "../../src/core/decimal/decimal"
-import { exchangedWorthOf, readStageStep, stagesOf, type StageStep } from "../../src/core/savings/odd-prize-reckoning"
+import { decimal, toPlainString, ZERO } from "../../src/core/decimal/decimal"
+import { exchangedWorthOf, readStageStep, stagesLessFee, stagesOf, stepLessFee, type StageStep } from "../../src/core/savings/odd-prize-reckoning"
 
 const BALLS_28 = { yen: 1000, tokens: 280 }
 const BALLS_27_5 = { yen: 1000, tokens: 275 }
@@ -10,12 +10,12 @@ const MEDALS_5_1 = { yen: 10_000, tokens: 510 }
 const BALLS_28_LESS_2 = { yen: 10_000_000, tokens: 2_857_143 }
 
 /** Each stage as the tokens kept, the special prizes and the tokens to play first. */
-const stages = (tokens: number, exchange: { readonly yen: number; readonly tokens: number }, step: StageStep) =>
-  stagesOf(tokens, exchange, step).map((stage) => [stage.kept, toPlainString(stage.specialPrizes), stage.toPlay])
+const stages = (tokens: number, exchange: { readonly yen: number; readonly tokens: number }, step: StageStep, feePercent = ZERO) =>
+  stagesLessFee(stagesOf(tokens, exchange, step), feePercent).map((stage) => [stage.kept, toPlainString(stage.specialPrizes), stage.toPlay])
 
 describe("the odd-prize reckoning", () => {
   test("says what balls are worth exchanged, the part of a yen cut off", () => {
-    expect(toPlainString(exchangedWorthOf(1405, BALLS_28))).toBe("5017")
+    expect(toPlainString(exchangedWorthOf(1405, BALLS_28, ZERO))).toBe("5017")
   })
 
   test("sets out every count to stop at, a step apart, the nearest first and none left last", () => {
@@ -32,6 +32,18 @@ describe("the odd-prize reckoning", () => {
       [1260, "4500", 145],
       [1120, "4000", 285],
     ])
+  })
+
+  test("takes a fee off every sum of yen and leaves the tokens counted out by the board", () => {
+    const fee = decimal(2n, 0)
+    expect(([100, 500, 1000] as const).map((step) => toPlainString(stepLessFee(step, fee)))).toEqual(["98", "490", "980"])
+    expect(toPlainString(exchangedWorthOf(1405, BALLS_28, fee))).toBe("4917")
+    expect(stages(1405, BALLS_28, 1000, fee).slice(0, 3)).toEqual([
+      [1400, "4900", 5],
+      [1120, "3920", 285],
+      [840, "2940", 565],
+    ])
+    expect(stages(523, MEDALS_5_15, 500, fee)[1]).toEqual([490, "9310", 33])
   })
 
   test("sets out twenty at most", () => {

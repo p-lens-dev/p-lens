@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { cornerOf, exchangeLessFee, exchangeRateOf, poolOf, poolOfExchange, savingsDeductedFor, tierOf, tokensRentedFor, UNKNOWN_TIER, type PlayTerms } from "../../src/core/parlor/terms"
+import { boardExchangeOf, cornerOf, exchangeLessFee, exchangeOfStated, exchangeRateOf, poolOf, poolOfExchange, savingsDeductedFor, statedExchangeOf, tierOf, tokensRentedFor, UNKNOWN_TIER, type PlayTerms } from "../../src/core/parlor/terms"
 import { dec } from "../support/values"
 
 const terms = (rental: [number, number], exchange: [number, number], replay: [number, number] = [250, 275]): PlayTerms => ({
@@ -95,5 +95,29 @@ describe("an exchange less a broker's fee", () => {
   test("is none for a fee below nothing or of a hundred or more", () => {
     expect(exchangeLessFee({ yen: 1000, tokens: 280 }, dec("100"))).toBeUndefined()
     expect(exchangeLessFee({ yen: 1000, tokens: 280 }, dec("-1"))).toBeUndefined()
+  })
+})
+
+describe("the board's exchange behind one with a fee taken off", () => {
+  const read = (gameKind: "pachinko" | "pachislot", stated: string) => exchangeOfStated(gameKind, stated) ?? { yen: 0, tokens: 0 }
+  const boardOf = (gameKind: "pachinko" | "pachislot", stated: string): string => statedExchangeOf(gameKind, boardExchangeOf(gameKind, read(gameKind, stated), dec("2")))
+
+  test("is found where a board's less the fee is it", () => {
+    expect(["28.57143", "25.510204", "28.061224"].map((stated) => boardOf("pachinko", stated))).toEqual(["28", "25", "27.5"])
+    expect(boardOf("pachislot", "5.714286")).toBe("5.6")
+  })
+
+  test("is the exchange itself where it is a board's already, or no board's less the fee", () => {
+    expect(["28", "27.5", "28.57", "28.4264"].map((stated) => boardOf("pachinko", stated))).toEqual(["28", "27.5", "28.57", "28.4264"])
+    expect(boardOf("pachislot", "5.15")).toBe("5.15")
+    expect(boardExchangeOf("pachinko", read("pachinko", "28.57143"), dec("0"))).toEqual(read("pachinko", "28.57143"))
+  })
+
+  test("is found for every board of a tenth of a ball, unless the fee leaves as short an exchange", () => {
+    for (const board of Array.from({ length: 800 }, (_, step) => String((200 + step) / 10))) {
+      const less = exchangeLessFee(read("pachinko", board), dec("2"))
+      const stated = less === undefined ? "" : statedExchangeOf("pachinko", less)
+      expect(boardOf("pachinko", stated)).toBe(/\.\d{4}/.test(stated) ? board : stated)
+    }
   })
 })

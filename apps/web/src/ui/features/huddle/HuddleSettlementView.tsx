@@ -2,9 +2,9 @@ import { createResource, For, Index, Show, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
 import { loadTodaysPlays } from "../../../application/live-play"
-import { playsOfChosen, roomMembersOf, roomPlaysOf, roomTotalOf, type RoomMember, type RoomPlay } from "../../../core/huddle/room"
+import type { Decimal } from "../../../core/decimal/decimal"
+import { playsOfChosen, ROOM_PRIZE_STEP, roomMembersOf, roomPlaysOf, roomTotalOf, type RoomMember, type RoomPlay } from "../../../core/huddle/room"
 import { tokenKindOf, type PlayGameKind } from "../../../core/play/play"
-import type { StageStep } from "../../../core/savings/odd-prize-reckoning"
 import { SETTLING_STEP, settlementOf, type Contribution, type Settlement } from "../../../core/huddle/settlement"
 import { tidyTyped } from "../../../core/text/tidy"
 import { useApp } from "../../context"
@@ -17,6 +17,7 @@ import { HUDDLE_DEPARTED, HUDDLE_SETTLE_EXACT, HUDDLE_SETTLEMENT, roomMemberText
 import { amountText, figureToneOf, formatCount, tokenUnit, yenFigureText, type Amount } from "../../wording/numbers"
 import { seal, Secret } from "../../../mummer"
 import { ViewHeader } from "../shell/ViewHeader"
+import { exchangeFeeReckoned, exchangeFeeText, readExchangeFee } from "./exchange-fee"
 import { HuddleReachNote } from "./HuddleReachNote"
 
 /** Yen as typed: digits, full-width or with commas, and nothing else; none where it is not that. */
@@ -34,9 +35,9 @@ interface Reckoned {
 
 const GAME_KINDS: readonly PlayGameKind[] = ["pachinko", "pachislot"]
 
-const reckonedOf = (member: RoomMember, plays: readonly RoomPlay[], typed: string | undefined, step: StageStep): Reckoned => {
+const reckonedOf = (member: RoomMember, plays: readonly RoomPlay[], typed: string | undefined, feePercent: Decimal): Reckoned => {
   const own = playsOfChosen(plays, [member.member])
-  const total = roomTotalOf(own, step)
+  const total = roomTotalOf(own, feePercent)
   const estimate = total.held.pachinko.specialPrizes + total.held.pachislot.specialPrizes
   const playing = GAME_KINDS.filter((gameKind) => own.some(({ play, latest }) => latest && play.gameKind === gameKind))
   return {
@@ -84,8 +85,8 @@ const dueText = (due: Amount<number>): string => ((tone) => (tone === "neutral" 
  * the yen; and each member — what they spent,
  * cash and savings drawn on, the special prizes they took home, typed in
  * here and kept on the page, or else the special prizes the balls and
- * medals in hand would exchange for, by the step last chosen at the odd
- * prizes' calculator, what they pay or are paid, and what that leaves them. Balls passed from one to
+ * medals in hand would exchange for, in the room's own step
+ * (`ROOM_PRIZE_STEP`), a broker's fee taken off as typed here, what they pay or are paid, and what that leaves them. Balls passed from one to
  * another come out even, since only what each took home and spent is
  * reckoned. Odd prizes are each member's own and never settled up.
  * Nothing is written anywhere: it is reckoned to be settled by
@@ -100,7 +101,8 @@ export function HuddleSettlementView(props: { readonly place: Place }): JSX.Elem
   const plays = (): readonly RoomPlay[] => ((huddle, found) => (huddle === undefined ? [] : roomPlaysOf(huddle, found?.ok === true ? found.value : [], app.huddle.counted(), app.huddle.idle())))(app.huddle.now(), drafts())
   const members = (): readonly RoomMember[] =>
     ((huddle, chosen) => (huddle === undefined ? [] : roomMembersOf(huddle, app.huddle.counted(), app.huddle.here()).filter((each) => chosen === undefined || chosen.includes(each.member))))(app.huddle.now(), app.huddle.chosen.totalled())
-  const reckoned = (): readonly Reckoned[] => members().map((member) => reckonedOf(member, plays(), app.huddle.chosen.prizes().get(member.member), app.services.preferences.stageStep()))
+  const exchangeFee = (): Decimal => exchangeFeeReckoned(app.huddle.chosen.exchangeFee())
+  const reckoned = (): readonly Reckoned[] => members().map((member) => reckonedOf(member, plays(), app.huddle.chosen.prizes().get(member.member), exchangeFee()))
   const exact = (): boolean => app.huddle.chosen.settling() === "exact"
   const settlement = (): Settlement | undefined => settlementOf(reckoned().map((each) => each.contribution), exact() ? 1 : SETTLING_STEP)
   const nameOf = (member: string): string => ((found) => (found === undefined ? "" : roomMemberText(found.name, found.own)))(members().find((each) => each.member === member))
@@ -146,9 +148,22 @@ export function HuddleSettlementView(props: { readonly place: Place }): JSX.Elem
             </Show>
           </section>
           <section class="flex flex-col gap-2" aria-labelledby="settlement-members">
-            <h2 id="settlement-members" class="text-xs font-bold tracking-wide text-text-muted">
-              メンバー
-            </h2>
+            <div class="flex items-end justify-between gap-2">
+              <h2 id="settlement-members" class="text-xs font-bold tracking-wide text-text-muted">
+                メンバー
+              </h2>
+              <div class="w-28">
+                <TextField
+                  label="交換手数料"
+                  value={app.huddle.chosen.exchangeFee()}
+                  onChange={app.huddle.chosen.setExchangeFee}
+                  inputMode="decimal"
+                  suffix="%"
+                  invalid={readExchangeFee(app.huddle.chosen.exchangeFee()) === undefined}
+                  compact
+                />
+              </div>
+            </div>
             <Index each={reckoned()}>
               {(each) => (
                 <div class="flex flex-col gap-2 rounded-md border border-border p-3">
@@ -201,8 +216,9 @@ export function HuddleSettlementView(props: { readonly place: Place }): JSX.Elem
             </Index>
           </section>
           <div class="flex flex-col gap-1 text-xs leading-5 text-text-muted">
-            <p>特殊景品額は、持ち玉・持ちメダルを端玉電卓の刻み（{formatCount(app.services.preferences.stageStep())}円）で換算した目安です。実際の額を入れると、そちらで計算します。</p>
-            <p>受け渡しは1,000円単位で、端数は収支の多い人が持ちます。端玉は各自のもので、精算に入りません。</p>
+            <p>特殊景品額は、持ち玉・持ちメダルを{formatCount(ROOM_PRIZE_STEP)}円刻みで換算した目安{exchangeFeeText(exchangeFee())}です。実際の額を入れると、そちらで計算します。</p>
+            <p>交換手数料は、特殊景品額の目安と貯玉再プレイの額から引きます。</p>
+            <p>受け渡しは1,000円単位のざっくり精算です。端数はおおむね収支の多い人が持ち、多少の差が出ます（厳密計算なら円単位）。端玉は各自のもので、精算に入りません。</p>
           </div>
         </Show>
       </div>

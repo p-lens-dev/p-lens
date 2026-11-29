@@ -2,7 +2,8 @@ import { createResource, Show, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
 import { loadTodaysPlays } from "../../../application/live-play"
-import { playsOfChosen, roomMembersOf, roomPlaysOf, roomTotalOf, type HeldTotal, type RoomMember, type RoomTotal } from "../../../core/huddle/room"
+import type { Decimal } from "../../../core/decimal/decimal"
+import { playsOfChosen, ROOM_PRIZE_STEP, roomMembersOf, roomPlaysOf, roomTotalOf, type HeldTotal, type RoomMember, type RoomTotal } from "../../../core/huddle/room"
 import { useApp } from "../../context"
 import { Button, SWITCHED_ON } from "../../primitives/button"
 import { cn } from "../../primitives/cn"
@@ -11,9 +12,10 @@ import { createHourStruck } from "../../primitives/hour"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { HUDDLE_NARROW, HUDDLE_OWN_ONLY, HUDDLE_SETTLE, HUDDLE_TOTAL } from "../../wording/huddle"
-import { amountText } from "../../wording/numbers"
+import { amountText, formatCount } from "../../wording/numbers"
 import { seal } from "../../../mummer"
 import { ViewHeader } from "../shell/ViewHeader"
+import { exchangeFeeReckoned, exchangeFeeText } from "./exchange-fee"
 import { offeredMembers } from "./HuddleSide"
 import { HuddleReachNote } from "./HuddleReachNote"
 
@@ -58,11 +60,12 @@ export function HuddleTotalView(props: { readonly place: Place }): JSX.Element {
   const hour = createHourStruck()
   const [drafts] = createResource(() => [app.revision(), hour()] as const, () => loadTodaysPlays(app.services.drafts, app.services.businessDay()))
   const members = (): readonly RoomMember[] => ((huddle) => (huddle === undefined ? [] : roomMembersOf(huddle, app.huddle.counted(), app.huddle.here())))(app.huddle.now())
+  const exchangeFee = (): Decimal => exchangeFeeReckoned(app.huddle.chosen.exchangeFee())
   const total = (): RoomTotal | undefined => {
     const huddle = app.huddle.now()
     const found = drafts()
     if (huddle === undefined) return undefined
-    return roomTotalOf(playsOfChosen(roomPlaysOf(huddle, found?.ok === true ? found.value : [], app.huddle.counted(), app.huddle.idle()), app.huddle.chosen.totalled()), app.services.preferences.stageStep())
+    return roomTotalOf(playsOfChosen(roomPlaysOf(huddle, found?.ok === true ? found.value : [], app.huddle.counted(), app.huddle.idle()), app.huddle.chosen.totalled()), exchangeFee())
   }
   const ownOnly = (): readonly string[] => ((huddle) => (huddle === undefined ? [] : [huddle.member]))(app.huddle.now())
   const isOwnOnly = (): boolean => ((chosen) => chosen !== undefined && chosen.length === 1 && chosen[0] === ownOnly()[0])(app.huddle.chosen.totalled())
@@ -88,7 +91,7 @@ export function HuddleTotalView(props: { readonly place: Place }): JSX.Element {
             </dl>
           )}
         </Show>
-        <p class="text-xs leading-5 text-text-muted">現金投資は本日のすべての稼働の合計です。持ち玉・持ちメダルは、各メンバーがいま打っている台で最後に数えた数です。≒ は端玉電卓の刻みで換算した特殊景品の目安で、精算目安と同じです。</p>
+        <p class="text-xs leading-5 text-text-muted">現金投資は本日のすべての稼働の合計です。持ち玉・持ちメダルは、各メンバーがいま打っている台で最後に数えた数です。≒ は{formatCount(ROOM_PRIZE_STEP)}円刻みで換算した特殊景品の目安{exchangeFeeText(exchangeFee())}で、精算目安と同じです。</p>
       </div>
     </MainContent>
   )

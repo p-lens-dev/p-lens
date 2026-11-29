@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { IsoDate } from "../../src/core/calendar/calendar"
-import { jackpotCountingOf, latestTermsOf, withCabinetNumber, withJackpotCounting, withMachine, type PachinkoDraft, type PlayDraft } from "../../src/core/live-play/draft"
+import { jackpotCountingOf, withCabinetNumber, withJackpotCounting, withMachine, type PachinkoDraft, type PlayDraft } from "../../src/core/live-play/draft"
 import { withJackpotsUntold } from "../../src/core/pachinko/revision"
 import { EVERY_JACKPOT } from "../../src/core/play-log/live"
 import { appendCheckpoint, parsePlayLog } from "../../src/core/play-log/checkpoint"
@@ -63,19 +63,6 @@ describe("a play said anew to be on another machine", () => {
     const plain = withJackpotCounting(counted.value, EVERY_JACKPOT)
     expect(plain.ok && ("jackpotCounting" in plain.value || "zeroRounds" in plain.value)).toBe(false)
     expect(jackpotCountingOf(DRAFT)).toEqual(EVERY_JACKPOT)
-  })
-})
-
-describe("the latest terms of a game", () => {
-  const terms = (exchangeTokens: number) => ({ rental: { yen: 1000, tokens: 250 }, exchange: { yen: 1000, tokens: exchangeTokens }, replay: { paidOut: 125, deducted: 125 } })
-  const at = (startedAt: string, exchangeTokens: number | undefined): PachinkoDraft => ({ ...DRAFT, startedAt, venue: { type: "none", terms: exchangeTokens === undefined ? undefined : terms(exchangeTokens) } })
-
-  test("are the newest play's of the game that has any", () => {
-    const pachislot = { ...at("2026-10-09T09:00:00.000Z", 51), gameKind: "pachislot" } as PlayDraft
-    const drafts: readonly PlayDraft[] = [at("2026-10-09T02:00:00.000Z", 280), pachislot, at("2026-10-09T05:00:00.000Z", 275), at("2026-10-09T07:00:00.000Z", undefined)]
-    expect(latestTermsOf(drafts, "pachinko")?.exchange.tokens).toBe(275)
-    expect(latestTermsOf(drafts, "pachislot")?.exchange.tokens).toBe(51)
-    expect(latestTermsOf([], "pachinko")).toBeUndefined()
   })
 })
 

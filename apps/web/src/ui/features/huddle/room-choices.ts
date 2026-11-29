@@ -1,6 +1,7 @@
 import { createSignal, type Accessor, type Setter } from "solid-js"
 
 import type { Chosen } from "../../primitives/choice"
+import { NO_EXCHANGE_FEE } from "./exchange-fee"
 
 /**
  * Whose plays the room shows, kept for as long as the page is open so
@@ -9,7 +10,8 @@ import type { Chosen } from "../../primitives/choice"
  * is members by who they are in the huddle; `undefined` is everyone. With
  * them, the special prizes each member took home as typed for the
  * settling up, by member, as typed: kept on the page and nowhere else;
- * and whether it is settled in thousands, as it is unless asked, or to
+ * the exchange fee the total and the settling up are reckoned with, as
+ * typed, kept the same way; and whether it is settled in thousands, as it is unless asked, or to
  * the yen.
  */
 export interface RoomChoices {
@@ -19,6 +21,8 @@ export interface RoomChoices {
   readonly setTotalled: Setter<Chosen>
   readonly prizes: Accessor<ReadonlyMap<string, string>>
   readonly setPrizes: Setter<ReadonlyMap<string, string>>
+  readonly exchangeFee: Accessor<string>
+  readonly setExchangeFee: Setter<string>
   readonly settling: Accessor<Settling>
   readonly setSettling: Setter<Settling>
 }
@@ -30,6 +34,7 @@ export const createRoomChoices = (): RoomChoices => {
   const [listed, setListed] = createSignal<Chosen>(undefined)
   const [totalled, setTotalled] = createSignal<Chosen>(undefined)
   const [prizes, setPrizes] = createSignal<ReadonlyMap<string, string>>(new Map())
+  const [exchangeFee, setExchangeFee] = createSignal(NO_EXCHANGE_FEE)
   const [settling, setSettling] = createSignal<Settling>("rounded")
-  return { listed, setListed, totalled, setTotalled, prizes, setPrizes, settling, setSettling }
+  return { listed, setListed, totalled, setTotalled, prizes, setPrizes, exchangeFee, setExchangeFee, settling, setSettling }
 }

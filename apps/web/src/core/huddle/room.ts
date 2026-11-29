@@ -1,11 +1,11 @@
 import type { PlayDraft } from "../live-play/draft"
 import type { Play } from "../live-play/draft-reading"
-import { toPlainString } from "../decimal/decimal"
-import { tokenValueOf } from "../parlor/terms"
+import { floored, toPlainString, type Decimal } from "../decimal/decimal"
+import { boardExchangeOf, exchangeLessFee, tokenValueOf } from "../parlor/terms"
 import { parsePlayLog, type Checkpoint } from "../play-log/checkpoint"
 import { inPlayOrder } from "../play-log/performance"
 import type { PlayGameKind } from "../play/play"
-import { stagesOf, type StageStep } from "../savings/odd-prize-reckoning"
+import { stagesLessFee, stagesOf, type Stage, type StageStep } from "../savings/odd-prize-reckoning"
 import type { Huddle } from "./huddle"
 import type { HuddleOther, HuddlePlay } from "./post"
 
@@ -92,7 +92,7 @@ export interface HeldTotal {
 
 /**
  * What a room's plays come to together: the cash spent on every one of
- * them, the savings drawn on every one at its exchange rate, in yen, and
+ * them, the savings drawn on every one, in yen at its exchange less the broker's fee, and
  * the tokens in hand of each game — on the play each person is
  * on alone, as last counted there, since what they had on a play they
  * moved from went with them to the next.
@@ -108,26 +108,41 @@ const lastOf = (ordered: readonly Checkpoint[], read: (checkpoint: Checkpoint) =
 
 const checkpointsOf = (play: Play): readonly Checkpoint[] => ((read) => (read.ok ? inPlayOrder(read.value) : []))(parsePlayLog(play.log))
 
-const heldOf = (play: Play, step: StageStep): HeldTotal => {
+/** The special prizes a room's tokens are counted out in, in yen: the huddle's own, whatever step the odd-prize calculator goes by. */
+export const ROOM_PRIZE_STEP: StageStep = 500
+
+/** The nearest count of a play's tokens that comes to special prizes alone, at the board's exchange, with a broker's fee taken off what they are paid for; none where its corner is not known. */
+const stageOf = (play: Play, tokens: number, feePercent: Decimal): Stage | undefined =>
+  play.venue.terms === undefined ? undefined : stagesLessFee(stagesOf(tokens, boardExchangeOf(play.gameKind, play.venue.terms.exchange, feePercent), ROOM_PRIZE_STEP), feePercent)[0]
+
+const heldOf = (play: Play, feePercent: Decimal): HeldTotal => {
   const tokens = lastOf(checkpointsOf(play), (checkpoint) => checkpoint.held)
-  const stage = play.venue.terms === undefined ? undefined : stagesOf(tokens, play.venue.terms.exchange, step)[0]
-  return { tokens, specialPrizes: stage === undefined ? 0 : Number(toPlainString(stage.specialPrizes)), oddTokens: stage?.toPlay ?? 0 }
+  const stage = stageOf(play, tokens, feePercent)
+  return { tokens, specialPrizes: stage === undefined ? 0 : Number(toPlainString(floored(stage.specialPrizes, 0))), oddTokens: stage?.toPlay ?? 0 }
 }
 
-/** The savings a play drew on, at its exchange rate, in yen: none where its corner is not known. */
-const savingsOf = (play: Play): number => ((terms) => (terms === undefined ? 0 : Math.round(lastOf(checkpointsOf(play), (checkpoint) => checkpoint.replay) * tokenValueOf(terms))))(play.venue.terms)
+/** Yen a token of a play comes to at the board's exchange with a broker's fee taken off; none where its corner is not known. */
+const tokenLessFee = (play: Play, feePercent: Decimal): number | undefined => {
+  const terms = play.venue.terms
+  if (terms === undefined) return undefined
+  const board = boardExchangeOf(play.gameKind, terms.exchange, feePercent)
+  return tokenValueOf({ ...terms, exchange: exchangeLessFee(board, feePercent) ?? board })
+}
+
+/** The savings a play drew on, in yen, at what they would have been exchanged for: none where its corner is not known. */
+const savingsOf = (play: Play, feePercent: Decimal): number => Math.round(lastOf(checkpointsOf(play), (checkpoint) => checkpoint.replay) * (tokenLessFee(play, feePercent) ?? 0))
 
 const NO_TOKENS: HeldTotal = { tokens: 0, specialPrizes: 0, oddTokens: 0 }
 
 const together = (one: HeldTotal, other: HeldTotal): HeldTotal => ({ tokens: one.tokens + other.tokens, specialPrizes: one.specialPrizes + other.specialPrizes, oddTokens: one.oddTokens + other.oddTokens })
 
-/** What a room's plays come to together, the tokens in hand counted out as special prizes a smallest one of the step apart. */
-export const roomTotalOf = (plays: readonly RoomPlay[], step: StageStep): RoomTotal => ({
+/** What a room's plays come to together, the tokens in hand counted out as special prizes of `ROOM_PRIZE_STEP`, and they and the savings drawn on at what they are paid for with a broker's fee taken off. */
+export const roomTotalOf = (plays: readonly RoomPlay[], feePercent: Decimal): RoomTotal => ({
   outlay: plays.reduce((sum, { play }) => sum + lastOf(checkpointsOf(play), (checkpoint) => checkpoint.outlay), 0),
-  savings: plays.reduce((sum, { play }) => sum + savingsOf(play), 0),
+  savings: plays.reduce((sum, { play }) => sum + savingsOf(play, feePercent), 0),
   held: {
-    pachinko: plays.filter(({ play, latest }) => latest && play.gameKind === "pachinko").map(({ play }) => heldOf(play, step)).reduce(together, NO_TOKENS),
-    pachislot: plays.filter(({ play, latest }) => latest && play.gameKind === "pachislot").map(({ play }) => heldOf(play, step)).reduce(together, NO_TOKENS),
+    pachinko: plays.filter(({ play, latest }) => latest && play.gameKind === "pachinko").map(({ play }) => heldOf(play, feePercent)).reduce(together, NO_TOKENS),
+    pachislot: plays.filter(({ play, latest }) => latest && play.gameKind === "pachislot").map(({ play }) => heldOf(play, feePercent)).reduce(together, NO_TOKENS),
   },
 })
 

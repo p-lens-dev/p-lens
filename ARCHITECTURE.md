@@ -2452,9 +2452,13 @@ wherever its player records it, as it would be without the huddle.
   `HuddleTotalView`, `roomTotalOf`): the cash spent on every play of the
   day, and the balls and medals in hand apart, on the play each is on
   alone — what was in hand on a play moved from went on to the next —
-  each with the special prizes it exchanges for at its corner, a
-  smallest special prize of the step last chosen at the odd prizes'
-  calculator apart, and the odd tokens beside them: counted as the
+  each with the special prizes it exchanges for at its corner, ¥500
+  apart (`ROOM_PRIZE_STEP`, the huddle's own, whatever step the odd
+  prizes' calculator goes by) and less the broker's fee typed at the
+  settling up (`RoomChoices.exchangeFee`, none to start with, kept on the
+  page alone), and the odd tokens beside them. The tokens are counted out
+  by the board, so a play whose terms had the fee taken off already goes
+  by the board behind them (`boardExchangeOf`). They are counted as the
   settling up counts them, so that one count of tokens is never two sums
   of yen on two screens. It has a
   filter of its own (`RoomChoices.totalled`), and 自分のみ beside it, a
@@ -2462,7 +2466,7 @@ wherever its player records it, as it would be without the huddle.
 - **Settled up evenly, as a guide** (精算目安; `huddle-settlement`, `/huddle/settlement`,
   `HuddleSettlementView`, `settlementOf`): the members chosen for the
   total, each having spent their cash and the savings they drew on (in
-  yen, at the play's exchange rate) and taken home special prizes — typed
+  yen, at the board's exchange less the fee, as what they hold is) and taken home special prizes — typed
   in there, kept on the page alone (`RoomChoices.prizes`), or else the
   special prizes the balls and medals in hand on the play they are on
   exchange for, counted as the total counts them; the odd tokens beside

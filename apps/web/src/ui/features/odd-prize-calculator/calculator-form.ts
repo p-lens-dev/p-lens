@@ -1,8 +1,8 @@
+import { compare, decimal, parseDecimal, type Decimal } from "../../../core/decimal/decimal"
 import { exchangeOfStated, type PlayTerms } from "../../../core/parlor/terms"
 import type { PlayGameKind } from "../../../core/play/play"
 import { Err, Ok, type Result } from "../../../core/result/result"
 import { tidyTyped } from "../../../core/text/tidy"
-import type { TermsForm } from "../live/start-terms"
 
 /**
  * The odd-prize calculator as typed, each still text: the tokens taken to
@@ -16,8 +16,11 @@ export interface CalculatorForm {
 
 export type CalculatorField = keyof CalculatorForm
 
-/** The calculator as it opens on a corner's terms as a play's form states them, no tokens typed yet. */
-export const calculatorFormOf = (terms: Pick<TermsForm, "exchange">): CalculatorForm => ({ tokens: "", exchange: terms.exchange })
+/** The calculator as it opens for a game: the exchange of a usual corner, typed over where the parlor's differs, and no tokens typed yet. It is tied to no play and no parlor. */
+export const OPENING: Readonly<Record<PlayGameKind, CalculatorForm>> = {
+  pachinko: { tokens: "", exchange: "28" },
+  pachislot: { tokens: "", exchange: "5.6" },
+}
 
 const COUNT = /^\d+$/
 
@@ -42,4 +45,18 @@ export const readCalculator = (form: CalculatorForm, gameKind: PlayGameKind): Re
     return Err(unread.filter((field): field is CalculatorField => field !== false && tidyTyped(form[field]) !== ""))
   }
   return Ok({ tokens, exchange })
+}
+
+/** The fee a broker usually takes, in percent, as the calculator's fee opens. */
+export const USUAL_FEE = "2"
+
+const FEE = /^\d+(\.\d{1,2})?$/
+
+const HUNDRED = decimal(100n, 0)
+
+/** A broker's fee as typed, in percent: to two places at most and below 100, or nothing. */
+export const readFee = (text: string): Decimal | undefined => {
+  const typed = tidyTyped(text)
+  const parsed = FEE.test(typed) ? parseDecimal(typed) : undefined
+  return parsed?.ok === true && compare(parsed.value, HUNDRED) < 0 ? parsed.value : undefined
 }
