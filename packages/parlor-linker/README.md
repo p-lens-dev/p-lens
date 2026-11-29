@@ -5,7 +5,8 @@ The parlor of a list that a name another app wrote is likeliest to be.
 ```ts
 const read = readerFrom(bytesOfModelBin)
 const link = parlorLinker(listed, read.ok ? read.value : UNREAD)
-link("タマヤ千歳") // the id of TAMAYA千歳店
+link("タマヤ千歳").likeliest // the id of TAMAYA千歳店
+link("タマヤ千歳").nearest // the ids nearest, likeliest first, however little they are like it
 ```
 
 What is given and what is learnt stand together:

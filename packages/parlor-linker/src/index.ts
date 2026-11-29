@@ -1,14 +1,15 @@
 import { candidatesAmong, type ListedParlor } from "./candidates"
-import { likeliest } from "./likeness"
+import { linkedAmong, type Linked } from "./likeness"
 import type { Read } from "./reading"
 import { spellingsOf } from "./spelling"
 import { LEARNT } from "./weights"
 
 export type { ListedParlor } from "./candidates"
+export type { Linked } from "./likeness"
 export { readerFrom, UNREAD, type Read } from "./reading"
 
-/** The parlor of a list a name is likeliest to be, by its id; none where nothing listed is like it. */
-export type LinkParlor = (name: string) => string | undefined
+/** The parlors of a list a name may be, by their ids: the likeliest, none where nothing listed is like it, and the nearest. */
+export type LinkParlor = (name: string) => Linked<string>
 
 /**
  * A linker of names to the parlors of a list. A parlor's name is a chain's
@@ -20,5 +21,5 @@ export type LinkParlor = (name: string) => string | undefined
  */
 export const parlorLinker = (listed: readonly ListedParlor[], read: Read): LinkParlor => {
   const candidates = candidatesAmong(listed, read, spellingsOf(listed.flatMap((parlor) => parlor.keywords.map((other) => ({ name: parlor.name, other })))))
-  return (name) => likeliest(LEARNT, candidates(name))
+  return (name) => linkedAmong(LEARNT, candidates(name))
 }

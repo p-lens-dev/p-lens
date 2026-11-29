@@ -1,5 +1,5 @@
 import { machineLinker, type LinkMachine } from "@p-lens/machine-linker"
-import { parlorLinker, readerFrom, UNREAD, type LinkParlor, type Read } from "@p-lens/parlor-linker"
+import { parlorLinker, readerFrom, UNREAD, type Linked, type LinkParlor, type Read } from "@p-lens/parlor-linker"
 
 import type { Catalog } from "../../catalog/port/catalog"
 import type { BookId } from "../../core/book/book"
@@ -176,7 +176,7 @@ const readerOf = async (ports: LookPorts): Promise<Read> => {
 const parlorsLooked = async (ports: LookPorts, sources: readonly SourceTally[]): Promise<Pick<Look, "parlors" | "linkParlor">> => {
   const list = sources.some((source) => source.parlor.name !== "" || source.parlorId !== undefined) ? await ports.parlors.list() : undefined
   const parlors = list?.ok === true ? list.value.parlors : []
-  return { parlors, linkParlor: parlors.length === 0 ? () => undefined : parlorLinker(parlors.map((parlor) => ({ ...parlor, address: `${parlor.prefecture}${parlor.address}` })), await readerOf(ports)) }
+  return { parlors, linkParlor: parlors.length === 0 ? () => ({ likeliest: undefined, nearest: [] }) : parlorLinker(parlors.map((parlor) => ({ ...parlor, address: `${parlor.prefecture}${parlor.address}` })), await readerOf(ports)) }
 }
 
 const lookedAt = async (ports: LookPorts, sources: readonly SourceTally[]): Promise<Outcome<Look>> =>
@@ -407,19 +407,21 @@ const withParlorsDeclared = (files: ProposedChange["files"], kept: readonly Parl
   return { ...files, [BOOK_FILES.accounts]: appendEntry(files[BOOK_FILES.accounts] ?? "", declarations) }
 }
 
-/** A machine's name as a source wrote it that no machine of the catalog alone goes by, how many of the file's tallies are of it, the game they all said it is, where they did, and the machine it is likeliest to be, where any is like it. */
+/** A machine's name as a source wrote it that no machine of the catalog alone goes by, how many of the file's tallies are of it, the game they all said it is, where they did, the machine it is likeliest to be, where any is like it, and those nearest, likeliest first. */
 export interface Unnamed {
   readonly name: string
   readonly tallies: number
   readonly gameKind: PlayGameKind | undefined
   readonly likeliest: string | undefined
+  readonly nearest: readonly string[]
 }
 
-/** A parlor's name as a source wrote it, how many of the file's tallies were there, and the listed parlor it is likeliest to be, where any is like it. */
+/** A parlor's name as a source wrote it, how many of the file's tallies were there, the listed parlor it is likeliest to be, where any is like it, and those nearest, likeliest first. */
 export interface Unplaced {
   readonly name: string
   readonly tallies: number
   readonly likeliest: SharedParlorId | undefined
+  readonly nearest: readonly SharedParlorId[]
 }
 
 /** The parlors' names a file writes, in its order, each with its tallies; none where there is no list to say which they are, and none of a tally whose file names a listed parlor itself. */
@@ -429,7 +431,7 @@ const unplacedOf = (look: Look, sources: readonly SourceTally[]): readonly Unpla
   return [...countsOf(sources.filter((source) => source.parlor.name !== "" && (source.parlorId === undefined || !listed.has(source.parlorId))).map((source) => source.parlor.name))].map(([name, tallies]) => ({
     name,
     tallies,
-    likeliest: look.linkParlor(name) as SharedParlorId | undefined,
+    ...(look.linkParlor(name) as Linked<SharedParlorId>),
   }))
 }
 
@@ -440,7 +442,7 @@ const sameGameOf = (sources: readonly SourceTally[]): PlayGameKind | undefined =
 const unnamedOf = ({ catalogue, linkMachine }: Look, sources: readonly SourceTally[]): readonly Unnamed[] =>
   [...countsOf(sources.filter((source) => isOfTiedDay(source) && source.machine.name !== "" && machineFor(catalogue, NOTHING_NAMED, source) === undefined).map((source) => source.machine.name))].map(([name, tallies]) => {
     const gameKind = sameGameOf(sources.filter((source) => isOfTiedDay(source) && source.machine.name === name))
-    return { name, tallies, gameKind, likeliest: linkMachine(name, gameKind) }
+    return { name, tallies, gameKind, ...linkMachine(name, gameKind) }
   })
 
 /**

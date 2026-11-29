@@ -148,6 +148,7 @@ function UnplacedParlors(props: {
               label="店舗"
               placeholder="選ばない"
               options={options()}
+              suggested={unplaced.nearest}
               value={props.chosen.get(unplaced.name)}
               onChange={(id) => props.onChosen(unplaced.name, id as SharedParlorId | undefined)}
               matches={(id, typed) => ((parlor) => parlor !== undefined && parlorMatches(parlor, typed))(byId().get(id))}
@@ -289,6 +290,7 @@ function BookRow<P>(props: { readonly source: ImportSource<P>; readonly book: Li
                         label="カタログの機種"
                         placeholder="選ばない"
                         options={asking.preview.machines.filter((machine) => unnamed.gameKind === undefined || machine.gameKind === unnamed.gameKind).map((machine) => ({ value: machine.id, label: machine.name, ...(machine.hitChance === undefined ? {} : { note: machine.hitChance }) }))}
+                        suggested={unnamed.nearest}
                         value={named().machines.get(unnamed.name)}
                         onChange={(machineId) => setNamed((before) => ({ ...before, machines: said(before.machines, unnamed.name, machineId) }))}
                         matches={(machineId, typed) => asking.preview.machines.some((machine) => machine.id === machineId && machineMatches(machine, typed))}

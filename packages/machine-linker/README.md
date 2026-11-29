@@ -4,7 +4,8 @@ The machine of a catalog that a name another app wrote is likeliest to be.
 
 ```ts
 const link = machineLinker(machines)
-link("海物語 5", "pachinko") // a machine's id
+link("海物語 5", "pachinko").likeliest // a machine's id
+link("海物語 5", "pachinko").nearest // the ids nearest, likeliest first, however little they are like it
 ```
 
 What is given and what is learnt stand together:

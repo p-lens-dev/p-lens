@@ -17,7 +17,8 @@ const LIST = [
 ]
 
 const reader = readerFrom(new Uint8Array(readFileSync(new URL("../model.bin", import.meta.url))))
-const link = parlorLinker(LIST, reader.ok ? reader.value : UNREAD)
+const links = parlorLinker(LIST, reader.ok ? reader.value : UNREAD)
+const link = (name: string): string | undefined => links(name).likeliest
 
 describe("a parlor's name linked to a list's", () => {
   test("stands whatever width, space, mark or 店 it is written with, and a character put in, left out or wrong", () => {
@@ -35,7 +36,11 @@ describe("a parlor's name linked to a list's", () => {
   test("is none where nothing listed is like it", () => {
     expect(link("まったく別の遊技場")).toBeUndefined()
     expect(link("")).toBeUndefined()
-    expect(parlorLinker([], UNREAD)("ルパン横浜店")).toBeUndefined()
+    expect(parlorLinker([], UNREAD)("ルパン横浜店")).toEqual({ likeliest: undefined, nearest: [] })
+  })
+
+  test("has the nearest beside it, the likeliest first", () => {
+    expect(links("ルパン横浜").nearest.slice(0, 2)).toEqual(["1", "2"])
   })
 })
 

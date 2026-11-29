@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { fieldOf, likeliest, nearestPlaces, nearness, toHiragana } from "../src/likeness"
+import { fieldOf, linkedAmong, nearestPlaces, nearness, toHiragana } from "../src/likeness"
 import { learn, measured, type Lesson } from "../train/learn"
 
 describe("how alike two texts are", () => {
@@ -29,9 +29,15 @@ describe("the likeliest of some candidates", () => {
   const learnt = { weights: [1, 2], least: 1 }
 
   test("is the one that comes to most, the first of those that come to the same, and none below the least put forward", () => {
-    expect(likeliest(learnt, [{ of: "a", features: [0, 1] }, { of: "b", features: [1, 1] }, { of: "c", features: [1, 1] }])).toBe("b")
-    expect(likeliest(learnt, [{ of: "a", features: [0.5, 0] }])).toBeUndefined()
-    expect(likeliest(learnt, [])).toBeUndefined()
+    expect(linkedAmong(learnt, [{ of: "a", features: [0, 1] }, { of: "b", features: [1, 1] }, { of: "c", features: [1, 1] }]).likeliest).toBe("b")
+    expect(linkedAmong(learnt, [{ of: "a", features: [0.5, 0] }]).likeliest).toBeUndefined()
+    expect(linkedAmong(learnt, []).likeliest).toBeUndefined()
+  })
+
+  test("comes first of the nearest, which are so many at most and may come to less than is put forward", () => {
+    expect(linkedAmong(learnt, [{ of: "a", features: [0, 1] }, { of: "b", features: [1, 1] }, { of: "c", features: [1, 1] }]).nearest).toEqual(["b", "c", "a"])
+    expect(linkedAmong(learnt, [{ of: "a", features: [0.5, 0] }]).nearest).toEqual(["a"])
+    expect(linkedAmong(learnt, Array.from({ length: 30 }, (_, of) => ({ of, features: [of, 0] }))).nearest).toEqual([29, 28, 27, 26, 25, 24, 23, 22, 21, 20])
   })
 
   test("is learnt from which was right", () => {

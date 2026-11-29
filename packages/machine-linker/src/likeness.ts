@@ -75,13 +75,20 @@ export interface Candidate<T> {
   readonly features: Features
 }
 
-/** The likeliest of some candidates, the first of those that come to the same: none where none comes to the least that is put forward. */
-export const likeliest = <T>(learnt: Weights, candidates: readonly Candidate<T>[]): T | undefined => {
-  const best = candidates.reduce<{ readonly of: T; readonly score: number } | undefined>((held, candidate) => {
-    const score = scoreOf(learnt.weights, candidate.features)
-    return held === undefined || score > held.score ? { of: candidate.of, score } : held
-  }, undefined)
-  return best === undefined || best.score < learnt.least ? undefined : best.of
+/** What a name is linked to: the likeliest there is, where it comes to the least that is put forward, and the nearest, likeliest first, whatever they come to. */
+export interface Linked<T> {
+  readonly likeliest: T | undefined
+  readonly nearest: readonly T[]
+}
+
+/** How many of the nearest there are at most. */
+const NEAREST = 10
+
+/** Some candidates by how likely each is, those that come to the same in the order given: the likeliest of them, none where none comes to the least that is put forward, and the nearest. */
+export const linkedAmong = <T>(learnt: Weights, candidates: readonly Candidate<T>[]): Linked<T> => {
+  const ranked = candidates.map(({ of, features }) => ({ of, score: scoreOf(learnt.weights, features) })).toSorted((left, right) => right.score - left.score)
+  const best = ranked[0]
+  return { likeliest: best === undefined || best.score < learnt.least ? undefined : best.of, nearest: ranked.slice(0, NEAREST).map(({ of }) => of) }
 }
 
 /** The places of the texts that share most with one asked of, at most so many. */

@@ -4,7 +4,7 @@ import { machineLinker, type CatalogMachine } from "../src"
 
 const machine = (id: string, gameKind: string, name: string, keywords: readonly string[] = [], modelName?: string): CatalogMachine => ({ id, gameKind, name, modelName, keywords })
 
-const link = machineLinker([
+const links = machineLinker([
   machine("1", "pachinko", "e大航海物語5", ["だいこうかいものがたり"]),
   machine("2", "pachinko", "P大航海物語5", ["だいこうかいものがたり"]),
   machine("3", "pachinko", "P大航海物語4"),
@@ -13,6 +13,7 @@ const link = machineLinker([
   machine("7", "pachislot", "マイクラウンVI"),
   machine("5", "pachislot", "L月面兎兵器", ["げつめんうさぎ"], "Lムーンラビットウェポン2RX"),
 ])
+const link = (name: string, gameKind: string | undefined): string | undefined => links(name, gameKind).likeliest
 
 describe("a machine's name linked to a catalog's", () => {
   test("stands without what says its sort, and a character put in, left out or wrong", () => {
@@ -35,5 +36,9 @@ describe("a machine's name linked to a catalog's", () => {
     expect(link("大航海", "pachislot")).toBe("4")
     expect(link("まったく別の機種", undefined)).toBeUndefined()
     expect(link("", undefined)).toBeUndefined()
+  })
+
+  test("has the nearest beside it, its other specs among them", () => {
+    expect(links("大航海物語5", "pachinko").nearest).toEqual(["1", "2", "3"])
   })
 })

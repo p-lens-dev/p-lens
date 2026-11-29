@@ -3393,7 +3393,9 @@ beside what any app's taking in fails with (`TakingProblem`).
 - **Each name put forward, and said by the person.** A file's parlors, and
   the machines the catalog does not know, are asked of before it is taken
   in, each with the listed one it is likeliest to be chosen already
-  (`likeliestNames`), to let stand, say otherwise or leave as written. What
+  (`likeliestNames`), to let stand, say otherwise or leave as written. Before
+  anything is typed, its box suggests the nearest (`nearest`), likeliest first;
+  typing searches them all. What
   each is likeliest to be is `packages/parlor-linker`'s and
   `packages/machine-linker`'s to say: what is given — the list itself, how
   letters and kanji are read, the pairs of characters two names share and

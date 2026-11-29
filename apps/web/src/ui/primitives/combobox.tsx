@@ -22,8 +22,8 @@ export const holdsTypedOnly = (typed: string, chosen: string | undefined): boole
 
 /**
  * How many choices the list shows, of those in the order given — nearest
- * first, say: the first so many before anything is typed, and as many of
- * what a search finds. Those that come first among what a search finds are
+ * first, say: the first so many before anything is typed, where none
+ * are suggested, and as many of what a search finds. Those that come first among what a search finds are
  * all shown ahead of them, however many: they are what the search is for,
  * and typing more narrows them.
  */
@@ -56,6 +56,8 @@ export function Combobox(props: {
   readonly value: string | undefined
   readonly onChange: (value: string | undefined) => void
   readonly placeholder: string
+  /** The values of the choices shown before anything is typed, in this order, in place of the first of all: a search is of every choice all the same. None, or left out, and they are the first of all. */
+  readonly suggested?: readonly string[]
   readonly error?: string | undefined
   /** Whether a choice is found by what was typed; without it, by its label holding the text. */
   readonly matches?: (value: string, typed: string) => boolean
@@ -86,12 +88,13 @@ export function Combobox(props: {
   const over = createTypedOver(() => true)
   const sought = createDebounced((): string => (typed() === selected()?.label ? "" : typed()))
   const found = (option: ComboboxOption, text: string): boolean => (props.matches === undefined ? option.label.includes(text) : props.matches(option.value, text))
+  const suggested = createMemo((): readonly ComboboxOption[] => (props.suggested ?? []).flatMap((value) => props.options.find((option) => option.value === value) ?? []))
   const shown = createMemo((): ComboboxOption[] => {
     const text = sought()
     const matching = props.options.filter((option) => found(option, text))
     const first =
       text.trim() === ""
-        ? matching.slice(0, MOST_OFFERED)
+        ? (suggested().length === 0 ? matching : suggested()).slice(0, MOST_OFFERED)
         : [...matching.filter((option) => option.foundFirst === true), ...matching.filter((option) => option.foundFirst !== true).slice(0, MOST_OFFERED)]
     const chosen = selected()
     return chosen === null || first.some((option) => option.value === chosen.value) ? first : [chosen, ...first]
