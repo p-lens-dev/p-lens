@@ -1,7 +1,5 @@
-import { bookSettingsOf, BOOK_SETTINGS_FILE } from "../../../core/book/settings"
 import { BOOK_FILES, type BookFiles } from "../../../core/journal/layout"
 import { titleOfMain } from "../../../core/journal/title"
-import { canonicalJson } from "./canonical"
 import { changeIdOf, stateDigestOf, type Change, type ChangeId, type Edit, type Merge } from "./change"
 import { ancestryOf, mergeBaseOf, wholeOf } from "./graph"
 import { mergeStates } from "./merge"
@@ -33,14 +31,8 @@ const parentsFirst = (held: Held, whole: ReadonlySet<ChangeId>): readonly Change
   return order
 }
 
-/** What only a book's owner changes, as a state says it: the title, and the book's place and business day among the owner's books (PROTOCOL.md §5.6). */
-const ownersPartOf = (files: BookFiles): string => {
-  const settings = bookSettingsOf(files[BOOK_SETTINGS_FILE])
-  return canonicalJson({
-    title: titleOfMain(files[BOOK_FILES.main] ?? "") ?? "",
-    settings: settings.ok ? { order: settings.value.order ?? null, businessDayTurn: settings.value.businessDayTurn ?? null } : "unreadable",
-  })
-}
+/** What only a book's owner changes, as a state says it: the title (PROTOCOL.md §5.6). */
+const ownersPartOf = (files: BookFiles): string => titleOfMain(files[BOOK_FILES.main] ?? "") ?? ""
 
 /** A state's roster file alone: what a roster's merge is worked on. */
 const rosterPart = (files: BookFiles): BookFiles => (files[ROSTER_FILE] === undefined ? {} : { [ROSTER_FILE]: files[ROSTER_FILE] })

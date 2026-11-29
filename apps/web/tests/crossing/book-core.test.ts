@@ -203,7 +203,7 @@ describe("merging", () => {
   test("settings merge key by key, written as the app writes them, and a key set two ways is a conflict", () => {
     const written = (fields: object): string => `${JSON.stringify(fields, undefined, 2)}\n`
     const base = { "settings.json": written({ order: 1 }) }
-    expect(unwrapped(mergeStates(base, { "settings.json": written({ order: 2 }) }, { "settings.json": written({ order: 1, businessDayTurn: 6 }) }))).toEqual({ "settings.json": written({ order: 2, businessDayTurn: 6 }) })
+    expect(unwrapped(mergeStates(base, { "settings.json": written({ order: 2 }) }, { "settings.json": written({ order: 1, folder: 6 }) }))).toEqual({ "settings.json": written({ order: 2, folder: 6 }) })
     expect(mergeStates(base, { "settings.json": written({ order: 2 }) }, { "settings.json": written({ order: 3 }) })).toEqual({ ok: false, error: { type: "conflict", files: [{ path: "settings.json", why: "keys" }], merged: {} } })
     expect(mergeStates(base, { "settings.json": "{" }, { "settings.json": written({ order: 3 }) }).ok).toBe(false)
   })

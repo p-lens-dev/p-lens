@@ -80,10 +80,7 @@ export function ReadingComposer(props: {
 }): JSX.Element {
   const app = useApp()
   const bonuses = useBonuses(() => props.draft)
-  const corner = useCornerPresses(
-    () => props.draft.bookId,
-    () => cornerOf("pachinko", props.draft.venue.terms),
-  )
+  const corner = useCornerPresses(() => cornerOf("pachinko", props.draft.venue.terms))
   const setPress = corner.set
   const press = (): number => corner.presses().rental ?? rentalPressOf(props.draft.venue.terms)
   const draw = (): number => corner.presses().draw ?? props.draft.venue.terms?.replay.paidOut ?? USUAL_DRAW

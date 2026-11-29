@@ -1,6 +1,4 @@
 import { can, type Capability, type Role } from "../access/role"
-import type { BusinessDayTurn } from "../calendar/calendar"
-import type { PressAmounts, RecentlyPlayed } from "./settings"
 
 export type BookId = string & { readonly __brand: "BookId" }
 
@@ -23,22 +21,9 @@ export interface Book {
   readonly members: readonly Member[]
 }
 
-/**
- * A book as it is listed: its cover, the title its main journal gives it,
- * if it gives one, and the place its owner gave it among their books
- * (`core/book/settings`), if they gave one. The place is the owner's
- * alone: on the device of someone let into the book it is not read, since
- * where a book stands among another person's books says nothing of where
- * it stands among one's own.
- */
+/** A book as it is listed: its cover, and the title its main journal gives it, if it gives one. */
 export interface ListedBook extends Book {
   readonly title: string | undefined
-  readonly order: number | undefined
-  readonly businessDayTurn: BusinessDayTurn | undefined
-  /** What a press of a live play's buttons adds at each corner, as its owner set it (`core/book/settings`); none on a book of another person's. */
-  readonly presses: Readonly<Record<string, PressAmounts>>
-  /** The machines of each game plays were lately started on with the book in use (`core/book/settings`); none on a book of another person's. */
-  readonly recentlyPlayed: RecentlyPlayed
 }
 
 export const roleIn = (book: Book, member: MemberId): Role | undefined =>

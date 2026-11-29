@@ -1,7 +1,8 @@
 import type { BookId } from "../../core/book/book"
 import { type BusinessDayTurn, readBusinessDayTurn } from "../../core/calendar/calendar"
 import type { GameKind } from "../../core/catalog/catalog"
-import type { PlayId } from "../../core/play/play"
+import type { MachineId } from "../../core/machine/machine"
+import type { PlayGameKind, PlayId } from "../../core/play/play"
 import { readStageStep, type StageStep } from "../../core/savings/odd-prize-reckoning"
 import type { Preferences } from "../port/preferences"
 
@@ -13,6 +14,8 @@ const CONSOLIDATION_SHOWN = "p-lens.consolidation-shown"
 const STAGE_STEP = "p-lens.stage-step"
 const BOX_SIZES = "p-lens.box-sizes"
 const BOOK_ORDER = "p-lens.book-order"
+const PRESSES = "p-lens.presses"
+const RECENTLY_PLAYED: Readonly<Record<PlayGameKind, string>> = { pachinko: "p-lens.recently-played.pachinko", pachislot: "p-lens.recently-played.pachislot" }
 const FIGURES_UNFOLDED: Readonly<Record<GameKind, string>> = { pachinko: "p-lens.figures-unfolded.pachinko", pachislot: "p-lens.figures-unfolded.pachislot" }
 const FORMULA_DRAFT: Readonly<Record<GameKind, string>> = { pachinko: "p-lens.formula-draft.pachinko", pachislot: "p-lens.formula-draft.pachislot" }
 const weighedUnwrittenKey = (bookId: BookId): string => `p-lens.weighed-unwritten.${bookId}`
@@ -43,6 +46,9 @@ const idsIn = (written: string | undefined): ReadonlySet<PlayId> => new Set((wri
 /** Books' ids kept in order as a line of words apart by spaces; none where nothing is kept. */
 const bookIdsIn = (written: string | undefined): readonly BookId[] | undefined => (written === undefined ? undefined : (written.split(" ").filter((id) => id !== "") as BookId[]))
 
+/** Machines' ids kept in order as a line of words apart by spaces; none where nothing is kept. */
+const machineIdsIn = (written: string | undefined): readonly MachineId[] => (written ?? "").split(" ").filter((id) => id !== "") as MachineId[]
+
 const forget = (key: string): void => {
   try {
     localStorage.removeItem(key)
@@ -58,7 +64,7 @@ const forget = (key: string): void => {
 export const createLocalStoragePreferences = (): Preferences => {
   const weighedUnwritten = new Map<BookId, ReadonlySet<PlayId>>()
   const weighedUnwrittenOf = (bookId: BookId): ReadonlySet<PlayId> => weighedUnwritten.get(bookId) ?? idsIn(stored(weighedUnwrittenKey(bookId)))
-  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
+  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
     businessDayTurn: readBusinessDayTurn(stored(BUSINESS_DAY_TURN)),
     parlorSetting: stored(PARLOR_SETTING),
     tokensInHand: stored(TOKENS_IN_HAND),
@@ -67,6 +73,8 @@ export const createLocalStoragePreferences = (): Preferences => {
     stageStep: readStageStep(stored(STAGE_STEP)),
     boxSizes: stored(BOX_SIZES),
     bookOrder: bookIdsIn(stored(BOOK_ORDER)),
+    presses: stored(PRESSES),
+    recentlyPlayed: { pachinko: machineIdsIn(stored(RECENTLY_PLAYED.pachinko)), pachislot: machineIdsIn(stored(RECENTLY_PLAYED.pachislot)) },
     figuresUnfolded: { pachinko: stored(FIGURES_UNFOLDED.pachinko) === ON, pachislot: stored(FIGURES_UNFOLDED.pachislot) === ON },
     formulaDraft: { pachinko: stored(FORMULA_DRAFT.pachinko), pachislot: stored(FORMULA_DRAFT.pachislot) },
   }
@@ -80,6 +88,16 @@ export const createLocalStoragePreferences = (): Preferences => {
     setParlorSetting: (written) => {
       held.parlorSetting = written
       keep(PARLOR_SETTING, written)
+    },
+    presses: () => held.presses,
+    setPresses: (written) => {
+      held.presses = written
+      keep(PRESSES, written)
+    },
+    recentlyPlayed: (game) => held.recentlyPlayed[game],
+    setRecentlyPlayed: (game, ids) => {
+      held.recentlyPlayed[game] = ids
+      keep(RECENTLY_PLAYED[game], ids.join(" "))
     },
     tokensInHand: () => held.tokensInHand,
     setTokensInHand: (written) => {

@@ -556,7 +556,7 @@ export function Start(props: {
     if (kept !== undefined) app.services.preferences.setTokensInHand(undefined)
     if (formula !== undefined) await recordUse(app.services.catalog, { type: "formula", id: formula.id })
     const played = chosenMachine()
-    if (played !== undefined) await rememberPlayed(app.services.session, app.services.member, "pachinko", played.machineId)
+    if (played !== undefined) rememberPlayed(app.services.preferences, "pachinko", played.machineId)
     start.update({ cabinetNumber: "", startCounter: "", carriedIn: undefined, pachinko: { ...EMPTY_PACHINKO_START, remakeFrom: start.form().pachinko.remakeFrom } })
     app.played()
     moves.replace({ kind: "live-play", playId: draft.id })

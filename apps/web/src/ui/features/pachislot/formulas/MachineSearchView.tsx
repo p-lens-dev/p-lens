@@ -1,8 +1,8 @@
-import { createResource, For, Match, onMount, Show, Switch, type JSX } from "solid-js"
+import { createMemo, createResource, For, Match, onMount, Show, Switch, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
 import { findMachines } from "../../../../application/catalog"
-import { findRecentlyPlayed } from "../../../../application/recently-played"
+import { recentlyPlayedIn } from "../../../../application/recently-played"
 import { bookNameOf, type MachineSummary } from "../../../../core/catalog/catalog"
 import { useApp } from "../../../context"
 import { PlusIcon } from "../../../primitives/icons"
@@ -66,12 +66,13 @@ export function MachineSearchView(props: { readonly place: Place; readonly query
     () => ({ query: props.query, revision: app.revision() }),
     (source) => findMachines(app.services.catalog, source.query, "pachislot"),
   )
-  const [recent] = createResource(
-    () => ((found) => (props.query.trim() === "" && found?.ok === true && found.value.type === "found" ? found.value.machines : undefined))(finding()),
-    (machines) => findRecentlyPlayed(app.services.session, app.services.member, "pachislot", machines),
-  )
   /** The machines played lately, while nothing is searched and there are any. */
-  const recentlyPlayed = (): readonly MachineSummary[] | undefined => ((found) => (props.query.trim() === "" && found?.ok === true && found.value.length > 0 ? found.value : undefined))(recent())
+  const recentlyPlayed = createMemo((): readonly MachineSummary[] | undefined => {
+    const found = finding()
+    if (props.query.trim() !== "" || found?.ok !== true || found.value.type !== "found") return undefined
+    const recent = recentlyPlayedIn(app.services.preferences, "pachislot", found.value.machines)
+    return recent.length > 0 ? recent : undefined
+  })
   const searched = (): string => props.query.trim()
   const choose = (machine: MachineSummary): void => {
     start.updatePachislot({ machine: { type: "catalog", machineId: machine.id, name: bookNameOf(machine) } })

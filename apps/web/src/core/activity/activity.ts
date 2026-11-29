@@ -79,20 +79,16 @@ export interface ActivityLine {
  * What a change did, as the word and the parts an activity line says it
  * in; nothing for a change the activity does not tell of — a press of the
  * heart or of a mark, which the book's favourites and marks record line by
- * line themselves, a book moved in its owner's list or told the hour
- * its owner's business day turns over at, the machines played lately or what is noted of a parlor, which change nothing the book
- * records, or its activity's older lines rid of the changes they made.
+ * line themselves, what is noted of a parlor or the terms a tally was
+ * weighed on, which change nothing the book records, or its activity's
+ * older lines rid of the changes they made.
  */
 const saidOf = (intent: ChangeIntent): Pick<ActivityLine, "did" | "parts"> | undefined => {
   switch (intent.type) {
     case "favorite-kept":
     case "favorite-let-go":
     case "mark-pressed":
-    case "book-placed":
-    case "business-day-turn-set":
-    case "presses-set":
     case "inference-terms-set":
-    case "recently-played-set":
     case "parlor-note-set":
     case "activity-pruned":
       return undefined

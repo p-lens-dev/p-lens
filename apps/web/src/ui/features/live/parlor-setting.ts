@@ -10,7 +10,7 @@ import type { TermsForm } from "./start-terms"
  * typed in the start form. A day is spent at one parlor, so it is kept for
  * the business day it was made on and offered again to every play of that
  * day. What a press of a reading's buttons adds is no day's: it is kept
- * for good in the book's settings, corner by corner (`setPresses`).
+ * for good, corner by corner (`core/live-play/presses`).
  */
 export interface ParlorSetting {
   readonly parlor: ParlorChoice

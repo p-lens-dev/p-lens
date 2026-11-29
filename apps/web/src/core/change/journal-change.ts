@@ -1,5 +1,5 @@
 import type { BookId, MemberId } from "../book/book"
-import type { BusinessDayTurn, IsoDate } from "../calendar/calendar"
+import type { IsoDate } from "../calendar/calendar"
 import type { TokenKind } from "../commodity/commodity"
 import type { Decimal } from "../decimal/decimal"
 import type { BookFiles } from "../journal/layout"
@@ -20,16 +20,8 @@ export interface FileChange {
 export type ChangeIntent =
   | { readonly type: "book-created" }
   | { readonly type: "book-renamed"; readonly title: string }
-  /** A book given its place among its owner's books: written in the book's settings, and no change to what the book records. */
-  | { readonly type: "book-placed"; readonly order: number }
-  /** The hour its owner's business day turns over at, written in the book's settings: no change to what the book records, a tally already written keeping its day. */
-  | { readonly type: "business-day-turn-set"; readonly turn: BusinessDayTurn }
-  /** What a press of a live play's buttons adds at a corner, written in the book's settings: no change to what the book records. */
-  | { readonly type: "presses-set"; readonly corner: string }
   /** The terms a tally of a game typed in by hand was weighed on, written in the book's settings for the next to open on: no change to what the book records. */
   | { readonly type: "inference-terms-set"; readonly game: PlayGameKind }
-  /** The machines a game's plays were lately started on, written in the book's settings for its machine search: no change to what the book records. */
-  | { readonly type: "recently-played-set"; readonly game: PlayGameKind }
   /** What is noted of a parlor, written in the book's settings: no change to what the book records, and the note itself never said here. */
   | { readonly type: "parlor-note-set"; readonly parlor: string }
   /** The book's activity rid of what was done longer ago than it is kept: no change to what the book records. */

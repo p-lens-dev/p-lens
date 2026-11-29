@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
+import { recentlyPlayedIn, rememberPlayed } from "../../src/application/recently-played"
 import type { MachineSummary } from "../../src/core/catalog/catalog"
 import { playedFirst, recentlyPlayedAmong, RECENTLY_PLAYED_KEPT } from "../../src/core/catalog/recently-played"
 import type { IsoDate } from "../../src/core/calendar/calendar"
@@ -33,5 +34,15 @@ describe("the machines played lately", () => {
     expect(recentlyPlayedAmong(delivered, ids("a", "gone", "b")).map((found): MachineId => found.id)).toEqual([...ids("a", "b")])
     expect(recentlyPlayedAmong(delivered, ids())).toEqual([])
     expect(recentlyPlayedAmong([...delivered, machine("y")], ids("a", "b", "x", "y")).map((found): MachineId => found.id)).toEqual([...ids("a", "b", "x")])
+  })
+
+  test("are the device's, each game's apart", () => {
+    const held: Record<"pachinko" | "pachislot", readonly MachineId[]> = { pachinko: ids(), pachislot: ids() }
+    const preferences = { recentlyPlayed: (game: "pachinko" | "pachislot") => held[game], setRecentlyPlayed: (game: "pachinko" | "pachislot", played: readonly MachineId[]) => void (held[game] = played) }
+    rememberPlayed(preferences, "pachinko", "a" as MachineId)
+    rememberPlayed(preferences, "pachinko", "b" as MachineId)
+    rememberPlayed(preferences, "pachislot", "s" as MachineId)
+    expect(held).toEqual({ pachinko: ids("b", "a"), pachislot: ids("s") })
+    expect(recentlyPlayedIn(preferences, "pachinko", [machine("a"), machine("b")]).map((found): MachineId => found.id)).toEqual([...ids("b", "a")])
   })
 })

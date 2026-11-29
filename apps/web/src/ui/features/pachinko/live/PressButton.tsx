@@ -1,7 +1,7 @@
 import * as PopoverPrimitive from "@kobalte/core/popover"
 import { createSignal, type JSX } from "solid-js"
 
-import { PRESS_DIGITS } from "../../../../core/book/settings"
+import { PRESS_DIGITS } from "../../../../core/live-play/presses"
 import { createLongPress } from "../../../primitives/long-press"
 import { TextField } from "../../../primitives/text-field"
 import { feelHold, feelTap } from "../../../primitives/vibration"

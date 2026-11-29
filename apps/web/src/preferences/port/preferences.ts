@@ -1,15 +1,14 @@
 import type { BookId } from "../../core/book/book"
 import type { BusinessDayTurn } from "../../core/calendar/calendar"
 import type { GameKind } from "../../core/catalog/catalog"
-import type { PlayId } from "../../core/play/play"
+import type { MachineId } from "../../core/machine/machine"
+import type { PlayGameKind, PlayId } from "../../core/play/play"
 import type { StageStep } from "../../core/savings/odd-prize-reckoning"
 
 /**
  * What a person has set for this device, beyond how it looks: kept on the
  * device and read whenever it is needed, so a change takes hold at once.
- * It is this device's alone, and is not carried to a person's others —
- * but the hour a business day turns over at, which their own books carry
- * (`application/business-day-turn`) and this only holds as last known.
+ * It is this device's alone, and is not carried to a person's others.
  */
 export interface Preferences {
   /** The hour of the morning a business day turns over at. */
@@ -18,6 +17,12 @@ export interface Preferences {
   /** The day's parlor setting, as the start form and a reading's buttons wrote it, or none yet. */
   readonly parlorSetting: () => string | undefined
   readonly setParlorSetting: (written: string) => void
+  /** What a press of a live play's buttons adds at each corner, as written (`core/live-play/presses`), or none yet. */
+  readonly presses: () => string | undefined
+  readonly setPresses: (written: string) => void
+  /** The machines of a game plays were lately started on, latest first; none yet, none. */
+  readonly recentlyPlayed: (game: PlayGameKind) => readonly MachineId[]
+  readonly setRecentlyPlayed: (game: PlayGameKind, ids: readonly MachineId[]) => void
   /** The tokens in hand between two plays of a day, as the play that left them wrote them, or none. */
   readonly tokensInHand: () => string | undefined
   readonly setTokensInHand: (written: string | undefined) => void

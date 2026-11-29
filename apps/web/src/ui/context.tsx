@@ -1,6 +1,5 @@
-import { createContext, createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, useContext, type Accessor, type JSX } from "solid-js"
+import { createContext, createMemo, createResource, createSignal, onCleanup, onMount, useContext, type Accessor, type JSX } from "solid-js"
 
-import { adoptBusinessDayTurn } from "../application/business-day-turn"
 import { loadMachineNames, refreshCatalog } from "../application/catalog"
 import type { ApplicationError } from "../application/errors"
 import { pruneEveryBookActivity } from "../application/prune-activity"
@@ -154,7 +153,6 @@ export function AppProvider(props: {
     setWritten((count) => count + 1)
     played()
   }
-  createEffect(on(written, () => void adoptBusinessDayTurn(props.services.session, props.services.preferences)))
   warmConsolidationWhileShown(props.services, written)
   const consolidationOutdated = heardOutdated(props.services)
   const savingsShown = savingsShownAfterWrites(written)

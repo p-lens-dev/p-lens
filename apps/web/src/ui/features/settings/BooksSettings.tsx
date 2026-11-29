@@ -162,10 +162,9 @@ const SWELL_FOR = 140
  * a row is as wide with one book as with several, and reaches into the
  * screen's own margin, so the rows give up little.
  *
- * The rows move at once and the places are written behind them, one swap
- * after another: the first swap of all writes a place into every book, and
- * nothing a person sees waits on that. A swap that could not be written
- * puts the rows back as they are kept, and says so.
+ * The rows move at once and the order is kept behind them, one swap after
+ * another. A swap that could not be kept puts the rows back as they stood,
+ * and says so.
  */
 function BookList(props: { readonly rows: readonly Row[]; readonly onDeleted: () => Promise<void> }): JSX.Element {
   const app = useApp()
@@ -178,7 +177,7 @@ function BookList(props: { readonly rows: readonly Row[]; readonly onDeleted: ()
   const [swapping, setSwapping] = createSignal<Swapping>({ type: "resting" })
   const held: { writing: Promise<void>; waiting: number; swell: ReturnType<typeof setTimeout> | undefined } = { writing: Promise.resolve(), waiting: 0, swell: undefined }
   const written = async (upper: BookId): Promise<void> => {
-    const done = await swapWithNext(app.services.session, app.services.member, upper, app.services.preferences.setBookOrder)
+    const done = await swapWithNext(app.services.session, upper, app.services.preferences.setBookOrder)
     held.waiting -= 1
     if (!done.ok) {
       toast({ title: "帳簿を並べ替えられませんでした", description: describeError(done.error), tone: "error" })
@@ -275,7 +274,7 @@ function AddBook(props: { readonly titles: readonly string[] }): JSX.Element {
     if (adding().type === "adding") return
     setAdding({ type: "adding" })
     const name = named()
-    const added = await addBook(app.services.session, app.services.firstBook(), name, app.services.preferences.businessDayTurn())
+    const added = await addBook(app.services.session, app.services.firstBook(), name)
     if (!added.ok) {
       setAdding({ type: "refused", reason: describeError(added.error) })
       return
@@ -357,7 +356,7 @@ export function BooksSettings(props: { readonly place: Place }): JSX.Element {
           <section class="flex flex-col gap-2">
             <h2 class="text-xs font-bold uppercase tracking-wide text-text-muted">帳簿</h2>
             <Loaded outcome={read()}>{() => <BookList rows={shown()} onDeleted={settle} />}</Loaded>
-            <p class="text-xs text-text-muted">右の矢印で、自分の帳簿を上下に入れ替えられます。並びは帳簿と一緒に、同期しているほかの端末にも届きます。</p>
+            <p class="text-xs text-text-muted">右の矢印で、帳簿を上下に入れ替えられます。この端末だけの並びです。</p>
             <p class="text-xs text-text-muted">削除はこの端末からだけで、元に戻せません。バックアップや、同期しているほかの端末の帳簿は消えません。最後の1冊を削除すると、空の帳簿が新しく作られます。</p>
           </section>
         </div>

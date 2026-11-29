@@ -369,7 +369,7 @@ export function Start(props: {
     if (kept !== undefined) app.services.preferences.setTokensInHand(undefined)
     if (weighing !== undefined) await recordUses(weighing)
     const played = chosenMachine()
-    if (played !== undefined) await rememberPlayed(app.services.session, app.services.member, "pachislot", played.machineId)
+    if (played !== undefined) rememberPlayed(app.services.preferences, "pachislot", played.machineId)
     start.update({ cabinetNumber: "", startCounter: "", carriedIn: undefined, pachislot: EMPTY_PACHISLOT_START })
     app.played()
     moves.replace({ kind: "live-play", playId: draft.id })

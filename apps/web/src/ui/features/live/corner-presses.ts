@@ -1,34 +1,24 @@
-import { createResource, createSignal, type Accessor } from "solid-js"
+import { createSignal, type Accessor } from "solid-js"
 
-import { setPresses } from "../../../application/presses"
-import type { BookId } from "../../../core/book/book"
-import type { PressAmounts } from "../../../core/book/settings"
+import { pressesOf, withPress, type PressAmounts } from "../../../core/live-play/presses"
 import { useApp } from "../../context"
-import { useBookInUse } from "./book-in-use"
 
 /**
  * What a press of a live play's buttons adds at its corner, and a way to
- * set it: kept for good in the settings of the book the play is kept in —
- * the one said for it, else the book in use — under what the corner is
- * called (`4円パチ`), so every play at a corner of that rate, any day and
- * at any parlor, starts from it. What is set holds on screen at once,
- * whether or not the book took it.
+ * set it: kept on the device for good under what the corner is called
+ * (`4円パチ`), so every play at a corner of that rate, any day and at any
+ * parlor, starts from it. A play is no book's until it is recorded, and
+ * neither is this.
  */
-export const useCornerPresses = (bookOfPlay: Accessor<BookId | undefined>, corner: Accessor<string>): { readonly presses: Accessor<PressAmounts>; readonly set: (changed: PressAmounts) => void } => {
-  const app = useApp()
-  const inUse = useBookInUse()
-  const [books] = createResource(() => app.revision(), () => app.services.session.books())
-  const bookId = (): BookId | undefined => bookOfPlay() ?? inUse()?.bookId
-  const [set, setSet] = createSignal<PressAmounts>({})
-  const kept = (): PressAmounts => ((found) => (found?.ok === true ? (found.value.find((book) => book.id === bookId())?.presses[corner()] ?? {}) : {}))(books())
-  const presses = (): PressAmounts => ({ ...kept(), ...set() })
+export const useCornerPresses = (corner: Accessor<string>): { readonly presses: Accessor<PressAmounts>; readonly set: (changed: PressAmounts) => void } => {
+  const { preferences } = useApp().services
+  const [written, setWritten] = createSignal(preferences.presses())
+  const presses = (): PressAmounts => pressesOf(written())[corner()] ?? {}
   return {
     presses,
     set: (changed) => {
-      const amounts = { ...presses(), ...changed }
-      setSet(amounts)
-      const id = bookId()
-      if (id !== undefined) void setPresses(app.services.session, id, corner(), amounts)
+      preferences.setPresses(withPress(preferences.presses(), corner(), { ...presses(), ...changed }))
+      setWritten(preferences.presses())
     },
   }
 }

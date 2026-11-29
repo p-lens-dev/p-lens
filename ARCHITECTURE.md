@@ -158,9 +158,8 @@ the morning rather than at midnight (`businessDayOf`): a play started at two
 is the day before's, and 今日 and 今月 on a breakdown count the same way.
 The hour is five (`DEFAULT_BUSINESS_DAY_TURN`) until a person sets another,
 from midnight to nine (`BUSINESS_DAY_TURNS`; 設定 → 日付の区切り) — no later
-than nine, where a play added by hand is placed. It is written into the
-settings of each of the person's own books (below), the device holding it
-as last known (`preferences/`), and changes no play already recorded. Only the calendar's
+than nine, where a play added by hand is placed. It is the
+device's (`preferences/`), and changes no play already recorded. Only the calendar's
 own questions — whether a machine's release date can be — ask for the
 calendar day.
 
@@ -2786,7 +2785,7 @@ right to what is there (残高調整).
 - A pool put right to what the parlor says (残高調整) is another thing:
   the count was wrong, nothing was lost, and it is set against equity.
 
-## A book's settings, and the order of books
+## A book's settings, and what is the device's
 
 What a book says of itself to the app, beside its journal, is one JSON file
 among its files: `settings.json` (`core/book/settings`). No journal includes
@@ -2797,49 +2796,17 @@ in it, it leaves as it found it. Two devices that each made it before
 hearing of the other leave two objects run together, read as the later
 says. A file that reads as neither, or a field of it this version reads
 that does not read as it writes it, is told of on the book's row of the
-books, and is never written over: the place and the hour wait until it is
-put right by hand.
+books, and is never written over until it is put right by hand.
 
-- **A book's place is its own.** Books are synced one at a time, each under
-  its own key, so there is no file every book shares to hold a list of
-  them. Each book instead holds `order`, its place among its owner's books,
-  and the list is the books sorted by it (`inOrder`): those with a place,
-  lowest first, then those with none as they came.
-- **One order everywhere.** `BookSession.books` gives the books in that
-  order and everything that lists books takes it from there — the rail,
-  設定, the book in use (`bookInUse`, the first a person may write), the way
-  in (`entranceOf`).
-- **Swapped two at a time** (設定 → 帳簿の管理, the arrows at the edge between two of a
-  person's own books; `swapWithNext`, `swappedWithNext`): a book changes
-  places with the next of its owner's, the books are numbered from one as they then stand and the
-  places that changed are written, each into its own book as one change
-  (`book-placed`) — all of them the first time, two after that. A book's
-  activity says nothing of it: where a book stands in a list changes
-  nothing it records.
-- **The hour a business day turns over at** is the person's, and their
-  books carry it (`businessDayTurn`; `application/business-day-turn`): set
-  in 設定 → 日付の区切り, it holds on the device at once and is written into
-  each of their own books that does not say it already, as one change to
-  each (`business-day-turn-set`) of which the activity says nothing. A
-  device takes the hour from the first of the person's own books, in their
-  order, that says one — as it opens, and whenever its books change — so a
-  book put back from a backup or synced brings it along; where none says
-  one the device keeps the hour it had. A book a person adds (`addBook`)
-  says the device's hour from the start; the book a device with none is
-  given does not, an hour nobody chose there being nothing to overrule the
-  one a book put back later brings. Another person's book is neither
-  written nor read for it.
-- **What a press adds at a corner** is kept for good in the book a live
-  play is kept in — the one said for it, else the book in use
-  (`presses`; `application/presses`, `useCornerPresses`): by what the
-  corner is called (`cornerOf`: `4円パチ`, `2円パチ`, `20円スロ`, `8円スロ`
-  — the dearest rate it rents at or above, with its game), not by parlor
-  or day, so every play at a corner of that rate starts from it. Each set
-  is one change to the book (`presses-set`), of which the activity says
-  nothing, and it is read, as the rest of the settings are, from a
-  person's own books. It was kept before in the day's parlor setting on
-  the device, and lost with the day; what is kept there is now left
-  unread.
+- **Only what is the book's goes in it.** A file of the book's is shared
+  with whoever is let into it, merged between its devices and put back
+  with it, so what is a person's or a device's own is kept out: the order
+  of books, the hour a business day turns over at, what a press adds at a
+  corner and the machines lately played were in it once, met as conflicts
+  between two devices that had only each started a play, and were written
+  by an editor over their owner's. They are the device's now
+  (`Preferences`); what a book still says of them is left unread and as
+  it was found.
 - **The terms a tally typed in by hand was weighed on** are kept in the
   book it was added to or set right in (`inferenceTerms`;
   `application/inference-terms`): one set for each game — balls and
@@ -2863,16 +2830,27 @@ put right by hand.
   blank note takes its field away. hledger is asked nothing for it. It is
   the book's, plain text in its backups and in what a person let into the
   book is given, so everyone who may read the book is shown it and whoever
-  may write the book writes it, unlike the rest of the settings, which are
-  read from a person's own books; the dialog says so, and so does where
+  may write the book writes it; the dialog says so, and so does where
   people are let in. It is veiled whole while mumming.
-- **The owner's alone.** Only a person's own books are placed. On the
-  device of someone let into a book its `order` is not read: where a book
-  stands among another person's books says nothing of where it stands
-  among one's own.
-- **Two devices moving the same book** before they hear of each other have
-  rewritten one line each their own way, which sync does not guess at: the
-  round stops and the person picks, as for any such line.
+- **The order of books is the device's** (`p-lens.book-order`): as they
+  came, until a person swaps a book with the next, whoever's either is
+  (設定 → 帳簿の管理, the arrows at the edge between two; `swapWithNext`).
+  Nothing is written into a book. `BookSession.books` gives them in that
+  order and everything that lists books takes it from there — the rail,
+  設定, the book in use (`bookInUse`, the first a person may write), the
+  way in (`entranceOf`).
+- **The hour a business day turns over at is the device's**
+  (`p-lens.business-day-turn`; 設定 → 日付の区切り): it says what day it is
+  there, and no book is read by it — a tally already written keeps its day.
+- **What a press adds at a corner is the device's** (`p-lens.presses`;
+  `core/live-play/presses`, `useCornerPresses`): by what the corner is
+  called (`cornerOf`: `4円パチ`, `2円パチ`, `20円スロ`, `8円スロ` — the dearest
+  rate it rents at or above, with its game), not by parlor or day, so
+  every play at a corner of that rate starts from it. A play is no book's
+  until it is recorded, and neither is this.
+- **The machines lately played are the device's**
+  (`p-lens.recently-played.…`), a few of each game, which a machine search
+  shows first.
 
 ## The result calendar
 

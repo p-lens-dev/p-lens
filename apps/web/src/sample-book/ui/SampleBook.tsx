@@ -317,7 +317,6 @@ function SampleBookDialog(props: { readonly open: boolean; readonly titles: read
       {
         title: title(),
         fresh: services.firstBook(),
-        businessDayTurn: services.preferences.businessDayTurn(),
         through: previousDay(services.businessDay()),
         seed: services.newSeed(),
       },

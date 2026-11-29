@@ -1,8 +1,7 @@
 import { ACTIVITY_LOG, activityLineOf, activityLinesOf, withActivity, type ActivityLine } from "../core/activity/activity"
 import type { Capability } from "../core/access/role"
-import { memberCan, roleIn, type Book, type BookId, type ListedBook, type MemberId } from "../core/book/book"
-import { inOrder, onDevice } from "../core/book/order"
-import { BOOK_SETTINGS_FILE, bookSettingsOf } from "../core/book/settings"
+import { memberCan, type Book, type BookId, type ListedBook, type MemberId } from "../core/book/book"
+import { onDevice } from "../core/book/order"
 import { fileChangesBetween, patchesOf, type ChangeIntent, type FileChange, type JournalChange } from "../core/change/journal-change"
 import { BOOK_FILES, ENTRY_FILE, type BookFiles } from "../core/journal/layout"
 import { titleOfMain } from "../core/journal/title"
@@ -21,7 +20,7 @@ export interface SessionPorts {
   /** An id nothing else has, for a line of a book's activity. */
   readonly newId: () => string
   readonly member: MemberId
-  /** The order a person put the books in on this device, where they did: it comes before the places a book's own settings give (`onDevice`). */
+  /** The order a person put the books in on this device, where they did (`onDevice`). */
   readonly deviceOrder?: () => readonly BookId[] | undefined
 }
 
@@ -59,7 +58,7 @@ export interface Folded {
  * interleave with anything else.
  */
 export interface BookSession {
-  /** Every book on the device as it is listed, in the order books stand in everywhere: as the person put them on this device, then this member's own as they placed them, then the rest as they came. */
+  /** Every book on the device as it is listed, in the order books stand in everywhere: as the person put them on this device, then the rest as they came. */
   readonly books: () => Promise<Outcome<readonly ListedBook[]>>
   readonly createBook: (stored: StoredBook) => Promise<Outcome<CommitId>>
   readonly read: <T>(bookId: BookId, work: (journal: JournalAccess, stored: StoredBook) => Promise<Outcome<T>>) => Promise<Outcome<T>>
@@ -119,18 +118,8 @@ export const createBookSession = (ports: SessionPorts): BookSession => {
     return holding.ok ? Ok(stored.value) : holding
   }
 
-  /** A cover with the title its main journal gives and what its settings give — its place, and the hour a business day turns over at — read from storage: the book's files are where it is named and placed. Its settings are read only for this member's own books. */
-  const listed = async (book: Book): Promise<Outcome<ListedBook>> =>
-    mapOk(fromStorage(await ports.storage.readBook(book.id)), (stored) =>
-      ((settings) => ({
-        ...book,
-        title: titleOfMain(stored.files[BOOK_FILES.main] ?? ""),
-        order: settings?.ok === true ? settings.value.order : undefined,
-        businessDayTurn: settings?.ok === true ? settings.value.businessDayTurn : undefined,
-        presses: settings?.ok === true ? settings.value.presses : {},
-        recentlyPlayed: settings?.ok === true ? settings.value.recentlyPlayed : {},
-      }))(roleIn(book, ports.member) === "owner" ? bookSettingsOf(stored.files[BOOK_SETTINGS_FILE]) : undefined),
-    )
+  /** A cover with the title its main journal gives, read from storage: the book's files are where it is named. */
+  const listed = async (book: Book): Promise<Outcome<ListedBook>> => mapOk(fromStorage(await ports.storage.readBook(book.id)), (stored) => ({ ...book, title: titleOfMain(stored.files[BOOK_FILES.main] ?? "") }))
 
   /** A change being made now by this device's member: who, when and why, before what it does to any file is known. */
   const beginning = (intent: ChangeIntent): Begun => ({ at: ports.clock().toISOString(), author: ports.member, intent })
@@ -189,7 +178,7 @@ export const createBookSession = (ports: SessionPorts): BookSession => {
     books: async () => {
       const covers = fromStorage(await ports.storage.listBooks())
       if (!covers.ok) return covers
-      return mapOk(collect(await Promise.all(covers.value.map(listed))), (books) => onDevice(inOrder(books), ports.deviceOrder?.()))
+      return mapOk(collect(await Promise.all(covers.value.map(listed))), (books) => onDevice(books, ports.deviceOrder?.()))
     },
 
     createBook: async (stored) => {

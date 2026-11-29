@@ -39,8 +39,8 @@ describe("what a book notes of a parlor", () => {
   })
 
   test("of two parlors, set on two devices, merge by themselves", () => {
-    const noted = (parlor: string): string => ((made) => (made.ok ? made.value : ""))(withParlorNote('{"order":1}', parlor, parlor))
-    const merged = mergeStates({ "settings.json": '{\n  "order": 1\n}\n' }, { "settings.json": noted("ア店") }, { "settings.json": noted("イ店") })
-    expect(merged.ok && JSON.parse(merged.value["settings.json"] ?? "")).toEqual({ order: 1, "parlor-note:ア店": "ア店", "parlor-note:イ店": "イ店" })
+    const noted = (parlor: string): string => ((made) => (made.ok ? made.value : ""))(withParlorNote('{"folder":1}', parlor, parlor))
+    const merged = mergeStates({ "settings.json": '{\n  "folder": 1\n}\n' }, { "settings.json": noted("ア店") }, { "settings.json": noted("イ店") })
+    expect(merged.ok && JSON.parse(merged.value["settings.json"] ?? "")).toEqual({ folder: 1, "parlor-note:ア店": "ア店", "parlor-note:イ店": "イ店" })
   })
 })

@@ -1,6 +1,6 @@
 import type { Catalog } from "../../catalog/port/catalog"
 import type { BookId } from "../../core/book/book"
-import type { BusinessDayTurn, IsoDate } from "../../core/calendar/calendar"
+import type { IsoDate } from "../../core/calendar/calendar"
 import { bookNameOf, type MachineSummary } from "../../core/catalog/catalog"
 import type { TitleProblem } from "../../core/journal/title"
 import { renderEntry, type Entry } from "../../core/journal/entry"
@@ -42,7 +42,6 @@ export interface SamplePorts {
 export interface SampleRequest {
   readonly title: string
   readonly fresh: StoredBook
-  readonly businessDayTurn: BusinessDayTurn
   readonly through: IsoDate
   readonly seed: string
 }
@@ -230,7 +229,7 @@ export const makeSampleBook = async (ports: SamplePorts, request: SampleRequest,
   })
   if (!played.ok) return played.error.type === "day" ? Err(dayProblemOf(played.error.problem)) : Ok(Err({ type: "unreachable" }))
   if (played.value === undefined || watch.stopped.aborted) return CANCELLED
-  const added = await addBook(ports.session, request.fresh, request.title, request.businessDayTurn)
+  const added = await addBook(ports.session, request.fresh, request.title)
   if (!added.ok) return added
   if (!added.value.ok) return Ok(Err({ type: "title", problem: added.value.error }))
   const bookId = added.value.value

@@ -107,14 +107,13 @@ describe("which changes are taken", () => {
     expect(takenOf(held, OWNER, new Set(), undefined)).toEqual(new Set([firstId, changeIdOf(editors), changeIdOf(owners)]))
   })
 
-  test("not a stranger's, nor an editor's that changes the roster, the title or the book's place, nor anything made on one", () => {
+  test("not a stranger's, nor an editor's that changes the roster or the title, nor anything made on one", () => {
     const strangers = editOn(firstId, shared, added(shared, "; 他人"), STRANGER)
     const roster = editOn(firstId, shared, { ...shared, [ROSTER_FILE]: rosterText({ ...ROSTER, members: [] }) }, EDITOR)
     const title = editOn(firstId, shared, { ...shared, [BOOK_FILES.main]: "; book-title-p: 乗っ取り\ninclude transactions/2026.journal\n" }, EDITOR)
-    const order = editOn(firstId, shared, { ...shared, "settings.json": '{\n  "order": 9\n}\n' }, EDITOR)
     const onStrangers = editOn(changeIdOf(strangers), added(shared, "; 他人"), added(added(shared, "; 他人"), "; 持ち主"), OWNER, 3)
     const forgedBase = { ...base(shared), writer: EDITOR }
-    const held = lineOf(first, strangers, roster, title, order, onStrangers, forgedBase)
+    const held = lineOf(first, strangers, roster, title, onStrangers, forgedBase)
     expect(takenOf(held, OWNER, new Set(), undefined)).toEqual(new Set([firstId]))
   })
 

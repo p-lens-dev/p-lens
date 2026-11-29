@@ -7,7 +7,6 @@ import { makeSampleBook, type SamplePorts, type SampleReport } from "../../src/s
 import type { Catalog } from "../../src/catalog/port/catalog"
 import type { BookId } from "../../src/core/book/book"
 import type { IsoDate } from "../../src/core/calendar/calendar"
-import { DEFAULT_BUSINESS_DAY_TURN } from "../../src/core/calendar/calendar"
 import type { MachineEntry, MachineSummary } from "../../src/core/catalog/catalog"
 import type { MachineId } from "../../src/core/machine/machine"
 import { BOOK_FILES } from "../../src/core/journal/layout"
@@ -99,7 +98,6 @@ describe("a sample book made", () => {
       {
         title: "🍀サンプル帳簿",
         fresh: firstBook("sample" as BookId, ME, "マイ帳簿"),
-        businessDayTurn: DEFAULT_BUSINESS_DAY_TURN,
         through: "2025-06-30" as IsoDate,
         seed: "written",
       },
@@ -129,7 +127,7 @@ describe("a sample book made", () => {
     const days: number[] = []
     const made = await makeSampleBook(
       ports,
-      { title: "🍀サンプル帳簿", fresh: firstBook("halfway" as BookId, ME, "マイ帳簿"), businessDayTurn: DEFAULT_BUSINESS_DAY_TURN, through: "2025-06-30" as IsoDate, seed: "halfway" },
+      { title: "🍀サンプル帳簿", fresh: firstBook("halfway" as BookId, ME, "マイ帳簿"), through: "2025-06-30" as IsoDate, seed: "halfway" },
       {
         onReport: (report) => {
           if (report.type !== "making") return
@@ -152,7 +150,6 @@ describe("a sample book made", () => {
       {
         title: "🍀サンプル帳簿",
         fresh: firstBook("stopped" as BookId, ME, "マイ帳簿"),
-        businessDayTurn: DEFAULT_BUSINESS_DAY_TURN,
         through: "2025-06-30" as IsoDate,
         seed: "stopped",
       },
