@@ -432,6 +432,13 @@ export const NewVersionIcon = () => (
   </Icon>
 )
 
+/** A collision: a burst, filled so that it reads small, a mark of alarm cut out of it. */
+export const CollisionIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+    <path d="M12.0 0.4L14.1 5.8L17.9 4.4L17.4 8.2L23.2 8.4L18.6 11.9L21.0 14.6L17.5 15.6L19.5 20.9L14.1 18.2L11.7 22.0L9.6 18.2L4.4 21.0L6.4 15.5L2.9 14.3L5.4 11.7L1.1 8.0L6.8 7.9L6.5 3.9L10.1 5.7zM11 7.200h2l-.3 5.600h-1.400zM12 14.400a1.250 1.250 0 1 1 0 2.500a1.250 1.250 0 1 1 0-2.500z" />
+  </svg>
+)
+
 /** Backup: a box with its lid on, kept. */
 export const BackupIcon = () => (
   <Icon>

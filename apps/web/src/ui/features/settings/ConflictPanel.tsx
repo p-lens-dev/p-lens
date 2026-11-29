@@ -1,7 +1,9 @@
-import { createSignal, For, Index, Show, type JSX } from "solid-js"
+import { createEffect, createSignal, For, Index, Show, type JSX } from "solid-js"
 
+import type { BookId } from "../../../core/book/book"
 import type { BookFiles } from "../../../core/journal/layout"
 import { outlineOf, settledText, type BookConflict, type FileConflict, type MergePart, type Side } from "../../../crossing"
+import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
 import { CONFLICT_ABOUT, CONFLICT_PLAY_TWICE, CONFLICT_SETTLE, CONFLICT_UNREADABLE, sideName } from "../../wording/sync"
@@ -55,9 +57,17 @@ const reads = (path: string, text: string): boolean => {
  * two merge to is no book hledger reads, one side's book kept whole. Every
  * other file is as the two merged. Nothing is chosen for the person: this
  * device's side is picked to begin with, and nothing is written until they
- * press.
+ * press. Where a person asked to be shown this book's conflict, it is brought
+ * into view.
  */
-export function ConflictPanel(props: { readonly conflict: BookConflict; readonly onSettle: (files: BookFiles) => void; readonly onUnreadable: () => void }): JSX.Element {
+export function ConflictPanel(props: { readonly bookId: BookId; readonly conflict: BookConflict; readonly onSettle: (files: BookFiles) => void; readonly onUnreadable: () => void }): JSX.Element {
+  const { bookLines } = useApp()
+  const held: { panel: HTMLElement | undefined } = { panel: undefined }
+  createEffect(() => {
+    if (bookLines.soughtConflict() !== props.bookId) return
+    bookLines.seekConflict(undefined)
+    requestAnimationFrame(() => held.panel?.scrollIntoView({ block: "start" }))
+  })
   const contested = (): readonly Contested[] => (props.conflict.files === "unreadable" ? [] : props.conflict.files.map((each) => contestedOf(props.conflict, each)))
   const [picks, setPicks] = createSignal<ReadonlyMap<string, readonly boolean[]>>(new Map())
   const [wholes, setWholes] = createSignal<ReadonlyMap<string, boolean>>(new Map())
@@ -83,7 +93,7 @@ export function ConflictPanel(props: { readonly conflict: BookConflict; readonly
     else props.onSettle(files)
   }
   return (
-    <div class="flex flex-col gap-4 rounded-md border border-border px-3 py-3">
+    <div ref={(element) => (held.panel = element)} class="flex scroll-mt-4 flex-col gap-4 rounded-md border border-border px-3 py-3">
       <Show
         when={props.conflict.files !== "unreadable"}
         fallback={

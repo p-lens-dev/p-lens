@@ -31,6 +31,8 @@ export type Arrived = ReceivedPlay & { readonly bookId: BookId }
  * this device sends its own.
  *
  * - `standings`: how each book's line stands, by the book.
+ * - `soughtConflict`: the book whose conflict a person asked to be shown,
+ *   until it has been.
  * - `linked`: counts the times a book or a destination was put on a line or
  *   taken off one, so that the runner opens or lets go of lines as it is told.
  * - `followed`: every play another of the owner's devices holds, as this
@@ -46,6 +48,8 @@ export type Arrived = ReceivedPlay & { readonly bookId: BookId }
 export interface BookLines {
   readonly standings: Accessor<ReadonlyMap<BookId, LineStanding>>
   readonly setStanding: (bookId: BookId, standing: LineStanding | undefined) => void
+  readonly soughtConflict: Accessor<BookId | undefined>
+  readonly seekConflict: (bookId: BookId | undefined) => void
   readonly linked: Accessor<number>
   readonly relinked: () => void
   readonly followed: Accessor<readonly FollowedPlay[]>
@@ -75,6 +79,7 @@ export interface BookLines {
 
 export const createBookLines = (): BookLines => {
   const [standings, setStandings] = createSignal<ReadonlyMap<BookId, LineStanding>>(new Map())
+  const [soughtConflict, setSoughtConflict] = createSignal<BookId | undefined>()
   const [linked, setLinked] = createSignal(0)
   const [followedByBook, setFollowedByBook] = createSignal<ReadonlyMap<BookId, readonly FollowedPlay[]>>(new Map())
   const [arrivedByBook, setArrivedByBook] = createSignal<ReadonlyMap<BookId, readonly Arrived[]>>(new Map())
@@ -95,6 +100,8 @@ export const createBookLines = (): BookLines => {
         else next.set(bookId, standing)
         return next
       }),
+    soughtConflict,
+    seekConflict: (bookId) => void setSoughtConflict(bookId),
     linked,
     relinked: () => setLinked((count) => count + 1),
     followed,

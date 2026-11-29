@@ -2,7 +2,7 @@
 export const PARLOR_NOTE = "店舗メモ"
 
 /** The dialog's title, for a parlor as it is shown. */
-export const parlorNoteTitle = (shownName: string): string => `${shownName}の${PARLOR_NOTE}`
+export const parlorNoteTitle = (shownName: string): string => `${PARLOR_NOTE}（${shownName}）`
 
 /** What may be noted, said in the empty field. */
 export const PARLOR_NOTE_HINT = "暗証番号、有効期限、再プレイの上限など"

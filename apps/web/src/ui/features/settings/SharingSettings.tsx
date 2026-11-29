@@ -315,7 +315,7 @@ function LetInRow(props: { readonly listed: Listed; readonly role: MemberRole; r
         )}
       </Show>
       <Show when={((now) => (now?.type === "conflict" && props.role === "editor" ? now.conflict : undefined))(standing())} keyed>
-        {(conflict) => <ConflictPanel conflict={conflict} onSettle={(files) => void settleConflict(app.bookLines, bookId(), files)} onUnreadable={() => toast({ title: CONFLICT_NOT_SETTLED, description: CONFLICT_SETTINGS_UNREADABLE, tone: "error" })} />}
+        {(conflict) => <ConflictPanel bookId={bookId()} conflict={conflict} onSettle={(files) => void settleConflict(app.bookLines, bookId(), files)} onUnreadable={() => toast({ title: CONFLICT_NOT_SETTLED, description: CONFLICT_SETTINGS_UNREADABLE, tone: "error" })} />}
       </Show>
       <ConfirmDialog open={leaving()} title={wording().question} confirm={wording().confirm} decline={wording().decline} onConfirmed={() => void leave()} onDeclined={() => setLeaving(false)}>
         <p>{wording().body}</p>

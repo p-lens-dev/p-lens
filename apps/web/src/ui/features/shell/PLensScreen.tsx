@@ -59,6 +59,7 @@ import { AboutButton } from "./AboutButton"
 import { MummingMark } from "../mummer/MummingMark"
 import { MummerSettings } from "../mummer/MummerSettings"
 import { BackupNotice } from "./BackupNotice"
+import { ConflictNotice } from "./ConflictNotice"
 import { BookSpaceSide } from "./BookSpaceSide"
 import { SettingsSide } from "./SettingsSide"
 import { StoppedNotice } from "../consolidated/StoppedNotice"
@@ -346,6 +347,7 @@ export function PLensScreen(): JSX.Element {
               leading={<MummingMark />}
               trailing={
                 <div class="flex items-center gap-1">
+                  <ConflictNotice />
                   <BackupNotice />
                   <UpdateNotice />
                   <RefreshButton />

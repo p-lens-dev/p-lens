@@ -148,7 +148,7 @@ function BookRow(props: { readonly listed: Listed; readonly crossing: CrossingSe
         {(now) => <p class="text-xs" classList={{ "text-text-muted": now.type !== "conflict" && now.type !== "stopped", "text-negative": now.type === "conflict" || now.type === "stopped" }}>{standingText(now)}</p>}
       </Show>
       <Show when={((now) => (now?.type === "conflict" ? now.conflict : undefined))(standing())} keyed>
-        {(conflict) => <ConflictPanel conflict={conflict} onSettle={(files) => void settleConflict(app.bookLines, bookId(), files)} onUnreadable={() => toast({ title: CONFLICT_NOT_SETTLED, description: CONFLICT_SETTINGS_UNREADABLE, tone: "error" })} />}
+        {(conflict) => <ConflictPanel bookId={bookId()} conflict={conflict} onSettle={(files) => void settleConflict(app.bookLines, bookId(), files)} onUnreadable={() => toast({ title: CONFLICT_NOT_SETTLED, description: CONFLICT_SETTINGS_UNREADABLE, tone: "error" })} />}
       </Show>
       <SyncCodeDialog link={showing()} onClosed={() => setShowing(undefined)} />
       <ConfirmDialog open={stopping()} title={wording().question} confirm={wording().confirm} decline={wording().decline} onConfirmed={() => void stop()} onDeclined={() => setStopping(false)}>

@@ -2205,6 +2205,12 @@ where a book is put on its line, joined from another device and settled.
   sides, or a merge hledger cannot read is a conflict: the book stays
   writable at its own head, and the person keeps one side stretch by
   stretch (`ConflictPanel`), written as a merge of their own.
+- **Said wherever the app is.** While a book in conflict stands that the
+  person may settle, the top bar says so in red (`ConflictNotice`,
+  `conflictsToSettle`; a burst alone where it is narrow), and pressed, goes
+  to that book's `ConflictPanel` — 端末の同期 for a book of their own, 帳簿の共有
+  for one they edit. One they may only read waits on somebody else, and is
+  not said.
 - **Joining** is by the book's sync code, a QR code or text
   (`p-lens-sync:1:…`): the code is the book's key, veiled while mumming.
   The joining device reads every device's tip, then the line from the

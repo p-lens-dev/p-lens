@@ -118,6 +118,9 @@ export const standingText = (standing: LineStanding): string => {
   }
 }
 
+/** What the top bar says while a book is in conflict. */
+export const CONFLICT_STANDS = "ファイルの競合が起きています"
+
 /** Whose a side of a conflict is. */
 export const sideName = (mine: boolean): string => (mine ? "この端末" : "ほかの端末")
 
