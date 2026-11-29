@@ -2852,6 +2852,19 @@ put right by hand.
   tally was weighed on, else the book's. They are read from the book
   whoever adds to it, and have nothing to do with a live play's terms
   (the start form and the day's parlor setting).
+- **What the owner notes of a parlor** (自分用メモ) is kept in the book by
+  the name the book has the parlor under (`parlorNotes`;
+  `application/parlor-note`), in a field of its own for each parlor at the
+  top of the file, `parlor-note:` before its name: settings merge by their
+  top-level fields, so two parlors noted on two devices never meet. It is
+  read and typed in one dialog off the parlor's passbook (`ParlorNote`)
+  and kept as that closes, as the page is hidden or the passbook left,
+  as one change (`parlor-note-set`) of which the activity says nothing; a
+  blank note takes its field away. hledger is asked nothing for it. It is
+  shown to the book's owner alone, and veiled whole while mumming — but it
+  is the book's: plain text, in its backups and in what a person let into
+  the book is given, as the dialog says. It is called one's own on screen
+  so that nobody is told to look for it on their own device.
 - **The owner's alone.** Only a person's own books are placed. On the
   device of someone let into a book its `order` is not read: where a book
   stands among another person's books says nothing of where it stands
@@ -3559,6 +3572,7 @@ is not written out here a second time.
 | パチンコ / スロット | `game-kind: pachinko \| pachislot` (`slot`, as written before, read as pachislot) |
 | 玉 / 枚 | ball / medal (`TokenKind`) |
 | 貯玉・貯メダル | savings |
+| 自分用メモ | parlor note (`parlorNotes`, `parlor-note:` in `settings.json`): what a book's owner notes of a parlor, shown to them alone |
 | 再プレイ | savings withdrawal (`withdrawal`) |
 | 貸玉・貸メダル | rental |
 | 貸玉差額 | rental spread |

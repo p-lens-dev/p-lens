@@ -30,6 +30,8 @@ export type ChangeIntent =
   | { readonly type: "inference-terms-set"; readonly game: PlayGameKind }
   /** The machines a game's plays were lately started on, written in the book's settings for its machine search: no change to what the book records. */
   | { readonly type: "recently-played-set"; readonly game: PlayGameKind }
+  /** What the owner notes of a parlor for themselves, written in the book's settings: no change to what the book records, and the note itself never said here. */
+  | { readonly type: "parlor-note-set"; readonly parlor: string }
   /** The book's activity rid of what was done longer ago than it is kept: no change to what the book records. */
   | { readonly type: "activity-pruned" }
   | { readonly type: "file-edited"; readonly path: string }

@@ -22,6 +22,7 @@ import { formatDayOfYear } from "../../wording/dates"
 import { describeError } from "../../wording/errors"
 import { formatRate, formatTokens, formatYen } from "../../wording/numbers"
 import { yearOf } from "../period/periods"
+import { createParlorNote, ParlorNoteButton, ParlorNoteDialog } from "./ParlorNote"
 import { COLUMNS, Earlier, Headings, Lines, ROW_BUTTON, toggledDay, type OpenDays } from "./PassbookPanel"
 import { seal } from "../../../mummer"
 import { parlorNameText } from "../../wording/parlor"
@@ -98,7 +99,8 @@ function Day(props: { readonly day: ParlorPassbookDay; readonly yearShown: boole
  * what was held before it under the last row, and goes back a year that
  * moved at a time. Tokens of different pools are never added: only yen,
  * and by hledger. Pressed, the top bar's 遊技を除く leaves the plays'
- * tallies out, so what moved the savings otherwise reads alone. At its
+ * tallies out, so what moved the savings otherwise reads alone. Beside what
+ * the parlor holds now is the way to the owner's own note of it. At its
  * foot, where the book may be written, 失効 records everything the parlor
  * holds as forfeited, once the person says yes and on the day they say,
  * today unless they say another.
@@ -106,6 +108,7 @@ function Day(props: { readonly day: ParlorPassbookDay; readonly yearShown: boole
 export function ParlorPassbookPanel(props: { readonly place: Place; readonly bookId: BookId; readonly parlorName: string }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
+  const note = createParlorNote(props.bookId, props.parlorName)
   const [from, setFrom] = createSignal<IsoDate | undefined>(yearOf(app.services.businessDay()).from)
   const [openDays, setOpenDays] = createSignal<OpenDays>(new Set())
   const [shown, setShown] = createSignal<ParlorPassbookShown>("every")
@@ -163,11 +166,17 @@ export function ParlorPassbookPanel(props: { readonly place: Place; readonly boo
       }
       resizeLabel="詳細パネルの幅を変える"
     >
+      <ParlorNoteDialog note={note} />
       <Loaded outcome={days()}>
         {(passbook) => (
           <div class="flex flex-col gap-3 p-4">
+            <div class="flex items-baseline gap-3">
+              <span class="flex-1 text-lg font-bold tabular-nums text-text-primary">
+                <Show when={passbook.days.length > 0 || passbook.before !== undefined}>{((now) => (now === undefined ? UNVALUED : formatYen(seal.savings(now))))(passbook.days.length > 0 ? passbook.days[0]?.balance : passbook.before?.balance)}</Show>
+              </span>
+              <ParlorNoteButton note={note} />
+            </div>
             <Show when={passbook.days.length > 0 || passbook.before !== undefined} fallback={<EmptyState title="出し入れはまだありません" />}>
-              <p class="text-lg font-bold tabular-nums text-text-primary">{((now) => (now === undefined ? UNVALUED : formatYen(seal.savings(now))))(passbook.days.length > 0 ? passbook.days[0]?.balance : passbook.before?.balance)}</p>
               <Headings openable={passbook.days.map((day) => day.date)} open={openDays()} onOpen={setOpenDays} />
               <ul class="flex flex-col">
                 <For each={passbook.days}>

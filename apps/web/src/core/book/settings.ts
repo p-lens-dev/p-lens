@@ -44,6 +44,8 @@ export interface BookSettings {
   readonly inferenceTerms: KeptInferenceTerms
   /** The machines plays were lately started on with this book in use (`recentlyPlayed`), which a machine search shows first. */
   readonly recentlyPlayed: RecentlyPlayed
+  /** What the owner notes of each parlor for themselves, by the name the book has it under; none noted of a parlor, none kept. */
+  readonly parlorNotes: Readonly<Record<string, string>>
 }
 
 type Fields = Readonly<Record<string, unknown>>
@@ -131,6 +133,19 @@ const recentlyPlayedOf = (value: unknown): RecentlyPlayed | undefined => {
   return read.every(([, ids]) => ids !== undefined) ? Object.fromEntries(read) : undefined
 }
 
+/**
+ * What a parlor's note is kept under: a field of its own for each parlor, at
+ * the top of the file, since it is there that two devices' settings are
+ * merged — two parlors noted on two devices never meet.
+ */
+const PARLOR_NOTE = "parlor-note:"
+
+const parlorNotesOf = (fields: Fields): BookSettings["parlorNotes"] | undefined => {
+  const noted = Object.entries(fields).filter(([field]) => field.startsWith(PARLOR_NOTE))
+  const read = noted.filter((each): each is [string, string] => typeof each[1] === "string")
+  return read.length === noted.length ? Object.fromEntries(read.map(([field, note]) => [field.slice(PARLOR_NOTE.length), note])) : undefined
+}
+
 /** A book's settings, or that its file is there and does not read: a field it has that this app reads must read as this app writes it. */
 export const bookSettingsOf = (text: string | undefined): Result<BookSettings, SettingsUnreadable> =>
   andThen(fieldsOf(text), (fields) => {
@@ -145,9 +160,11 @@ export const bookSettingsOf = (text: string | undefined): Result<BookSettings, S
     if (!businessDayTurn.ok) return businessDayTurn
     if (!presses.ok) return presses
     if (!inferenceTerms.ok) return inferenceTerms
-    return recentlyPlayed.ok
-      ? Ok({ order: order.value, businessDayTurn: businessDayTurn.value, presses: presses.value ?? {}, inferenceTerms: inferenceTerms.value ?? {}, recentlyPlayed: recentlyPlayed.value ?? {} })
-      : recentlyPlayed
+    if (!recentlyPlayed.ok) return recentlyPlayed
+    const parlorNotes = parlorNotesOf(fields)
+    return parlorNotes === undefined
+      ? Err(UNREADABLE)
+      : Ok({ order: order.value, businessDayTurn: businessDayTurn.value, presses: presses.value ?? {}, inferenceTerms: inferenceTerms.value ?? {}, recentlyPlayed: recentlyPlayed.value ?? {}, parlorNotes })
   })
 
 const written = (fields: Fields): string => `${JSON.stringify(fields, undefined, 2)}\n`
@@ -180,4 +197,14 @@ export const withRecentlyPlayed = (text: string | undefined, game: PlayGameKind,
   andThen(fieldsOf(text), (fields) => {
     const kept = fieldOf(fields["recentlyPlayed"], recentlyPlayedOf)
     return mapOk(kept, () => written({ ...fields, recentlyPlayed: { ...(isFields(fields["recentlyPlayed"]) ? fields["recentlyPlayed"] : {}), [game]: ids } }))
+  })
+
+/** A note as it is kept: without the blank room at its end. */
+export const keptNote = (typed: string): string => typed.trimEnd()
+
+/** The file with what the owner notes of a parlor written in it, every other field as it was, the parlor's field gone where the note is blank; a file that does not read is not written over. */
+export const withParlorNote = (text: string | undefined, parlorName: string, note: string): Result<string, SettingsUnreadable> =>
+  andThen(fieldsOf(text), (fields) => {
+    const { [`${PARLOR_NOTE}${parlorName}`]: _was, ...others } = fields
+    return parlorNotesOf(fields) === undefined ? Err(UNREADABLE) : Ok(written(keptNote(note) === "" ? others : { ...fields, [`${PARLOR_NOTE}${parlorName}`]: keptNote(note) }))
   })
