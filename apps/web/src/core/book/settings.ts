@@ -44,7 +44,7 @@ export interface BookSettings {
   readonly inferenceTerms: KeptInferenceTerms
   /** The machines plays were lately started on with this book in use (`recentlyPlayed`), which a machine search shows first. */
   readonly recentlyPlayed: RecentlyPlayed
-  /** What the owner notes of each parlor for themselves, by the name the book has it under; none noted of a parlor, none kept. */
+  /** What is noted of each parlor, by the name the book has it under; none noted of a parlor, none kept. */
   readonly parlorNotes: Readonly<Record<string, string>>
 }
 
@@ -202,7 +202,7 @@ export const withRecentlyPlayed = (text: string | undefined, game: PlayGameKind,
 /** A note as it is kept: without the blank room at its end. */
 export const keptNote = (typed: string): string => typed.trimEnd()
 
-/** The file with what the owner notes of a parlor written in it, every other field as it was, the parlor's field gone where the note is blank; a file that does not read is not written over. */
+/** The file with what is noted of a parlor written in it, every other field as it was, the parlor's field gone where the note is blank; a file that does not read is not written over. */
 export const withParlorNote = (text: string | undefined, parlorName: string, note: string): Result<string, SettingsUnreadable> =>
   andThen(fieldsOf(text), (fields) => {
     const { [`${PARLOR_NOTE}${parlorName}`]: _was, ...others } = fields

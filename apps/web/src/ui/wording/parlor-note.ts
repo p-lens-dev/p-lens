@@ -1,5 +1,5 @@
-/** What the owner of a book notes of a parlor is called on screen: one's own, said so that nobody is told to look for it on their own device. */
-export const PARLOR_NOTE = "自分用メモ"
+/** What a book notes of a parlor is called on screen. */
+export const PARLOR_NOTE = "店舗メモ"
 
 /** The dialog's title, for a parlor as it is shown. */
 export const parlorNoteTitle = (shownName: string): string => `${shownName}の${PARLOR_NOTE}`
@@ -7,7 +7,7 @@ export const parlorNoteTitle = (shownName: string): string => `${shownName}の${
 /** What may be noted, said in the empty field. */
 export const PARLOR_NOTE_HINT = "暗証番号、有効期限、再プレイの上限など"
 
-/** Who sees a note, and where else it goes. */
-export const PARLOR_NOTE_REACH = "画面に出るのは、この帳簿の持ち主だけです。バックアップや、共有した相手に渡るファイルには含まれます。"
+/** Who reads a note. */
+export const PARLOR_NOTE_REACH = "この帳簿を見られる人みんなが読めます。"
 
-export const PARLOR_NOTE_NOT_SAVED = "自分用メモを保存できませんでした"
+export const PARLOR_NOTE_NOT_SAVED = "店舗メモを保存できませんでした"

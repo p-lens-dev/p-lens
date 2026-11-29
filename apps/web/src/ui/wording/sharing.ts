@@ -36,7 +36,7 @@ export const roleText = (role: InvitedRole): string => ({ editor: "編集", view
 /** What a person let into a book may do, as they read it of a book they were let into. */
 export const letInAsText = (role: MemberRole): string => ({ editor: "記録もできます", viewer: "見るだけです" })[role]
 
-export const ROLE_ABOUT = "閲覧は見るだけ、編集は記録もできます。送信は帳簿を見られず、自分の稼働を送るだけです。"
+export const ROLE_ABOUT = "閲覧は見るだけ、編集は記録もできます。送信は帳簿を見られず、自分の稼働を送るだけです。閲覧と編集の人には、店舗メモも見えます。"
 export const NO_MEMBERS = "まだだれも招待していません。"
 export const INVITEE_NAME = "招待する人の名前"
 export const ROLE_LABEL = "権限"

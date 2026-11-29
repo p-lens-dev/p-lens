@@ -126,7 +126,7 @@ describe("a book's settings", () => {
     expect(withInferenceTerms('{"inferenceTerms":{"pachinko":1}}', "pachislot", { rentedPerThousand: 46, exchangedPerHundred: 5.1 })).toEqual(unreadable)
   })
 
-  test("keep what the owner notes of each parlor in a field of its own, a blank note taking its field away", () => {
+  test("keep what is noted of each parlor in a field of its own, a blank note taking its field away", () => {
     const first = withParlorNote('{"order":3}', "ルパン横浜店", "0123\n半年\n")
     expect(first).toEqual({ ok: true, value: '{\n  "order": 3,\n  "parlor-note:ルパン横浜店": "0123\\n半年"\n}\n' })
     const second = first.ok ? withParlorNote(first.value, "バキ渋谷店", "500玉まで") : first

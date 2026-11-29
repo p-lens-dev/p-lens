@@ -100,7 +100,7 @@ function Day(props: { readonly day: ParlorPassbookDay; readonly yearShown: boole
  * moved at a time. Tokens of different pools are never added: only yen,
  * and by hledger. Pressed, the top bar's 遊技を除く leaves the plays'
  * tallies out, so what moved the savings otherwise reads alone. Beside what
- * the parlor holds now is the way to the owner's own note of it. At its
+ * the parlor holds now is the way to the book's note of it. At its
  * foot, where the book may be written, 失効 records everything the parlor
  * holds as forfeited, once the person says yes and on the day they say,
  * today unless they say another.

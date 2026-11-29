@@ -16,10 +16,11 @@ import { PARLOR_NOTE, PARLOR_NOTE_HINT, PARLOR_NOTE_NOT_SAVED, PARLOR_NOTE_REACH
 import { Withheld } from "../mummer/Withheld"
 import { ROW_BUTTON } from "./PassbookPanel"
 
-/** A parlor's note as a passbook holds it: whether it is this person's to see, what it says, and its dialog. */
+/** A parlor's note as a passbook holds it: whether it was read, whether this person may write it, what it says, and its dialog. */
 export interface ParlorNoteHeld {
   readonly parlorName: string
-  readonly own: Accessor<boolean>
+  readonly read: Accessor<boolean>
+  readonly writable: Accessor<boolean>
   readonly text: Accessor<string>
   readonly open: Accessor<boolean>
   readonly show: () => void
@@ -41,7 +42,7 @@ export const createParlorNote = (bookId: BookId, parlorName: string): ParlorNote
   )
   const [typed, setTyped] = createSignal<string | undefined>()
   const [open, setOpen] = createSignal(false)
-  const own = () => ((found) => (found?.ok === true && found.value.type === "own" ? found.value : undefined))(kept())
+  const found = () => ((answer) => (answer?.ok === true ? answer.value : undefined))(kept())
   const keep = async (): Promise<void> => {
     const text = typed()
     if (text === undefined) return
@@ -51,7 +52,7 @@ export const createParlorNote = (bookId: BookId, parlorName: string): ParlorNote
       setOpen(true)
       return
     }
-    mutate(Ok({ type: "own" as const, text: keptNote(text) }))
+    mutate(Ok({ text: keptNote(text), access: "write" as const }))
     if (!open() && typed() === text) setTyped(undefined)
     if (set.value === "written") app.wrote()
   }
@@ -65,8 +66,9 @@ export const createParlorNote = (bookId: BookId, parlorName: string): ParlorNote
   })
   return {
     parlorName,
-    own: () => own() !== undefined,
-    text: () => typed() ?? own()?.text ?? "",
+    read: () => found() !== undefined,
+    writable: () => found()?.access === "write",
+    text: () => typed() ?? found()?.text ?? "",
     open,
     show: () => setOpen(true),
     close: () => {
@@ -77,10 +79,10 @@ export const createParlorNote = (bookId: BookId, parlorName: string): ParlorNote
   }
 }
 
-/** The way to a parlor's note, at a row's end: tinted while anything is noted, and not there for a book of somebody else's, nor while mumming. */
+/** The way to a parlor's note, at a row's end: tinted while anything is noted, and not there while mumming, nor for who may only read and has nothing to. */
 export function ParlorNoteButton(props: { readonly note: ParlorNoteHeld }): JSX.Element {
   return (
-    <Show when={props.note.own()}>
+    <Show when={props.note.read() && (props.note.writable() || props.note.text().trim() !== "")}>
       <Withheld kind="parlorNote" silent>
         <button type="button" class={cn(ROW_BUTTON, props.note.text().trim() !== "" && SWITCHED_ON)} onClick={() => props.note.show()}>
           {PARLOR_NOTE}
@@ -90,7 +92,7 @@ export function ParlorNoteButton(props: { readonly note: ParlorNoteHeld }): JSX.
   )
 }
 
-/** A parlor's note, read and typed in one field: closed, it is kept, with no button to say so. */
+/** A parlor's note, read and typed in one field: closed, it is kept, with no button to say so. Who may only read the book reads it there. */
 export function ParlorNoteDialog(props: { readonly note: ParlorNoteHeld }): JSX.Element {
   return (
     <Withheld kind="parlorNote" silent>
@@ -101,7 +103,8 @@ export function ParlorNoteDialog(props: { readonly note: ParlorNoteHeld }): JSX.
             rows={7}
             value={props.note.text()}
             onInput={(event) => props.note.type(event.currentTarget.value)}
-            placeholder={PARLOR_NOTE_HINT}
+            readOnly={!props.note.writable()}
+            placeholder={props.note.writable() ? PARLOR_NOTE_HINT : undefined}
             autocomplete="off"
             autocapitalize="off"
             spellcheck={false}

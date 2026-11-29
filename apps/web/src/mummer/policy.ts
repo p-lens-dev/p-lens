@@ -24,7 +24,7 @@ export type Exposure = "shown" | "veiled"
  * - `book`: a book's name, one's own or one plays are sent to
  * - `member`: the name a member of a shared book goes by, sending plays into it or let in; a huddle's names are made up to be shown, and are no member's
  * - `savings`: tokens a parlor keeps for a person, and what they are worth
- * - `parlorNote`: what a person notes of a parlor for themselves, which may say anything, and whether they noted any
+ * - `parlorNote`: what is noted of a parlor, which may say anything, and whether anything is
  * - `tally`: what a book keeps of plays, one or many
  * - `play`: a play's figures as it is played and followed live
  * - `formula`: what a formula works out for a machine, the catalog's and no one's wallet
