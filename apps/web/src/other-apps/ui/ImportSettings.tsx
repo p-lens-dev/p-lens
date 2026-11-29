@@ -3,6 +3,8 @@ import { MainContent } from "solid-gathering-shell"
 
 import type { BookId, ListedBook } from "../../core/book/book"
 import { machineMatches } from "../../core/catalog/description"
+import { parlorMatches } from "../../core/parlor/search"
+import type { SharedParlor, SharedParlorId } from "../../core/parlor/shared"
 import { Ok, type Result } from "../../core/result/result"
 import { useApp } from "../../ui/context"
 import { ViewHeader } from "../../ui/features/shell/ViewHeader"
@@ -14,7 +16,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/primitives/ta
 import { createWait } from "../../ui/primitives/wait"
 import { bookTitle } from "../../ui/wording/book"
 import { formatCount } from "../../ui/wording/numbers"
-import { gameSaidOnly, type Imported, type ImportError, type ImportPorts, type Preview } from "../application/import"
+import { parlorChoiceText, parlorNameText, parlorNote } from "../../ui/wording/parlor"
+import { seal } from "../../mummer"
+import { gameSaidOnly, likeliestNames, NOTHING_NAMED, type Imported, type ImportError, type ImportPorts, type Named, type Preview, type Unplaced } from "../application/import"
 import { secondsLeftOf } from "../core/time-left"
 import type { Mapping, Sheet } from "../general/csv-import"
 import { generalImport } from "../general/import-tab"
@@ -30,8 +34,8 @@ import { describeImportError, IMPORT_BROKEN, IMPORT_READING, IMPORT_STOP, IMPORT
 /**
  * Where a taking in is: not asked for; a file chosen being read; a file of
  * a person's own making read, its columns being tied to this app's fields;
- * a file that leaves something to ask — which machines its unknown names are,
- * whether its tallies that say their plays' hours are to be weighed — and
+ * a file that leaves something to ask — which parlors and machines its names
+ * are, whether its tallies that say their plays' hours are to be weighed — and
  * the person asked; its tallies being written; written and being weighed,
  * with how far it has got and since when, for the time it has left; done
  * with what it came to; failed with why; or broken off with nothing said
@@ -115,11 +119,52 @@ const shiftJisOf = (bytes: ArrayBuffer): string | undefined => {
 /** A file's bytes as text, as its source reads them: UTF-8, or else Shift_JIS for a person's own file. */
 const textOf = <P,>(bytes: ArrayBuffer, reading: Exclude<Reading<P>, { readonly type: "bytes" }>): string | undefined => utf8Of(bytes) ?? (reading.type === "mapped" ? shiftJisOf(bytes) : undefined)
 
+/** What a person said names are, with one said otherwise, or left as it is written. */
+const said = <T extends string>(before: ReadonlyMap<string, T>, name: string, id: T | undefined): ReadonlyMap<string, T> =>
+  new Map([...before].filter(([each]) => each !== name).concat(id === undefined ? [] : [[name, id]]))
+
+/** The parlors' names a file writes, each with the listed parlor it is taken to be: the likeliest, until the person says another or none. */
+function UnplacedParlors(props: {
+  readonly source: string
+  readonly unplaced: readonly Unplaced[]
+  readonly parlors: readonly SharedParlor[]
+  readonly chosen: ReadonlyMap<string, SharedParlorId>
+  readonly onChosen: (name: string, id: SharedParlorId | undefined) => void
+}): JSX.Element {
+  const options = createMemo(() => props.parlors.map((parlor) => ({ value: parlor.id as string, label: parlorChoiceText(seal.parlor(parlor.name)), note: parlorNote(parlor, undefined) })))
+  const byId = createMemo(() => new Map<string, SharedParlor>(props.parlors.map((parlor) => [parlor.id, parlor])))
+  return (
+    <div class="flex flex-col gap-2">
+      <p class="text-sm text-text-primary">店舗を確かめてください</p>
+      <p class="text-xs text-text-muted">近い名前の店舗を選んであります。違っていたら選び直してください。選ばなければ、{props.source}の名前のまま取り込みます。</p>
+      <For each={props.unplaced}>
+        {(unplaced) => (
+          <div class="flex flex-col gap-1">
+            <p class="break-words text-sm text-text-primary">
+              {parlorNameText(seal.parlor(unplaced.name))}
+              <span class="text-xs text-text-muted">（{formatCount(unplaced.tallies)}件）</span>
+            </p>
+            <Combobox
+              label="店舗"
+              placeholder="選ばない"
+              options={options()}
+              value={props.chosen.get(unplaced.name)}
+              onChange={(id) => props.onChosen(unplaced.name, id as SharedParlorId | undefined)}
+              matches={(id, typed) => ((parlor) => parlor !== undefined && parlorMatches(parlor, typed))(byId().get(id))}
+            />
+          </div>
+        )}
+      </For>
+    </div>
+  )
+}
+
 /**
  * One book in a line: its title, and at the line's end a small button that
- * asks for a file of the tab's app to take into it. A file that names machines the
- * catalog does not know is taken in only after the person has been shown
- * them, each to say which machine it is or to leave as it is written; one
+ * asks for a file of the tab's app to take into it. A file that names parlors, or machines the
+ * catalog does not know, is taken in only after the person has been shown
+ * them, each with what it is likeliest to be, to let stand, say otherwise or
+ * leave as it is written; one
  * whose tallies say how long their plays lasted, only after they have said whether
  * those are to be weighed for what they were worth, which takes a while.
  * A file that leaves nothing to ask is taken in at once. What the taking
@@ -130,8 +175,8 @@ function BookRow<P>(props: { readonly source: ImportSource<P>; readonly book: Li
   const picker: { input: HTMLInputElement | undefined } = { input: undefined }
   const taking = (): Taking<P> => props.taking
   const setTaking = (next: Taking<P>): void => props.onTaking(next)
-  /** The machines the person has said the file's unknown names are, by the name as the file wrote it. */
-  const [named, setNamed] = createSignal<ReadonlyMap<string, string>>(new Map())
+  /** What the person has said the file's names are, by the name as the file wrote it: at first, what each is likeliest to be. */
+  const [named, setNamed] = createSignal<Named>(NOTHING_NAMED)
   /** The fields a person's own file's columns are taken in as, by the columns' places. */
   const [mapping, setMapping] = createSignal<Mapping>([])
   /** Whether the file's tallies that say no game are taken in too, where the source asks. */
@@ -178,7 +223,7 @@ function BookRow<P>(props: { readonly source: ImportSource<P>; readonly book: Li
     setTaking({ type: "reading" })
     try {
       const reading = props.source.reading
-      setNamed(new Map())
+      setNamed(NOTHING_NAMED)
       setUntaggedTaken(false)
       if (reading.type === "bytes") return looked(await reading.preview(new Uint8Array(await file.arrayBuffer())))
       const text = textOf(await file.arrayBuffer(), reading)
@@ -195,7 +240,8 @@ function BookRow<P>(props: { readonly source: ImportSource<P>; readonly book: Li
   /** A file looked at: taken in at once where it leaves nothing to ask, and asked of otherwise. */
   const looked = async (preview: Result<Preview, ImportError<P>>): Promise<void> => {
     if (!preview.ok) return setTaking({ type: "failed", error: preview.error })
-    if (preview.value.told === 0 && preview.value.unnamed.length === 0 && !asksUntagged(preview.value)) return take(preview.value, false)
+    setNamed(likeliestNames(preview.value))
+    if (preview.value.told === 0 && preview.value.unnamed.length === 0 && preview.value.unplaced.length === 0 && !asksUntagged(preview.value)) return take(preview.value, false)
     setTaking({ type: "asking", preview: preview.value })
   }
   /** A person's own file looked at by the mapping they chose. */
@@ -225,10 +271,13 @@ function BookRow<P>(props: { readonly source: ImportSource<P>; readonly book: Li
       <Show when={((current) => (current.type === "asking" ? current : undefined))(taking())} keyed>
         {(asking) => (
           <div class="flex flex-col gap-3 rounded-md border border-border px-3 py-2">
+            <Show when={asking.preview.unplaced.length > 0}>
+              <UnplacedParlors source={props.source.name} unplaced={asking.preview.unplaced} parlors={asking.preview.look.parlors} chosen={named().parlors} onChosen={(name, id) => setNamed((before) => ({ ...before, parlors: said(before.parlors, name, id) }))} />
+            </Show>
             <Show when={asking.preview.unnamed.length > 0}>
               <div class="flex flex-col gap-2">
                 <p class="text-sm text-text-primary">カタログにない機種名があります</p>
-                <p class="text-xs text-text-muted">同じ機種がカタログにあれば選んでください。選ばなければ、{props.source.name}の名前のまま取り込みます。</p>
+                <p class="text-xs text-text-muted">近い名前の機種を選んであります。違っていたら選び直してください。選ばなければ、{props.source.name}の名前のまま取り込みます。</p>
                 <For each={asking.preview.unnamed}>
                   {(unnamed) => (
                     <div class="flex flex-col gap-1">
@@ -240,8 +289,8 @@ function BookRow<P>(props: { readonly source: ImportSource<P>; readonly book: Li
                         label="カタログの機種"
                         placeholder="選ばない"
                         options={asking.preview.machines.filter((machine) => unnamed.gameKind === undefined || machine.gameKind === unnamed.gameKind).map((machine) => ({ value: machine.id, label: machine.name, ...(machine.hitChance === undefined ? {} : { note: machine.hitChance }) }))}
-                        value={named().get(unnamed.name)}
-                        onChange={(machineId) => setNamed((before) => new Map([...before].filter(([name]) => name !== unnamed.name).concat(machineId === undefined ? [] : [[unnamed.name, machineId]])))}
+                        value={named().machines.get(unnamed.name)}
+                        onChange={(machineId) => setNamed((before) => ({ ...before, machines: said(before.machines, unnamed.name, machineId) }))}
                         matches={(machineId, typed) => asking.preview.machines.some((machine) => machine.id === machineId && machineMatches(machine, typed))}
                       />
                     </div>
@@ -341,7 +390,7 @@ const tabOf = <P,>(source: ImportSource<P>, begin: (key: string) => AbortSignal,
  */
 export function ImportSettings(props: { readonly place: Place }): JSX.Element {
   const app = useApp()
-  const ports: ImportPorts = { session: app.services.session, catalog: app.services.catalog }
+  const ports: ImportPorts = { session: app.services.session, catalog: app.services.catalog, parlors: app.services.parlors, readingModel: app.services.readingModel }
   const [books] = createResource(() => app.revision(), () => app.services.session.books())
   /** Each taking in now under way, to be stopped by its 中止 or by the screen being left: a weighing goes on for minutes, and nobody is there to see it once the screen is gone. */
   const stoppers = new Map<string, AbortController>()

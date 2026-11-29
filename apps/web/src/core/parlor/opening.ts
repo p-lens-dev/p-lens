@@ -1,12 +1,12 @@
 import type { IsoDate } from "../calendar/calendar"
-import { renderCommodity, tokenCommodity } from "../commodity/commodity"
+import { renderCommodity, tokenCommodity, type TokenKind } from "../commodity/commodity"
 import { compare, isNegative, isZero, type Decimal } from "../decimal/decimal"
-import { savingsAccount } from "../journal/accounts"
+import { parlorAccount, savingsAccount } from "../journal/accounts"
 import { Err, Ok, type Result } from "../result/result"
 import { rateOn, renderPricePoint, workedOut, type PricePoint } from "../valuation/valuation"
-import { identityTags, sameIdentity, samePool, type Parlor, type ParlorIdentity, type SavingsPool } from "./parlor"
+import { identityTags, sameIdentity, samePool, type Parlor, type ParlorId, type ParlorIdentity, type SavingsPool } from "./parlor"
 import { sameParlorName } from "./search"
-import { isWritableParlorName } from "./shared"
+import { isWritableParlorName, type SharedParlor } from "./shared"
 
 /**
  * A play about to start at a parlor's pool: the parlor — listed, or submitted
@@ -77,4 +77,21 @@ export const parlorOpened = (opening: PoolOpening, parlors: readonly Parlor[]): 
     name: opening.parlorName,
     pools: pools.some((pool) => samePool(pool, opening.pool)) ? pools : [...pools, opening.pool],
   }
+}
+
+/** The declaration that makes a book know a parlor where nothing is saved at it yet: the branch its savings will stand under, tagged as they will be. */
+export const parlorDeclaration = (parlor: Pick<Parlor, "identity" | "name">, kind: TokenKind): string =>
+  `account ${parlorAccount(kind, parlor.name)}  ; ${identityTags(parlor.identity).map(([tag, value]) => `${tag}: ${value}`).join(", ")}\n`
+
+/**
+ * A listed parlor as a book that keeps these has it: the one it keeps under
+ * the list's id, or under a submission the list took for it; else as the
+ * list names it, with no pools. None where the book could not write its
+ * name, or keeps another parlor under it.
+ */
+export const listedParlorIn = (parlors: readonly Parlor[], shared: Pick<SharedParlor, "id" | "name" | "submissions">): Parlor | undefined => {
+  const identity = { type: "listed", id: shared.id as string as ParlorId } as const
+  const kept = parlors.find((parlor) => sameIdentity(parlor.identity, identity) || (parlor.identity.type === "submitted" && shared.submissions.includes(parlor.identity.submission)))
+  if (kept !== undefined) return kept
+  return isWritableParlorName(shared.name) && !parlors.some((parlor) => sameParlorName(parlor.name, shared.name)) ? { identity, name: shared.name, pools: [] } : undefined
 }

@@ -11,7 +11,7 @@ export const manekuruImport = (ports: ImportPorts): ImportSource<ManekuruProblem
   from: MANEKURU,
   name: MANEKURU_NAME,
   about: "マネクルSP の CSV から、過去の収支を取り込みます。",
-  kept: "店舗名・機種名はマネクルSP のまま、投資種類とタグはタグとして残します。期待値は、収支と同じ額（みなし期待値）でないものだけ取り込みます。同じファイルを2回選んでも、二重には入りません。",
+  kept: "選ばなかった店舗名・機種名はマネクルSP のまま、投資種類とタグはタグとして残します。期待値は、収支と同じ額（みなし期待値）でないものだけ取り込みます。同じファイルを2回選んでも、二重には入りません。",
   choose: IMPORT_CHOOSE,
   accept: ".csv,text/csv",
   asksUntagged: false,

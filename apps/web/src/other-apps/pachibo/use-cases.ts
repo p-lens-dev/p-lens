@@ -4,13 +4,13 @@ import type { Outcome } from "../../application/errors"
 import { fileNameOf } from "../core/file-name"
 import { shiftJisOf } from "../core/shift-jis"
 import { madeOfBytes, notesOf, ofTallies, ownStem, utf8Of, type ExportPorts, type ExportWatch, type Made, type WrittenBytes } from "../application/export"
-import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type Named, type Preview, type Weighing } from "../application/import"
+import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type LookPorts, type Named, type Preview, type Weighing } from "../application/import"
 import { pachiboCsvOf } from "./csv-export"
 import { pachiboPcbOf } from "./pcb-export"
 import { PACHIBO, readPachibo, type PachiboProblem, type Utf8Reader } from "./pcb-import"
 
 /** A ぱち簿 file (`.pcb`) looked at before it is taken in, as its bytes, read as UTF-8 by the reader given. */
-export const previewPachibo = (ports: Pick<ImportPorts, "catalog">, bytes: Uint8Array, utf8: Utf8Reader): Promise<Result<Preview, ImportError<PachiboProblem>>> => previewOf(ports, readPachibo(bytes, utf8))
+export const previewPachibo = (ports: LookPorts, bytes: Uint8Array, utf8: Utf8Reader): Promise<Result<Preview, ImportError<PachiboProblem>>> => previewOf(ports, readPachibo(bytes, utf8))
 
 /** Take the tallies of a ぱち簿 file into a book, as it was looked at: weighed, where a person asked, as a pRecord file's are. */
 export const importPachibo = (ports: ImportPorts, bookId: BookId, preview: Preview, named: Named, weighing: Weighing | undefined): Promise<Result<Imported, ImportError<never>>> =>

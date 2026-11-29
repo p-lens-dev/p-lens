@@ -165,6 +165,7 @@ export default defineConfig(({ mode }) => {
             { urlPattern: ({ url }) => /\/assets\/pachinko[^/]*$/.test(url.pathname), handler: "CacheFirst", options: { cacheName: "pachinko" } },
             { urlPattern: ({ url }) => /\/assets\/(reasoner|trealla)[^/]*$/.test(url.pathname), handler: "CacheFirst", options: { cacheName: "reasoner" } },
             { urlPattern: ({ url }) => /\/assets\/pachislot[^/]*$/.test(url.pathname), handler: "CacheFirst", options: { cacheName: "pachislot" } },
+            { urlPattern: ({ url }) => /\/assets\/model[^/]*\.bin$/.test(url.pathname), handler: "CacheFirst", options: { cacheName: "parlor-reading" } },
           ],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [/\.(md|txt)$/],

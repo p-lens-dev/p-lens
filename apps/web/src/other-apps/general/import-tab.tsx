@@ -79,7 +79,7 @@ export const generalImport = (ports: ImportPorts): ImportSource<GeneralProblem> 
   from: GENERAL,
   name: GENERAL_NAME,
   about: "CSV の列を、どの項目として取り込むか選んで取り込みます。1行目は見出しとして読みます。",
-  kept: "店舗名・機種名・タグはファイルのまま残します。「投資」と「回収」を選ぶと「収支」は使いません。同じファイルを2回選んでも、二重には入りません。",
+  kept: "選ばなかった店舗名・機種名・タグはファイルのまま残します。「投資」と「回収」を選ぶと「収支」は使いません。同じファイルを2回選んでも、二重には入りません。",
   choose: IMPORT_CHOOSE,
   accept: ".csv,text/csv",
   asksUntagged: false,

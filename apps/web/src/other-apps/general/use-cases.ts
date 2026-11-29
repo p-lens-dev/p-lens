@@ -5,14 +5,14 @@ import type { Outcome } from "../../application/errors"
 import { bundleName, fileNameOf, fileStemsOf, singleJournalName } from "../core/file-name"
 import { csvOf } from "../core/csv"
 import { madeOf, notesOf, ofPricedTallies, ownStem, type ExportPorts, type ExportWatch, type Made, type Stem, type Written } from "../application/export"
-import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type Named, type Preview, type Weighing } from "../application/import"
+import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type LookPorts, type Named, type Preview, type Weighing } from "../application/import"
 import { tallyTableOf } from "./csv-export"
 import { GENERAL, readGeneral, type GeneralProblem, type Mapping, type Sheet } from "./csv-import"
 import { singleJournalOf } from "./journal-export"
 import { playTableOf } from "./play-csv-export"
 
 /** A file of a person's own making looked at before it is taken in, its columns read as the person tied them to this app's fields. */
-export const previewGeneral = (ports: Pick<ImportPorts, "catalog">, sheet: Sheet, mapping: Mapping): Promise<Result<Preview, ImportError<GeneralProblem>>> => previewOf(ports, readGeneral(sheet, mapping))
+export const previewGeneral = (ports: LookPorts, sheet: Sheet, mapping: Mapping): Promise<Result<Preview, ImportError<GeneralProblem>>> => previewOf(ports, readGeneral(sheet, mapping))
 
 /** Take the tallies of a file of a person's own making into a book, as it was looked at: weighed, where a person asked, as a pRecord file's are. */
 export const importGeneral = (ports: ImportPorts, bookId: BookId, preview: Preview, named: Named, weighing: Weighing | undefined): Promise<Result<Imported, ImportError<never>>> =>

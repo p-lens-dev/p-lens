@@ -3,12 +3,12 @@ import type { Result } from "../../core/result/result"
 import type { Outcome } from "../../application/errors"
 import { fileNameOf } from "../core/file-name"
 import { madeOf, notesOf, ofTallies, ownStem, type ExportPorts, type ExportWatch, type Made } from "../application/export"
-import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type Named, type Preview, type Weighing } from "../application/import"
+import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type LookPorts, type Named, type Preview, type Weighing } from "../application/import"
 import { manekuruCsvOf } from "./csv-export"
 import { MANEKURU, readManekuru, type ManekuruProblem } from "./csv-import"
 
 /** A マネクルSP file looked at before it is taken in. */
-export const previewManekuru = (ports: Pick<ImportPorts, "catalog">, text: string): Promise<Result<Preview, ImportError<ManekuruProblem>>> => previewOf(ports, readManekuru(text))
+export const previewManekuru = (ports: LookPorts, text: string): Promise<Result<Preview, ImportError<ManekuruProblem>>> => previewOf(ports, readManekuru(text))
 
 /**
  * Take the tallies of a マネクルSP file into a book, as it was looked at:

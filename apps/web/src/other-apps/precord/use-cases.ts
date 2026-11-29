@@ -3,12 +3,12 @@ import type { Result } from "../../core/result/result"
 import type { Outcome } from "../../application/errors"
 import { fileNameOf } from "../core/file-name"
 import { madeOf, notesOf, ofTallies, ownStem, type ExportPorts, type ExportWatch, type Made } from "../application/export"
-import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type Named, type Preview, type Weighing } from "../application/import"
+import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type LookPorts, type Named, type Preview, type Weighing } from "../application/import"
 import { precordCsvOf } from "./csv-export"
 import { PRECORD, readPrecord, type PrecordProblem } from "./csv-import"
 
 /** A pRecord file looked at before it is taken in. */
-export const previewPrecord = (ports: Pick<ImportPorts, "catalog">, text: string): Promise<Result<Preview, ImportError<PrecordProblem>>> => previewOf(ports, readPrecord(text))
+export const previewPrecord = (ports: LookPorts, text: string): Promise<Result<Preview, ImportError<PrecordProblem>>> => previewOf(ports, readPrecord(text))
 
 /**
  * Take the tallies of a pRecord file into a book, as it was looked at: the

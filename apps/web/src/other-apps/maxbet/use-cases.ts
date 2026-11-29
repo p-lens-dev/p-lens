@@ -3,14 +3,14 @@ import { mapOk, type Result } from "../../core/result/result"
 import type { Outcome } from "../../application/errors"
 import { fileNameOf } from "../core/file-name"
 import { madeOf, notesOf, ofTallies, ownStem, type ExportPorts, type ExportWatch, type Made } from "../application/export"
-import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type Named, type Preview } from "../application/import"
+import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type LookPorts, type Named, type Preview } from "../application/import"
 import { readMaxbetCsv } from "./csv-import"
 import { maxbetJsonOf } from "./json-export"
 import { isMaxbetJson, readMaxbetJson } from "./json-import"
 import { MAXBET, type MaxbetProblem } from "./tags"
 
 /** A MAXBET file looked at before it is taken in: its backup (JSON) or its CSV, with how many of its tallies were of something other than play. */
-export const previewMaxbet = async (ports: Pick<ImportPorts, "catalog">, text: string): Promise<Result<Preview, ImportError<MaxbetProblem>>> => {
+export const previewMaxbet = async (ports: LookPorts, text: string): Promise<Result<Preview, ImportError<MaxbetProblem>>> => {
   const read = isMaxbetJson(text) ? readMaxbetJson(text) : readMaxbetCsv(text)
   return mapOk(await previewOf(ports, mapOk(read, (file) => file.tallies)), (preview) => ({ ...preview, otherThanPlay: read.ok ? read.value.otherThanPlay : 0 }))
 }

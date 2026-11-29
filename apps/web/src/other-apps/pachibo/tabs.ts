@@ -10,7 +10,7 @@ export const pachiboImport = (ports: ImportPorts): ImportSource<PachiboProblem> 
   from: PACHIBO,
   name: PACHIBO_NAME,
   about: "ぱち簿で書き出した pcb ファイルから、過去の収支を取り込みます。ぱち簿の CSV も汎用形式で取り込めますが、貯玉を使った日の現金の投資・回収や台番号・タグが入らないため、pcb ファイルでの取り込みをおすすめします。",
-  kept: "店舗名・機種名・タグはぱち簿のまま残します。投資と回収は、貯玉と現金を合わせた額で取り込みます。同じファイルを2回選んでも、二重には入りません。貯玉の残高は取り込みません。",
+  kept: "選ばなかった店舗名・機種名・タグはぱち簿のまま残します。投資と回収は、貯玉と現金を合わせた額で取り込みます。同じファイルを2回選んでも、二重には入りません。貯玉の残高は取り込みません。",
   choose: IMPORT_CHOOSE_PCB,
   accept: undefined,
   asksUntagged: false,

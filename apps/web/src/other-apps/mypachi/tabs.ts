@@ -11,7 +11,7 @@ export const mypachiImport = (ports: ImportPorts): ImportSource<MypachiProblem> 
   from: MYPACHI,
   name: MYPACHI_NAME,
   about: "Myパチ収支表で書き出した件別収支表の CSV から、過去の収支を取り込みます。",
-  kept: "店舗名・機種名はMyパチ収支表のまま、タグは空白で区切ってひとつずつ残します。期待値と稼働時間も取り込みます。同じファイルを2回選んでも、二重には入りません。",
+  kept: "選ばなかった店舗名・機種名はMyパチ収支表のまま、タグは空白で区切ってひとつずつ残します。期待値と稼働時間も取り込みます。同じファイルを2回選んでも、二重には入りません。",
   choose: IMPORT_CHOOSE,
   accept: ".csv,text/csv",
   asksUntagged: false,

@@ -45,6 +45,8 @@ export interface Services {
   readonly drafts: DraftStorage
   /** The shared catalog of both games, as delivered to this device. */
   readonly catalog: Catalog
+  /** The bytes of the model a parlor's name is read by, taken the first time a file is taken in; none where they could not be had. */
+  readonly readingModel: () => Promise<Uint8Array | undefined>
   /** Whether this build names a shared catalog to take deliveries from; one that names none has nothing to refresh. */
   readonly catalogShared: boolean
   readonly parlors: ParlorDirectory

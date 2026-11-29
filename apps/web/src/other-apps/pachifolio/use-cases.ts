@@ -3,12 +3,12 @@ import type { Result } from "../../core/result/result"
 import type { Outcome } from "../../application/errors"
 import { fileNameOf } from "../core/file-name"
 import { madeOf, notesOf, ofTallies, ownStem, type ExportPorts, type ExportWatch, type Made } from "../application/export"
-import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type Named, type Preview } from "../application/import"
+import { importTallies, previewOf, type Imported, type ImportError, type ImportPorts, type LookPorts, type Named, type Preview } from "../application/import"
 import { pachifolioCsvOf } from "./csv-export"
 import { PACHIFOLIO, readPachifolio, type PachifolioProblem } from "./csv-import"
 
 /** A パチフォリオ file looked at before it is taken in. */
-export const previewPachifolio = (ports: Pick<ImportPorts, "catalog">, text: string): Promise<Result<Preview, ImportError<PachifolioProblem>>> => previewOf(ports, readPachifolio(text))
+export const previewPachifolio = (ports: LookPorts, text: string): Promise<Result<Preview, ImportError<PachifolioProblem>>> => previewOf(ports, readPachifolio(text))
 
 /**
  * Take the tallies of a パチフォリオ file into a book, as it was looked at.

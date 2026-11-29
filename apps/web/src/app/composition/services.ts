@@ -21,6 +21,7 @@ import { createDeliveredCatalog } from "../../catalog/delivered/delivered-catalo
 import { createHttpCatalogApi } from "../../catalog/http/http-catalog-api"
 import { createIndexedDbDevice } from "../../storage/browser/indexed-db-device"
 import { createTurnstileCheck } from "../../catalog/turnstile/turnstile"
+import { readingModelFrom } from "../../parlors/http/reading-model"
 import { createAbsentDirectory } from "../../parlors/absent/absent-directory"
 import { createJsonlDirectory } from "../../parlors/jsonl/jsonl-directory"
 import { createAbsentRateReports } from "../../parlors/absent/absent-rate-reports"
@@ -204,6 +205,7 @@ export const createServices = (): Services => {
     drafts,
     member: LOCAL_MEMBER,
     voter: voterOf,
+    readingModel: readingModelFrom((address) => fetch(address)),
     documents: brandedDocuments(),
     name: DEPLOYMENT.name,
     screenTitle: DEPLOYMENT.nameInJapanese,

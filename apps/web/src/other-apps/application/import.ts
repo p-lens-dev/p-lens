@@ -1,3 +1,6 @@
+import { machineLinker, type LinkMachine } from "@p-lens/machine-linker"
+import { parlorLinker, readerFrom, UNREAD, type LinkParlor, type Read } from "@p-lens/parlor-linker"
+
 import type { Catalog } from "../../catalog/port/catalog"
 import type { BookId } from "../../core/book/book"
 import { bookNameOf, type MachineSummary } from "../../core/catalog/catalog"
@@ -7,11 +10,15 @@ import { importedIdsOf, importedTallyEntry, type ImportedTally, type MatchedMach
 import { withTallyEntriesRewritten } from "../../core/tally/in-journal"
 import { TALLY_TAGS, type InferredWorth } from "../../core/tally/tally"
 import { renderEntry } from "../../core/journal/entry"
+import { appendEntry, BOOK_FILES } from "../../core/journal/layout"
 import { withEntriesFiled, yearFileOf } from "../../core/journal/filing"
 import type { PlayGameKind, PlayId } from "../../core/play/play"
 import { Err, Ok, andThen, mapOk, type Result } from "../../core/result/result"
 import { accountsRequest, tallyHeadsRequest } from "../../hledger/query/requests"
-import { parlorsFromDeclarations, type Parlor } from "../../core/parlor/parlor"
+import { listedParlorIn, parlorDeclaration } from "../../core/parlor/opening"
+import { identityKey, parlorsFromDeclarations, type Parlor } from "../../core/parlor/parlor"
+import type { SharedParlor, SharedParlorId } from "../../core/parlor/shared"
+import type { ParlorDirectory } from "../../parlors/port/parlor-directory"
 import type { EntryHead } from "../../hledger/protocol/wire"
 import { toPlainString } from "../../core/decimal/decimal"
 import * as Pachinko from "../../core/pachinko"
@@ -24,11 +31,16 @@ import { fromCatalog, fromHledger } from "../../application/lift"
 import { loadMachine } from "../../application/pachinko/formulas"
 import { takesCash, verdictOn, weighableOf, type Weighable } from "../../application/pachinko/inference"
 
-/** Everything taking tallies in from another app reaches: the book, and the catalog their machines are looked up in. */
+/** Everything taking tallies in from another app reaches: the book, the catalog their machines are looked up in, the list their parlors are, and the bytes of the model a parlor's name is read by, where they can be had. */
 export interface ImportPorts {
   readonly session: BookSession
   readonly catalog: Catalog
+  readonly parlors: Pick<ParlorDirectory, "list">
+  readonly readingModel: () => Promise<Uint8Array | undefined>
 }
+
+/** What looking at a file before it is taken in reaches. */
+export type LookPorts = Pick<ImportPorts, "catalog" | "parlors" | "readingModel">
 
 /**
  * Why taking a file in came to nothing, whichever app's it is: it does not
@@ -103,8 +115,8 @@ export interface Catalogue {
   readonly byGame: Readonly<Record<PlayGameKind, ReadonlyMap<string, MachineSummary>>>
 }
 
-/** What a machine goes by, as a search compares text: its name and the words it is searched by — widths, case, kana, spaces and stars aside. */
-const keysOf = (machine: MachineSummary): readonly string[] => [...new Set([machine.name, ...machine.keywords].map(machineKeyOf))].filter((key) => key !== "")
+/** What a machine goes by, as a search compares text: its name, its model name — another app may keep either — and the words it is searched by — widths, case, kana, spaces and stars aside. */
+const keysOf = (machine: MachineSummary): readonly string[] => [...new Set([machine.name, machine.modelName ?? "", ...machine.keywords].map(machineKeyOf))].filter((key) => key !== "")
 
 /** How many times each of some values comes, in the order each first came. */
 const countsOf = (values: readonly string[]): ReadonlyMap<string, number> => values.reduce((counted, value) => counted.set(value, (counted.get(value) ?? 0) + 1), new Map<string, number>())
@@ -136,12 +148,42 @@ const catalogueOf = async (catalog: Catalog): Promise<Outcome<Catalogue>> => {
 
 const matchedOf = (machine: MachineSummary): MatchedMachine => ({ name: bookNameOf(machine), gameKind: machine.gameKind === "pachinko" ? "pachinko" : "pachislot" })
 
-/** The machines a person said a source's names are, by the name as the source wrote it: each a machine of the catalog, by its id. */
-export type Named = ReadonlyMap<string, string>
+/** What a person said a source's names are, by the name as the source wrote it: each a machine of the catalog, or a parlor of the list, by its id. */
+export interface Named {
+  readonly machines: ReadonlyMap<string, string>
+  readonly parlors: ReadonlyMap<string, SharedParlorId>
+}
+
+export const NOTHING_NAMED: Named = { machines: new Map(), parlors: new Map() }
+
+/** What a file's names are looked up in, and what links one that is nothing's name to what it is likeliest to be. */
+interface Look {
+  readonly catalogue: Catalogue
+  readonly parlors: readonly SharedParlor[]
+  readonly linkMachine: LinkMachine
+  readonly linkParlor: LinkParlor
+}
+
+/** The reader of parlors' names, where its model can be had: names are compared as they are written where it cannot. */
+const readerOf = async (ports: LookPorts): Promise<Read> => {
+  const bytes = await ports.readingModel()
+  const reader = bytes === undefined ? undefined : readerFrom(bytes)
+  return reader?.ok === true ? reader.value : UNREAD
+}
+
+/** The parlor list, and what links a name to one of it: an empty list where it could not be read, or no name is to be linked. */
+const parlorsLooked = async (ports: LookPorts, sources: readonly SourceTally[]): Promise<Pick<Look, "parlors" | "linkParlor">> => {
+  const list = sources.some((source) => source.parlor.name !== "" || source.parlorId !== undefined) ? await ports.parlors.list() : undefined
+  const parlors = list?.ok === true ? list.value.parlors : []
+  return { parlors, linkParlor: parlors.length === 0 ? () => undefined : parlorLinker(parlors.map((parlor) => ({ ...parlor, address: `${parlor.prefecture}${parlor.address}` })), await readerOf(ports)) }
+}
+
+const lookedAt = async (ports: LookPorts, sources: readonly SourceTally[]): Promise<Outcome<Look>> =>
+  ((catalogue, parlors) => mapOk(catalogue, (found) => ({ catalogue: found, linkMachine: machineLinker(found.machines), ...parlors })))(...(await Promise.all([catalogueOf(ports.catalog), parlorsLooked(ports, sources)])))
 
 /** The catalog's machine a source's name is: the one a person said it is, or else the one that alone goes by it — among the game's machines, where the source said which game. */
 const machineFor = (catalogue: Catalogue, named: Named, source: Pick<SourceTally, "machine" | "gameKind">): MachineSummary | undefined =>
-  ((chosen) => (chosen === undefined ? (source.gameKind === undefined ? catalogue.byKey : catalogue.byGame[source.gameKind]).get(machineKeyOf(source.machine.name)) : catalogue.machines.find((machine) => machine.id === chosen)))(named.get(source.machine.name))
+  ((chosen) => (chosen === undefined ? (source.gameKind === undefined ? catalogue.byKey : catalogue.byGame[source.gameKind]).get(machineKeyOf(source.machine.name)) : catalogue.machines.find((machine) => machine.id === chosen)))(named.machines.get(source.machine.name))
 
 /** A tally that can be weighed: a pachinko tally of a machine the catalog has, whose hours the source said and whose theoretical value it did not, that took cash. */
 interface Candidate {
@@ -288,14 +330,16 @@ const heldOf = (heads: readonly EntryHead[]): ReadonlyMap<PlayId, boolean> =>
  * a person asked, weigh those that can be weighed, a batch a commit. A
  * tally whose machine's name is one the catalog's machine goes by, or one a
  * person said is a machine of the catalog, is tied to it; every other name
- * is kept as the source wrote it, in tags of its own; a tally whose file
- * names a listed parlor the book has, by its id, is tied to it. A file taken in
+ * is kept as the source wrote it, in tags of its own. A tally whose file
+ * names a listed parlor by its id, or whose parlor's name a person said is
+ * one of the list, is tied to it, and the book made to know that parlor
+ * where it does not. A file taken in
  * before whose weighing was stopped writes nothing new, and its weighing
  * goes on from the tallies still unweighed — not those weighed before and
  * not written with their worth, which would come to the same again.
  */
 export const importTallies = async (ports: ImportPorts, bookId: BookId, from: string, preview: Preview, named: Named, weighing: Weighing | undefined): Promise<Result<Imported, ImportError<never>>> => {
-  const machineOf = (source: SourceTally): MachineSummary | undefined => machineFor(preview.catalogue, named, source)
+  const machineOf = (source: SourceTally): MachineSummary | undefined => machineFor(preview.look.catalogue, named, source)
   const ids = importedIdsOf(from, preview.sources)
   const untied = preview.sources.map((source, index): ImportedTally => ({ id: ids[index] as PlayId, from, source, machine: ((machine) => (machine === undefined ? undefined : matchedOf(machine)))(machineOf(source)), parlor: undefined, inferred: undefined }))
   const counted: { held: ReadonlyMap<PlayId, boolean>; tallies: readonly ImportedTally[] } = { held: new Map(), tallies: untied }
@@ -303,12 +347,13 @@ export const importTallies = async (ports: ImportPorts, bookId: BookId, from: st
     const [accounts, heads] = await Promise.all([journal.ask(accountsRequest), journal.ask(tallyHeadsRequest(""))])
     return andThen(andThen(fromHledger(accounts), (declared) => mapOk(fromHledger(heads), (page) => [parlorsFromDeclarations(declared), page] as const)), ([parlors, page]): Outcome<ProposedChange> => {
       counted.held = heldOf(page.items)
-      counted.tallies = untied.map((tally) => ({ ...tally, parlor: tiedParlorOf(parlors, tally.source) }))
+      const parlorOf = tiedParlors(parlors, preview.look.parlors, named)
+      counted.tallies = untied.map((tally) => ({ ...tally, parlor: parlorOf(tally.source) }))
       const fresh = oldestFirst(counted.tallies.filter((tally) => !counted.held.has(tally.id)))
       return fresh.length === 0
         ? Err({ type: "nothing-written" })
         : Ok({
-            files: ((entries) => withEntriesFiled(entries.reduce(withAccountsFor, stored.files), entries.map((entry) => ({ date: entry.date, text: renderEntry(entry) }))))(fresh.map(importedTallyEntry)),
+            files: ((entries) => withEntriesFiled(withParlorsDeclared(entries.reduce(withAccountsFor, stored.files), parlors, fresh), entries.map((entry) => ({ date: entry.date, text: renderEntry(entry) }))))(fresh.map(importedTallyEntry)),
             intent: { type: "plays-imported", from, count: fresh.length },
           })
     })
@@ -325,47 +370,97 @@ export const importTallies = async (ports: ImportPorts, bookId: BookId, from: st
   return mapOk(await weighedAfter(ports, bookId, from, unweighed, weighing), (weighed) => ({ written, alreadyHere, ...weighed, otherThanPlay: preview.otherThanPlay }))
 }
 
-/** The book's parlor a source's tally was at, where its file names a listed parlor by its id and the book has that parlor: never another app's code for one. */
-const tiedParlorOf = (parlors: readonly Parlor[], source: SourceTally): Parlor | undefined =>
-  source.parlorId === undefined ? undefined : parlors.find((parlor) => parlor.identity.type === "listed" && parlor.identity.id === source.parlorId)
+/**
+ * The parlor each source's tally was at, as the book has it or is to have
+ * it: the listed one its file names by its id, else the one a person said
+ * its name is — never another app's code for one; a file's id the list does
+ * not know, but the book does, is the book's. Each parlor is looked up once.
+ */
+const tiedParlors = (parlors: readonly Parlor[], list: readonly SharedParlor[], named: Named): ((source: SourceTally) => Parlor | undefined) => {
+  const byId = new Map(list.map((shared) => [shared.id as string, shared]))
+  const held = new Map<string, Parlor | undefined>()
+  const inBook = (id: string): Parlor | undefined => ((shared) => (shared === undefined ? parlors.find((parlor) => parlor.identity.type === "listed" && parlor.identity.id === id) : listedParlorIn(parlors, shared)))(byId.get(id))
+  return (source) => {
+    const id = source.parlorId ?? named.parlors.get(source.parlor.name)
+    if (id === undefined) return undefined
+    if (!held.has(id)) held.set(id, inBook(id))
+    return held.get(id)
+  }
+}
 
-/** A machine's name as a source wrote it that no machine of the catalog alone goes by, how many of the file's tallies are of it, and the game they all said it is, where they did. */
+/** A book's files with each parlor some tallies were at declared, where the book keeps none of it: as one whose medals it keeps where every tally there was pachislot's, and its balls otherwise. */
+const withParlorsDeclared = (files: ProposedChange["files"], kept: readonly Parlor[], tallies: readonly ImportedTally[]): ProposedChange["files"] => {
+  const known = new Set(kept.map((parlor) => identityKey(parlor.identity)))
+  const fresh = new Map(tallies.flatMap((tally) => (tally.parlor === undefined || known.has(identityKey(tally.parlor.identity)) ? [] : [[identityKey(tally.parlor.identity), tally.parlor] as const])))
+  if (fresh.size === 0) return files
+  const balls = new Set(tallies.filter((tally) => (tally.machine?.gameKind ?? tally.source.gameKind) !== "pachislot").flatMap((tally) => (tally.parlor === undefined ? [] : [identityKey(tally.parlor.identity)])))
+  const declarations = [...fresh].map(([key, parlor]) => parlorDeclaration(parlor, balls.has(key) ? "ball" : "medal")).join("")
+  return { ...files, [BOOK_FILES.accounts]: appendEntry(files[BOOK_FILES.accounts] ?? "", declarations) }
+}
+
+/** A machine's name as a source wrote it that no machine of the catalog alone goes by, how many of the file's tallies are of it, the game they all said it is, where they did, and the machine it is likeliest to be, where any is like it. */
 export interface Unnamed {
   readonly name: string
   readonly tallies: number
   readonly gameKind: PlayGameKind | undefined
+  readonly likeliest: string | undefined
+}
+
+/** A parlor's name as a source wrote it, how many of the file's tallies were there, and the listed parlor it is likeliest to be, where any is like it. */
+export interface Unplaced {
+  readonly name: string
+  readonly tallies: number
+  readonly likeliest: SharedParlorId | undefined
+}
+
+/** The parlors' names a file writes, in its order, each with its tallies; none where there is no list to say which they are, and none of a tally whose file names a listed parlor itself. */
+const unplacedOf = (look: Look, sources: readonly SourceTally[]): readonly Unplaced[] => {
+  if (look.parlors.length === 0) return []
+  const listed = new Set<string>(look.parlors.map((parlor) => parlor.id))
+  return [...countsOf(sources.filter((source) => source.parlor.name !== "" && (source.parlorId === undefined || !listed.has(source.parlorId))).map((source) => source.parlor.name))].map(([name, tallies]) => ({
+    name,
+    tallies,
+    likeliest: look.linkParlor(name) as SharedParlorId | undefined,
+  }))
 }
 
 /** The one game some tallies all said, or none where any said none or two said different ones. */
 const sameGameOf = (sources: readonly SourceTally[]): PlayGameKind | undefined => ((kinds) => (kinds.size === 1 ? [...kinds][0] : undefined))(new Set(sources.map((source) => source.gameKind)))
 
 /** The machines' names the catalog does not know, in the file's order, each with its tallies. */
-const unnamedOf = (catalogue: Catalogue, sources: readonly SourceTally[]): readonly Unnamed[] =>
-  [...countsOf(sources.filter((source) => source.machine.name !== "" && machineFor(catalogue, new Map(), source) === undefined).map((source) => source.machine.name))].map(([name, tallies]) => ({
-    name,
-    tallies,
-    gameKind: sameGameOf(sources.filter((source) => source.machine.name === name)),
-  }))
+const unnamedOf = ({ catalogue, linkMachine }: Look, sources: readonly SourceTally[]): readonly Unnamed[] =>
+  [...countsOf(sources.filter((source) => source.machine.name !== "" && machineFor(catalogue, NOTHING_NAMED, source) === undefined).map((source) => source.machine.name))].map(([name, tallies]) => {
+    const gameKind = sameGameOf(sources.filter((source) => source.machine.name === name))
+    return { name, tallies, gameKind, likeliest: linkMachine(name, gameKind) }
+  })
 
 /**
  * What a person is asked before a file is taken in: how many of its tallies
  * say how long they lasted — those they may ask to have weighed — how many
  * say no game, which a source whose game is a tag a person may not have put
  * on takes in only where they say so, how many the file held of something
- * other than play, which are not among them, and the machines' names the catalog
- * does not know, in the file's order, each for them to say which machine it
- * is, among the catalog's; and the file as it was read and the catalog as it
- * was looked at, which the taking in goes on.
+ * other than play, which are not among them, the parlors' names
+ * it writes, and the machines' names the catalog does not know, in the
+ * file's order, each for them to say which of the list's or the catalog's it
+ * is; and the file as it was read and what it was looked up in, which the
+ * taking in goes on.
  */
 export interface Preview {
   readonly told: number
   readonly gameUnsaid: number
   readonly otherThanPlay: number
   readonly unnamed: readonly Unnamed[]
+  readonly unplaced: readonly Unplaced[]
   readonly machines: readonly MachineSummary[]
   readonly sources: readonly SourceTally[]
-  readonly catalogue: Catalogue
+  readonly look: Look
 }
+
+/** What a file's names are likeliest to be: what a person is first shown as said, to let stand or say otherwise. */
+export const likeliestNames = (preview: Preview): Named => ({
+  machines: new Map(preview.unnamed.flatMap(({ name, likeliest }) => (likeliest === undefined ? [] : [[name, likeliest] as const]))),
+  parlors: new Map(preview.unplaced.flatMap(({ name, likeliest }) => (likeliest === undefined ? [] : [[name, likeliest] as const]))),
+})
 
 /**
  * A file looked at before it is taken in, as one app's reading of it gives
@@ -373,20 +468,21 @@ export interface Preview {
  * a file is taken in while any row of it does not read: half a history is
  * worse than none, and the rows that do not read are said by their lines.
  */
-export const previewOf = async <P>(ports: Pick<ImportPorts, "catalog">, sources: Result<readonly SourceTally[], P>): Promise<Result<Preview, ImportError<P>>> => {
+export const previewOf = async <P>(ports: LookPorts, sources: Result<readonly SourceTally[], P>): Promise<Result<Preview, ImportError<P>>> => {
   if (!sources.ok) return Err({ type: "unread", problem: sources.error })
-  return mapOk(await catalogueOf(ports.catalog), (catalogue) => previewFrom(catalogue, sources.value, 0))
+  return mapOk(await lookedAt(ports, sources.value), (look) => previewFrom(look, sources.value, 0))
 }
 
-/** Some tallies as a person is asked of them before they are taken in, against the catalog as it was looked at. */
-const previewFrom = (catalogue: Catalogue, sources: readonly SourceTally[], otherThanPlay: number): Preview => ({
+/** Some tallies as a person is asked of them before they are taken in, against what they were looked up in. */
+const previewFrom = (look: Look, sources: readonly SourceTally[], otherThanPlay: number): Preview => ({
   told: sources.filter((source) => source.hours !== undefined).length,
   gameUnsaid: sources.filter((source) => source.gameKind === undefined).length,
   otherThanPlay,
-  unnamed: unnamedOf(catalogue, sources),
-  machines: catalogue.machines,
+  unnamed: unnamedOf(look, sources),
+  unplaced: unplacedOf(look, sources),
+  machines: look.catalogue.machines,
   sources,
-  catalogue,
+  look,
 })
 
 /**
@@ -395,4 +491,4 @@ const previewFrom = (catalogue: Catalogue, sources: readonly SourceTally[], othe
  * none says one.
  */
 export const gameSaidOnly = (preview: Preview): Result<Preview, ImportError<never>> =>
-  ((said) => (said.length === 0 ? Err({ type: "import", problem: { type: "no-game-said", count: preview.sources.length } }) : Ok(previewFrom(preview.catalogue, said, preview.otherThanPlay))))(preview.sources.filter((source) => source.gameKind !== undefined))
+  ((said) => (said.length === 0 ? Err({ type: "import", problem: { type: "no-game-said", count: preview.sources.length } }) : Ok(previewFrom(preview.look, said, preview.otherThanPlay))))(preview.sources.filter((source) => source.gameKind !== undefined))

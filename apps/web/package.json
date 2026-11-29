@@ -1,7 +1,7 @@
 {
   "name": "@p-lens/web",
   "private": true,
-  "version": "0.10.107",
+  "version": "0.10.108",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "scripts": {
@@ -21,8 +21,10 @@
     "@noble/curves": "2.0.1",
     "@noble/hashes": "2.0.1",
     "@p-lens/contracts": "workspace:*",
+    "@p-lens/machine-linker": "workspace:*",
     "@p-lens/pachinko-engine": "workspace:*",
     "@p-lens/pachislot-engine": "workspace:*",
+    "@p-lens/parlor-linker": "workspace:*",
     "@p-lens/uuidv7": "workspace:*",
     "@solidjs/router": "^0.15.3",
     "class-variance-authority": "^0.7.1",

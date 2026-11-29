@@ -66,6 +66,9 @@ const RENTAL_SPREAD_ACCOUNTS: Readonly<Record<TokenKind, string>> = {
 
 export const savingsRoot = (kind: TokenKind): string => SAVINGS_ROOTS[kind]
 
+/** The branch a parlor's savings of one kind of token stand under, whatever rates they come to be kept at. */
+export const parlorAccount = (kind: TokenKind, parlorName: string): string => `${SAVINGS_ROOTS[kind]}:${parlorName}`
+
 /** Where a parlor keeps a person's savings of one kind of token at one rental rate. */
 export const savingsAccount = (kind: TokenKind, parlorName: string, tier: string): string => `${SAVINGS_ROOTS[kind]}:${parlorName}:${tier}`
 
@@ -97,3 +100,10 @@ export const readSavingsAccount = (
       return parlorName === undefined || parlorName === "" || tier === undefined || tier === "" || rest.length > 0 ? [] : [{ kind, parlorName, tier }]
     })
     .at(0)
+
+/** The parlor a branch of savings is, where an account is a parlor under a root and no rate of it. */
+export const readParlorAccount = (account: string): string | undefined =>
+  Object.values(SAVINGS_ROOTS)
+    .filter((root) => account.startsWith(`${root}:`))
+    .map((root) => account.slice(root.length + 1))
+    .find((name) => name !== "" && !name.includes(":"))

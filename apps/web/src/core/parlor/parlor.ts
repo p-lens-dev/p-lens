@@ -1,5 +1,5 @@
 import type { TokenKind } from "../commodity/commodity"
-import { readSavingsAccount } from "../journal/accounts"
+import { readParlorAccount, readSavingsAccount } from "../journal/accounts"
 
 export type ParlorId = string & { readonly __brand: "ParlorId" }
 
@@ -34,7 +34,8 @@ export const identityKey = (identity: ParlorIdentity): string => (identity.type 
  *
  * Not stored anywhere beside the journal. A parlor is the savings accounts
  * declared for it, tagged `parlor-id` or `parlor-submission`, and is read
- * back from those.
+ * back from those; one tallies were taken in at and nothing is saved at yet
+ * is the branch they will stand under, declared alone, and has no pools.
  */
 export interface Parlor {
   readonly identity: ParlorIdentity
@@ -59,7 +60,7 @@ export interface DeclaredAccount {
 interface ParlorAccount {
   readonly identity: ParlorIdentity
   readonly name: string
-  readonly pool: SavingsPool
+  readonly pool: SavingsPool | undefined
 }
 
 const tagIn = (tags: DeclaredAccount["tags"], tag: string): string | undefined => {
@@ -82,17 +83,16 @@ export const identityIn = (tags: DeclaredAccount["tags"]): ParlorIdentity | unde
 const parlorAccountOf = (account: DeclaredAccount): ParlorAccount | undefined => {
   const savings = readSavingsAccount(account.name)
   const identity = identityIn(account.tags)
-  return savings === undefined || identity === undefined ? undefined : { identity, name: savings.parlorName, pool: { kind: savings.kind, tier: savings.tier } }
+  const name = savings?.parlorName ?? readParlorAccount(account.name)
+  return name === undefined || identity === undefined ? undefined : { identity, name, pool: savings === undefined ? undefined : { kind: savings.kind, tier: savings.tier } }
 }
+
+const withPool = (pools: readonly SavingsPool[], pool: SavingsPool | undefined): readonly SavingsPool[] => (pool === undefined || pools.some((each) => samePool(each, pool)) ? pools : [...pools, pool])
 
 const mergeInto = (parlors: readonly Parlor[], account: ParlorAccount): readonly Parlor[] =>
   parlors.some((parlor) => sameIdentity(parlor.identity, account.identity))
-    ? parlors.map((parlor) =>
-        sameIdentity(parlor.identity, account.identity) && !parlor.pools.some((pool) => samePool(pool, account.pool))
-          ? { ...parlor, pools: [...parlor.pools, account.pool] }
-          : parlor,
-      )
-    : [...parlors, { identity: account.identity, name: account.name, pools: [account.pool] }]
+    ? parlors.map((parlor) => (sameIdentity(parlor.identity, account.identity) ? { ...parlor, pools: withPool(parlor.pools, account.pool) } : parlor))
+    : [...parlors, { identity: account.identity, name: account.name, pools: withPool([], account.pool) }]
 
 /** The parlors a book's declarations describe, in the order first declared. */
 export const parlorsFromDeclarations = (accounts: readonly DeclaredAccount[]): readonly Parlor[] =>

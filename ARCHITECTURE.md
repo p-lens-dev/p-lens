@@ -3386,12 +3386,30 @@ beside what any app's taking in fails with (`TakingProblem`).
   `machine` only ever hold a listed parlor and a catalogued machine, so an
   imported play carries tags of its own — `imported-from`, `source-parlor`,
   `source-parlor-code`, `source-machine`, `source-machine-code`,
-  `source-maker` — and its description says the play as the source named
-  it. `machine` and `game-kind` are written only where the source's machine
-  name is the catalog's, and one game's alone; no parlor is named. A
-  source's machine is tied to a catalogued one later by its name, loosely
-  compared, and never by its code: another app's ids are not matched on.
-  Neither that nor tying a parlor is built.
+  `source-maker`. `machine` and `game-kind` are written only where the
+  source's machine is the catalog's, and one game's alone, or one a person
+  said; a parlor only where the file names a listed one by its id or a
+  person said which it is. Another app's codes are never matched on.
+- **Each name put forward, and said by the person.** A file's parlors, and
+  the machines the catalog does not know, are asked of before it is taken
+  in, each with the listed one it is likeliest to be chosen already
+  (`likeliestNames`), to let stand, say otherwise or leave as written. What
+  each is likeliest to be is `packages/parlor-linker`'s and
+  `packages/machine-linker`'s to say: what is given — the list itself, how
+  letters and kanji are read, the pairs of characters two names share and
+  how rare each is — and what was learnt — what each likeness counts for, a
+  dozen numbers fitted to names miswritten (`train/fit`), and the reader's
+  model. A parlor is compared as written and as said, TAMAYA, タマヤ and たまや
+  being one; a machine by its name, its 型式名 and its search words, without
+  what only says its sort. The model's bytes (`readingModel`) are fetched
+  the first time a file is taken in; without them names are compared as
+  they are written.
+- **A parlor the book does not know is declared** by the list's name as the
+  file is taken in (`parlorDeclaration`): the branch its savings will stand
+  under, `資産:貯玉:店` — 資産:貯メダル where every tally there was pachislot's —
+  with its `parlor-id` and no rate, which no file says. It is a parlor with
+  no pools (`Parlor`): 店舗別 names it, and it stands in 貯玉・貯メダル once the
+  person registers what they hold there.
 - **Taken in once.** A play's id is where it came from, its day and a
   digest of everything it says (`importedIdsOf`), so the same file taken in
   again writes nothing, and a longer one writes only what is new. Which ids

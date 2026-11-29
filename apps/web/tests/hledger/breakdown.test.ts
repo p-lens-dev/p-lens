@@ -4,6 +4,8 @@ import { createBookSession, type BookSession } from "../../src/application/book-
 import { loadBreakdown, loadRates } from "../../src/application/breakdown"
 import { loadOverall } from "../../src/application/overall"
 import { loadTallies } from "../../src/application/tallies"
+import { EMPTY_PARLOR_LIST } from "../../src/core/parlor/shared"
+import { NOTHING_NAMED } from "../../src/other-apps/application/import"
 import { importPrecord, previewPrecord } from "../../src/other-apps/precord/use-cases"
 import type { BookId } from "../../src/core/book/book"
 import { toPlainString } from "../../src/core/decimal/decimal"
@@ -146,8 +148,10 @@ describe("the basic-play book, broken down by the real hledger module", () => {
   test("with tallies taken in from another app under what that app called their parlor and machine", async () => {
     const file = ["日付,店舗コード,店舗,メーカー,機種コード,機種,台番号,投資額,回収額,収支,メモ,稼働時間,時給,貯玉", "2019/01/05,S1,駅前ホール,メーカーA,M1,昔の台,45,10000,0,-10000,,,,", "2019/01/06,S1,駅前ホール,メーカーA,M1,昔の台,46,1000,4000,3000,,,,", ""].join("\r\n")
     const catalog = { search: async () => Ok([]) } as never
-    const preview = await previewPrecord({ catalog }, file)
-    if (preview.ok) await importPrecord({ session: session(), catalog }, BOOK, preview.value, new Map(), undefined)
+    const parlors = { list: async () => Ok(EMPTY_PARLOR_LIST) }
+    const readingModel = async () => undefined
+    const preview = await previewPrecord({ catalog, parlors, readingModel }, file)
+    if (preview.ok) await importPrecord({ session: session(), catalog, parlors, readingModel }, BOOK, preview.value, NOTHING_NAMED, undefined)
     expect(await read("machine", "date:2019")).toEqual([["昔の台", "-7000", "0"]])
     expect(await read("parlor", "date:2019")).toEqual([["駅前ホール", "-7000", "0"]])
     expect(await read("machine", "date:2019", { parlor: ["駅前ホール"] })).toEqual([["昔の台", "-7000", "0"]])
