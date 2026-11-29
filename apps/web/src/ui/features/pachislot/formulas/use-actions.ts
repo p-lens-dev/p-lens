@@ -7,7 +7,7 @@ import { useBookMarks } from "../../live/book-marks"
 import { useStartForm } from "../../live/start-form"
 
 export interface Actions {
-  /** What this member holds on a formula or a 設定配分, as the book in use says. */
+  /** What this member holds on a formula or a 設定配分, as their own books say. */
   readonly mine: (id: string) => MyMarks
   /** Set or clear an adoption or a rejection on a formula or a 設定配分, then ask again of everything showing it. */
   readonly toggle: (target: CatalogTarget["type"], listing: FormulaListing<Formula | SettingDistribution>, mark: HeldMark, failed: (error: ApplicationError) => void) => void

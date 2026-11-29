@@ -38,9 +38,9 @@ function Count(props: { readonly icon: JSX.Element; readonly count: number; read
  */
 export function FormulaCard(props: {
   readonly listing: FormulaListing<Formula>
-  /** Whether the book in use keeps it as a favourite. */
+  /** Whether the person's own books keep it as a favourite. */
   readonly favorite: boolean
-  /** What this member has done with it, as the book in use says. */
+  /** What this member has done with it, as their own books say. */
   readonly mine: MyMarks
   readonly ballValue: number | undefined
   readonly reason?: Selection<Formula>["by"]

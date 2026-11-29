@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
-import type { MemberId } from "../../src/core/book/book"
+import { markedBooksOf, type Book, type BookId, type MemberId } from "../../src/core/book/book"
 import type { BookFiles } from "../../src/core/journal/layout"
-import { MARKS_LOG, NO_MARKS, deedOf, marksOf, pressOf, withMarkLine, type MarkDeed, type MarkLine } from "../../src/core/marks/marks"
+import { MARKS_LOG, NO_MARKS, deedOf, markPresses, marksAcross, marksOf, pressOf, withMarkLine, type MarkDeed, type MarkLine } from "../../src/core/marks/marks"
 
 const ME = "me" as MemberId
 const OTHER = "other" as MemberId
@@ -90,5 +90,47 @@ describe("a book's marks", () => {
   test("a deed is the word for a mark set or cleared, and says back what the shared catalog is told", () => {
     expect([deedOf("adoption", true), deedOf("adoption", false), deedOf("rejection", false), deedOf("verification", true)]).toEqual(["adoption-given", "adoption-taken-back", "rejection-taken-back", "verification-given"])
     expect([pressOf("adoption-taken-back"), pressOf("refutation-given")]).toEqual([{ mark: "adoption", on: false }, { mark: "refutation", on: true }])
+  })
+})
+
+describe("marks across a person's books", () => {
+  const A = pressed(press("10:00", "adoption-given", "f1"), press("10:00", "verification-given", "f1"))
+  const B = pressed(press("11:00", "adoption-given", "f2"))
+  const books = [
+    { bookId: "a" as BookId, files: A },
+    { bookId: "b" as BookId, files: B },
+  ]
+  const to = (line: MarkLine) => markPresses(books, line).map((each) => [each.bookId, each.press.did, each.press.target.id])
+
+  test("are one list of presses by when they were made, whatever order the books are in: one adoption a machine between them", () => {
+    for (const order of [[A, B], [B, A]]) expect([marksAcross(order, ME).get("f1"), marksAcross(order, ME).get("f2")]).toEqual([{ ...NO_MARKS, verified: true }, { ...NO_MARKS, adopted: true }])
+  })
+
+  test("a mark given goes in a book that holds it by itself already, else in the first, so nobody is two voters for one", () => {
+    expect(to(press("12:00", "verification-given", "f1"))).toEqual([["a", "verification-given", "f1"]])
+    expect(to(press("12:00", "rejection-given", "f2"))).toEqual([["a", "rejection-given", "f2"]])
+    expect(markPresses([], press("12:00", "rejection-given", "f2"))).toEqual([])
+  })
+
+  test("an adoption moved takes back the machine's other first from every other book that holds one, and no other machine's or kind's", () => {
+    expect(to(press("12:00", "adoption-given", "f2"))).toEqual([["a", "adoption-taken-back", "f1"], ["b", "adoption-given", "f2"]])
+    expect(to(press("12:00", "adoption-given", "f3"))).toEqual([["b", "adoption-taken-back", "f2"], ["a", "adoption-given", "f3"]])
+    expect(to(press("12:00", "adoption-given", "f3", "other-machine"))).toEqual([["a", "adoption-given", "f3"]])
+    expect(to(press("12:00", "adoption-given", "d1", "mori", "distribution"))).toEqual([["a", "adoption-given", "d1"]])
+  })
+
+  test("one taken back is taken back in every book that holds it", () => {
+    const both = [...books, { bookId: "c" as BookId, files: pressed(press("11:30", "adoption-given", "f1")) }]
+    expect(markPresses(both, press("12:00", "adoption-taken-back", "f1")).map((each) => each.bookId)).toEqual(["a", "c"] as never)
+  })
+})
+
+describe("the books a person's marks are in", () => {
+  const book = (id: string, role: "owner" | "editor" | "viewer"): Book => ({ id: id as BookId, members: [{ id: ME, displayName: "me", role }] })
+
+  test("are their own, the oldest first however they are listed, else the first they may write", () => {
+    expect(markedBooksOf([book("3", "editor"), book("2", "owner"), book("1", "owner")], ME).map((each) => each.id)).toEqual(["1", "2"] as never)
+    expect(markedBooksOf([book("9", "viewer"), book("3", "editor"), book("2", "editor")], ME).map((each) => each.id)).toEqual(["3"] as never)
+    expect(markedBooksOf([book("9", "viewer")], ME)).toEqual([])
   })
 })

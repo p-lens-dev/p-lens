@@ -1,4 +1,4 @@
-import type { MemberId } from "../book/book"
+import type { BookId, MemberId } from "../book/book"
 import type { CatalogTarget } from "../catalog/catalog"
 import type { CheckMark, HeldMark, MyMarks } from "../formula/standing"
 import type { BookFiles } from "../journal/layout"
@@ -147,22 +147,61 @@ const afterLine = (held: ReadonlyMap<string, Held>, line: MarkLine): ReadonlyMap
   return new Map(others).set(line.target.id, { target: line.target.type, machineId: line.machineId, marks: pressed(current, line.did) })
 }
 
+const heldAcross = (books: readonly BookFiles[], member: MemberId): ReadonlyMap<string, Held> =>
+  books
+    .flatMap((files) => linesOf(files[MARKS_LOG] ?? ""))
+    .filter((line) => line.by === member)
+    .toSorted((left, right) => Date.parse(left.at) - Date.parse(right.at))
+    .reduce(afterLine, new Map<string, Held>())
+
 /**
- * What a member of a book holds on each thing they pressed, by its id: the
- * lines that are theirs made in the order they were pressed — by when, not
+ * What a member holds on each thing they pressed in any of these books, by
+ * its id: the lines that are theirs made in the order they were pressed — by when, not
  * by where a line sits, since two devices' lines come together in no order
  * of time. An adoption lets go of the member's other adoption of its kind
  * on the same machine and of nothing else; a check given stands.
  */
-export const marksOf = (files: BookFiles, member: MemberId): ReadonlyMap<string, MyMarks> => {
-  const theirs = linesOf(files[MARKS_LOG] ?? "")
-    .filter((line) => line.by === member)
-    .toSorted((left, right) => Date.parse(left.at) - Date.parse(right.at))
-  return new Map([...theirs.reduce(afterLine, new Map<string, Held>())].map(([id, held]) => [id, held.marks]))
-}
+export const marksAcross = (books: readonly BookFiles[], member: MemberId): ReadonlyMap<string, MyMarks> =>
+  new Map([...heldAcross(books, member)].map(([id, held]) => [id, held.marks]))
+
+/** What a member holds in one book. */
+export const marksOf = (files: BookFiles, member: MemberId): ReadonlyMap<string, MyMarks> => marksAcross([files], member)
 
 /** A book's files with one more press written in its marks. */
 export const withMarkLine = (files: BookFiles, line: MarkLine): BookFiles => {
   const held = files[MARKS_LOG] ?? ""
   return { ...files, [MARKS_LOG]: `${held === "" || held.endsWith("\n") ? held : `${held}\n`}${lineText(line)}\n` }
+}
+
+/** A press as it is to be written in one book. */
+export interface MarkPress {
+  readonly bookId: BookId
+  readonly press: Omit<MarkLine, "id">
+}
+
+const HELD_AS: Readonly<Record<PressedMark, keyof MyMarks>> = { adoption: "adopted", rejection: "rejected", verification: "verified", refutation: "refuted" }
+
+/**
+ * Where a press of a mark is written among a person's books, each of which
+ * is a voter of its own to the shared catalog. Given, in a book that holds
+ * it by itself already, else in the first — and, an adoption being one a
+ * machine, the others of its kind on the machine taken back first from
+ * every other book that holds one. Taken back, in every book that holds it,
+ * so that none counts on.
+ */
+export const markPresses = (books: readonly { readonly bookId: BookId; readonly files: BookFiles }[], press: Omit<MarkLine, "id">): readonly MarkPress[] => {
+  const { mark, on } = pressOf(press.did)
+  const marked = books.map(({ bookId, files }) => ({ bookId, held: heldAcross([files], press.by) }))
+  const holding = marked.filter(({ held }) => held.get(press.target.id)?.marks[HELD_AS[mark]] === true)
+  if (!on) return holding.map(({ bookId }) => ({ bookId, press }))
+  const to = holding[0] ?? marked[0]
+  if (to === undefined) return []
+  const letGo = marked.flatMap(({ bookId, held }): readonly MarkPress[] =>
+    mark !== "adoption" || bookId === to.bookId
+      ? []
+      : [...held]
+          .filter(([id, each]) => id !== press.target.id && each.machineId === press.machineId && each.target === press.target.type && each.marks.adopted)
+          .map(([id]) => ({ bookId, press: { ...press, did: "adoption-taken-back", target: { ...press.target, id } } })),
+  )
+  return [...letGo, { bookId: to.bookId, press }]
 }

@@ -299,7 +299,7 @@ describe("composeYenTallyEntry", () => {
     expect(mapOk(composeYenTallyEntry(told), renderEntry)).toEqual({
       ok: true,
       value: [
-        "2026-10-04 | マイジャグラーVI  ; play-id: tally-1004, game-kind: pachislot, machine: マイジャグラーVI, hours: 3.5, inferred-formula: formula-1, token-rental: 21.73913, token-exchange: 5.2",
+        "2026-10-04 | マイジャグラーVI  ; play-id: tally-1004, game-kind: pachislot, machine: マイジャグラーVI, hours: 3.5, inferred-formula: formula-1, token-rental: 21.73913, token-exchange: 5.6",
         "    費用:遊技                           12000 JPY",
         "    資産:現金                           -12000 JPY",
         "    (統計:時間)                         12600 秒",

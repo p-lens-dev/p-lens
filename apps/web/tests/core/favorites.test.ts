@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { FAVORITES_LOG, favoritesOf, keptAmong, withFavorite, type FavoriteLine, type KeptInBook } from "../../src/core/favorites/favorites"
+import { FAVORITES_LOG, favoritePresses, favoritesAcross, favoritesOf, keptAmong, withFavorite, type FavoriteLine } from "../../src/core/favorites/favorites"
 import type { BookId, MemberId } from "../../src/core/book/book"
 import type { BookFiles } from "../../src/core/journal/layout"
 
@@ -47,16 +47,37 @@ describe("a book's favourites", () => {
   })
 })
 
-const book = (id: string, kept: readonly string[]): KeptInBook => ({ bookId: id as BookId, kept: new Set(kept) })
+const T = (hour: string): string => `2026-10-01T${hour}:00:00.000Z`
 
-describe("the favourites that choose among a machine's formulas", () => {
-  test("are those of the first book, from the top, that keeps one of them, the books after it not asked", () => {
-    const books = [book("first", ["other"]), book("second", ["b"]), book("third", ["a"])]
-    expect([...keptAmong(books, ["a", "b"])]).toEqual(["b"])
+describe("favourites across a person's books", () => {
+  const [kept, letGo] = [pressed(press(T("10"), "f1", true)), pressed(press(T("11"), "f1", false), press(T("11"), "f2", true))]
+
+  test("are what each thing's latest press in any of them says, whatever order the books are in", () => {
+    expect([...favoritesAcross([kept, letGo])]).toEqual(["f2"])
+    expect([...favoritesAcross([letGo, kept])]).toEqual(["f2"])
   })
 
-  test("are none where no book keeps one", () => {
-    expect(keptAmong([book("first", ["other"])], ["a", "b"]).size).toBe(0)
+  test("a heart kept goes in a book that keeps it by itself already, else in the first, and one let go in every book that keeps it", () => {
+    const books = [
+      { bookId: "a" as BookId, files: pressed(press(T("10"), "f1", true)) },
+      { bookId: "b" as BookId, files: pressed(press(T("10"), "f1", true), press(T("10"), "f2", true)) },
+    ]
+    const to = (id: string, keeps: boolean): readonly string[] => favoritePresses(books, press(T("12"), id, keeps)).map((each) => each.bookId)
+    expect(to("f1", false)).toEqual(["a", "b"])
+    expect(to("f2", true)).toEqual(["b"])
+    expect(to("f3", true)).toEqual(["a"])
+    expect(to("f3", false)).toEqual([])
+    expect(favoritePresses([], press(T("12"), "f1", true))).toEqual([])
+  })
+})
+
+describe("the favourites that choose among a machine's formulas", () => {
+  test("are the first of those given that keep one of them, those after not asked", () => {
+    expect([...keptAmong([new Set(["other"]), new Set(["b"]), new Set(["a"])], ["a", "b"])]).toEqual(["b"])
+  })
+
+  test("are none where none keeps one", () => {
+    expect(keptAmong([new Set(["other"])], ["a", "b"]).size).toBe(0)
     expect(keptAmong([], ["a"]).size).toBe(0)
   })
 })

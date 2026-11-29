@@ -50,7 +50,7 @@ function MachineList(props: { readonly machines: readonly MachineSummary[]; read
 /**
  * Finding the machine to play: a search bar over the list of every machine,
  * newest release first, headed while nothing is searched by the few
- * machines plays were lately started on with the book in use, a rule
+ * machines plays were lately started on from this device, a rule
  * between, with a plus beside it for a machine not listed. Choosing one returns to the start of the play with it; a
  * machine not in the catalog is registered by making its first formula.
  * The search bar takes the focus as the view opens, and lets go of it once

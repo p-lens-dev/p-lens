@@ -981,9 +981,9 @@ Six marks, each kept apart, never merged with anything else:
 | 利用回数 (uses) | starting a play with it | every time |
 
 What everyone has done arrives with the catalog's delivery; what a person
-has done themselves shows at once, from their book.
+has done themselves shows at once, from their books.
 
-A person's marks are kept in their book, not on a device (`core/marks`):
+A person's marks are kept in their books, not on a device (`core/marks`):
 `logs/marks.jsonl`, a line a press, only ever added to —
 
 ```json
@@ -1004,7 +1004,14 @@ The catalog counts a mark under a voter, not a device (`VoterOf`): a name
 made of a digest of the book and the member, the same wherever the book
 is opened and telling nothing of either. A person's devices that hold the
 book are one voter between them, so a mark set on one and cleared on
-another is one mark set and cleared. A press tells the catalog first,
+another is one mark set and cleared. Each book being a voter, a person's
+books are gone through so that they stay one whatever order the books are
+in (`markedBooksOf`, `markPresses`): what a person holds is read from
+every book of their own as one list of presses (`marksAcross`); a mark is
+given in a book that holds it already, else in their oldest; it is taken
+back in every book that holds it, and an adoption takes back first the
+machine's other in any other book. Someone with no book of their own has
+the book in use. A press tells the catalog first,
 which may refuse it, and is then written in the book (`pressMark`); marks
 read from a book that came from elsewhere are only read. Nothing here is
 a guard against someone who means to count twice — another book, another
@@ -1024,8 +1031,10 @@ Nothing else holds a book's favourites: what it keeps is, for each id,
 what its latest press says (`favoritesOf`), so letting one go is one more
 line, and what the book kept at any moment is the lines up to it read the
 same way. The file is the whole record of what was done to its
-favourites; the book's activity says nothing of them. The book is the one
-in use (`bookInUse`): the one chosen for the play being started, or else the first the member may write. The
+favourites; the book's activity says nothing of them. A heart shows what
+a person's own books keep between them (`favoritesAcross`) and is written
+among them as a mark is (`favoritePresses`); a machine opens with theirs,
+else with those of the first other book that keeps one of its formulas. The
 shared catalog is told of a press when it is made (`pressFavorite`), under
 the same voter, and at no other time: favourites read from a book that came from another device,
 a backup or its line are only read. Its count is one per person per

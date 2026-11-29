@@ -37,7 +37,18 @@ export const memberCan = (book: Book, member: MemberId, capability: Capability):
 
 /**
  * The book in use: the first this member may write. Nobody is asked which:
- * a heart and a mark are written there, and a tally is recorded there unless
- * another is chosen as it is recorded.
+ * a tally is recorded there unless another is chosen as it is recorded.
  */
 export const bookInUse = (books: readonly Book[], member: MemberId): BookId | undefined => books.find((book) => memberCan(book, member, "write"))?.id
+
+/**
+ * The books a person's hearts and marks are read from, the one a new press
+ * is written in first: every book of their own, the oldest first — by id,
+ * which tells when it was made, so it is the same one however books are put
+ * in order, and on every device that holds it. One with no book of their
+ * own has the book in use.
+ */
+export const markedBooksOf = <B extends Book>(books: readonly B[], member: MemberId): readonly B[] => {
+  const own = books.filter((book) => roleIn(book, member) === "owner").toSorted((left, right) => (left.id < right.id ? -1 : 1))
+  return own.length > 0 ? own : books.filter((book) => book.id === bookInUse(books, member))
+}

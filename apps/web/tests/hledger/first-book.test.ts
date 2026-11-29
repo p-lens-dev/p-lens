@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test"
 
 import { firstBook } from "../../src/app/composition/first-book"
 import { loadActivity } from "../../src/application/activity"
-import { loadMarks, pressMark, type VoterOf } from "../../src/application/marks"
+import { loadFavorites, pressFavorite } from "../../src/application/favorites"
+import { loadMarks, pressMark } from "../../src/application/marks"
+import type { VoterOf } from "../../src/application/voter"
 import type { Catalog } from "../../src/catalog/port/catalog"
 import { MARKS_LOG, type MarkDeed, type MarkLine } from "../../src/core/marks/marks"
 import { deleteBook, holdsNothing } from "../../src/application/delete-book"
-import { createBookSession } from "../../src/application/book-session"
+import { createBookSession, type BookSession } from "../../src/application/book-session"
 import { loadOverall } from "../../src/application/overall"
 import { recordYenTally } from "../../src/application/record-tally"
 import { renameBook } from "../../src/application/rename-book"
@@ -228,27 +230,44 @@ describe("a mark pressed in a book", () => {
     }
   }
   const voterOf: VoterOf = async (bookId, member) => `voter-of-${bookId}-${member}`
-  const line = (id: string, did: MarkDeed, formula: string): MarkLine => ({ id, at: `2026-10-10T10:00:0${id}.000Z`, by: ME, did, target: { type: "formula", id: formula }, machineId: "mori" })
+  const pressing = (session: BookSession, catalog: Catalog) => ({ session, catalog, voterOf, newId: () => crypto.randomUUID() })
+  const line = (id: string, did: MarkDeed, formula: string): Omit<MarkLine, "id"> => ({ at: `2026-10-10T10:00:0${id}.000Z`, by: ME, did, target: { type: "formula", id: formula }, machineId: "mori" })
 
   test("is told to the catalog as the book's voter and written in the book, where its member holds it and its activity says nothing", async () => {
     const { session, history } = await setUp()
     await ensureFirstBook(session, make("mine"))
     const { catalog, told } = takingMarks()
-    expect((await pressMark(session, catalog, voterOf, "mine" as BookId, line("1", "adoption-given", "basis"))).ok).toBe(true)
-    expect((await pressMark(session, catalog, voterOf, "mine" as BookId, line("2", "verification-given", "basis"))).ok).toBe(true)
-    expect((await pressMark(session, catalog, voterOf, "mine" as BookId, line("3", "adoption-taken-back", "basis"))).ok).toBe(true)
+    expect((await pressMark(pressing(session, catalog), line("1", "adoption-given", "basis"))).ok).toBe(true)
+    expect((await pressMark(pressing(session, catalog), line("2", "verification-given", "basis"))).ok).toBe(true)
+    expect((await pressMark(pressing(session, catalog), line("3", "adoption-taken-back", "basis"))).ok).toBe(true)
     expect(told).toEqual(["voter-of-mine-me sets adoption on basis", "voter-of-mine-me sets verification on basis", "voter-of-mine-me clears adoption on basis"])
-    const held = await loadMarks(session, "mine" as BookId, ME)
+    const held = await loadMarks(session, ME)
     expect(held.ok && held.value.get("basis")).toEqual({ adopted: false, rejected: false, verified: true, refuted: false })
     const activity = await loadActivity(session, history, "mine" as BookId)
     expect(activity.ok && activity.value.lines.map((each) => each.did)).toEqual(["book-created"])
+  })
+
+  test("is one voter's whatever order the books are in, and so is a heart", async () => {
+    const { session } = await setUp()
+    await session.createBook(make("a")())
+    await session.createBook(make("b")())
+    const { catalog, told } = takingMarks()
+    const to = pressing(session, catalog)
+    await pressMark(to, line("1", "adoption-given", "f1"))
+    await pressMark(to, line("2", "adoption-given", "f2"))
+    await pressMark(to, line("3", "adoption-taken-back", "f2"))
+    await pressFavorite(to, { at: "2026-10-10T10:00:04.000Z", by: ME, did: "favorite-kept", target: { type: "formula", id: "f1" } })
+    const held = await loadFavorites(session, ME)
+    expect(held.ok && [...held.value.own]).toEqual(["f1"])
+    await pressFavorite(to, { at: "2026-10-10T10:00:05.000Z", by: ME, did: "favorite-let-go", target: { type: "formula", id: "f1" } })
+    expect(told).toEqual(["voter-of-a-me sets adoption on f1", "voter-of-a-me sets adoption on f2", "voter-of-a-me clears adoption on f2", "voter-of-a-me sets favorite on f1", "voter-of-a-me clears favorite on f1"])
   })
 
   test("is not written where the catalog refuses it", async () => {
     const { session, storage } = await setUp()
     await ensureFirstBook(session, make("mine"))
     const { catalog } = takingMarks()
-    expect(await pressMark(session, catalog, voterOf, "mine" as BookId, line("1", "verification-given", "typed"))).toEqual({ ok: false, error: { type: "catalog", error: { type: "check-stands" } } })
+    expect(await pressMark(pressing(session, catalog), line("1", "verification-given", "typed"))).toEqual({ ok: false, error: { type: "catalog", error: { type: "check-stands" } } })
     expect(storage.peek("mine" as BookId)?.files[MARKS_LOG]).toBeUndefined()
   })
 })

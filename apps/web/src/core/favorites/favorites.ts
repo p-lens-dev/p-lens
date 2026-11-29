@@ -78,19 +78,22 @@ const linesOf = (text: string): readonly FavoriteLine[] => readLines(text).flatM
 export const unreadableFavoriteLines = (files: BookFiles): readonly number[] => readLines(files[FAVORITES_LOG] ?? "").flatMap(({ number, read }) => (read.type === "broken" ? [number] : []))
 
 /**
- * What a book keeps handy, as the ids of its favourite formulas and
- * 設定配分: for each, what its latest press says — latest by when it was
+ * What books keep handy between them, as the ids of their favourite formulas
+ * and 設定配分: for each, what its latest press in any of them says — latest by when it was
  * pressed, not by where its line sits, since two devices' lines come
  * together in no order of time; of two pressed at the same moment, the
  * later line. A book with no favourites log keeps nothing.
  */
-export const favoritesOf = (files: BookFiles): ReadonlySet<string> => {
-  const latest = linesOf(files[FAVORITES_LOG] ?? "").reduce((sofar, line) => {
+export const favoritesAcross = (books: readonly BookFiles[]): ReadonlySet<string> => {
+  const latest = books.flatMap((files) => linesOf(files[FAVORITES_LOG] ?? "")).reduce((sofar, line) => {
     const held = sofar.get(line.target.id)
     return held === undefined || Date.parse(line.at) >= Date.parse(held.at) ? new Map(sofar).set(line.target.id, line) : sofar
   }, new Map<string, FavoriteLine>())
   return new Set([...latest.values()].filter((line) => line.did === "favorite-kept").map((line) => line.target.id))
 }
+
+/** What one book keeps handy. */
+export const favoritesOf = (files: BookFiles): ReadonlySet<string> => favoritesAcross([files])
 
 /** A book's files with one more press of the heart written in its favourites. */
 export const withFavorite = (files: BookFiles, line: FavoriteLine): BookFiles => {
@@ -98,19 +101,29 @@ export const withFavorite = (files: BookFiles, line: FavoriteLine): BookFiles =>
   return { ...files, [FAVORITES_LOG]: `${held === "" || held.endsWith("\n") ? held : `${held}\n`}${lineText(line)}\n` }
 }
 
-/** What one book keeps as favourites. */
-export interface KeptInBook {
+/** A press as it is to be written in one book. */
+export interface FavoritePress {
   readonly bookId: BookId
-  readonly kept: ReadonlySet<string>
+  readonly press: Omit<FavoriteLine, "id">
+}
+
+/**
+ * Where a press of the heart is written among a person's books: kept, in a
+ * book that keeps the thing by itself already, whose one voter it is
+ * counted under, else in the first; let go, in every book that keeps it, so
+ * that none counts on.
+ */
+export const favoritePresses = (books: readonly { readonly bookId: BookId; readonly files: BookFiles }[], press: Omit<FavoriteLine, "id">): readonly FavoritePress[] => {
+  const keeping = books.filter((book) => favoritesOf(book.files).has(press.target.id))
+  const written = press.did === "favorite-let-go" ? keeping : [...keeping, ...books].slice(0, 1)
+  return written.map(({ bookId }) => ({ bookId, press }))
 }
 
 const NONE_KEPT: ReadonlySet<string> = new Set()
 
 /**
- * The favourites that choose among these formulas or 設定配分: those of the
- * first book, in the order given, that keeps any of them. The books after
- * it are not asked — a person's books are gone through from the top, and
- * the first to have a say has it. None where no book keeps one of them.
+ * The favourites that choose among these formulas or 設定配分: the first of
+ * those given, in order, to keep any of them. Those after it are not asked.
+ * None where none keeps one.
  */
-export const keptAmong = (books: readonly KeptInBook[], ids: readonly string[]): ReadonlySet<string> =>
-  books.find((book) => ids.some((id) => book.kept.has(id)))?.kept ?? NONE_KEPT
+export const keptAmong = (favorites: readonly ReadonlySet<string>[], ids: readonly string[]): ReadonlySet<string> => favorites.find((kept) => ids.some((id) => kept.has(id))) ?? NONE_KEPT

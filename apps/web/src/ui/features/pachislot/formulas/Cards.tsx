@@ -80,9 +80,9 @@ function Standing(props: {
  */
 export function FormulaCard(props: {
   readonly listing: FormulaListing<Formula>
-  /** Whether the book in use keeps it as a favourite. */
+  /** Whether the person's own books keep it as a favourite. */
   readonly favorite: boolean
-  /** What this member has done with it, as the book in use says. */
+  /** What this member has done with it, as their own books say. */
   readonly mine: MyMarks
   readonly onHelp: () => void
   readonly onToggleFavorite: () => void
@@ -135,9 +135,9 @@ export function FormulaCard(props: {
 /** One 設定配分 at a glance: what it is a spread for, its shares, and what people have done with it. */
 export function SettingDistributionCard(props: {
   readonly listing: FormulaListing<SettingDistribution>
-  /** Whether the book in use keeps it as a favourite. */
+  /** Whether the person's own books keep it as a favourite. */
   readonly favorite: boolean
-  /** What this member has done with it, as the book in use says. */
+  /** What this member has done with it, as their own books say. */
   readonly mine: MyMarks
   readonly onToggleFavorite: () => void
   readonly onToggleAdoption: () => void

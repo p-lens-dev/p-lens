@@ -6,7 +6,7 @@ import { useBookMarks } from "../../live/book-marks"
 import { useStartForm } from "../../live/start-form"
 
 export interface Actions {
-  /** What this member holds on a formula, as the book in use says. */
+  /** What this member holds on a formula, as their own books say. */
   readonly mine: (formulaId: string) => MyMarks
   /** Set or clear an adoption or a rejection, then ask again of everything showing it. */
   readonly toggle: (listing: FormulaListing<Formula>, mark: HeldMark, failed: (error: ApplicationError) => void) => void
