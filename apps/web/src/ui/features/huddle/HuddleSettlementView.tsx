@@ -11,6 +11,7 @@ import { useApp } from "../../context"
 import { Button, SWITCHED_ON } from "../../primitives/button"
 import { cn } from "../../primitives/cn"
 import { createHourStruck } from "../../primitives/hour"
+import { InlineNumberInput } from "../../primitives/inline-number-input"
 import { TextField } from "../../primitives/text-field"
 import type { Place } from "../../navigation/place"
 import { HUDDLE_DEPARTED, HUDDLE_SETTLE_EXACT, HUDDLE_SETTLEMENT, roomMemberText } from "../../wording/huddle"
@@ -102,6 +103,7 @@ export function HuddleSettlementView(props: { readonly place: Place }): JSX.Elem
   const members = (): readonly RoomMember[] =>
     ((huddle, chosen) => (huddle === undefined ? [] : roomMembersOf(huddle, app.huddle.counted(), app.huddle.here()).filter((each) => chosen === undefined || chosen.includes(each.member))))(app.huddle.now(), app.huddle.chosen.totalled())
   const exchangeFee = (): Decimal => exchangeFeeReckoned(app.huddle.chosen.exchangeFee())
+  const feeUnread = (): boolean => readExchangeFee(app.huddle.chosen.exchangeFee()) === undefined
   const reckoned = (): readonly Reckoned[] => members().map((member) => reckonedOf(member, plays(), app.huddle.chosen.prizes().get(member.member), exchangeFee()))
   const exact = (): boolean => app.huddle.chosen.settling() === "exact"
   const settlement = (): Settlement | undefined => settlementOf(reckoned().map((each) => each.contribution), exact() ? 1 : SETTLING_STEP)
@@ -148,20 +150,14 @@ export function HuddleSettlementView(props: { readonly place: Place }): JSX.Elem
             </Show>
           </section>
           <section class="flex flex-col gap-2" aria-labelledby="settlement-members">
-            <div class="flex items-end justify-between gap-2">
+            <div class="flex items-center justify-between gap-2">
               <h2 id="settlement-members" class="text-xs font-bold tracking-wide text-text-muted">
                 メンバー
               </h2>
-              <div class="w-28">
-                <TextField
-                  label="交換手数料"
-                  value={app.huddle.chosen.exchangeFee()}
-                  onChange={app.huddle.chosen.setExchangeFee}
-                  inputMode="decimal"
-                  suffix="%"
-                  invalid={readExchangeFee(app.huddle.chosen.exchangeFee()) === undefined}
-                  compact
-                />
+              <div class="flex h-6 shrink-0 items-center gap-1 text-xs font-bold" classList={{ "text-text-primary": !feeUnread(), "text-negative": feeUnread() }}>
+                交換手数料
+                <InlineNumberInput label="交換手数料" value={app.huddle.chosen.exchangeFee()} onInput={app.huddle.chosen.setExchangeFee} inputMode="decimal" invalid={feeUnread()} />
+                %
               </div>
             </div>
             <Index each={reckoned()}>
