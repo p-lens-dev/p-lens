@@ -66,10 +66,10 @@ const PARLORS = [listed("p-1", "ルパン横浜店", "るぱんよこはまて�
 describe("a file's parlors", () => {
   const file = [
     "日付,店舗,機種,投資額,回収額",
-    "2018/03/01,ルパソ横浜店,ピエロット,10000,0",
-    "2018/03/02,るぱん　横浜,ピエロット,5000,0",
-    "2018/03/03,フジコ千歳,森物語,0,9000",
-    "2018/03/04,どこにもない遊技場,森物語,1000,0",
+    "2020/03/01,ルパソ横浜店,ピエロット,10000,0",
+    "2020/03/02,るぱん　横浜,ピエロット,5000,0",
+    "2020/03/03,フジコ千歳,森物語,0,9000",
+    "2020/03/04,どこにもない遊技場,森物語,1000,0",
     "",
   ].join("\r\n")
 
@@ -94,7 +94,7 @@ describe("a file's parlors", () => {
   test("are tied as the person let stand, the book made to know each by the list's name, so that one parlor is one however it was written", async () => {
     const { session, placing, preview } = await looked()
     expect((await importPrecord(placing, BOOK, preview, likeliestNames(preview), undefined)).ok).toBe(true)
-    const byParlor = await loadBreakdown(session, BOOK, "parlor", "date:2018")
+    const byParlor = await loadBreakdown(session, BOOK, "parlor", "date:2020")
     expect(byParlor.ok && byParlor.value.map((group) => [group.key, toPlainString(group.actual)]).toSorted()).toEqual([
       ["FUJIKO千歳店", "9000"],
       ["どこにもない遊技場", "-1000"],
@@ -105,7 +105,7 @@ describe("a file's parlors", () => {
     expect(accounts).toContain("account 資産:貯メダル:ルパン横浜店  ; parlor-id: p-1\n")
     expect(accounts).toContain("account 資産:貯玉:FUJIKO千歳店  ; parlor-id: p-3\n")
     expect(accounts).not.toContain("川崎")
-    const tallies = await loadTallies(session, BOOK, "date:2018", 0)
+    const tallies = await loadTallies(session, BOOK, "date:2020", 0)
     expect(tallies.ok && tallies.value.tallies.map((tally) => tally.description)).toContain("ルパン横浜店 | ピエロット")
     expect((await importPrecord(placing, BOOK, preview, likeliestNames(preview), undefined)).ok).toBe(false)
   })
@@ -114,9 +114,9 @@ describe("a file's parlors", () => {
     const { session, placing, preview } = await looked()
     const said: Named = { ...NOTHING_NAMED, parlors: new Map([["るぱん　横浜", "p-2" as SharedParlorId]]) }
     expect((await importPrecord(placing, BOOK, preview, said, undefined)).ok).toBe(true)
-    const byParlor = await loadBreakdown(session, BOOK, "parlor", "date:2018")
+    const byParlor = await loadBreakdown(session, BOOK, "parlor", "date:2020")
     expect(byParlor.ok && byParlor.value.map((group) => group.key).toSorted()).toEqual(["どこにもない遊技場", "フジコ千歳", "ルパソ横浜店", "ルパン川崎店"].toSorted())
-    const more = await previewPrecord(placing, ["日付,店舗,機種,投資額,回収額", "2018/04/01,ルパン川崎,ピエロット,1000,0", ""].join("\r\n"))
+    const more = await previewPrecord(placing, ["日付,店舗,機種,投資額,回収額", "2020/04/01,ルパン川崎,ピエロット,1000,0", ""].join("\r\n"))
     expect(more.ok && (await importPrecord(placing, BOOK, more.value, likeliestNames(more.value), undefined)).ok).toBe(true)
     const stored = await session.stored(BOOK)
     expect(stored.ok && (stored.value.files["accounts.journal"] ?? "").split("ルパン川崎店").length - 1).toBe(1)
@@ -309,6 +309,21 @@ describe("a pRecord file taken into a book", () => {
       ["2019-03-03", "pachislot", "ピエロット"],
       ["2019-03-02", "pachinko", "森物語"],
     ] as never)
+  })
+
+  test("ties no tally of 2018 or before to a machine, by its name or by a person's word, nor asks of one, and keeps its machine's name as the source wrote it", async () => {
+    const { session, ports } = await setUp()
+    const file = ["日付,店舗,機種,投資額,回収額,稼働時間", "2018/12/31,駅前ホール,森物語,1000,0,2", "2018/12/31,駅前ホール,知らない台,1000,0,", "2018/12/30,駅前ホール,もっと知らない台,1000,0,", "2019/01/01,駅前ホール,森物語,1000,0,", "2019/01/01,駅前ホール,知らない台,1000,0,3", ""].join("\r\n")
+    const preview = await previewPrecord(ports, file)
+    expect(preview.ok && [preview.value.told, preview.value.unnamed.map(({ name, tallies }) => [name, tallies])]).toEqual([1, [["知らない台", 1]]] as never)
+    expect((await importFile(ports, BOOK, file, machinesNamed("知らない台", "ピエロット"), undefined)).ok).toBe(true)
+    const tallies = await loadTallies(session, BOOK, "date:2018-12-30..2019-01-02", 0)
+    expect(tallies.ok && tallies.value.tallies.map((tally) => `${tally.date} ${tally.machine ?? "--"}`).toSorted()).toEqual(["2018-12-30 --", "2018-12-31 --", "2018-12-31 --", "2019-01-01 ピエロット", "2019-01-01 森物語"])
+    const stored = await session.stored(BOOK)
+    const written = stored.ok ? Object.values(stored.value.files).join("\n") : ""
+    expect(["森物語", "知らない台", "もっと知らない台"].map((name) => written.split(/^(?=\d{4}-)/m).some((entry) => entry.startsWith("2018-12-") && entry.includes(`source-machine: ${name}`)))).toEqual([true, true, true])
+    const byMachine = await loadBreakdown(session, BOOK, "machine", "date:2018")
+    expect(byMachine.ok && byMachine.value.map((group) => [group.key, toPlainString(group.actual)]).toSorted()).toEqual([["もっと知らない台", "-1000"], ["森物語", "-1000"], ["知らない台", "-1000"]].toSorted())
   })
 
   test("writes nothing the second time, and says so", async () => {

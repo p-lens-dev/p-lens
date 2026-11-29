@@ -3,6 +3,7 @@ import { parlorLinker, readerFrom, UNREAD, type LinkParlor, type Read } from "@p
 
 import type { Catalog } from "../../catalog/port/catalog"
 import type { BookId } from "../../core/book/book"
+import type { IsoDate } from "../../core/calendar/calendar"
 import { bookNameOf, type MachineSummary } from "../../core/catalog/catalog"
 import { machineKeyOf } from "../../core/catalog/description"
 import { withAccountsFor } from "../../application/record-tally"
@@ -181,9 +182,17 @@ const parlorsLooked = async (ports: LookPorts, sources: readonly SourceTally[]):
 const lookedAt = async (ports: LookPorts, sources: readonly SourceTally[]): Promise<Outcome<Look>> =>
   ((catalogue, parlors) => mapOk(catalogue, (found) => ({ catalogue: found, linkMachine: machineLinker(found.machines), ...parlors })))(...(await Promise.all([catalogueOf(ports.catalog), parlorsLooked(ports, sources)])))
 
-/** The catalog's machine a source's name is: the one a person said it is, or else the one that alone goes by it — among the game's machines, where the source said which game. */
-const machineFor = (catalogue: Catalogue, named: Named, source: Pick<SourceTally, "machine" | "gameKind">): MachineSummary | undefined =>
-  ((chosen) => (chosen === undefined ? (source.gameKind === undefined ? catalogue.byKey : catalogue.byGame[source.gameKind]).get(machineKeyOf(source.machine.name)) : catalogue.machines.find((machine) => machine.id === chosen)))(named.machines.get(source.machine.name))
+/** The first day whose tallies are tied to a machine: one of 2018 or before is of a machine older than the catalog's, whatever its name is like. */
+const FIRST_TIED_DAY = "2019-01-01" as IsoDate
+
+/** Whether a source's tally is of a day a machine is tied on. */
+const isOfTiedDay = (source: Pick<SourceTally, "date">): boolean => source.date >= FIRST_TIED_DAY
+
+/** The catalog's machine a source's name is: the one a person said it is, or else the one that alone goes by it — among the game's machines, where the source said which game; none for a tally of a day before any is tied. */
+const machineFor = (catalogue: Catalogue, named: Named, source: Pick<SourceTally, "date" | "machine" | "gameKind">): MachineSummary | undefined =>
+  !isOfTiedDay(source)
+    ? undefined
+    : ((chosen) => (chosen === undefined ? (source.gameKind === undefined ? catalogue.byKey : catalogue.byGame[source.gameKind]).get(machineKeyOf(source.machine.name)) : catalogue.machines.find((machine) => machine.id === chosen)))(named.machines.get(source.machine.name))
 
 /** A tally that can be weighed: a pachinko tally of a machine the catalog has, whose hours the source said and whose theoretical value it did not, that took cash. */
 interface Candidate {
@@ -328,12 +337,12 @@ const heldOf = (heads: readonly EntryHead[]): ReadonlyMap<PlayId, boolean> =>
  * what the book holds, each under an id that the same tally always gets —
  * so a file taken in twice writes nothing the second time — and then, where
  * a person asked, weigh those that can be weighed, a batch a commit. A
- * tally whose machine's name is one the catalog's machine goes by, or one a
- * person said is a machine of the catalog, is tied to it; every other name
- * is kept as the source wrote it, in tags of its own. A tally whose file
- * names a listed parlor by its id, or whose parlor's name a person said is
- * one of the list, is tied to it, and the book made to know that parlor
- * where it does not. A file taken in
+ * tally of 2019 or after whose machine's name is one the catalog's machine
+ * goes by, or one a person said is a machine of the catalog, is tied to it;
+ * every other name is kept as the source wrote it, in tags of its own. A
+ * tally whose file names a listed parlor by its id, or whose parlor's name
+ * a person said is one of the list, is tied to it, and the book made to
+ * know that parlor where it does not. A file taken in
  * before whose weighing was stopped writes nothing new, and its weighing
  * goes on from the tallies still unweighed — not those weighed before and
  * not written with their worth, which would come to the same again.
@@ -427,17 +436,17 @@ const unplacedOf = (look: Look, sources: readonly SourceTally[]): readonly Unpla
 /** The one game some tallies all said, or none where any said none or two said different ones. */
 const sameGameOf = (sources: readonly SourceTally[]): PlayGameKind | undefined => ((kinds) => (kinds.size === 1 ? [...kinds][0] : undefined))(new Set(sources.map((source) => source.gameKind)))
 
-/** The machines' names the catalog does not know, in the file's order, each with its tallies. */
+/** The machines' names the catalog does not know, in the file's order, each with its tallies: those of a day a machine is tied on, there being nothing to ask of the rest. */
 const unnamedOf = ({ catalogue, linkMachine }: Look, sources: readonly SourceTally[]): readonly Unnamed[] =>
-  [...countsOf(sources.filter((source) => source.machine.name !== "" && machineFor(catalogue, NOTHING_NAMED, source) === undefined).map((source) => source.machine.name))].map(([name, tallies]) => {
-    const gameKind = sameGameOf(sources.filter((source) => source.machine.name === name))
+  [...countsOf(sources.filter((source) => isOfTiedDay(source) && source.machine.name !== "" && machineFor(catalogue, NOTHING_NAMED, source) === undefined).map((source) => source.machine.name))].map(([name, tallies]) => {
+    const gameKind = sameGameOf(sources.filter((source) => isOfTiedDay(source) && source.machine.name === name))
     return { name, tallies, gameKind, likeliest: linkMachine(name, gameKind) }
   })
 
 /**
  * What a person is asked before a file is taken in: how many of its tallies
- * say how long they lasted — those they may ask to have weighed — how many
- * say no game, which a source whose game is a tag a person may not have put
+ * say how long they lasted, of a day a machine is tied on — those they may
+ * ask to have weighed — how many say no game, which a source whose game is a tag a person may not have put
  * on takes in only where they say so, how many the file held of something
  * other than play, which are not among them, the parlors' names
  * it writes, and the machines' names the catalog does not know, in the
@@ -475,7 +484,7 @@ export const previewOf = async <P>(ports: LookPorts, sources: Result<readonly So
 
 /** Some tallies as a person is asked of them before they are taken in, against what they were looked up in. */
 const previewFrom = (look: Look, sources: readonly SourceTally[], otherThanPlay: number): Preview => ({
-  told: sources.filter((source) => source.hours !== undefined).length,
+  told: sources.filter((source) => isOfTiedDay(source) && source.hours !== undefined).length,
   gameUnsaid: sources.filter((source) => source.gameKind === undefined).length,
   otherThanPlay,
   unnamed: unnamedOf(look, sources),
