@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { EMPTY_PARLOR_LIST, type ParlorList } from "../../src/core/parlor/shared"
 import { Ok } from "../../src/core/result/result"
-import { createJsonlDirectory, mergedOfJsonl, parlorsOfJsonl, rejectionsOfJsonl } from "../../src/parlors/jsonl/jsonl-directory"
+import { approximatedBy, createJsonlDirectory, mergedOfJsonl, parlorsOfJsonl, rejectionsOfJsonl } from "../../src/parlors/jsonl/jsonl-directory"
 import type { KeptList, ParlorCache } from "../../src/parlors/port/parlor-cache"
 
 const MEGA_CONDOR_LINE = { id: "osm-1", name: "メガコンドル見滝原店", reading: "めがこんどるみたきはらてん", keywords: ["メガコンドル見滝原"], prefecture: "大阪府", address: "見滝原市1-2-3", lat: 34.665, lon: 135.501, submissions: ["sub_01"] }
@@ -69,6 +69,36 @@ const silent = (url: string, init: RequestInit): Promise<Response> =>
 
 const directory = (request: (url: string, init: RequestInit) => Promise<Response>, cache = memoryCache(), now: () => number = () => 0) =>
   createJsonlDirectory({ base: "https://parlors.test/", request, answerWithin: 50, freshFor: 1000, now, cache })
+
+describe("about where an address is", () => {
+  const { lat: _lat, lon: _lon, ...unplacedLine } = NANKATSU_LINE
+  const unplaced = { ...NANKATSU, location: undefined }
+  const line = { id: "osm-2", address: "北海道南葛市1-2-3", lat: 43.07, lon: 141.36, precision: "block" }
+  const at = { latitude: 43.07, longitude: 141.36 }
+  const read = (text: string) => approximatedBy([MEGA_CONDOR, unplaced] as never, text)
+
+  test("is told of a parlor with no position, beside its position and never as it", () => {
+    expect(read(JSON.stringify(line))).toEqual([MEGA_CONDOR, { ...unplaced, approximate: at }] as never)
+  })
+
+  test("is told of no parlor with a position, nor by a line out of date, out of Japan or not a line at all", () => {
+    expect(read(JSON.stringify({ ...line, id: "osm-1", address: "大阪府見滝原市1-2-3" }))).toEqual([MEGA_CONDOR, unplaced] as never)
+    expect(read(JSON.stringify({ ...line, address: "北海道南葛市9-9-9" }))).toEqual([MEGA_CONDOR, unplaced] as never)
+    expect(read(JSON.stringify({ ...line, lat: 0 }))).toEqual([MEGA_CONDOR, unplaced] as never)
+    expect(read("<html>login</html>")).toEqual([MEGA_CONDOR, unplaced] as never)
+  })
+
+  test("is read with the list and kept with it, and the list does without it where it is not there or fails", async () => {
+    const files = { "parlors.jsonl": [200, JSON.stringify(MEGA_CONDOR_LINE)], "unplaced.jsonl": [200, JSON.stringify(unplacedLine)], "rejections.jsonl": [200, ""] } as const
+    const cache = memoryCache()
+    const listed = async (more: Parameters<typeof published>[0]) => ((found) => (found.ok ? found.value.parlors : undefined))(await directory(published({ ...files, ...more }), cache).list())
+    expect(await listed({ "approximate.jsonl": [200, JSON.stringify(line)] })).toEqual([{ ...unplaced, approximate: at }, MEGA_CONDOR] as never)
+    expect(cache.kept().parlors.find((parlor) => parlor.id === ("osm-2" as never))?.approximate).toEqual(at)
+    const without = async (more: Parameters<typeof published>[0]) => ((found) => (found.ok ? found.value.parlors : undefined))(await directory(published({ ...files, ...more })).list())
+    expect(await without({})).toEqual([unplaced, MEGA_CONDOR] as never)
+    expect(await without({ "approximate.jsonl": [500, ""] })).toEqual([unplaced, MEGA_CONDOR] as never)
+  })
+})
 
 describe("reading the parlor list", () => {
   test("reads one parlor a line, with where it is and the submissions it came from", () => {
@@ -171,7 +201,7 @@ describe("the parlor list where it is published", () => {
     }, cache)
     expect(await listed.list()).toMatchObject({ ok: true, value: { parlors: [MEGA_CONDOR] } })
     await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(asked.length).toBe(4)
+    expect(asked.length).toBe(5)
     expect(await listed.list()).toMatchObject({ ok: true, value: { parlors: [NANKATSU, MEGA_CONDOR] } })
     expect(cache.kept().parlors.length).toBe(2)
   })
@@ -201,11 +231,11 @@ describe("the parlor list where it is published", () => {
     await listed.list()
     clock.now = 999
     await listed.list()
-    expect(asked.length).toBe(4)
+    expect(asked.length).toBe(5)
     clock.now = 1000
     await listed.list()
     await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(asked.length).toBe(8)
+    expect(asked.length).toBe(10)
   })
 
   test("asks only for the published files' versions, and reads the files where one has moved", async () => {
@@ -224,22 +254,22 @@ describe("the parlor list where it is published", () => {
     const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 
     expect(await listed.list()).toMatchObject({ ok: true, value: { parlors: [MEGA_CONDOR] } })
-    expect(cache.version()).toBe("p1 u1 r1 m1")
+    expect(cache.version()).toBe("p1 u1 r1 m1 -")
     expect(await listed.readAt()).toBe("1970-01-01T00:00:00.000Z")
 
     clock.now = 1000
     await listed.list()
     await settle()
-    expect(asked.slice(4)).toEqual(["HEAD parlors.jsonl", "HEAD unplaced.jsonl", "HEAD rejections.jsonl", "HEAD merged.jsonl"])
+    expect(asked.slice(5)).toEqual(["HEAD parlors.jsonl", "HEAD unplaced.jsonl", "HEAD rejections.jsonl", "HEAD merged.jsonl", "HEAD approximate.jsonl"])
     expect([await listed.readAt(), cache.readAt()]).toEqual(["1970-01-01T00:00:01.000Z", "1970-01-01T00:00:01.000Z"])
 
     files.now = { ...files.now, "parlors.jsonl": [200, PARLORS, "p2"] }
     clock.now = 2000
     await listed.list()
     await settle()
-    expect(asked.slice(8)).toEqual(["HEAD parlors.jsonl", "HEAD unplaced.jsonl", "HEAD rejections.jsonl", "HEAD merged.jsonl", "GET parlors.jsonl", "GET unplaced.jsonl", "GET rejections.jsonl", "GET merged.jsonl"])
+    expect(asked.slice(10)).toEqual(["HEAD parlors.jsonl", "HEAD unplaced.jsonl", "HEAD rejections.jsonl", "HEAD merged.jsonl", "HEAD approximate.jsonl", "GET parlors.jsonl", "GET unplaced.jsonl", "GET rejections.jsonl", "GET merged.jsonl", "GET approximate.jsonl"])
     expect(await listed.list()).toMatchObject({ ok: true, value: { parlors: [NANKATSU, MEGA_CONDOR] } })
-    expect(cache.version()).toBe("p2 u1 r1 m1")
+    expect(cache.version()).toBe("p2 u1 r1 m1 -")
   })
 
   test("reads the files whole each time where the publisher tells no versions", async () => {
@@ -258,6 +288,6 @@ describe("the parlor list where it is published", () => {
     clock.now = 1000
     await listed.list()
     await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(asked).toEqual(["GET", "GET", "GET", "GET", "GET", "GET", "GET", "GET"])
+    expect(asked).toEqual(Array.from({ length: 10 }, () => "GET"))
   })
 })

@@ -4,7 +4,7 @@ import { identityKey } from "../../../core/parlor/parlor"
 import { Combobox } from "../../primitives/combobox"
 import { PlusIcon } from "../../primitives/icons"
 import { stayWhileOffline } from "../../primitives/leaving"
-import { LOCATE_REQUEST, locateFailedText, parlorChoiceText, SURVEY_OFFLINE, typedParlorRefused } from "../../wording/parlor"
+import { locateFailedText, parlorChoiceText, SURVEY_OFFLINE, typedParlorRefused } from "../../wording/parlor"
 import type { ParlorChoice } from "./parlor-choice"
 import { seal } from "../../../mummer"
 
@@ -22,7 +22,7 @@ export function ParlorChoiceField(props: { readonly parlor: ParlorChoice }): JSX
           <Combobox
             label="店舗"
             placeholder="指定しない"
-            options={parlor.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
+            options={parlor.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.foundFirst }))}
             value={parlor.key() === "" ? undefined : parlor.key()}
             onChange={(key) => parlor.choose(key ?? "")}
             matches={(key, typed) => parlor.offerOf().get(key)?.matches(typed) ?? false}
@@ -40,7 +40,7 @@ export function ParlorChoiceField(props: { readonly parlor: ParlorChoice }): JSX
       <Show when={parlor.locating()} keyed>
         {(address) => (
           <a href={address} onClick={(event) => stayWhileOffline(event, SURVEY_OFFLINE)} class="animate-[emerge_1.6s_ease-out] text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary">
-            {LOCATE_REQUEST}
+            {parlor.locateRequest()}
           </a>
         )}
       </Show>

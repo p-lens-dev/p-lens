@@ -14,6 +14,7 @@ const listed = (id: string, latitude: number, longitude: number, submissions: re
   prefecture: "大阪府",
   address: "見滝原市1-2-3",
   location: { latitude, longitude },
+  approximate: undefined,
   submissions: submissions as readonly SubmissionId[],
 })
 
@@ -44,6 +45,12 @@ describe("a parlor the list has not placed", () => {
       ["tokyo", false],
       ["unplaced", true],
     ] as never)
+  })
+
+  test("is ordered by about where its address is, where that is known", () => {
+    const here = { latitude: 34.6659, longitude: 135.5013 }
+    const about: SharedParlor = { ...listed("about", 0, 0), location: undefined, approximate: { latitude: 34.7025, longitude: 135.4959 } }
+    expect(nearestFirst([about, listed("tokyo", 35.68, 139.76), listed("mitakihara", 34.666, 135.5015)], here).map((near) => near.parlor.id)).toEqual(["mitakihara", "about", "tokyo"] as never)
   })
 })
 

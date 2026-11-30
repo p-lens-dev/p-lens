@@ -18,6 +18,7 @@ const HEADINGS: Readonly<Record<GroupId, string>> = {
   pachinko: "パチンコの計算エンジン（組み込まれた Rust のクレート）",
   pachislot: "パチスロの計算エンジン（組み込まれた Rust のクレート）",
   web: "アプリ（組み込まれたパッケージ）",
+  parlors: "店舗の一覧（アプリが読み込むデータ）",
 }
 
 /**
@@ -84,7 +85,7 @@ export function LicensesView(props: { readonly place: Place }): JSX.Element {
           <Show when={credits()} fallback={<p class="text-xs text-text-muted">読み込み中…</p>}>
             {(loaded) => (
               <>
-                <For each={loaded().groups}>
+                <For each={loaded().groups.filter((group) => group.id !== "parlors" || app.services.parlorsListed)}>
                   {(group) => (
                     <section class="flex flex-col gap-1">
                       <h2 class="text-xs font-bold text-text-muted">

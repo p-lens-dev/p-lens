@@ -167,7 +167,7 @@ export function OpeningBalanceForm(props: {
               <Combobox
                 label="店舗"
                 placeholder="店舗を選ぶ"
-                options={offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
+                options={offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.foundFirst }))}
                 value={parlorKey() === "" ? undefined : parlorKey()}
                 onChange={(key) => setParlorKey(key ?? "")}
                 matches={(key, text) => offerOf().get(key)?.matches(text) ?? false}

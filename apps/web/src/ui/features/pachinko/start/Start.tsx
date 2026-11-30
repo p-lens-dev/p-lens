@@ -12,7 +12,7 @@ import { assumedSettingLevelOf, basisOf, supportDriftOf, type Basis, type Formul
 import { type Figures } from "../../../../core/pachinko/figures"
 import { autoSelect, selectById, type Selection } from "../../../../core/formula/standing"
 import type { PlayDraft, PlayVenue } from "../../../../core/live-play/draft"
-import { nearestFirst } from "../../../../core/parlor/distance"
+import { nearestFirst, whereabouts } from "../../../../core/parlor/distance"
 import type { ParlorIdentity, SubmissionId } from "../../../../core/parlor/parlor"
 import { parlorMatches } from "../../../../core/parlor/search"
 import { searchKeyOf } from "../../../../core/text/search-key"
@@ -38,7 +38,7 @@ import { toast } from "../../../primitives/toast"
 import { useMoves } from "../../../navigation/moves"
 import { describeError } from "../../../wording/errors"
 import { FIELD_PROBLEM_TEXT, UNWRITABLE_TEXT } from "../../../wording/fields"
-import { chosenParlorText, LOCATE_REQUEST, parlorChoiceText, parlorNote, typedParlorRefused } from "../../../wording/parlor"
+import { chosenParlorText, locateRequest, parlorChoiceText, parlorNote, typedParlorRefused } from "../../../wording/parlor"
 import { formulaBorderText, formulaNameAmong } from "../../../wording/pachinko/formula"
 import { KindMark } from "../formulas/KindMark"
 import { HyenaHuntByRate } from "../formulas/HyenaHuntByRate"
@@ -322,7 +322,7 @@ export function ParlorField(props: {
       : props.list.parlors.map((parlor) => ({ parlor, note: parlorNote(parlor, undefined) }))
   }
   const options = createMemo(() => [
-    ...listed().map((entry) => ({ value: `listed:${entry.parlor.id}`, label: parlorChoiceText(seal.parlor(entry.parlor.name)), note: entry.note, foundFirst: entry.parlor.location === undefined })),
+    ...listed().map((entry) => ({ value: `listed:${entry.parlor.id}`, label: parlorChoiceText(seal.parlor(entry.parlor.name)), note: entry.note, foundFirst: whereabouts(entry.parlor) === undefined })),
     ...waiting().map((entry) => ({ value: `submitted:${entry.submission.submission}`, label: parlorChoiceText(seal.parlor(entry.submission.name)), note: entry.rejected ? "申請は却下" : "申請中" })),
   ])
   const matches = (key: string, typed: string): boolean => {
@@ -401,7 +401,7 @@ export function ParlorField(props: {
             onClick={(event) => stayWhileOffline(event, SURVEY_OFFLINE)}
             class="col-start-1 animate-[emerge_1.6s_ease-out] text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary"
           >
-            {LOCATE_REQUEST}
+            {locateRequest(found.parlor)}
           </a>
         )}
       </Show>

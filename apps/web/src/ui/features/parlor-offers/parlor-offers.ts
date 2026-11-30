@@ -1,7 +1,7 @@
 import { asParlorId, keptIn } from "../../../core/parlor/kept"
 import { identityKey, sameIdentity, type Parlor } from "../../../core/parlor/parlor"
 import { parlorMatches } from "../../../core/parlor/search"
-import { nearestFirst, type NearParlor } from "../../../core/parlor/distance"
+import { nearestFirst, whereabouts, type NearParlor } from "../../../core/parlor/distance"
 import type { Coordinates, ParlorList, SharedParlor, SharedParlorId } from "../../../core/parlor/shared"
 import { searchKeyOf } from "../../../core/text/search-key"
 import type { Submission } from "../../../parlors/port/submission-store"
@@ -23,7 +23,9 @@ export interface ParlorOffer {
   /** What a list to choose from says of it beside its name. */
   readonly note: string
   /** The parlor as the list has it, where the list has not placed it on the map: what its position is reported for. */
-  readonly unplaced: Pick<SharedParlor, "id" | "name"> | undefined
+  readonly unplaced: Pick<SharedParlor, "id" | "name" | "approximate"> | undefined
+  /** Whether it comes ahead of the rest among what a search finds: it has no whereabouts, so a list ordered nearest first never brings it up. */
+  readonly foundFirst: boolean
   readonly matches: (typed: string) => boolean
 }
 
@@ -38,7 +40,8 @@ const listedOffer = (shared: SharedParlor, metres: number | undefined, parlor: P
   name: shared.name,
   listedId: shared.id,
   note: noteOf(shared, metres, parlor),
-  unplaced: shared.location === undefined ? { id: shared.id, name: shared.name } : undefined,
+  unplaced: shared.location === undefined ? { id: shared.id, name: shared.name, approximate: shared.approximate } : undefined,
+  foundFirst: whereabouts(shared) === undefined,
   matches: (typed) => parlorMatches(shared, typed) || names.some((name) => named(name)(typed)),
 })
 
@@ -65,13 +68,14 @@ export const parlorOffers = (book: readonly Parlor[], list: ParlorList, submissi
       listedId: undefined,
       note: list.rejections.some((rejection) => rejection.submission === submission.submission) ? "申請は却下" : "申請中",
       unplaced: undefined,
+      foundFirst: false,
       matches: named(submission.name),
     }))
   const offered = [...listed, ...waiting]
   const others: readonly ParlorOffer[] = book
     .filter((parlor, index) => book.findIndex((each) => sameIdentity(each.identity, parlor.identity)) === index)
     .filter((parlor) => !offered.some((offer) => identityKey(offer.parlor.identity) === identityKey(parlor.identity)))
-    .map((parlor) => ({ parlor, name: parlor.name, listedId: undefined, note: "帳簿の店舗", unplaced: undefined, matches: (typed: string) => namesOf(parlor).some((name) => named(name)(typed)) }))
+    .map((parlor) => ({ parlor, name: parlor.name, listedId: undefined, note: "帳簿の店舗", unplaced: undefined, foundFirst: false, matches: (typed: string) => namesOf(parlor).some((name) => named(name)(typed)) }))
   return [...offered, ...others]
 }
 

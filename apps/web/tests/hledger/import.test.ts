@@ -59,7 +59,7 @@ const setUp = async () => {
   return { session, history, ports }
 }
 
-const listed = (id: string, name: string, reading: string, keywords: readonly string[] = []): SharedParlor => ({ id: id as SharedParlorId, name, reading, keywords, prefecture: "神奈川県", address: "", location: undefined, submissions: [] })
+const listed = (id: string, name: string, reading: string, keywords: readonly string[] = []): SharedParlor => ({ id: id as SharedParlorId, name, reading, keywords, prefecture: "神奈川県", address: "", location: undefined, approximate: undefined, submissions: [] })
 
 const PARLORS = [listed("p-1", "ルパン横浜店", "るぱんよこはまてん"), listed("p-2", "ルパン川崎店", "るぱんかわさきてん"), listed("p-3", "FUJIKO千歳店", "ふじこちとせてん", ["フジコ千歳店"])]
 

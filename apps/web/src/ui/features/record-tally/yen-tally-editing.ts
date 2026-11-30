@@ -38,7 +38,7 @@ import { seal } from "../../../mummer"
 import { chosenParlorText } from "../../wording/parlor"
 import type { LocateError } from "../../../location/port/locator"
 import { leaveFor } from "../../primitives/leaving"
-import { SURVEY_OFFLINE } from "../../wording/parlor"
+import { locateRequest, SURVEY_OFFLINE } from "../../wording/parlor"
 
 /** Where a submission is: being typed, being written, or refused with why. */
 type Submission =
@@ -80,6 +80,8 @@ export interface YenTallyEditing {
   /** Whether the parlor field holds a name that was typed and chose no parlor. */
   readonly typedOnly: () => boolean
   readonly locating: () => string | undefined
+  /** What is asked where `locating` leads, of the parlor chosen. */
+  readonly locateRequest: () => string | undefined
   /** Why the parlors are not offered nearest first, where the device would not or could not say where it is. */
   readonly locateFailure: () => LocateError | undefined
   readonly submitParlor: () => void
@@ -366,6 +368,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     setParlorTyped,
     typedOnly,
     locating,
+    locateRequest: () => ((unplaced) => (unplaced === undefined ? undefined : locateRequest(unplaced)))(offerOf().get(form().parlorKey)?.unplaced),
     locateFailure: () => ((found) => (found?.ok === false ? found.error : undefined))(here()),
     submitParlor,
     refused: given.refused,

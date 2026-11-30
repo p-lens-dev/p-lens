@@ -91,6 +91,8 @@ export interface SharedParlor {
   readonly prefecture: Prefecture
   readonly address: string
   readonly location: Coordinates | undefined
+  /** About where its address is, worked out from the address by machine, for a parlor with no position: only to tell how far it may be, and never its position. */
+  readonly approximate: Coordinates | undefined
   /** The submissions this parlor was made from, by which a play waiting on one finds it. */
   readonly submissions: readonly SubmissionId[]
 }

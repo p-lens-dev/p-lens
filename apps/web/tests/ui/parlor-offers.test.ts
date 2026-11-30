@@ -4,7 +4,7 @@ import type { Parlor } from "../../src/core/parlor/parlor"
 import type { ParlorList, SharedParlor } from "../../src/core/parlor/shared"
 import { offersByKey, parlorOffers } from "../../src/ui/features/parlor-offers/parlor-offers"
 
-const shared = (id: string, name: string): SharedParlor => ({ id: id as never, name, reading: "よみ", keywords: [], prefecture: "大阪府", address: "見滝原市1-2-3", location: { latitude: 34.6, longitude: 135.5 }, submissions: [] })
+const shared = (id: string, name: string): SharedParlor => ({ id: id as never, name, reading: "よみ", keywords: [], prefecture: "大阪府", address: "見滝原市1-2-3", location: { latitude: 34.6, longitude: 135.5 }, approximate: undefined, submissions: [] })
 const kept = (id: string, name: string): Parlor => ({ identity: { type: "listed", id: id as never }, name, pools: [{ kind: "ball", tier: "4円" }] })
 const list = (parlors: readonly SharedParlor[], merged: ParlorList["merged"] = []): ParlorList => ({ parlors, rejections: [], merged })
 
@@ -14,6 +14,19 @@ describe("a parlor offered to choose", () => {
     const [offer, ...others] = parlorOffers([own], list([shared("p-1", "新しい名前店")]), [], undefined)
     expect([offer?.name, offer?.parlor, offer?.note, others]).toEqual(["新しい名前店", own, "大阪府・帳簿では古い名前店", []])
     expect(["古い", "新しい", "よみ", "別"].map((typed) => offer?.matches(typed))).toEqual([true, true, true, false])
+  })
+
+  test("says how far it is as a guess where only its address says where it is, still asks for its position, and comes first in a search only with no whereabouts", () => {
+    const here = { latitude: 34.6, longitude: 135.5 }
+    const unplaced = (id: string, approximate: SharedParlor["approximate"]): SharedParlor => ({ ...shared(id, id), location: undefined, approximate })
+    const offers = parlorOffers([], list([unplaced("nowhere", undefined), unplaced("same", here), unplaced("near", { latitude: 34.6027, longitude: 135.5 }), unplaced("far", { latitude: 34.611, longitude: 135.5 }), shared("placed", "placed")]), [], here)
+    expect(offers.map((offer) => [offer.name, offer.note, offer.unplaced !== undefined, offer.foundFirst])).toEqual([
+      ["same", "推測100m", true, false],
+      ["placed", "0m", false, false],
+      ["near", "推測300m", true, false],
+      ["far", "推測1.2km", true, false],
+      ["nowhere", "大阪府・座標未確認", true, true],
+    ])
   })
 
   test("says nothing of the book's name where it is the list's", () => {

@@ -1,0 +1,24 @@
+[
+  {
+    "name": "P-Lens 店舗一覧（p-lens-parlors）",
+    "origin": "published",
+    "license": "ODbL-1.0",
+    "copyright": "© P-Lens contributors, © OpenStreetMap contributors",
+    "homepage": "https://parlors.p-lens.jp"
+  },
+  {
+    "name": "OpenStreetMap",
+    "origin": "published",
+    "license": "ODbL-1.0",
+    "copyright": "© OpenStreetMap contributors",
+    "note": "店舗の一覧のうち、位置のもとになったデータです。",
+    "homepage": "https://www.openstreetmap.org/copyright"
+  },
+  {
+    "name": "店舗のおおよその位置（推測の距離に使用）",
+    "origin": "published",
+    "license": "公共データ利用規約（第1.0版）（PDL1.0）",
+    "note": "位置参照情報（国土交通省）をもとに P-Lens contributors 作成。「街区レベル位置参照情報」（令和7年、24.0a）と「大字・町丁目レベル位置参照情報」（令和7年、19.0b）から、店舗の住所に当たる街区または町丁目の代表点を割り出したもので、国土交通省が示した店舗の位置ではありません。",
+    "homepage": "https://nlftp.mlit.go.jp/isj/"
+  }
+]

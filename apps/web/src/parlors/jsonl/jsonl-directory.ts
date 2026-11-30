@@ -16,7 +16,7 @@ import type { DirectoryError, ParlorDirectory } from "../port/parlor-directory"
 
 /** What the directory needs from outside: where the list is published, how to ask, how long to wait, and where to keep it. */
 export interface JsonlDirectoryPorts {
-  /** Where `parlors.jsonl`, `unplaced.jsonl`, `rejections.jsonl` and `merged.jsonl` are published, ending in a slash. */
+  /** Where `parlors.jsonl`, `unplaced.jsonl`, `rejections.jsonl`, `merged.jsonl` and `approximate.jsonl` are published, ending in a slash. */
   readonly base: string
   readonly request: (url: string, init: RequestInit) => Promise<Response>
   /** How long the list is waited for, in milliseconds, before a reading of it is given up. */
@@ -95,6 +95,7 @@ const parlorOf = (line: string): SharedParlor | undefined => {
         prefecture,
         address: address.trim(),
         location,
+        approximate: undefined,
         submissions: made as readonly SubmissionId[],
       }
     : undefined
@@ -132,6 +133,33 @@ const mergedOf = (line: string): Merged | undefined => {
 
 export const mergedOfJsonl = (text: string): readonly Merged[] => itemsOf(text, mergedOf, (merged) => merged.id)
 
+/** About where an address is, and the address it was worked out from, its prefecture first. */
+interface Approximation {
+  readonly address: string
+  readonly at: Coordinates
+}
+
+const approximationOf = (line: string): readonly (readonly [string, Approximation])[] => {
+  const value = jsonOf(line)
+  if (!isJson(value)) return []
+  const { id, address, lat, lon } = value
+  const at = locationOf(lat, lon)
+  return isFilledText(id) && isFilledText(address) && at !== undefined && at !== "misplaced" ? [[id.trim(), { address: address.trim(), at }]] : []
+}
+
+/**
+ * The parlors with no position given about where their addresses are, by
+ * the lines of `approximate.jsonl`. A line worked out from another address
+ * than the parlor's is out of date and tells nothing.
+ */
+export const approximatedBy = (parlors: readonly SharedParlor[], text: string): readonly SharedParlor[] => {
+  const approximations = new Map(text.split(/\r?\n/).flatMap(approximationOf))
+  return parlors.map((parlor) => {
+    const found = parlor.location === undefined ? approximations.get(parlor.id) : undefined
+    return found?.address === `${parlor.prefecture}${parlor.address}` ? { ...parlor, approximate: found.at } : parlor
+  })
+}
+
 /** A file of the list as it answered: its text, and the version its publisher gave it, where it gave one. A file that is not there is `undefined`, which for the rejections means none yet. */
 interface Sent {
   readonly text: string
@@ -141,7 +169,7 @@ interface Sent {
 type Fetched = Result<Sent | undefined, DirectoryError>
 
 /** The files the list is published as. */
-const FILES = ["parlors.jsonl", "unplaced.jsonl", "rejections.jsonl", "merged.jsonl"] as const
+const FILES = ["parlors.jsonl", "unplaced.jsonl", "rejections.jsonl", "merged.jsonl", "approximate.jsonl"] as const
 
 /** What says a file is not there, where its version would be. */
 const ABSENT = "-"
@@ -179,8 +207,9 @@ const mergedIn = (fetched: Fetched, before: readonly Merged[]): readonly Merged[
 
 /**
  * The parlor list, read from where it is published: the parlors placed on
- * the map, then those not placed yet, and the ids it has let go of — files
- * that may be missing, or fail, without the placed ones being lost for it.
+ * the map, then those not placed yet, the ids it has let go of and about
+ * where the addresses are — files that may be missing, or fail, without the
+ * placed ones being lost for it.
  *
  * The copy last read is kept on the device, and once there is one it is
  * what is listed, at once: a parlor hall's network must never leave the
@@ -220,12 +249,13 @@ export const createJsonlDirectory = (ports: JsonlDirectoryPorts): ParlorDirector
 
   /** The published list read whole and kept, in the order it is listed in; or why it could not be read. */
   const read = async (): Promise<Result<ParlorList, DirectoryError>> => {
-    const [parlors, unplaced, rejections, merged] = await Promise.all([asked(FILES[0], "GET"), asked(FILES[1], "GET"), asked(FILES[2], "GET"), asked(FILES[3], "GET")])
+    const [parlors, unplaced, rejections, merged, approximate] = await Promise.all([asked(FILES[0], "GET"), asked(FILES[1], "GET"), asked(FILES[2], "GET"), asked(FILES[3], "GET"), asked(FILES[4], "GET")])
     if (!parlors.ok || parlors.value === undefined || !rejections.ok) return Err(failureOf(parlors, rejections))
     if (isNotTheList(parlors.value.text, parlorsOfJsonl(parlors.value.text))) return Err({ type: "unreadable-answer" })
     const lines = `${parlors.value.text}\n${unplaced.ok ? (unplaced.value?.text ?? "") : ""}`
-    const list: ParlorList = { parlors: parlorsOfJsonl(lines), rejections: rejectionsOfJsonl(rejections.value?.text ?? ""), merged: mergedIn(merged, held.kept?.list.merged ?? []) }
-    const version = versionsOf([parlors, unplaced, rejections, merged])
+    const listed = approximatedBy(parlorsOfJsonl(lines), approximate.ok ? (approximate.value?.text ?? "") : "")
+    const list: ParlorList = { parlors: listed, rejections: rejectionsOfJsonl(rejections.value?.text ?? ""), merged: mergedIn(merged, held.kept?.list.merged ?? []) }
+    const version = versionsOf([parlors, unplaced, rejections, merged, approximate])
     const readAt = new Date(ports.now()).toISOString()
     await ports.cache.replace({ list, version, readAt })
     held.kept = { list: { ...list, parlors: inDirectoryOrder(list.parlors) }, version, readAt }

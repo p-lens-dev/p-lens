@@ -5,7 +5,7 @@
  */
 
 /** Where a credited piece of work came from. */
-export type Origin = "hackage" | "ghc" | "local" | "crates" | "npm" | "vendored"
+export type Origin = "hackage" | "ghc" | "local" | "crates" | "npm" | "vendored" | "published"
 
 export interface Credit {
   readonly name: string
@@ -20,8 +20,8 @@ export interface Credit {
   readonly text?: string
 }
 
-/** hledger and what is linked into it, each engine and its crates, and the web app's packages. */
-export type GroupId = "hledger" | "pachinko" | "pachislot" | "web"
+/** hledger and what is linked into it, each engine and its crates, the web app's packages, and the parlor list the app reads, which is no part of it. */
+export type GroupId = "hledger" | "pachinko" | "pachislot" | "web" | "parlors"
 
 export interface Credits {
   readonly collected: string

@@ -58,13 +58,20 @@ export const venueParts = (gameKind: PlayGameKind, terms: PlayTerms | undefined,
 export const distanceText = (metres: number): string =>
   metres < 1000 ? `${String(Math.round(metres / 10) * 10)}m` : metres < 10_000 ? `${(metres / 1000).toFixed(1)}km` : `${String(Math.round(metres / 1000))}km`
 
+/** The least a guessed distance is said in, in metres: a nearer one would say more than is known. */
+const GUESSED_STEP = 100
+
+/** A distance to about where a parlor's address is, marked as a guess and rounded to what it can bear. */
+const guessedDistanceText = (metres: number): string => `推測${distanceText(Math.max(1, Math.round(metres / GUESSED_STEP)) * GUESSED_STEP)}`
+
 /** What a parlor the list has not placed on the map is marked with. */
 const UNPLACED = "座標未確認"
 
 /**
  * What a list to choose from says of a parlor beside its name: how far it
- * is once the device says where it is, its prefecture until then, and that
- * the list has not placed it — it has no distance to give.
+ * is once the device says where it is — a guess, where only its address
+ * says where it is — its prefecture until then, and that the list has not
+ * placed it, where there is no distance to give.
  */
 export const parlorNote = (parlor: Pick<SharedParlor, "prefecture" | "location">, metres: number | undefined): string => parlorPlaceText(placeOf(parlor, metres))
 
@@ -72,12 +79,17 @@ export const parlorNote = (parlor: Pick<SharedParlor, "prefecture" | "location">
 export const parlorPlaceText = (place: string): string => veil.text(seal.parlor(place), (shown) => shown, VEILED_WHERE)
 
 const placeOf = (parlor: Pick<SharedParlor, "prefecture" | "location">, metres: number | undefined): string => {
-  if (parlor.location === undefined) return `${parlor.prefecture}・${UNPLACED}`
-  return metres === undefined ? parlor.prefecture : distanceText(metres)
+  if (metres !== undefined) return parlor.location === undefined ? guessedDistanceText(metres) : distanceText(metres)
+  return parlor.location === undefined ? `${parlor.prefecture}・${UNPLACED}` : parlor.prefecture
 }
 
-/** What a person is asked under a parlor the list has not placed, leading to where its position is reported. */
-export const LOCATE_REQUEST = "座標を登録すると、次から店名を打たずに選べます →"
+/**
+ * What a person is asked under a parlor the list has not placed, leading to
+ * where its position is reported: one about whose address something is known
+ * is offered near already, and only its exact position is wanted.
+ */
+export const locateRequest = (parlor: Pick<SharedParlor, "approximate">): string =>
+  parlor.approximate === undefined ? "座標を登録すると、次から店名を打たずに選べます →" : "正確な位置情報がわかっていません。情報提供をお願いします →"
 
 /** What a person is asked under the terms where the chosen parlor's 4-yen or 20-yen corner has its rates not wholly reported, leading to where they are reported. */
 export const RATE_REQUEST = "レートを知らせると、次からこの店を選ぶだけで入ります →"

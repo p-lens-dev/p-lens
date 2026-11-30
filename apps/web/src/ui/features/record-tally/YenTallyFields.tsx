@@ -17,7 +17,7 @@ import { describeError } from "../../wording/errors"
 import * as PachinkoWording from "../../wording/pachinko/inference"
 import { stayWhileOffline } from "../../primitives/leaving"
 import { InlineNumberInput } from "../../primitives/inline-number-input"
-import { LOCATE_REQUEST, locateFailedText, parlorChoiceText, SURVEY_OFFLINE, typedMachineRefused, typedParlorRefused } from "../../wording/parlor"
+import { locateFailedText, parlorChoiceText, SURVEY_OFFLINE, typedMachineRefused, typedParlorRefused } from "../../wording/parlor"
 import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import * as PachislotWording from "../../wording/pachislot/inference"
@@ -88,7 +88,7 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
           <Combobox
             label="店舗"
             placeholder="指定しない"
-            options={editing.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
+            options={editing.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.foundFirst }))}
             value={editing.form().parlorKey === "" ? undefined : editing.form().parlorKey}
             onChange={(key) => editing.chooseParlor(key ?? "")}
             matches={(key, typed) => editing.offerOf().get(key)?.matches(typed) ?? false}
@@ -115,7 +115,7 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
       <Show when={editing.locating()} keyed>
         {(address) => (
           <a href={address} onClick={(event) => stayWhileOffline(event, SURVEY_OFFLINE)} class="animate-[emerge_1.6s_ease-out] text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary">
-            {LOCATE_REQUEST}
+            {editing.locateRequest()}
           </a>
         )}
       </Show>

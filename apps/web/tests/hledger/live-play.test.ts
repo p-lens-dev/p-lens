@@ -271,6 +271,7 @@ describe("a parlor submitted and waiting on the list", () => {
     prefecture: "大阪府" as const,
     address: "見滝原市1-2-3",
     location: { latitude: 34.66, longitude: 135.5 },
+    approximate: undefined,
     submissions: ["sub_01" as SubmissionId],
   }
 

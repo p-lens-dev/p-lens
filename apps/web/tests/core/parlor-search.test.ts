@@ -12,6 +12,7 @@ const GSTATION: SharedParlor = {
   prefecture: "東京都",
   address: "第3新東京市1-2-3",
   location: { latitude: 35.69, longitude: 139.7 },
+  approximate: undefined,
   submissions: [],
 }
 

@@ -241,6 +241,7 @@ export const createServices = (): Services => {
       { newId: freshUuidV7, now: () => clock().toISOString() },
     ),
     catalogShared: CATALOG_URL !== undefined,
+    parlorsListed: PARLORS_URL !== undefined,
     submissions: createIndexedDbSubmissions(database),
     locate: browserLocator,
     surveyUrl: PARLORS_URL === undefined ? undefined : SURVEY_URL,

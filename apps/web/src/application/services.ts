@@ -49,6 +49,8 @@ export interface Services {
   readonly readingModel: () => Promise<Uint8Array | undefined>
   /** Whether this build names a shared catalog to take deliveries from; one that names none has nothing to refresh. */
   readonly catalogShared: boolean
+  /** Whether this build reads a parlor list: whose it is, is credited. */
+  readonly parlorsListed: boolean
   readonly parlors: ParlorDirectory
   /** What players reported of parlors' 4-yen and 20-yen corners, filled into the terms as a parlor is chosen. */
   readonly rateReports: RateReports

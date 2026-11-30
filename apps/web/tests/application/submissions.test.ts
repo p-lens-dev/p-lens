@@ -15,6 +15,7 @@ const MEGA_CONDOR: SharedParlor = {
   prefecture: "大阪府",
   address: "見滝原市1-2-3",
   location: { latitude: 34.665, longitude: 135.501 },
+  approximate: undefined,
   submissions: [],
 }
 

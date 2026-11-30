@@ -68,6 +68,7 @@ const parlorAt = (index: number, prefecture: SharedParlor["prefecture"], latitud
   prefecture,
   address: "",
   location: { latitude, longitude: 139.7 },
+  approximate: undefined,
   submissions: [],
 })
 

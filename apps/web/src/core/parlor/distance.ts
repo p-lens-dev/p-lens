@@ -12,7 +12,10 @@ export const distanceInMetres = (from: Coordinates, to: Coordinates): number => 
   return 2 * EARTH_RADIUS_METRES * Math.asin(Math.min(1, Math.sqrt(along)))
 }
 
-/** A parlor and how far it is from here, where the list has placed it. */
+/** Where a parlor is told to be for how far it is: its position, or about where its address is until it has one. */
+export const whereabouts = (parlor: Pick<SharedParlor, "location" | "approximate">): Coordinates | undefined => parlor.location ?? parlor.approximate
+
+/** A parlor and how far it is from here, or about how far where only its address says where it is. */
 export interface NearParlor {
   readonly parlor: SharedParlor
   readonly metres: number | undefined
@@ -21,11 +24,12 @@ export interface NearParlor {
 const far = (near: NearParlor): number => near.metres ?? Number.POSITIVE_INFINITY
 
 /**
- * The parlors nearest first, each with its distance from here; those the
- * list has not placed come after them all, in the order they were given.
+ * The parlors nearest first, each with its distance from here; those with
+ * no whereabouts come after them all, in the order they were given.
  * Worked out on the device; here goes nowhere.
  */
 export const nearestFirst = (parlors: readonly SharedParlor[], here: Coordinates): readonly NearParlor[] =>
   parlors
-    .map((parlor) => ({ parlor, metres: parlor.location === undefined ? undefined : distanceInMetres(here, parlor.location) }))
+    .map((parlor) => ({ parlor, at: whereabouts(parlor) }))
+    .map(({ parlor, at }) => ({ parlor, metres: at === undefined ? undefined : distanceInMetres(here, at) }))
     .toSorted((left, right) => (far(left) === far(right) ? 0 : far(left) - far(right)))

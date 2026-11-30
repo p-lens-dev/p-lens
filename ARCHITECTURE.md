@@ -269,14 +269,22 @@ parlors.p-lens.jp   publishes that JSONL as static files, with a map to browse p
 app.p-lens.jp       this app: reads them, like every other device, and keeps a copy
 ```
 
-The app reads `parlors.jsonl`, `unplaced.jsonl`, `rejections.jsonl` and `merged.jsonl` from `VITE_PARLORS_URL`
+The app reads `parlors.jsonl`, `unplaced.jsonl`, `rejections.jsonl`, `merged.jsonl` and `approximate.jsonl` from `VITE_PARLORS_URL`
 (`createJsonlDirectory`), one item a line:
 
 ```jsonl
 parlors.jsonl     {"id", "name", "officialName"?, "reading", "keywords"?, "prefecture", "address", "lat", "lon", "submissions"?}
 rejections.jsonl  {"submission", "reason"?}
 merged.jsonl      {"id", "into"}
+approximate.jsonl {"id", "address", "lat", "lon"}
 ```
+
+`approximate.jsonl` is about where an address is, worked out by machine. It is
+kept as a parlor's `approximate`, for a parlor with no `location` whose address
+is still the one it was worked out from, and read for how far the parlor may be
+(`whereabouts`) and nothing else: the distance is said as a guess, the
+position is asked for all the same, and it is never a position. The file may
+not be there at all.
 
 A parlor goes by its `officialName` — the operator's own — wherever the list
 gives one, and is still found by its `name`, kept as a search word.

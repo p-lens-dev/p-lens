@@ -17,6 +17,9 @@
 // left its lockfile in. Development tools are never reached; they build the app
 // but no part of them is served.
 //
+// Beside them stands what is not shipped but read: the parlor list, published
+// apart, credited as it asks to be by src/licenses/parlors.json.
+//
 // Run by `bun run dev` and `bun run build`.
 //
 //   bun scripts/collect-licenses.mjs
@@ -140,6 +143,8 @@ const vendored = readJsonOr(join(webRoot, "src/licenses/vendored.json"), []).map
   copyright: entry.copyright ?? copyrightIn(entry.text, undefined),
 }))
 
+const parlors = readJsonOr(join(webRoot, "src/licenses/parlors.json"), [])
+
 const output = {
   collected: new Date().toISOString().slice(0, 10),
   hledgerRevision: hledger.hledgerRevision,
@@ -148,6 +153,7 @@ const output = {
     { id: "pachinko", packages: pachinko.packages },
     { id: "pachislot", packages: pachislot.packages },
     { id: "web", packages: [...vendored, ...bundledPackages] },
+    { id: "parlors", packages: parlors },
   ],
 }
 
