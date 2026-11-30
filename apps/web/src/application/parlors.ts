@@ -1,7 +1,7 @@
 import type { BookId } from "../core/book/book"
 import { appendEntry, BOOK_FILES } from "../core/journal/layout"
 import { linkedFiles, linksFor } from "../core/parlor/linking"
-import { checkOpening, openingText, parlorOpened, type OpeningText, type PoolOpening } from "../core/parlor/opening"
+import { checkOpening, openingIn, openingText, parlorOpened, type OpeningText, type PoolOpening } from "../core/parlor/opening"
 import { parlorsFromDeclarations, type Parlor } from "../core/parlor/parlor"
 import type { SharedParlor } from "../core/parlor/shared"
 import { pricePointsOf } from "../core/report/holdings"
@@ -32,11 +32,14 @@ const nothingToWrite = (text: OpeningText): boolean => text.declarations === und
  * commodity and savings account in `accounts.journal` if the book does not
  * keep it yet, and the day's exchange rate in `prices.journal` if the rate in
  * force on the day is not already that. A book that has both is left alone.
- * Checked against the book as it is at the moment of writing.
+ * Checked against the book as it is at the moment of writing. A parlor the
+ * book keeps under another name is opened under that one, and is what comes
+ * back: what is written there is written at it.
  */
-export const openPool = async (session: BookSession, bookId: BookId, opening: PoolOpening): Promise<Outcome<Parlor>> => {
+export const openPool = async (session: BookSession, bookId: BookId, asked: PoolOpening): Promise<Outcome<Parlor>> => {
   const before = await session.read(bookId, (journal) => keptIn(journal))
   if (!before.ok) return before
+  const opening = openingIn(asked, before.value.parlors)
   const checked = fromOpening(checkOpening(opening, before.value.parlors))
   if (!checked.ok) return checked
   if (nothingToWrite(openingText(opening, before.value.parlors, before.value.prices))) return Ok(parlorOpened(opening, before.value.parlors))

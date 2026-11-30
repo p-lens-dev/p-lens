@@ -3,6 +3,7 @@ import {
   inDirectoryOrder,
   isPrefecture,
   isWritableParlorName,
+  type Merged,
   type ParlorList,
   type Rejection,
   type SharedParlor,
@@ -15,7 +16,7 @@ import type { DirectoryError, ParlorDirectory } from "../port/parlor-directory"
 
 /** What the directory needs from outside: where the list is published, how to ask, how long to wait, and where to keep it. */
 export interface JsonlDirectoryPorts {
-  /** Where `parlors.jsonl`, `unplaced.jsonl` and `rejections.jsonl` are published, ending in a slash. */
+  /** Where `parlors.jsonl`, `unplaced.jsonl`, `rejections.jsonl` and `merged.jsonl` are published, ending in a slash. */
   readonly base: string
   readonly request: (url: string, init: RequestInit) => Promise<Response>
   /** How long the list is waited for, in milliseconds, before a reading of it is given up. */
@@ -124,6 +125,13 @@ export const parlorsOfJsonl = (text: string): readonly SharedParlor[] => itemsOf
 
 export const rejectionsOfJsonl = (text: string): readonly Rejection[] => itemsOf(text, rejectionOf, (rejection) => rejection.submission)
 
+const mergedOf = (line: string): Merged | undefined => {
+  const value = jsonOf(line)
+  return isJson(value) && isFilledText(value["id"]) && isFilledText(value["into"]) ? { id: value["id"].trim() as SharedParlorId, into: value["into"].trim() as SharedParlorId } : undefined
+}
+
+export const mergedOfJsonl = (text: string): readonly Merged[] => itemsOf(text, mergedOf, (merged) => merged.id)
+
 /** A file of the list as it answered: its text, and the version its publisher gave it, where it gave one. A file that is not there is `undefined`, which for the rejections means none yet. */
 interface Sent {
   readonly text: string
@@ -133,7 +141,7 @@ interface Sent {
 type Fetched = Result<Sent | undefined, DirectoryError>
 
 /** The files the list is published as. */
-const FILES = ["parlors.jsonl", "unplaced.jsonl", "rejections.jsonl"] as const
+const FILES = ["parlors.jsonl", "unplaced.jsonl", "rejections.jsonl", "merged.jsonl"] as const
 
 /** What says a file is not there, where its version would be. */
 const ABSENT = "-"
@@ -161,10 +169,18 @@ const refusalOf = (file: string, status: number): DirectoryError =>
 /** Whether text that came as a file of the list holds none of it while it holds something: a page a hall's network or a gateway put in its place, which must never take the copy kept. */
 const isNotTheList = (text: string, parlors: readonly SharedParlor[]): boolean => parlors.length === 0 && text.trim() !== ""
 
+/** The ids the list has let go of, as their file came; those known before where it did not, or where something else came in its place: without them a play would be written at an id its savings are not under. */
+const mergedIn = (fetched: Fetched, before: readonly Merged[]): readonly Merged[] => {
+  if (!fetched.ok) return before
+  const text = fetched.value?.text ?? ""
+  const merged = mergedOfJsonl(text)
+  return merged.length === 0 && text.trim() !== "" ? before : merged
+}
+
 /**
  * The parlor list, read from where it is published: the parlors placed on
- * the map, then those not placed yet — a file that may be missing, or fail,
- * without the placed ones being lost for it.
+ * the map, then those not placed yet, and the ids it has let go of — files
+ * that may be missing, or fail, without the placed ones being lost for it.
  *
  * The copy last read is kept on the device, and once there is one it is
  * what is listed, at once: a parlor hall's network must never leave the
@@ -204,12 +220,12 @@ export const createJsonlDirectory = (ports: JsonlDirectoryPorts): ParlorDirector
 
   /** The published list read whole and kept, in the order it is listed in; or why it could not be read. */
   const read = async (): Promise<Result<ParlorList, DirectoryError>> => {
-    const [parlors, unplaced, rejections] = await Promise.all([asked(FILES[0], "GET"), asked(FILES[1], "GET"), asked(FILES[2], "GET")])
+    const [parlors, unplaced, rejections, merged] = await Promise.all([asked(FILES[0], "GET"), asked(FILES[1], "GET"), asked(FILES[2], "GET"), asked(FILES[3], "GET")])
     if (!parlors.ok || parlors.value === undefined || !rejections.ok) return Err(failureOf(parlors, rejections))
     if (isNotTheList(parlors.value.text, parlorsOfJsonl(parlors.value.text))) return Err({ type: "unreadable-answer" })
     const lines = `${parlors.value.text}\n${unplaced.ok ? (unplaced.value?.text ?? "") : ""}`
-    const list: ParlorList = { parlors: parlorsOfJsonl(lines), rejections: rejectionsOfJsonl(rejections.value?.text ?? "") }
-    const version = versionsOf([parlors, unplaced, rejections])
+    const list: ParlorList = { parlors: parlorsOfJsonl(lines), rejections: rejectionsOfJsonl(rejections.value?.text ?? ""), merged: mergedIn(merged, held.kept?.list.merged ?? []) }
+    const version = versionsOf([parlors, unplaced, rejections, merged])
     const readAt = new Date(ports.now()).toISOString()
     await ports.cache.replace({ list, version, readAt })
     held.kept = { list: { ...list, parlors: inDirectoryOrder(list.parlors) }, version, readAt }

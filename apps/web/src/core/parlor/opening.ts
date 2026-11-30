@@ -4,9 +4,10 @@ import { compare, isNegative, isZero, type Decimal } from "../decimal/decimal"
 import { parlorAccount, savingsAccount } from "../journal/accounts"
 import { Err, Ok, type Result } from "../result/result"
 import { rateOn, renderPricePoint, workedOut, type PricePoint } from "../valuation/valuation"
-import { identityTags, sameIdentity, samePool, type Parlor, type ParlorId, type ParlorIdentity, type SavingsPool } from "./parlor"
+import { identityTags, sameIdentity, sameNamed, samePool, type Parlor, type ParlorIdentity, type SavingsPool } from "./parlor"
+import { asParlorId, keptIn } from "./kept"
 import { sameParlorName } from "./search"
-import { isWritableParlorName, type SharedParlor } from "./shared"
+import { EMPTY_PARLOR_LIST, isWritableParlorName, type Merged, type SharedParlor } from "./shared"
 
 /**
  * A play about to start at a parlor's pool: the parlor — listed, or submitted
@@ -27,6 +28,12 @@ export type OpeningProblem =
   | { readonly type: "name-taken"; readonly name: string }
   | { readonly type: "rate-not-positive" }
 
+/** An opening under the name a book that keeps these has the pool under, or has its parlor under where it lacks the pool: as it was given where it keeps none of it. */
+export const openingIn = (opening: PoolOpening, parlors: readonly Parlor[]): PoolOpening => ({
+  ...opening,
+  parlorName: keptIn(parlors, EMPTY_PARLOR_LIST)({ identity: opening.identity, name: opening.parlorName, pools: [] }, opening.pool).name,
+})
+
 /** An opening that can be written into a book with these parlors, or the first reason it cannot. */
 export const checkOpening = (opening: PoolOpening, parlors: readonly Parlor[]): Result<PoolOpening, OpeningProblem> => {
   if (!isWritableParlorName(opening.parlorName)) return Err({ type: "name-unwritable", name: opening.parlorName })
@@ -36,8 +43,10 @@ export const checkOpening = (opening: PoolOpening, parlors: readonly Parlor[]): 
 
 const commodityOf = (opening: PoolOpening): string => tokenCommodity(opening.pool.kind, opening.parlorName, opening.pool.tier)
 
+const isOpened = (opening: PoolOpening, parlor: Parlor): boolean => sameNamed(parlor, { identity: opening.identity, name: opening.parlorName })
+
 const kept = (opening: PoolOpening, parlors: readonly Parlor[]): boolean =>
-  parlors.some((parlor) => sameIdentity(parlor.identity, opening.identity) && parlor.pools.some((pool) => samePool(pool, opening.pool)))
+  parlors.some((parlor) => isOpened(opening, parlor) && parlor.pools.some((pool) => samePool(pool, opening.pool)))
 
 /**
  * What opening a pool writes into a book: its commodity and account, if the
@@ -70,7 +79,7 @@ export const openingText = (opening: PoolOpening, parlors: readonly Parlor[], pr
 
 /** The parlor as the book keeps it once the pool is open. */
 export const parlorOpened = (opening: PoolOpening, parlors: readonly Parlor[]): Parlor => {
-  const existing = parlors.find((parlor) => sameIdentity(parlor.identity, opening.identity))
+  const existing = parlors.find((parlor) => isOpened(opening, parlor))
   const pools = existing?.pools ?? []
   return {
     identity: opening.identity,
@@ -85,13 +94,13 @@ export const parlorDeclaration = (parlor: Pick<Parlor, "identity" | "name">, kin
 
 /**
  * A listed parlor as a book that keeps these has it: the one it keeps under
- * the list's id, or under a submission the list took for it; else as the
- * list names it, with no pools. None where the book could not write its
- * name, or keeps another parlor under it.
+ * the list's id, under one merged into it, or under a submission the list
+ * took for it; else as the list names it, with no pools. None where the book
+ * could not write its name, or keeps another parlor under it.
  */
-export const listedParlorIn = (parlors: readonly Parlor[], shared: Pick<SharedParlor, "id" | "name" | "submissions">): Parlor | undefined => {
-  const identity = { type: "listed", id: shared.id as string as ParlorId } as const
-  const kept = parlors.find((parlor) => sameIdentity(parlor.identity, identity) || (parlor.identity.type === "submitted" && shared.submissions.includes(parlor.identity.submission)))
-  if (kept !== undefined) return kept
-  return isWritableParlorName(shared.name) && !parlors.some((parlor) => sameParlorName(parlor.name, shared.name)) ? { identity, name: shared.name, pools: [] } : undefined
+export const listedParlorIn = (parlors: readonly Parlor[], shared: SharedParlor, merged: readonly Merged[]): Parlor | undefined => {
+  const listed: Parlor = { identity: { type: "listed", id: asParlorId(shared.id) }, name: shared.name, pools: [] }
+  const kept = keptIn(parlors, { parlors: [shared], merged })(listed)
+  if (kept !== listed) return kept
+  return isWritableParlorName(shared.name) && !parlors.some((parlor) => sameParlorName(parlor.name, shared.name)) ? listed : undefined
 }

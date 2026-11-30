@@ -28,6 +28,9 @@ export const parlorChoiceText = (name: ParlorName): string => veil.text(name, (s
 /** What a field a parlor is chosen in holds once one is chosen, to tell a choice from a name typed and choosing nothing: its label in the list, veiled as the list veils it. */
 export const chosenParlorText = (name: string | undefined): string | undefined => (name === undefined ? undefined : parlorChoiceText(seal.parlor(name)))
 
+/** Said beside a parlor's name on the list where a book keeps it under another, the one it had when its savings were begun. */
+export const bookNameText = (name: ParlorName): string => `帳簿では${parlorNameText(name)}`
+
 /** A play's parlor by name, or the words for having none. */
 export const parlorText = (parlor: Parlor | undefined): string => (parlor === undefined ? "店舗名なし" : parlorNameText(seal.parlor(parlor.name)))
 

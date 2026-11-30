@@ -36,6 +36,8 @@ export const identityKey = (identity: ParlorIdentity): string => (identity.type 
  * declared for it, tagged `parlor-id` or `parlor-submission`, and is read
  * back from those; one tallies were taken in at and nothing is saved at yet
  * is the branch they will stand under, declared alone, and has no pools.
+ * One a book keeps under two names, renamed on the list between, is a parlor
+ * for each: a name has the pools declared under it and no others.
  */
 export interface Parlor {
   readonly identity: ParlorIdentity
@@ -89,9 +91,14 @@ const parlorAccountOf = (account: DeclaredAccount): ParlorAccount | undefined =>
 
 const withPool = (pools: readonly SavingsPool[], pool: SavingsPool | undefined): readonly SavingsPool[] => (pool === undefined || pools.some((each) => samePool(each, pool)) ? pools : [...pools, pool])
 
+type Named = Pick<Parlor, "identity" | "name">
+
+/** Whether two are one parlor under one name, whose accounts are the same. */
+export const sameNamed = (left: Named, right: Named): boolean => left.name === right.name && sameIdentity(left.identity, right.identity)
+
 const mergeInto = (parlors: readonly Parlor[], account: ParlorAccount): readonly Parlor[] =>
-  parlors.some((parlor) => sameIdentity(parlor.identity, account.identity))
-    ? parlors.map((parlor) => (sameIdentity(parlor.identity, account.identity) ? { ...parlor, pools: withPool(parlor.pools, account.pool) } : parlor))
+  parlors.some((parlor) => sameNamed(parlor, account))
+    ? parlors.map((parlor) => (sameNamed(parlor, account) ? { ...parlor, pools: withPool(parlor.pools, account.pool) } : parlor))
     : [...parlors, { identity: account.identity, name: account.name, pools: withPool([], account.pool) }]
 
 /** The parlors a book's declarations describe, in the order first declared. */

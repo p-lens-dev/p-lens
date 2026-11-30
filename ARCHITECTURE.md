@@ -269,16 +269,28 @@ parlors.p-lens.jp   publishes that JSONL as static files, with a map to browse p
 app.p-lens.jp       this app: reads them, like every other device, and keeps a copy
 ```
 
-The app reads `parlors.jsonl` and `rejections.jsonl` from `VITE_PARLORS_URL`
+The app reads `parlors.jsonl`, `unplaced.jsonl`, `rejections.jsonl` and `merged.jsonl` from `VITE_PARLORS_URL`
 (`createJsonlDirectory`), one item a line:
 
 ```jsonl
 parlors.jsonl     {"id", "name", "officialName"?, "reading", "keywords"?, "prefecture", "address", "lat", "lon", "submissions"?}
 rejections.jsonl  {"submission", "reason"?}
+merged.jsonl      {"id", "into"}
 ```
 
 A parlor goes by its `officialName` — the operator's own — wherever the list
 gives one, and is still found by its `name`, kept as a search word.
+
+A parlor is renamed on the list and never in a book: its savings go on under
+the name they were begun with. What is written at a parlor is written at the
+one the book keeps (`keptIn`): under the same id, under one `merged.jsonl`
+says was let go of for it, or under a submission taken for it. A book may keep
+one parlor under two names, or two ids since merged, each with pools of its
+own (`parlorsFromDeclarations` reads a parlor for each): what is written at a
+pool is written at the one that has it, so that no pool is opened twice.
+`openPool` holds to the same, for a name under one id. A book's ids
+are not rewritten. Where a parlor is chosen or a play recorded, the list's
+name is shown, and the book's beside it where it is another.
 
 A line that is not an item is passed over rather than refuse the rest. The
 copy last read is kept in IndexedDB (`ParlorCache`) and read back when the

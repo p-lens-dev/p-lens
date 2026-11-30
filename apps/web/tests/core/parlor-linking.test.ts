@@ -51,6 +51,7 @@ describe("linking a submission the list has taken", () => {
   test("finds the book's waiting parlors that a listed parlor was made from, and no other", () => {
     expect(linksFor([WAITING, MALEHAN], [listed("osm-9", 34.6, 135.5, ["sub_01"])])).toEqual([{ submission: "sub_01", id: "osm-9", name: "新店" }] as never)
     expect(linksFor([WAITING], [listed("osm-9", 34.6, 135.5, ["sub_99"])])).toEqual([])
+    expect(linksFor([WAITING, { ...WAITING, name: "別名の新店" }], [listed("osm-9", 34.6, 135.5, ["sub_01"])])).toHaveLength(1)
   })
 
   test("writes the list's id beside each waiting submission, on declarations and plays alike, and only once", () => {

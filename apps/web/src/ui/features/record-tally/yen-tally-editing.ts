@@ -148,7 +148,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   const offerOf = createMemo(() => offersByKey(offers()))
   /** What the parlor field holds, chosen or only typed: a name typed that chose no parlor stops the tally being recorded. */
   const [parlorTyped, setParlorTyped] = createSignal("")
-  const chosenName = (): string | undefined => offerOf().get(form().parlorKey)?.parlor.name
+  const chosenName = (): string | undefined => offerOf().get(form().parlorKey)?.name
   /** Where to report the chosen parlor's position, where the list has it without one and there is a survey to report it at. */
   const locating = (): string | undefined => {
     const unplaced = offerOf().get(form().parlorKey)?.unplaced
@@ -168,10 +168,10 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   })
   const chooseParlor = (key: string): void => {
     set("parlorKey")(key)
-    const identity = offerOf().get(key)?.parlor.identity
-    if (identity?.type !== "listed") return
+    const listedId = offerOf().get(key)?.listedId
+    if (listedId === undefined) return
     setRatesWanted(true)
-    setFilling({ key, parlor: identity.id as string as SharedParlorId })
+    setFilling({ key, parlor: listedId })
   }
   /** Off to survey.p-lens.jp to submit a parlor the list lacks; a build that names no survey says so instead of going nowhere. */
   const submitParlor = (): void => {

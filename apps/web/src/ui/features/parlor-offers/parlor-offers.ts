@@ -1,10 +1,12 @@
-import { identityKey, type Parlor, type ParlorId } from "../../../core/parlor/parlor"
+import { asParlorId, keptIn } from "../../../core/parlor/kept"
+import { identityKey, sameIdentity, type Parlor } from "../../../core/parlor/parlor"
 import { parlorMatches } from "../../../core/parlor/search"
 import { nearestFirst, type NearParlor } from "../../../core/parlor/distance"
-import type { Coordinates, ParlorList, SharedParlor } from "../../../core/parlor/shared"
+import type { Coordinates, ParlorList, SharedParlor, SharedParlorId } from "../../../core/parlor/shared"
 import { searchKeyOf } from "../../../core/text/search-key"
 import type { Submission } from "../../../parlors/port/submission-store"
-import { parlorNote } from "../../wording/parlor"
+import { seal } from "../../../mummer"
+import { bookNameText, parlorNote } from "../../wording/parlor"
 
 /**
  * A parlor a tally added by hand may be said to be at: one the book keeps,
@@ -12,7 +14,12 @@ import { parlorNote } from "../../wording/parlor"
  * not taken yet. Never a name typed: a book's parlors are the list's.
  */
 export interface ParlorOffer {
+  /** The parlor as the book keeps it where it does, whatever the list calls it now: what is written at a pool of it is written at the one that has the pool (`keptIn`). */
   readonly parlor: Parlor
+  /** The name it is offered by: the list's, which a book's may no longer be. */
+  readonly name: string
+  /** The id it is listed under now, where it is. */
+  readonly listedId: SharedParlorId | undefined
   /** What a list to choose from says of it beside its name. */
   readonly note: string
   /** The parlor as the list has it, where the list has not placed it on the map: what its position is reported for. */
@@ -22,8 +29,18 @@ export interface ParlorOffer {
 
 const named = (name: string) => (typed: string) => searchKeyOf(name).includes(searchKeyOf(typed))
 
-/** The book's own parlor where it keeps the one named, so its pools are known; otherwise the parlor as the list names it, with none. */
-const kept = (book: readonly Parlor[], parlor: Parlor): Parlor => book.find((candidate) => identityKey(candidate.identity) === identityKey(parlor.identity)) ?? parlor
+/** What a list to choose from says of a listed parlor: where it is, and the name the book keeps it under where that is another. */
+const noteOf = (shared: SharedParlor, metres: number | undefined, parlor: Parlor): string => (parlor.name === shared.name ? parlorNote(shared, metres) : `${parlorNote(shared, metres)}・${bookNameText(seal.parlor(parlor.name))}`)
+
+/** A listed parlor as it is offered, found by any name the book keeps it under as by the list's. */
+const listedOffer = (shared: SharedParlor, metres: number | undefined, parlor: Parlor, names: readonly string[]): ParlorOffer => ({
+  parlor,
+  name: shared.name,
+  listedId: shared.id,
+  note: noteOf(shared, metres, parlor),
+  unplaced: shared.location === undefined ? { id: shared.id, name: shared.name } : undefined,
+  matches: (typed) => parlorMatches(shared, typed) || names.some((name) => named(name)(typed)),
+})
 
 /** The list's parlors as they are offered: nearest first, each with how far it is, where the device said where it is; as the list orders them where it did not. */
 const inOfferOrder = (parlors: readonly SharedParlor[], here: Coordinates | undefined): readonly NearParlor[] =>
@@ -35,24 +52,26 @@ const inOfferOrder = (parlors: readonly SharedParlor[], here: Coordinates | unde
  * the book keeps that neither names any more.
  */
 export const parlorOffers = (book: readonly Parlor[], list: ParlorList, submissions: readonly Submission[], here: Coordinates | undefined): readonly ParlorOffer[] => {
-  const listed: readonly ParlorOffer[] = inOfferOrder(list.parlors, here).map(({ parlor: shared, metres }) => ({
-    parlor: kept(book, { identity: { type: "listed", id: shared.id as string as ParlorId }, name: shared.name, pools: [] }),
-    note: parlorNote(shared, metres),
-    unplaced: shared.location === undefined ? { id: shared.id, name: shared.name } : undefined,
-    matches: (typed) => parlorMatches(shared, typed),
-  }))
+  const kept = keptIn(book, list)
+  const namesOf = (parlor: Parlor): readonly string[] => book.filter((each) => sameIdentity(each.identity, parlor.identity)).map((each) => each.name)
+  const listed: readonly ParlorOffer[] = inOfferOrder(list.parlors, here).map(({ parlor: shared, metres }) =>
+    ((parlor) => listedOffer(shared, metres, parlor, namesOf(parlor)))(kept({ identity: { type: "listed", id: asParlorId(shared.id) }, name: shared.name, pools: [] })),
+  )
   const waiting: readonly ParlorOffer[] = submissions
     .filter((submission) => !list.parlors.some((parlor) => parlor.submissions.includes(submission.submission)))
     .map((submission) => ({
-      parlor: kept(book, { identity: { type: "submitted", submission: submission.submission }, name: submission.name, pools: [] }),
+      parlor: kept({ identity: { type: "submitted", submission: submission.submission }, name: submission.name, pools: [] }),
+      name: submission.name,
+      listedId: undefined,
       note: list.rejections.some((rejection) => rejection.submission === submission.submission) ? "申請は却下" : "申請中",
       unplaced: undefined,
       matches: named(submission.name),
     }))
   const offered = [...listed, ...waiting]
   const others: readonly ParlorOffer[] = book
+    .filter((parlor, index) => book.findIndex((each) => sameIdentity(each.identity, parlor.identity)) === index)
     .filter((parlor) => !offered.some((offer) => identityKey(offer.parlor.identity) === identityKey(parlor.identity)))
-    .map((parlor) => ({ parlor, note: "帳簿の店舗", unplaced: undefined, matches: named(parlor.name) }))
+    .map((parlor) => ({ parlor, name: parlor.name, listedId: undefined, note: "帳簿の店舗", unplaced: undefined, matches: (typed: string) => namesOf(parlor).some((name) => named(name)(typed)) }))
   return [...offered, ...others]
 }
 

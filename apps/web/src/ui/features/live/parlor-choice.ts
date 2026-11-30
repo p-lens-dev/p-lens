@@ -74,7 +74,7 @@ export const createParlorChoice = (given: {
     offers,
     offerOf,
     setTyped,
-    typedOnly: () => holdsTypedOnly(typed(), chosenParlorText(chosen()?.name)),
+    typedOnly: () => holdsTypedOnly(typed(), chosenParlorText(offerOf().get(key())?.name)),
     locating,
     locateFailure: () => ((found) => (found?.ok === false ? found.error : undefined))(here()),
     submitParlor,

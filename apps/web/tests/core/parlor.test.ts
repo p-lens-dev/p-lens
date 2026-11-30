@@ -28,6 +28,14 @@ describe("parlors", () => {
     ] as never)
   })
 
+  test("one kept under two names is a parlor for each, with the pools declared under it", () => {
+    const tags = [["parlor-id", "p-1"]] as const
+    expect(parlorsFromDeclarations([{ name: "資産:貯玉:古い名前店:4円", tags }, { name: "資産:貯玉:新しい名前店:1円", tags }]).map((parlor) => [parlor.name, parlor.pools])).toEqual([
+      ["古い名前店", [{ kind: "ball", tier: "4円" }]],
+      ["新しい名前店", [{ kind: "ball", tier: "1円" }]],
+    ])
+  })
+
   test("a parlor waiting on a submission is read by it, and as listed once the list's id stands beside it", () => {
     expect(
       parlorsFromDeclarations([

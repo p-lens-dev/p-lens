@@ -8,9 +8,15 @@ import { loadRecordingContext, recordTokenTally } from "../../src/application/re
 import type { BookId } from "../../src/core/book/book"
 import type { IsoDate } from "../../src/core/calendar/calendar"
 import { isLeftOver, type PlayDraft } from "../../src/core/live-play/draft"
-import type { ParlorId, SubmissionId } from "../../src/core/parlor/parlor"
+import { keptIn } from "../../src/core/parlor/kept"
+import type { Parlor, ParlorId, SubmissionId } from "../../src/core/parlor/parlor"
+import type { ParlorList } from "../../src/core/parlor/shared"
 import type { PlayId } from "../../src/core/play/play"
-import { mapOk } from "../../src/core/result/result"
+import { Ok, mapOk } from "../../src/core/result/result"
+import { poolOf } from "../../src/core/parlor/terms"
+import { loadHoldings } from "../../src/application/holdings"
+import { loadRecordedTally } from "../../src/application/revise-tally"
+import { playedOnTerms } from "../../src/ui/features/live/finish-token-tally-form"
 import { createMemoryHistory } from "../../src/history/adapters/memory-history"
 import { ME, fixtureBook, inProcessHledger, memoryDrafts, memoryStorage, transactionsOf } from "../support/in-process"
 import { RENTED_PLAY, MALEHAN, dec } from "../support/values"
@@ -188,9 +194,10 @@ describe("a play followed live", () => {
 
   test("keeps the draft when the book refuses the record", async () => {
     const { drafts, session } = await setUp()
-    await startPlay(drafts, DRAFT)
+    const unopened: PlayDraft = { ...DRAFT, venue: { type: "none", terms: undefined } }
+    await startPlay(drafts, unopened)
     const nowhere = { ...MALEHAN, name: "未登録店" }
-    const refused = await finishPlay(session, drafts, DRAFT, BOOK, { ...RECORD, parlor: nowhere, rental: undefined, replay: { paidOut: dec("10"), deducted: dec("10") }, payout: dec("0") }, { at: undefined, counter: undefined }, NOW)
+    const refused = await finishPlay(session, drafts, unopened, BOOK, { ...RECORD, parlor: nowhere, rental: undefined, replay: { paidOut: dec("10"), deducted: dec("10") }, payout: dec("0") }, { at: undefined, counter: undefined }, NOW)
     expect(refused.ok === false && refused.error.type).toBe("journal-rejected")
     expect(mapOk(await loadDrafts(drafts), (found) => found.map((draft) => draft.id))).toEqual({ ok: true, value: [ID] })
   })
@@ -300,4 +307,89 @@ describe("a parlor submitted and waiting on the list", () => {
     expect(counted).not.toBe(further)
     expect(await at(260, 100)).toBe(counted)
   })
+})
+
+describe("a parlor renamed on the list since its savings were begun", () => {
+  const RENAMED: Parlor = { ...MALEHAN, name: "マレハン新名称店" }
+  const MERGED: Parlor = { ...RENAMED, identity: { type: "listed", id: "malehan-kept" as ParlorId } }
+  const LIST = { parlors: [], rejections: [], merged: [{ id: "malehan-tokyokoukoku", into: "malehan-kept" }] } as unknown as ParlorList
+
+  const recordedAt = async (parlor: Parlor) => {
+    const { storage, drafts, session } = await setUp()
+    const draft: PlayDraft = { ...DRAFT, venue: { ...DRAFT.venue, type: "parlor", parlor, terms: DRAFT.venue.terms as never } }
+    await startPlay(drafts, draft)
+    const context = await loadRecordingContext(session, BOOK, ME)
+    const kept = context.ok ? keptIn(context.value.parlors, LIST)(parlor) : parlor
+    const before = storage.peek(BOOK)?.files["accounts.journal"]
+    const recorded = await finishPlay(session, drafts, draft, BOOK, { ...RECORD, parlor: kept }, FINISH, NOW)
+    return { recorded, before, files: storage.peek(BOOK)?.files ?? {} }
+  }
+
+  const ONE_YEN = { rental: { yen: 1000, tokens: 1000 }, exchange: { yen: 1000, tokens: 1120 }, replay: undefined } as never
+  const FOUR_YEN = DRAFT.venue.terms as never
+
+  /** A play recorded at a parlor as the form writes it: at the pool its terms make, where the book that knows this list has it. */
+  const played = async ({ session, drafts }: Awaited<ReturnType<typeof setUp>>, id: string, parlor: Parlor, terms: never, list: ParlorList) => {
+    const context = await loadRecordingContext(session, BOOK, ME)
+    const kept = keptIn(context.ok ? context.value.parlors : [], list)(parlor, poolOf("pachinko", terms))
+    const at = playedOnTerms(kept, terms, "pachinko")
+    const draft: PlayDraft = { ...DRAFT, id: id as PlayId, venue: { type: "parlor", parlor, terms } }
+    await startPlay(drafts, draft)
+    return (await finishPlay(session, drafts, draft, BOOK, { ...RECORD, id: id as PlayId, parlor: at.parlor, pool: at.pool }, FINISH, NOW)).ok
+  }
+
+  const savingsIn = ({ storage }: Awaited<ReturnType<typeof setUp>>) => (storage.peek(BOOK)?.files["accounts.journal"] ?? "").split("\n").flatMap((line) => /^account (資産:貯玉:マレハン\S+)/.exec(line)?.[1] ?? [])
+
+  /** A book that keeps 4円 under the old name, and 1円 under the new one, as one written before a rename was followed may. */
+  const splitBook = async () => {
+    const made = await setUp()
+    const opened = `\ncommodity 1. "玉(1円・${RENAMED.name})"\naccount 資産:貯玉:${RENAMED.name}:1円  ; parlor-id: malehan-tokyokoukoku\n`
+    await made.session.write(BOOK, async (_journal, stored) => Ok({ files: { ...stored.files, "accounts.journal": `${stored.files["accounts.journal"] ?? ""}${opened}` }, intent: { type: "savings-adjusted" } as never }))
+    return made
+  }
+
+  test("is recorded under the name the book has even where the form has not heard of it", async () => {
+    const made = await setUp()
+    await startPlay(made.drafts, DRAFT)
+    expect((await finishPlay(made.session, made.drafts, DRAFT, BOOK, { ...RECORD, id: ID, parlor: RENAMED }, FINISH, NOW)).ok).toBe(true)
+    expect(Object.values(made.storage.peek(BOOK)?.files ?? {}).join("\n")).not.toContain("新名称")
+  })
+
+  test("kept under both names, goes on at each pool under the name that has it, and is read back to be set right", async () => {
+    const made = await splitBook()
+    const before = savingsIn(made)
+    expect(await played(made, "split-1", RENAMED, ONE_YEN, LIST)).toBe(true)
+    expect(await played(made, "split-4", RENAMED, FOUR_YEN, LIST)).toBe(true)
+    expect(savingsIn(made)).toEqual(before)
+    for (const [id, name] of [["split-1", RENAMED.name], ["split-4", MALEHAN.name]] as const) {
+      const found = await loadRecordedTally(made.session, BOOK, ME, id as PlayId)
+      expect(found.ok && found.value.recorded.tally.parlor?.name).toBe(name)
+    }
+  })
+
+  test("kept under both names, has each pool among the savings once, none of them another name's", async () => {
+    const made = await splitBook()
+    const holdings = await loadHoldings(made.session, BOOK, "")
+    const pools = holdings.ok ? holdings.value.parlors.flatMap((held) => held.tokens.map((token) => token.commodity)).filter((commodity) => commodity.includes("マレハン") && commodity.startsWith("玉")) : []
+    expect(pools.toSorted()).toEqual([`玉(1円・${RENAMED.name})`, `玉(4円・${MALEHAN.name})`].toSorted())
+  })
+
+  test("merged into another id the book keeps too, goes on at the pool where it is and splits none", async () => {
+    const made = await setUp()
+    expect(await played(made, "merged-1", MERGED, ONE_YEN, { ...LIST, merged: [] })).toBe(true)
+    const before = savingsIn(made)
+    expect(await played(made, "merged-4", MERGED, FOUR_YEN, LIST)).toBe(true)
+    expect(savingsIn(made)).toEqual(before)
+  })
+
+  for (const [what, parlor] of [["renamed", RENAMED], ["merged into another id and renamed", MERGED]] as const)
+    test(`${what}, goes on being written under the name and the account the book has, with nothing declared`, async () => {
+      const { recorded, before, files } = await recordedAt(parlor)
+      expect(recorded).toEqual({ ok: true, value: expect.anything() })
+      expect(files["accounts.journal"]).toBe(before as string)
+      expect(Object.values(files).join("\n")).not.toContain("新名称")
+      expect(transactionsOf(files)).toMatch(/play-id: live-1/)
+      expect(transactionsOf(files)).toContain('"玉(4円・マレハン東京皇国第8支店)"')
+      expect(Object.values(files).join("\n")).not.toContain("malehan-kept")
+    })
 })

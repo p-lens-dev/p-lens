@@ -22,7 +22,7 @@ export function ParlorChoiceField(props: { readonly parlor: ParlorChoice }): JSX
           <Combobox
             label="店舗"
             placeholder="指定しない"
-            options={parlor.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.parlor.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
+            options={parlor.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
             value={parlor.key() === "" ? undefined : parlor.key()}
             onChange={(key) => parlor.choose(key ?? "")}
             matches={(key, typed) => parlor.offerOf().get(key)?.matches(typed) ?? false}

@@ -16,9 +16,10 @@ import { withEntriesFiled, yearFileOf } from "../../core/journal/filing"
 import type { PlayGameKind, PlayId } from "../../core/play/play"
 import { Err, Ok, andThen, mapOk, type Result } from "../../core/result/result"
 import { accountsRequest, tallyHeadsRequest } from "../../hledger/query/requests"
+import { listedIdIn } from "../../core/parlor/kept"
 import { listedParlorIn, parlorDeclaration } from "../../core/parlor/opening"
-import { identityKey, parlorsFromDeclarations, type Parlor } from "../../core/parlor/parlor"
-import type { SharedParlor, SharedParlorId } from "../../core/parlor/shared"
+import { identityKey, parlorsFromDeclarations, type Parlor, type ParlorId } from "../../core/parlor/parlor"
+import type { Merged, SharedParlor, SharedParlorId } from "../../core/parlor/shared"
 import type { ParlorDirectory } from "../../parlors/port/parlor-directory"
 import type { EntryHead } from "../../hledger/protocol/wire"
 import { toPlainString } from "../../core/decimal/decimal"
@@ -161,6 +162,7 @@ export const NOTHING_NAMED: Named = { machines: new Map(), parlors: new Map() }
 interface Look {
   readonly catalogue: Catalogue
   readonly parlors: readonly SharedParlor[]
+  readonly merged: readonly Merged[]
   readonly linkMachine: LinkMachine
   readonly linkParlor: LinkParlor
 }
@@ -173,10 +175,10 @@ const readerOf = async (ports: LookPorts): Promise<Read> => {
 }
 
 /** The parlor list, and what links a name to one of it: an empty list where it could not be read, or no name is to be linked. */
-const parlorsLooked = async (ports: LookPorts, sources: readonly SourceTally[]): Promise<Pick<Look, "parlors" | "linkParlor">> => {
+const parlorsLooked = async (ports: LookPorts, sources: readonly SourceTally[]): Promise<Pick<Look, "parlors" | "merged" | "linkParlor">> => {
   const list = sources.some((source) => source.parlor.name !== "" || source.parlorId !== undefined) ? await ports.parlors.list() : undefined
   const parlors = list?.ok === true ? list.value.parlors : []
-  return { parlors, linkParlor: parlors.length === 0 ? () => ({ likeliest: undefined, nearest: [] }) : parlorLinker(parlors.map((parlor) => ({ ...parlor, address: `${parlor.prefecture}${parlor.address}` })), await readerOf(ports)) }
+  return { parlors, merged: list?.ok === true ? list.value.merged : [], linkParlor: parlors.length === 0 ? () => ({ likeliest: undefined, nearest: [] }) : parlorLinker(parlors.map((parlor) => ({ ...parlor, address: `${parlor.prefecture}${parlor.address}` })), await readerOf(ports)) }
 }
 
 const lookedAt = async (ports: LookPorts, sources: readonly SourceTally[]): Promise<Outcome<Look>> =>
@@ -356,7 +358,7 @@ export const importTallies = async (ports: ImportPorts, bookId: BookId, from: st
     const [accounts, heads] = await Promise.all([journal.ask(accountsRequest), journal.ask(tallyHeadsRequest(""))])
     return andThen(andThen(fromHledger(accounts), (declared) => mapOk(fromHledger(heads), (page) => [parlorsFromDeclarations(declared), page] as const)), ([parlors, page]): Outcome<ProposedChange> => {
       counted.held = heldOf(page.items)
-      const parlorOf = tiedParlors(parlors, preview.look.parlors, named)
+      const parlorOf = tiedParlors(parlors, preview.look, named)
       counted.tallies = untied.map((tally) => ({ ...tally, parlor: parlorOf(tally.source) }))
       const fresh = oldestFirst(counted.tallies.filter((tally) => !counted.held.has(tally.id)))
       return fresh.length === 0
@@ -385,10 +387,12 @@ export const importTallies = async (ports: ImportPorts, bookId: BookId, from: st
  * its name is — never another app's code for one; a file's id the list does
  * not know, but the book does, is the book's. Each parlor is looked up once.
  */
-const tiedParlors = (parlors: readonly Parlor[], list: readonly SharedParlor[], named: Named): ((source: SourceTally) => Parlor | undefined) => {
-  const byId = new Map(list.map((shared) => [shared.id as string, shared]))
+const tiedParlors = (parlors: readonly Parlor[], list: Pick<Look, "parlors" | "merged">, named: Named): ((source: SourceTally) => Parlor | undefined) => {
+  const byId = new Map(list.parlors.map((shared) => [shared.id as string, shared]))
+  const listedId = listedIdIn(list)
+  const sharedOf = (id: string): SharedParlor | undefined => ((now) => (now === undefined ? undefined : byId.get(now)))(listedId({ type: "listed", id: id as ParlorId }))
   const held = new Map<string, Parlor | undefined>()
-  const inBook = (id: string): Parlor | undefined => ((shared) => (shared === undefined ? parlors.find((parlor) => parlor.identity.type === "listed" && parlor.identity.id === id) : listedParlorIn(parlors, shared)))(byId.get(id))
+  const inBook = (id: string): Parlor | undefined => ((shared) => (shared === undefined ? parlors.find((parlor) => parlor.identity.type === "listed" && parlor.identity.id === id) : listedParlorIn(parlors, shared, list.merged)))(sharedOf(id))
   return (source) => {
     const id = source.parlorId ?? named.parlors.get(source.parlor.name)
     if (id === undefined) return undefined

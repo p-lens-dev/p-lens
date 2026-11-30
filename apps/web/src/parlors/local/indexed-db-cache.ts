@@ -18,8 +18,10 @@ interface ReadAtRecord {
   readonly at: string
 }
 
-interface ListRecord extends ParlorList {
+interface ListRecord extends Omit<ParlorList, "merged"> {
   readonly id: typeof LIST_KEY
+  /** Absent from a copy kept before the ids let go of were read. */
+  readonly merged?: ParlorList["merged"]
   /** The published list's version this copy was read from; absent from a copy kept before versions were. */
   readonly version?: string
 }
@@ -33,6 +35,8 @@ const isTexts = (value: unknown): boolean => Array.isArray(value) && value.every
 const isParlor = (value: unknown): boolean =>
   isFields(value) && ["id", "name", "reading", "prefecture", "address"].every((name) => typeof value[name] === "string") && isTexts(value["keywords"]) && isTexts(value["submissions"])
 
+const isMerged = (value: unknown): boolean => isFields(value) && typeof value["id"] === "string" && typeof value["into"] === "string"
+
 /** Whether the record kept reads as the list it was: a copy that does not is no copy, and the list is read again in its place. */
 const isListRecord = (value: unknown): value is ListRecord =>
   isFields(value) &&
@@ -40,6 +44,7 @@ const isListRecord = (value: unknown): value is ListRecord =>
   value["parlors"].every(isParlor) &&
   Array.isArray(value["rejections"]) &&
   value["rejections"].every(isFields) &&
+  (value["merged"] === undefined || (Array.isArray(value["merged"]) && value["merged"].every(isMerged))) &&
   (value["version"] === undefined || typeof value["version"] === "string")
 
 const readAtOf = (value: unknown): string | undefined => (isFields(value) && typeof value["at"] === "string" ? value["at"] : undefined)
@@ -55,14 +60,14 @@ export const createIndexedDbParlorCache = (database: Connection): ParlorCache =>
     if (!list.ok) return list
     const readAt = at.ok ? readAtOf(at.value) : undefined
     if (list.value === undefined) return Ok({ list: EMPTY_PARLOR_LIST, version: undefined, readAt: undefined })
-    return isListRecord(list.value) ? Ok({ list: { parlors: list.value.parlors, rejections: list.value.rejections }, version: list.value.version, readAt }) : Err({ detail: "unreadable" })
+    return isListRecord(list.value) ? Ok({ list: { parlors: list.value.parlors, rejections: list.value.rejections, merged: list.value.merged ?? [] }, version: list.value.version, readAt }) : Err({ detail: "unreadable" })
   }
 
   const replace: ParlorCache["replace"] = async ({ list, version, readAt }) => {
     const db = fromStorage(await database())
     if (!db.ok) return db
     const transaction = db.value.transaction(SHARED_PARLORS, "readwrite")
-    transaction.objectStore(SHARED_PARLORS).put({ id: LIST_KEY, parlors: list.parlors, rejections: list.rejections, ...(version === undefined ? {} : { version }) } satisfies ListRecord)
+    transaction.objectStore(SHARED_PARLORS).put({ id: LIST_KEY, parlors: list.parlors, rejections: list.rejections, merged: list.merged, ...(version === undefined ? {} : { version }) } satisfies ListRecord)
     if (readAt !== undefined) transaction.objectStore(SHARED_PARLORS).put({ id: READ_AT_KEY, at: readAt } satisfies ReadAtRecord)
     return mapOk(fromStorage(await completionOf(transaction)), () => undefined)
   }

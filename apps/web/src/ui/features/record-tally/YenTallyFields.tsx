@@ -88,7 +88,7 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
           <Combobox
             label="店舗"
             placeholder="指定しない"
-            options={editing.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.parlor.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
+            options={editing.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
             value={editing.form().parlorKey === "" ? undefined : editing.form().parlorKey}
             onChange={(key) => editing.chooseParlor(key ?? "")}
             matches={(key, typed) => editing.offerOf().get(key)?.matches(typed) ?? false}

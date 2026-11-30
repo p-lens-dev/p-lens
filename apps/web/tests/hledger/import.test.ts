@@ -75,7 +75,7 @@ describe("a file's parlors", () => {
 
   const looked = async () => {
     const { session, ports } = await setUp()
-    const placing = { ...ports, parlors: { list: async () => Ok({ parlors: PARLORS, rejections: [] }) } }
+    const placing = { ...ports, parlors: { list: async () => Ok({ parlors: PARLORS, rejections: [], merged: [] }) } }
     const preview = await previewPrecord(placing, file)
     if (!preview.ok) throw new Error("the file does not read")
     return { session, placing, preview: preview.value }

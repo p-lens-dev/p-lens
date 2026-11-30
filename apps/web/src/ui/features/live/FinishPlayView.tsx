@@ -5,7 +5,9 @@ import { chooseBook, finishPlay, finishPlayInYen, loadFinishing, loadSentFinishi
 import type { BookId, ListedBook } from "../../../core/book/book"
 import { keptSpinPerformance } from "../../../core/tally/aside"
 import type { TallyAside, TokenTally, YenTally } from "../../../core/tally/tally"
+import { keptIn, listedNameIn } from "../../../core/parlor/kept"
 import type { ParlorList } from "../../../core/parlor/shared"
+import { poolOf } from "../../../core/parlor/terms"
 import type { Outcome } from "../../../application/errors"
 import type { RecordingContext } from "../../../application/record-tally"
 import type { Submission as KeptSubmission } from "../../../parlors/port/submission-store"
@@ -155,7 +157,9 @@ function AtNoParlor(props: {
 }): JSX.Element {
   const parlor = createParlorChoice({ context: props.context, list: props.list, submissions: props.submissions, gameKind: props.draft.gameKind })
   const terms = props.draft.venue.terms
-  const atParlor = (): PlayedOnTerms | undefined => ((chosen) => (chosen === undefined || terms === undefined ? undefined : playedOnTerms(chosen, terms, props.draft.gameKind)))(parlor.chosen())
+  /** The parlor chosen as the book keeps the play's pool of it. */
+  const keptThere = createMemo(() => ((chosen) => (chosen === undefined || terms === undefined ? undefined : keptIn(props.context.parlors, props.list())(chosen, poolOf(props.draft.gameKind, terms))))(parlor.chosen()))
+  const atParlor = (): PlayedOnTerms | undefined => ((kept) => (kept === undefined || terms === undefined ? undefined : playedOnTerms(kept, terms, props.draft.gameKind)))(keptThere())
   return (
     <>
       <div class="px-4 pt-4">
@@ -185,7 +189,7 @@ function AtNoParlor(props: {
           <FinishTokenTallyEditor
             context={props.context}
             at={at}
-            namesPlace={false}
+            placeName={undefined}
             initial={finishTokenTallyFormOf(props.draft, props.played)}
             heldLikely={props.played.heldLikely}
             playId={props.draft.id}
@@ -247,7 +251,7 @@ export function FinishPlayView(props: { readonly place: Place; readonly playId: 
           )}
         </Show>
         <Show when={elsewhere() === undefined}>
-          <Loaded outcome={loaded()}>
+          <Loaded outcome={offered.read() ? loaded() : undefined}>
             {(found) => {
               const { draft, bookId, books, context, played, sender } = found
               const read = finishCounterOf(draft.log, draft.gameKind)
@@ -306,24 +310,27 @@ export function FinishPlayView(props: { readonly place: Place; readonly playId: 
                     />
                   }
                 >
-                  {(venue) => (
-                    <FinishTokenTallyEditor
-                      context={context}
-                      at={playedOnTerms(venue.parlor, venue.terms, draft.gameKind)}
-                      namesPlace
-                      initial={finishTokenTallyFormOf(draft, played)}
-                      heldLikely={played.heldLikely}
-                      playId={draft.id}
-                      aside={aside}
-                      words={words}
-                      worthAt={worthAt}
-                      submit={(record) => (sender === undefined ? finishPlay(app.services.session, app.services.drafts, draft, bookId, record, finished(), app.services.now()) : recordSentPlay(app.services.session, draft, bookId, record, finished()))}
-                      onRecorded={(record) => {
-                        keepInHand(leftBy(record))
-                        recorded(record.id)
-                      }}
-                    />
-                  )}
+                  {(venue) => {
+                    const at = createMemo(() => playedOnTerms(keptIn(context.parlors, offered.list())(venue.parlor, poolOf(draft.gameKind, venue.terms)), venue.terms, draft.gameKind))
+                    return (
+                      <FinishTokenTallyEditor
+                        context={context}
+                        at={at()}
+                        placeName={listedNameIn(offered.list(), venue.parlor.identity) ?? venue.parlor.name}
+                        initial={finishTokenTallyFormOf(draft, played)}
+                        heldLikely={played.heldLikely}
+                        playId={draft.id}
+                        aside={aside}
+                        words={words}
+                        worthAt={worthAt}
+                        submit={(record) => (sender === undefined ? finishPlay(app.services.session, app.services.drafts, draft, bookId, record, finished(), app.services.now()) : recordSentPlay(app.services.session, draft, bookId, record, finished()))}
+                        onRecorded={(record) => {
+                          keepInHand(leftBy({ ...record, parlor: venue.parlor }))
+                          recorded(record.id)
+                        }}
+                      />
+                    )
+                  }}
                 </Show>
                 </>
               )

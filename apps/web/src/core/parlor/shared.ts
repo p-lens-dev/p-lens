@@ -101,13 +101,20 @@ export interface Rejection {
   readonly reason: string | undefined
 }
 
-/** Everything the parlor list publishes: its parlors, and the submissions it turned down. */
+/** An id the list has let go of, and the one the parlor is listed under in its place: it was listed twice. */
+export interface Merged {
+  readonly id: SharedParlorId
+  readonly into: SharedParlorId
+}
+
+/** Everything the parlor list publishes: its parlors, the submissions it turned down, and the ids it let go of. */
 export interface ParlorList {
   readonly parlors: readonly SharedParlor[]
   readonly rejections: readonly Rejection[]
+  readonly merged: readonly Merged[]
 }
 
-export const EMPTY_PARLOR_LIST: ParlorList = { parlors: [], rejections: [] }
+export const EMPTY_PARLOR_LIST: ParlorList = { parlors: [], rejections: [], merged: [] }
 
 /** Parlors in the order a list shows them: prefecture north to south, then name. */
 export const inDirectoryOrder = (parlors: readonly SharedParlor[]): readonly SharedParlor[] =>

@@ -194,7 +194,7 @@ export const parlorsAcross = (books: readonly Holdings[]): readonly ParlorAcross
       parlorName: ofParlor[0]?.parlorName ?? "",
       pools: ofParlor.flatMap((holding) => holding.tokens).reduce(poolsWith, []),
       value: sum(ofParlor.map((holding) => holding.value)),
-      books: ofParlor.length,
+      books: books.filter((book) => book.parlors.some((holding) => parlorKeyOf(holding) === key)).length,
     }
   })
 }

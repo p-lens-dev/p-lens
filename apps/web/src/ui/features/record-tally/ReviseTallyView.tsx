@@ -5,7 +5,8 @@ import { writtenKeepingTerms } from "../../../application/inference-terms"
 import { loadRecordedTally, moveTokenTally, reviseTokenTally, reviseYenTally, type Revising } from "../../../application/revise-tally"
 import type { BookId } from "../../../core/book/book"
 import type { Outcome } from "../../../application/errors"
-import { identityKey, sameIdentity, type Parlor } from "../../../core/parlor/parlor"
+import { keptIn } from "../../../core/parlor/kept"
+import { identityKey, sameNamed, type Parlor } from "../../../core/parlor/parlor"
 import type { RecordedTally } from "../../../core/report/recorded-tally"
 import { asideOfTally } from "../../../core/tally/aside"
 import type { PlayId } from "../../../core/play/play"
@@ -58,11 +59,12 @@ function TokenTallyRevision(props: {
   const [parlorKey, setParlorKey] = createSignal(identityKey(recordedAt.identity))
   const offers = createMemo(() => parlorOffers(props.context.parlors, props.offered.list(), props.offered.submissions(), undefined))
   const offerOf = createMemo(() => offersByKey(offers()))
-  const parlor = (): Parlor => offerOf().get(parlorKey())?.parlor ?? recordedAt
+  const chosen = (): Parlor | undefined => (parlorKey() === identityKey(recordedAt.identity) ? undefined : offerOf().get(parlorKey())?.parlor)
+  const parlor = (): Parlor => ((other) => (other === undefined ? recordedAt : keptIn(props.context.parlors, props.offered.list())(other, props.recorded.tally.pool)))(chosen())
   const at = createMemo(() => playedAsRecordedAt(props.recorded.tally, parlor(), props.context.prices))
   const submit = (tally: TokenTally): Promise<Outcome<unknown>> => {
     const rate = at().exchangeRateOn(tally.date)
-    return rate === undefined || sameIdentity(tally.parlor.identity, recordedAt.identity)
+    return rate === undefined || sameNamed(tally.parlor, recordedAt)
       ? reviseTokenTally(app.services.session, props.bookId, tally)
       : moveTokenTally(app.services.session, props.bookId, tally, rate)
   }
@@ -72,7 +74,7 @@ function TokenTallyRevision(props: {
         <Combobox
           label="店舗"
           placeholder="店舗を選ぶ"
-          options={offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.parlor.name)), note: offer.note }))}
+          options={offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note }))}
           value={parlorKey()}
           onChange={(key) => setParlorKey(key ?? identityKey(recordedAt.identity))}
           matches={(key, typed) => offerOf().get(key)?.matches(typed) ?? false}

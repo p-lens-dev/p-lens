@@ -1,5 +1,5 @@
 import type { BookFiles } from "../journal/layout"
-import { PARLOR_ID_TAG, PARLOR_SUBMISSION_TAG, type Parlor, type ParlorId, type SubmissionId } from "./parlor"
+import { PARLOR_ID_TAG, PARLOR_SUBMISSION_TAG, sameIdentity, type Parlor, type ParlorId, type SubmissionId } from "./parlor"
 import type { SharedParlor } from "./shared"
 
 /** A submission a book waits on that the list has now taken, as the parlor it became. */
@@ -12,8 +12,8 @@ export interface Link {
 
 /** The book's parlors still waiting on a submission that a listed parlor names as one it was made from. */
 export const linksFor = (parlors: readonly Parlor[], listed: readonly SharedParlor[]): readonly Link[] =>
-  parlors.flatMap((parlor): readonly Link[] => {
-    if (parlor.identity.type !== "submitted") return []
+  parlors.flatMap((parlor, index): readonly Link[] => {
+    if (parlor.identity.type !== "submitted" || parlors.findIndex((each) => sameIdentity(each.identity, parlor.identity)) !== index) return []
     const { submission } = parlor.identity
     const taken = listed.find((candidate) => candidate.submissions.includes(submission))
     return taken === undefined ? [] : [{ submission, id: taken.id as string as ParlorId, name: parlor.name }]

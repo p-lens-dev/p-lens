@@ -22,14 +22,17 @@ export const listAgeOf = (list: ParlorList, readAt: string | undefined, now: str
  * offers them: an empty list where it could not be read, since a tally
  * may name no parlor — and why, for the form to say so — and how old the
  * list is, for the form to say as of when where it is old. The list is
- * read again as the device comes back online.
+ * read again as the device comes back online. `read` is whether the
+ * reading has come back, with a list or without: a play recorded before it
+ * has would not know an id the list merged into another.
  */
-export const createOffered = (): { readonly list: () => ParlorList; readonly submissions: () => readonly KeptSubmission[]; readonly failure: () => ApplicationError | undefined; readonly age: () => ListAge } => {
+export const createOffered = (): { readonly read: () => boolean; readonly list: () => ParlorList; readonly submissions: () => readonly KeptSubmission[]; readonly failure: () => ApplicationError | undefined; readonly age: () => ListAge } => {
   const app = useApp()
   const [parlors] = createResource(() => [app.revision(), app.reconnected()] as const, () => listSharedParlors(app.services.parlors))
   const [readAt] = createResource(() => parlors(), () => parlorListReadAt(app.services.parlors))
   const [submissions] = createResource(() => app.revision(), () => listSubmissions(app.services.submissions))
   return {
+    read: () => parlors() !== undefined,
     list: () => {
       const found = parlors()
       return found?.ok === true ? found.value : EMPTY_PARLOR_LIST

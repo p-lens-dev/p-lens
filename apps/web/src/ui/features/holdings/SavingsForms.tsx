@@ -9,6 +9,7 @@ import { compare, decimal, isNegative, multiply, subtract, toPlainString, type D
 import { identityKey, type Parlor, type SavingsPool } from "../../../core/parlor/parlor"
 import { rentalPriceOfTier } from "../../../core/parlor/terms"
 import { exchangedOddPrizes } from "../../../core/savings/prize-exchange"
+import { keptIn } from "../../../core/parlor/kept"
 import type { ParlorList } from "../../../core/parlor/shared"
 import { exchangeOfStated, exchangeRateOf, poolOfExchange, statedExchangeOf, statedExchangeOfRate, type PlayTerms } from "../../../core/parlor/terms"
 import type { PlayGameKind } from "../../../core/play/play"
@@ -102,7 +103,7 @@ export function OpeningBalanceForm(props: {
   const [saving, setSaving] = createSignal<Saving>({ type: "typing" })
   const nudge = createNudge()
   const chosen = (): Parlor | undefined => offerOf().get(parlorKey())?.parlor
-  const typedOnly = (): boolean => holdsTypedOnly(typed(), chosenParlorText(chosen()?.name))
+  const typedOnly = (): boolean => holdsTypedOnly(typed(), chosenParlorText(offerOf().get(parlorKey())?.name))
   const day = () => parseIsoDate(date())
   const exchanged = (): PlayTerms["exchange"] | undefined => exchangeOfStated(game(), tidyTyped(exchange()).replaceAll(",", ""))
   const missing = (field: "parlor" | "exchange" | "tokens" | "date"): boolean => {
@@ -125,18 +126,20 @@ export function OpeningBalanceForm(props: {
   }
   const save = async (): Promise<void> => {
     settleTyping()
-    const parlor = chosen()
+    const offered = chosen()
     const [stated, held, on] = [exchanged(), countOf(tokens()), day()]
     if (saving().type === "saving") return
-    if (parlor === undefined || typedOnly() || stated === undefined || held === undefined || !on.ok) {
+    if (offered === undefined || typedOnly() || stated === undefined || held === undefined || !on.ok) {
       nudge.nudge()
       return
     }
     setSaving({ type: "saving" })
+    const pool = poolOfExchange(game(), stated)
+    const parlor = keptIn(props.context.parlors, props.list)(offered, pool)
     const registered = await registerOpeningBalance(
       app.services.session,
       props.bookId,
-      { identity: parlor.identity, parlorName: parlor.name, pool: poolOfExchange(game(), stated), rate: exchangeRateOf({ exchange: stated }), date: on.value },
+      { identity: parlor.identity, parlorName: parlor.name, pool, rate: exchangeRateOf({ exchange: stated }), date: on.value },
       whole(held),
     )
     if (!registered.ok) {
@@ -164,7 +167,7 @@ export function OpeningBalanceForm(props: {
               <Combobox
                 label="店舗"
                 placeholder="店舗を選ぶ"
-                options={offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.parlor.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
+                options={offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.unplaced !== undefined }))}
                 value={parlorKey() === "" ? undefined : parlorKey()}
                 onChange={(key) => setParlorKey(key ?? "")}
                 matches={(key, text) => offerOf().get(key)?.matches(text) ?? false}

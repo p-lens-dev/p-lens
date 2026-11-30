@@ -32,7 +32,7 @@ const memoryStore = (): SubmissionStore & { readonly kept: () => readonly Submis
   }
 }
 
-const listing = (parlors: readonly SharedParlor[]): ParlorDirectory => ({ list: async () => Ok({ parlors, rejections: [] }), readAt: async () => undefined })
+const listing = (parlors: readonly SharedParlor[]): ParlorDirectory => ({ list: async () => Ok({ parlors, rejections: [], merged: [] }), readAt: async () => undefined })
 
 const unreadable: ParlorDirectory = { list: async () => Err({ type: "unreachable", detail: "offline" }), readAt: async () => undefined }
 

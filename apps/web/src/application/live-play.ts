@@ -196,11 +196,12 @@ const withNetCounts = <T extends TallyHead>(tally: T, draft: PlayDraft, finish: 
 const writtenInTokens = async (session: BookSession, draft: PlayDraft, bookId: BookId, given: TokenTally, finish: Finish, before: boolean): Promise<Outcome<CommitId>> => {
   const held = Number(toPlainString(given.payout))
   const terms = draft.venue.terms
-  if (terms !== undefined) {
-    const opened = await openPool(session, bookId, { identity: given.parlor.identity, parlorName: given.parlor.name, pool: poolOf(draft.gameKind, terms), rate: exchangeRateOf(terms), date: given.date })
-    if (!opened.ok) return opened
-  }
-  const tally = withNetCounts(given, draft, finish)
+  const opened =
+    terms === undefined
+      ? Ok(given.parlor)
+      : await openPool(session, bookId, { identity: given.parlor.identity, parlorName: given.parlor.name, pool: poolOf(draft.gameKind, terms), rate: exchangeRateOf(terms), date: given.date })
+  if (!opened.ok) return opened
+  const tally = withNetCounts({ ...given, parlor: opened.value }, draft, finish)
   const log = withHead(withFinish(draft.log, finish, draft.gameKind, held), headOf(draft, tally))
   const write = (): Promise<Outcome<CommitId>> => recordTokenTally(session, bookId, tally, log)
   return before ? again(() => reviseTokenTally(session, bookId, tally, log), write) : write()

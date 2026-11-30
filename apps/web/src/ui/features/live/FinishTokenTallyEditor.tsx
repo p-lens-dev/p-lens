@@ -24,7 +24,7 @@ import { FinishTallyForm, type FinishTallyEditing } from "./FinishTallyForm"
 import { pricesPlayedOn, readFinishTokenTallyForm, type FinishTokenTallyForm, type PlayedOnTerms } from "./finish-token-tally-form"
 import { createFollowedWorth, heldTyped, type WorthAt } from "./followed-worth"
 import { seal } from "../../../mummer"
-import { parlorNameText } from "../../wording/parlor"
+import { bookNameText, parlorNameText } from "../../wording/parlor"
 
 /** Where a submission is: being typed, being written, or refused with why. */
 type Submission =
@@ -42,8 +42,8 @@ type Submission =
 export function FinishTokenTallyEditor(props: {
   readonly context: RecordingContext
   readonly at: PlayedOnTerms
-  /** Whether the form says where the play was: not where the parlor was chosen above it as the play was recorded. */
-  readonly namesPlace: boolean
+  /** What the form calls the parlor the play was at, the list's name for it: none where the parlor was chosen above it as the play was recorded. */
+  readonly placeName: string | undefined
   readonly initial: FinishTokenTallyForm
   /** Whether the tokens in hand open on what is likely in hand rather than a count, which is said under them. */
   readonly heldLikely: boolean
@@ -189,11 +189,18 @@ export function FinishTokenTallyEditor(props: {
       heldLikely={props.heldLikely}
       words={props.words}
       place={
-        <Show when={props.namesPlace}>
-          <p class="text-sm text-text-secondary">
-            {parlorNameText(seal.parlor(props.at.parlor.name))}・{props.at.pool.tier}
-            {props.at.gameKind === "pachinko" ? "パチンコ" : "スロット"}
-          </p>
+        <Show when={props.placeName}>
+          {(name) => (
+            <div>
+              <p class="text-sm text-text-secondary">
+                {parlorNameText(seal.parlor(name()))}・{props.at.pool.tier}
+                {props.at.gameKind === "pachinko" ? "パチンコ" : "スロット"}
+              </p>
+              <Show when={name() !== props.at.parlor.name}>
+                <p class="text-xs text-text-muted">{bookNameText(seal.parlor(props.at.parlor.name))}</p>
+              </Show>
+            </div>
+          )}
         </Show>
       }
       outlayBeside={

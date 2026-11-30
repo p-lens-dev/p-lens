@@ -33,10 +33,12 @@ const same = (left: Decimal, right: Decimal): boolean => isZero(subtract(left, r
 /** Whether every amount posted is on one of these accounts, each in the commodity that account is kept in here. */
 const keptTo = (posted: readonly Posted[], commodities: Readonly<Record<string, string>>): boolean => posted.every((each) => commodities[each.account] === each.commodity)
 
-/** The parlor an entry's tags name, among the book's; `none` where they name none, undefined where they name one the book does not keep. */
-const parlorOf = (transaction: Transaction, parlors: readonly Parlor[]): Parlor | "none" | undefined => {
+/** The parlor an entry's tags name, among the book's: under the name that has the tokens the entry is in, where the book keeps it under more than one; `none` where they name none, undefined where they name one the book does not keep. */
+const parlorOf = (transaction: Transaction, parlors: readonly Parlor[], commodity: string | undefined): Parlor | "none" | undefined => {
   const identity = identityIn(transaction.ttags)
-  return identity === undefined ? "none" : parlors.find((parlor) => sameIdentity(parlor.identity, identity))
+  if (identity === undefined) return "none"
+  const named = parlors.filter((parlor) => sameIdentity(parlor.identity, identity))
+  return named.find((parlor) => parlor.pools.some((pool) => tokenCommodity(pool.kind, parlor.name, pool.tier) === commodity)) ?? named[0]
 }
 
 /** The statistics an entry may carry beside its money: its theoretical value, in yen, and its play's time, in seconds — which its clock or the hours told of it say again whenever it is written. */
@@ -251,11 +253,11 @@ const withUserMemo = (tally: TallyHead, memo: string | undefined): TallyHead => 
  */
 export const recordedTallyOf = (transaction: Transaction, parlors: readonly Parlor[]): RecordedTally | undefined => {
   const summary = tallySummaryOf(transaction)
-  const parlor = parlorOf(transaction, parlors)
-  if (summary === undefined || summary.gameKind === undefined || parlor === undefined || !statisticsStand(transaction) || isImported(transaction) || !tagsRead(transaction)) return undefined
-  const head = withUserMemo(withUserTags(withAside<TallyHead>({ id: summary.id, date: summary.date, gameKind: summary.gameKind, machine: summary.machine ?? "", cabinetNumber: summary.cabinetNumber, theoreticalValue: summary.theoreticalValue }, asideOf((name) => tagged(transaction, name))), userTagsIn(transaction.ttags)), userMemoIn(transaction.ttags))
   const real = postedIn(transaction.tpostings.filter((posting) => posting.preal === "RealPosting"))
   const [commodity, ...others] = [...new Set(real.map((each) => each.commodity).filter((each) => each !== YEN))]
+  const parlor = parlorOf(transaction, parlors, commodity)
+  if (summary === undefined || summary.gameKind === undefined || parlor === undefined || !statisticsStand(transaction) || isImported(transaction) || !tagsRead(transaction)) return undefined
+  const head = withUserMemo(withUserTags(withAside<TallyHead>({ id: summary.id, date: summary.date, gameKind: summary.gameKind, machine: summary.machine ?? "", cabinetNumber: summary.cabinetNumber, theoreticalValue: summary.theoreticalValue }, asideOf((name) => tagged(transaction, name))), userTagsIn(transaction.ttags)), userMemoIn(transaction.ttags))
   if (commodity === undefined) return yenTallyOf(head, real, parlor, toldOf(transaction, summary.inferredValue))
   const hand = handOf(transaction)
   return others.length > 0 || parlor === "none" || hand === undefined ? undefined : tokenTallyOf(head, real, commodity, parlor, hand)
