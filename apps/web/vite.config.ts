@@ -111,6 +111,18 @@ const branding = (folder: string, deployment: Deployment): Plugin => {
 }
 
 /**
+ * The version built, put beside the app as `version.json` for an app already
+ * on a device to read what is published now. It is left out of the precache,
+ * where it would say the version kept.
+ */
+const publishedVersion = (): Plugin => ({
+  name: "p-lens-published-version",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "version.json", source: `${JSON.stringify({ version: VERSION })}\n` })
+  },
+})
+
+/**
  * Options for the dev server that are this machine's alone: where
  * `vite.local.json` is beside this file — it is kept out of git, so a copy
  * of the repository has none — what it says is laid over the server's
@@ -139,6 +151,7 @@ export default defineConfig(({ mode }) => {
       solid(),
       tailwindcss(),
       branding(folder, DEPLOYMENT),
+      publishedVersion(),
       VitePWA({
         registerType: "prompt",
         injectRegister: null,

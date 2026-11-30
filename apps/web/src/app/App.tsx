@@ -23,7 +23,7 @@ import { createThemeState } from "../ui/theme/theme"
  */
 export function App(props: { readonly services: Services; readonly crossing: CrossingServices | undefined }): JSX.Element {
   const theme = createThemeState()
-  const updates = createUpdates()
+  const updates = createUpdates(props.services.version)
   const [seeded] = createResource(() => ensureFirstBook(props.services.session, props.services.firstBook))
   const seedFailure = (): ApplicationError | undefined => {
     const outcome = seeded()
