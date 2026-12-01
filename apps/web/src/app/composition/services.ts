@@ -190,6 +190,7 @@ export const createServices = (): Services => {
       me,
       now: () => clock().toISOString(),
     },
+    images: { handover },
     export: { session, archiver, handover, today: () => localDayOf(clock()), now: () => clock().getTime() },
     backupStore:
       GOOGLE_CLIENT_ID === undefined || GOOGLE_CLIENT_ID === ""

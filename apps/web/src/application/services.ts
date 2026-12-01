@@ -25,6 +25,7 @@ import type { VoterOf } from "./voter"
 import type { ExportPorts } from "../other-apps"
 import type { WelcomeStore } from "../onboarding/port/welcome-store"
 import type { Preferences } from "../preferences/port/preferences"
+import type { SaveImagePorts } from "./save-image"
 import type { SampleMaker } from "../sample-book"
 import type { FirstTouchStore } from "../first-touch"
 
@@ -75,6 +76,8 @@ export interface Services {
   readonly backupStore: BackupStore | undefined
   /** What writing a book out as a file — its journals as one, its plays as a table — reaches. */
   readonly export: ExportPorts
+  /** What saving what is on screen as an image reaches. */
+  readonly images: SaveImagePorts
   readonly member: MemberId
   /** The documents this deployment puts before people: its terms, its privacy policy, or neither. */
   readonly documents: Documents

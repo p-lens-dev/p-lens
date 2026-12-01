@@ -4,12 +4,16 @@ import type { Handover, HandoverFailure } from "../port/handover"
 /** How long a download's address is kept after it is pressed, for the browser to have begun reading it, in milliseconds. */
 const HELD_FOR = 60_000
 
+/** Whether the device's share sheet has a way to keep the file: iOS's keeps an image among the photos, and an Android's offers people and apps alone. Only Safari on iOS says whether it is `standalone`. */
+const sheetKeeps = (file: File): boolean => !file.type.startsWith("image/") || "standalone" in navigator
+
 /**
  * Whether the device's share sheet is the way to save a file here: a
- * device used by touch whose sheet takes this file. A desk's share sheet
- * offers people and apps but no folder, so a desk is given a download.
+ * device used by touch whose sheet takes this file, and keeps it. A desk's
+ * share sheet offers people and apps but no folder, so a desk is given a
+ * download.
  */
-const sharesFiles = (file: File): boolean => navigator.maxTouchPoints > 0 && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })
+const sharesFiles = (file: File): boolean => navigator.maxTouchPoints > 0 && sheetKeeps(file) && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })
 
 const downloaded = (file: File): Result<void, HandoverFailure> => {
   try {

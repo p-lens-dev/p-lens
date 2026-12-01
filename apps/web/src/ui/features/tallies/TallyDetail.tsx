@@ -14,7 +14,7 @@ import type { TallySummary } from "../../../core/report/tallies"
 import { decimalOfQuantity } from "../../../core/report/figures"
 import { userMemoIn } from "../../../core/tally/user-memo"
 import { userTagsIn } from "../../../core/tally/user-tags"
-import type { Posting } from "../../../hledger/protocol/wire"
+import type { Posting, Transaction } from "../../../hledger/protocol/wire"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { ConfirmDialog } from "../../primitives/dialog"
@@ -32,6 +32,7 @@ import { formatCommodityAmount, formatTheoreticalYen } from "../../wording/numbe
 import { parlorNameText, rateText } from "../../wording/parlor"
 import { actualCaptions, NO_MACHINE, NO_PARLOR, shownDescription, spentCaptions, tallyTitle, wonCaptions, workCaptions } from "../../wording/tallies"
 import { Figure } from "./Figure"
+import { SaveAsImage } from "./SaveAsImage"
 import { TallyFiguresCard } from "./TallyFiguresCard"
 import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
@@ -39,6 +40,7 @@ import { seal } from "../../../mummer"
 import { Unhatched } from "../../../unhatched-egg"
 import { accountText } from "../../wording/accounts"
 import { cabinetNumberText } from "../../wording/cabinet"
+import { LOG_HEADING } from "../../wording/tally-image"
 import { NOTES_HEADING, USER_TAGS_LABEL, userMemoText } from "../../wording/user-tags"
 
 /**
@@ -51,7 +53,7 @@ function Notes(props: { readonly tags: readonly string[]; readonly memo: string 
   const [open, setOpen] = createSignal(true)
   return (
     <Show when={props.tags.length > 0 || props.memo !== undefined}>
-      <section class="flex flex-col gap-2">
+      <section data-image-part="notes" class="flex flex-col gap-2">
         <h3>
           <button
             type="button"
@@ -60,7 +62,7 @@ function Notes(props: { readonly tags: readonly string[]; readonly memo: string 
             class="flex w-full items-center justify-between gap-2 rounded text-left text-xs font-bold uppercase tracking-wide text-text-muted hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4"
           >
             {NOTES_HEADING}
-            <span class="shrink-0 text-text-secondary transition-transform motion-reduce:transition-none" classList={{ "-rotate-90": !open() }}>
+            <span data-not-in-image="" class="shrink-0 text-text-secondary transition-transform motion-reduce:transition-none" classList={{ "-rotate-90": !open() }}>
               <ChevronDownIcon />
             </span>
           </button>
@@ -81,6 +83,9 @@ function Notes(props: { readonly tags: readonly string[]; readonly memo: string 
     </Show>
   )
 }
+
+/** Whether a tally has words or a memo of the person's own. */
+const hasNotes = (transaction: Transaction): boolean => userTagsIn(transaction.ttags).length > 0 || userMemoIn(transaction.ttags) !== undefined
 
 /** The lines under the figures, where the tally's play was followed live: one typed in by hand has no log, and nothing under its figures. */
 const captionsFor = (log: TallyLog, captions: readonly string[]): readonly string[] => (log.type === "none" ? [] : captions)
@@ -158,6 +163,8 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
     () => ({ bookId: props.bookId, playId: props.playId, revision: app.revision() }),
     (source) => loadTally(app.services.session, source.bookId, source.playId),
   )
+  /** The tally as it stands on screen, for an image to be made of it. */
+  const held: { screen: HTMLElement | undefined } = { screen: undefined }
   /** Whether the person asked to remove the tally, until they say yes or no. */
   const [removing, setRemoving] = createSignal(false)
   const remove = async (): Promise<void> => {
@@ -224,15 +231,15 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
     >
       <Loaded outcome={tally()}>
         {(found) => (
-          <div class="flex flex-col gap-4 p-4">
-            <p class="break-words text-lg font-semibold text-text-primary">{found.names.machineName === undefined ? NO_MACHINE : shownNameOf(app.machineNames(), found.names.machineName)}</p>
+          <div ref={(element) => (held.screen = element)} class="flex flex-col gap-4 p-4">
+            <p data-image-part="machine" class="break-words text-lg font-semibold text-text-primary">{found.names.machineName === undefined ? NO_MACHINE : shownNameOf(app.machineNames(), found.names.machineName)}</p>
             <Facts
               tally={found.summary}
               parlorName={found.names.parlorName}
               modelName={found.names.machineName === undefined ? undefined : modelNameOf(app.machineNames(), found.names.machineName)}
               terms={found.terms}
             />
-            <dl class="grid grid-cols-2 gap-2">
+            <dl data-image-part="amounts" class="grid grid-cols-2 gap-2">
               <Figure label="投資" value={found.sides.spent} kind="sum" captions={captionsFor(found.log, spentCaptions(found.summary.gameKind, found.outlay, found.paidInCash))} />
               <Figure label="回収" value={found.sides.won} kind="sum" captions={captionsFor(found.log, wonCaptions(found.summary.gameKind, found.wonIn, found.terms))} />
               <Figure label="実収支" value={found.actual} kind="actual" captions={captionsFor(found.log, actualCaptions(found.terms))} />
@@ -249,8 +256,15 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
               />
             </dl>
             <Show when={found.log.type !== "none"}>
-              <section class="flex flex-col gap-2">
-                <h3 class="text-xs font-bold uppercase tracking-wide text-text-muted">計測履歴</h3>
+              <section data-image-part="log" class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-xs font-bold uppercase tracking-wide text-text-muted">{LOG_HEADING}</h3>
+                  <SaveAsImage
+                    screen={() => held.screen}
+                    parts={hasNotes(found.transaction) ? ["amounts", "log", "figures", "notes"] : ["amounts", "log", "figures"]}
+                    named={`${found.summary.date} ${found.names.machineName === undefined ? NO_MACHINE : shownNameOf(app.machineNames(), found.names.machineName)}`}
+                  />
+                </div>
                 <Switch>
                   <Match when={found.log.type === "read" && found.log.checkpoints} keyed>
                     {(log) => (
@@ -280,7 +294,7 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
               </section>
             </Unhatched>
             <Show when={found.summary.theoreticalValue === undefined && found.summary.inferredValue === undefined}>
-              <p class="text-xs text-text-muted">この収支には期待値が記録されていません（{formatTheoreticalYen(seal.tally(found.theoretical))}として集計）。</p>
+              <p data-image-part="amounts" class="text-xs text-text-muted">この収支には期待値が記録されていません（{formatTheoreticalYen(seal.tally(found.theoretical))}として集計）。</p>
             </Show>
             <div class="flex gap-2">
               <Button variant="outline" size="small" class="gap-1.5" onClick={askToMove}>

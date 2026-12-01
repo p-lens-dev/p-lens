@@ -272,7 +272,7 @@ export function Timeline(props: {
           }}
         </For>
       </ol>
-      <div aria-hidden="true" class={`${ROW} mt-0.5`}>
+      <div data-not-in-image="" aria-hidden="true" class={`${ROW} mt-0.5`}>
         <span class="invisible">--</span>
       </div>
       <ConfirmPopover

@@ -39,6 +39,7 @@ export function Unfolding(props: { readonly open: boolean; readonly gap: string;
     <div
       class={cn("grid transition-[grid-template-rows,margin-top,opacity] ease-out motion-reduce:transition-none", props.open ? "mt-0 grid-rows-[1fr] opacity-100" : `${props.gap} grid-rows-[0fr] opacity-0`)}
       style={{ "transition-duration": `${String(unfoldingTimeOf(height()))}ms` }}
+      data-unfolding=""
       inert={!props.open}
       aria-hidden={!props.open}
       onTransitionEnd={(event) => {

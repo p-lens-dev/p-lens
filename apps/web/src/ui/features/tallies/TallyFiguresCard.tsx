@@ -42,7 +42,7 @@ const pachinkoLines = (figures: TallyFigures, cashlessShare: number | undefined)
   ["回転率", perThousandText(figures.spinPerformance)],
   ["実質ボーダー", perThousandText(figures.realBorder)],
   ["期待値（1回転）", perSpinText(figures.theoreticalPerSpin)],
-  ["プレイ時間", lastedText(figures.playSeconds)],
+  ["稼働時間", lastedText(figures.playSeconds)],
 ]
 
 const pachislotLines = (figures: TallyFigures): readonly Line[] => [
@@ -51,7 +51,7 @@ const pachislotLines = (figures: TallyFigures): readonly Line[] => [
   ["ゲーム数", countText(gamesOf(figures.netCounts), "G")],
   pachislotWins(figures.netCounts),
   ["期待値（1G）", perSpinText(figures.theoreticalPerSpin)],
-  ["プレイ時間", lastedText(figures.playSeconds)],
+  ["稼働時間", lastedText(figures.playSeconds)],
 ]
 
 /**
@@ -67,7 +67,7 @@ const pachislotLines = (figures: TallyFigures): readonly Line[] => [
 export function TallyFiguresCard(props: { readonly gameKind: PlayGameKind | undefined; readonly figures: TallyFigures; readonly cashlessShare: number | undefined }): JSX.Element {
   const lines = (): readonly Line[] => (props.gameKind === "pachislot" ? pachislotLines(props.figures) : pachinkoLines(props.figures, props.cashlessShare))
   return (
-    <section aria-label={TALLY_FIGURES_HEADING} class="flex flex-col gap-2">
+    <section data-image-part="figures" aria-label={TALLY_FIGURES_HEADING} class="flex flex-col gap-2">
       <h3 class="text-xs font-bold uppercase tracking-wide text-text-muted">{TALLY_FIGURES_HEADING}</h3>
       <dl class="rounded-md bg-surface-1 px-3">
         <For each={lines()}>

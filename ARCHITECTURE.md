@@ -2725,7 +2725,9 @@ chooses. Nothing is ever sent on its own.
   everywhere else, and a download too where the sheet said it would take
   the file and then refused it, as an Android browser refuses a zip. That
   is how a backup reaches iCloud Drive — no web app can write there itself
-  — and where it went is never learned.
+  — and where it went is never learned. An image goes to the sheet on iOS
+  alone, whose sheet keeps one among the photos; an Android's offers
+  people and apps, so there it is a download.
   A backup the app did not make — one taken down to a device and put back
   into Drive by hand — is never listed to it under that scope. The person
   chooses such a file in the Google Picker (`choose`), which opens a file
@@ -3537,6 +3539,16 @@ beside what any app's taking in fails with (`TakingProblem`).
   set right in the book's own file. It can be taken out.
 
 ## Export
+
+A tally whose play was followed live is saved as one tall image on a
+press (画像で保存, `SaveAsImage`), the parts chosen first in a bubble beside it, the tags and memo
+left out until asked for. The parts are marked on the screen itself
+(`data-image-part`, and `data-not-in-image` for what is the screen's alone), a copy
+of it is left with those chosen under the machine's name (`arrangedFor`),
+and the browser draws the copy by the page's own styles, inside an SVG
+(`ui/primitives/image-of`), as wide as a phone whatever the pane is. So
+there is no second layout to keep, what 配信モード veils is veiled in the
+image, and what is on screen is never touched.
 
 A book is written out as a file on a press (設定 → エクスポート;
 `other-apps/`), a tab a kind of file in the import's order, each app's

@@ -29,6 +29,16 @@ export const holdsTypedOnly = (typed: string, chosen: string | undefined): boole
  */
 const MOST_OFFERED = 20
 
+/** The least room under the input its list is still opened downwards in, in pixels: two of its choices, the rest scrolled to. */
+const LEAST_ROOM_BELOW = 96
+
+/** How much of what can be seen is under an element, in pixels: a phone's keyboard, which covers the page's foot, left out. */
+const roomBelow = (element: Element): number => {
+  const seen = window.visualViewport ?? undefined
+  const foot = seen === undefined ? window.innerHeight : seen.offsetTop + seen.height
+  return foot - element.getBoundingClientRect().bottom
+}
+
 /**
  * A select box that is searched by typing: the list narrows to what matches
  * the text, and choosing fills the input. Clearing the input chooses nothing.
@@ -49,6 +59,11 @@ const MOST_OFFERED = 20
  * to nothing either: it never left the input while the list was open. And like a text field, it has
  * what it holds written back whenever the page is before the person again,
  * a browser having emptied the input while they were away.
+ *
+ * The list opens downwards, as short as the room there makes it, and
+ * upwards only where there is next to none: a phone's keyboard leaves too
+ * little for all of it, and a list that went up instead would cover what
+ * the person has just been reading.
  */
 export function Combobox(props: {
   readonly label: string
@@ -117,6 +132,7 @@ export function Combobox(props: {
       }}
       placeholder={props.placeholder}
       triggerMode="focus"
+      flip={held.input === undefined || roomBelow(held.input) < LEAST_ROOM_BELOW}
       noResetInputOnBlur
       defaultFilter={() => true}
       validationState={props.error === undefined ? "valid" : "invalid"}
@@ -175,7 +191,7 @@ export function Combobox(props: {
       <ComboboxPrimitive.ErrorMessage class="text-xs text-negative">{props.error}</ComboboxPrimitive.ErrorMessage>
       <ComboboxPrimitive.Portal>
         <ComboboxPrimitive.Content class="z-50 rounded-md bg-surface-0 p-1 shadow-lg" onCloseAutoFocus={(event) => event.preventDefault()}>
-          <ComboboxPrimitive.Listbox class="max-h-72 overflow-y-auto transition-opacity" classList={{ "opacity-40": composing() }} />
+          <ComboboxPrimitive.Listbox class="max-h-[min(18rem,calc(var(--kb-popper-content-available-height,18.5rem)-0.5rem))] overflow-y-auto transition-opacity" classList={{ "opacity-40": composing() }} />
         </ComboboxPrimitive.Content>
       </ComboboxPrimitive.Portal>
     </ComboboxPrimitive.Root>

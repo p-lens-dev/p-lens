@@ -3,7 +3,7 @@
 import * as PopoverPrimitive from "@kobalte/core/popover"
 import { type JSX } from "solid-js"
 
-import { Button } from "./button"
+import { Button, buttonVariants } from "./button"
 import { CloseIcon, InfoIcon, QuestionIcon } from "./icons"
 import { createBubble } from "./one-bubble"
 
@@ -44,17 +44,21 @@ export function HelpPopover(props: { readonly label: string; readonly title: str
   )
 }
 
+type Tool = (close: () => void) => JSX.Element
+
 /**
- * A chip that opens a small tool beside what it works on, under its title:
+ * A small tool opened beside what it works on, under its title:
  * closed by its cross, by a press outside it, or by the tool itself when it
  * is done, which is handed the way to close it. It keeps to the one bubble
- * open on screen, as every bubble here does.
+ * open on screen, as every bubble here does, and where a screen is too
+ * short for it on either side, as a phone's held sideways is, it lies over
+ * what opened it rather than run off the screen.
  */
-export function ChipPopover(props: { readonly label: string; readonly children: (close: () => void) => JSX.Element }): JSX.Element {
+function ToolPopover(props: { readonly label: string; readonly look: string; readonly placement: "bottom-start" | "bottom-end"; readonly children: Tool }): JSX.Element {
   const [open, setOpen, Inside] = createBubble()
   return (
-    <PopoverPrimitive.Root gutter={6} placement="bottom-start" open={open()} onOpenChange={setOpen}>
-      <PopoverPrimitive.Trigger class="inline-flex h-6 shrink-0 items-center rounded-full border border-border px-2.5 text-xs text-text-secondary hover:border-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring">{props.label}</PopoverPrimitive.Trigger>
+    <PopoverPrimitive.Root gutter={6} placement={props.placement} overlap open={open()} onOpenChange={setOpen}>
+      <PopoverPrimitive.Trigger data-not-in-image="" class={props.look}>{props.label}</PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content class="z-50 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 rounded-md border border-border bg-surface-1 p-4 text-sm text-text-secondary shadow-lg outline-none">
           <div class="flex items-start gap-2">
@@ -67,6 +71,26 @@ export function ChipPopover(props: { readonly label: string; readonly children: 
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
+  )
+}
+
+const CHIP = "inline-flex h-6 shrink-0 items-center rounded-full border border-border px-2.5 text-xs text-text-secondary hover:border-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring"
+
+/** A chip that opens a small tool beside what it works on. */
+export function ChipPopover(props: { readonly label: string; readonly children: Tool }): JSX.Element {
+  return (
+    <ToolPopover label={props.label} look={CHIP} placement="bottom-start">
+      {props.children}
+    </ToolPopover>
+  )
+}
+
+/** A small button at a row's end that opens a small tool under it. */
+export function ButtonPopover(props: { readonly label: string; readonly children: Tool }): JSX.Element {
+  return (
+    <ToolPopover label={props.label} look={buttonVariants({ variant: "outline", size: "small" })} placement="bottom-end">
+      {props.children}
+    </ToolPopover>
   )
 }
 
@@ -168,6 +192,7 @@ export function InfoNote(props: { readonly label: string; readonly children: JSX
   return (
     <PopoverPrimitive.Root gutter={6} placement="top-start" open={open()} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger
+        data-not-in-image=""
         aria-label={props.label}
         title={props.label}
         tabIndex={-1}
