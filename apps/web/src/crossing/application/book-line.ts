@@ -6,13 +6,14 @@ import { titleOfMain } from "../../core/journal/title"
 import { Err, Ok, type Result } from "../../core/result/result"
 import { toBase64Url } from "../core/bytes"
 import { changeIdOf, stateDigestOf, type Change, type ChangeId, type Merge } from "../core/book/change"
-import { ancestryOf, baseUnder, descendsFrom, headsOf, mergeBaseOf, missingOf, sinceBase } from "../core/book/graph"
+import { ancestryOf, baseUnder, descendsFrom, headsOf, lackedUnder, sinceBase } from "../core/book/graph"
+import { mergeBaseStateOf } from "../core/book/merge-base"
 import { mergeStates, type FileConflict } from "../core/book/merge"
 import { bookPartOf, epochNumberOf, isEditorIn, rosterOf, rosterText, ROSTER_FILE, stateOfBook, type InvitedRole, type Roster } from "../core/book/roster"
 import { productOf, readMailbox, type Mailbox } from "../core/book/sharing"
-import { patchesBetween, stateOf, type Known } from "../core/book/state"
+import { patchesBetween, stateOf, type Held, type Known } from "../core/book/state"
 import { onFloorOf, takenOf } from "../core/book/taking"
-import { readTip, tipJson, type LineMessage, type Tip } from "../core/book/wire"
+import { LACKS_AT_MOST, readTip, tipJson, type LineMessage, type Tip } from "../core/book/wire"
 import { tagValues, type NostrEvent } from "../core/event"
 import { NAMES } from "../core/keyring"
 import { KIND } from "../core/kinds"
@@ -31,8 +32,16 @@ const ANSWER_WAIT_MS = 10_000
 /** How long what waits in the outbox is given to go as the line is let go of (PROTOCOL.md §11). */
 const CLOSING_WAIT_MS = 3_000
 
-/** How long the outbox waits to send again after the relay said it was sent too much too fast (PROTOCOL.md §11). */
-const RATE_LIMITED_WAIT_MS = 15_000
+/**
+ * How long heads beside each other are left as they are after the last
+ * change came, drawn between the two each time, and the longest they are in
+ * all (PROTOCOL.md §5.3): merged as each change came, two devices writing at
+ * once over a slow link would merge each other's merges without end.
+ */
+const QUIET_MS = { least: 3_000, most: 6_000, inAll: 30_000 } as const
+
+/** How long what went unanswered, or was refused as too much too fast, waits to be tried again (PROTOCOL.md §11). */
+const RETRY_WAIT_MS = 15_000
 
 /** How long after a write the book is looked at again, so that a run of writes goes as one change. */
 const AFTER_WRITING_MS = 2_000
@@ -60,11 +69,24 @@ export interface BookConflict {
   readonly merged: BookFiles
 }
 
-/** Where a book's line stands, as its screens are told: what waits on a person first, then what waits on the relay. */
+/**
+ * Where a book's line stands, as its screens are told: what waits on a
+ * person first, then what waits on another device, then on the relay.
+ *
+ * - `lacking`: changes are held that rest on one that never came, so that the
+ *   book goes no further.
+ * - `merging`: heads beside each other wait for the line to fall quiet.
+ * - `awaiting`: another device names a change of its own that has not come.
+ * - `synced`: the line was read through, nothing waits to be sent, and
+ *   nothing named is lacking.
+ */
 export type LineStanding =
   | { readonly type: "opening" }
   | { readonly type: "synced" }
+  | { readonly type: "awaiting" }
+  | { readonly type: "merging" }
   | { readonly type: "sending"; readonly waiting: number }
+  | { readonly type: "lacking" }
   | { readonly type: "unreachable" }
   | { readonly type: "refused"; readonly refusal: Refusal }
   | { readonly type: "conflict"; readonly conflict: BookConflict }
@@ -108,21 +130,37 @@ interface Line {
   readonly outbox: Map<string, NostrEvent>
   readonly tips: Map<string, Tip>
   readonly unreadable: Set<ChangeId>
+  /** The changes the last catch-up found named and nowhere on the line. */
+  lacks: readonly ChangeId[]
+  /** Of those held, what the heads rest on and the device does not hold, as last looked for. */
+  hanging: readonly ChangeId[]
+  /** Whether the line was read through since its socket opened. */
+  reading: "reading" | "read" | "unanswered"
+  /** Since when heads stand beside each other unmerged, in milliseconds. */
+  apart: number | undefined
+  /** When the line will have been quiet long enough to merge, in milliseconds. */
+  quietAt: number
+  /** The heads merged, once the line fell quiet. */
+  merging: ReturnType<typeof setTimeout> | undefined
+  /** The changes sent again for another device, each once for as long as the line is open. */
+  readonly resent: Set<ChangeId>
   taken: ReadonlySet<ChangeId>
   conflict: BookConflict | undefined
   problem: BookSyncProblem | undefined
   refusal: Refusal | undefined
   reach: ConnectionState
   tipSent: boolean
-  flushing: boolean
+  flushing: Promise<void> | undefined
   closed: boolean
   /** Moved to a new epoch in a turn: the new line is caught up with once the turn is done. */
   moved: boolean
   /** When the access list was last written, in seconds: the next is written later. */
   accessAt: number
   timer: ReturnType<typeof setTimeout> | undefined
-  /** The outbox sent again, after the relay said it was sent too much too fast. */
+  /** The outbox sent again, after the relay said it was sent too much too fast, or said nothing. */
   retry: ReturnType<typeof setTimeout> | undefined
+  /** The line read again, after the relay did not answer it through. */
+  rereading: ReturnType<typeof setTimeout> | undefined
   turn: Promise<void>
   listening: Subscription | undefined
 }
@@ -136,13 +174,18 @@ const tipPlace = (keys: BookLineKeys, d: string, pubkey: string): Place => ({ ki
 const standingOf = (line: Line): LineStanding => {
   if (line.problem !== undefined) return { type: "stopped", problem: line.problem }
   if (line.conflict !== undefined) return { type: "conflict", conflict: line.conflict }
+  if (line.hanging.some((id) => !line.held.has(id))) return { type: "lacking" }
   if (line.refusal !== undefined) return { type: "refused", refusal: line.refusal }
   if (line.reach.type === "failing") return { type: "unreachable" }
   if (line.reach.type !== "open" || line.link.floor.type === "awaiting") return { type: "opening" }
-  return line.outbox.size > 0 ? { type: "sending", waiting: line.outbox.size } : { type: "synced" }
+  if (line.reading === "unanswered") return { type: "unreachable" }
+  if (line.reading === "reading") return { type: "opening" }
+  if (line.outbox.size > 0) return { type: "sending", waiting: line.outbox.size }
+  if (line.apart !== undefined) return { type: "merging" }
+  return line.lacks.some((id) => !line.held.has(id)) ? { type: "awaiting" } : { type: "synced" }
 }
 
-type Advanced = { readonly at: Known; readonly merges: readonly HeldChange[]; readonly conflict: BookConflict | undefined }
+type Advanced = { readonly at: Known; readonly merges: readonly HeldChange[]; readonly conflict: BookConflict | undefined; readonly apart: boolean }
 
 /** How making the book a state went: kept, written under meanwhile, not read by hledger, or the line stopped. */
 type Folded = { readonly type: "kept" } | { readonly type: "changed-under" } | { readonly type: "unreadable"; readonly error: ApplicationError } | { readonly type: "stopped" }
@@ -186,18 +229,26 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     outbox: new Map(outbox.value.map((event) => [event.id, event])),
     tips: new Map(),
     unreadable: new Set(),
+    lacks: [],
+    hanging: [],
+    reading: "reading",
+    apart: undefined,
+    quietAt: 0,
+    merging: undefined,
+    resent: new Set(),
     taken: new Set(),
     conflict: undefined,
     problem: undefined,
     refusal: undefined,
     reach: connection.state(),
     tipSent: false,
-    flushing: false,
+    flushing: undefined,
     closed: false,
     moved: false,
     accessAt: 0,
     timer: undefined,
     retry: undefined,
+    rereading: undefined,
     turn: Promise.resolve(),
     listening: undefined,
   }
@@ -223,21 +274,33 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
   }
 
   /**
-   * The outbox sent in order, as far as the relay takes it. One event
-   * refused stops nothing after it but where the relay asks for time: it
-   * stays to be sent again at the next flush, and the line says it was
-   * refused. A mailbox refused as one the access list does not hold is let
+   * The outbox sent in order, as far as the relay takes it, what is put in
+   * it meanwhile after the rest; one pass at a time. It is never waited for
+   * by what holds a turn of the line's or of hledger's: a relay may take as
+   * long as it likes to answer. One event refused stops nothing after it but
+   * where the relay asks for time: it stays to be sent again at the next
+   * flush, and the line says it was refused; one unanswered is sent again a
+   * moment later. A mailbox refused as one the access list does not hold is let
    * go of instead (`neverTaken`), since nothing later makes the relay take
    * it; kept, it was sent again and refused for ever.
    */
-  const flush = async (): Promise<void> => {
-    if (line.flushing || line.reach.type !== "open") return
-    line.flushing = true
-    const pass: { refusal: Refusal | undefined; through: boolean } = { refusal: undefined, through: true }
-    for (const event of [...line.outbox.values()]) {
+  const flush = (): Promise<void> => {
+    line.flushing ??= passed().finally(() => {
+      line.flushing = undefined
+      told()
+    })
+    return line.flushing
+  }
+
+  const passed = async (): Promise<void> => {
+    const pass: { refusal: Refusal | undefined; through: boolean; readonly tried: Set<string> } = { refusal: undefined, through: true, tried: new Set() }
+    const next = (): NostrEvent | undefined => (line.reach.type === "open" ? [...line.outbox.values()].find((event) => !pass.tried.has(event.id)) : undefined)
+    for (let event = next(); event !== undefined; event = next()) {
+      pass.tried.add(event.id)
       const answer = await connection.publish(event, ANSWER_WAIT_MS)
       if (!answer.ok) {
         pass.through = false
+        flushLater()
         break
       }
       if (answer.value.type === "refused" && answer.value.refusal.type === "rate-limited") {
@@ -248,14 +311,12 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
       if (answer.value.type === "refused" && !neverTaken(event, answer.value.refusal)) pass.refusal = answer.value.refusal
       else await letGo(event)
     }
-    if (pass.through || pass.refusal !== undefined) line.refusal = pass.refusal
-    line.flushing = false
-    told()
+    if (pass.tried.size > 0 && (pass.through || pass.refusal !== undefined)) line.refusal = pass.refusal
   }
 
   const flushLater = (): void => {
     clearTimeout(line.retry)
-    line.retry = line.closed ? undefined : setTimeout(() => void flush(), RATE_LIMITED_WAIT_MS)
+    line.retry = line.closed ? undefined : setTimeout(() => void flush(), RETRY_WAIT_MS)
   }
 
   /** Events put in the outbox, after whatever waits there already, and sent as far as the relay takes them. */
@@ -266,14 +327,16 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
       return false
     }
     events.forEach((event) => line.outbox.set(event.id, event))
-    await flush()
+    told()
+    void flush()
     return true
   }
 
-  const sent = async (made: readonly HeldChange[], signer: SigningKey | undefined): Promise<void> => {
-    if (signer === undefined || made.length === 0) return
-    const events = (await Promise.all(made.map((each) => eventsOfChange(ports.keys, line.keys, signer, each.change, each.createdAt)))).flatMap((each) => (each.ok ? each.value : []))
-    await queued(events)
+  /** The events that carry changes this device made, signed by its key: none on a device that signs nothing, and too large where one of them will not go. */
+  const sealed = async (made: readonly HeldChange[], signer: SigningKey | undefined): Promise<Result<readonly NostrEvent[], "too-large">> => {
+    if (signer === undefined) return Ok([])
+    const events = await Promise.all(made.map((each) => eventsOfChange(ports.keys, line.keys, signer, each.change, each.createdAt)))
+    return events.every((each) => each.ok) ? Ok(events.flatMap((each) => (each.ok ? each.value : []))) : Err("too-large")
   }
 
   /** The roster of the device's head: who may write, and the epoch. */
@@ -290,9 +353,10 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     const heads = headsOf(line.held, among)
     const base = baseUnder(line.held, line.link.head)
     const createdAt = base === undefined ? undefined : line.createdAt.get(base)
-    return base === undefined || createdAt === undefined || heads.length === 0 ? undefined : { heads, base: { id: base, createdAt }, stamp: line.link.stamp + 1 }
+    return base === undefined || createdAt === undefined || heads.length === 0 ? undefined : { heads, base: { id: base, createdAt }, stamp: line.link.stamp + 1, lacks: line.lacks.filter((id) => !line.held.has(id)).slice(0, LACKS_AT_MOST) }
   }
 
+  /** The device's tip, taken as sent from when it is made: what comes while the relay answers has the next one sent. */
   const sendTip = async (): Promise<void> => {
     const [signer, d] = [line.keys.signer, line.tipAddress]
     const tip = signer === undefined || d === undefined || line.link.floor.type === "awaiting" ? undefined : tipOf(usable())
@@ -302,64 +366,73 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     if (!sealed.ok) return
     const event = ports.keys.sign(signer, { created_at: createdAt, kind: KIND.tip, tags: [["v", line.keys.v], ["d", d]], content: sealed.value })
     line.link = { ...line.link, stamp: tip.stamp, tipAt: createdAt }
+    line.tipSent = true
     await ports.lines.putLink(line.link)
     const answer = await connection.publish(event, ANSWER_WAIT_MS)
-    line.tipSent = answer.ok && answer.value.type === "kept"
+    if (!answer.ok || answer.value.type !== "kept") line.tipSent = false
   }
 
   /** The state of a change, worked from the book's own, and held to the digest the change says it leaves. */
-  const stateAt = (from: Known, id: ChangeId): Result<BookFiles, BookSyncProblem> => {
-    const files = stateOf(line.held, from, id)
+  const stateAt = (among: Held, from: Known, id: ChangeId): Result<BookFiles, BookSyncProblem> => {
+    const files = stateOf(among, from, id)
     if (!files.ok) return Err({ type: "broken", problem: files.error })
-    return stateDigestOf(files.value) === line.held.get(id)?.result ? files : Err({ type: "broken", problem: { type: "result-mismatch", id } })
+    return stateDigestOf(files.value) === among.get(id)?.result ? files : Err({ type: "broken", problem: { type: "result-mismatch", id } })
   }
 
-  const kept = (id: ChangeId, change: Change, createdAt: number): HeldChange => {
-    line.held.set(id, change)
-    line.createdAt.set(id, createdAt)
-    return { id, change, createdAt }
-  }
+  /** Changes the device now keeps, held from here on: one made is held only once it is kept, so that nothing is ever made on a change that came to nothing. */
+  const holding = (kept: readonly HeldChange[]): void =>
+    kept.forEach(({ id, change, createdAt }) => {
+      line.held.set(id, change)
+      line.createdAt.set(id, createdAt)
+    })
 
   /** Two heads merged three ways (PROTOCOL.md §5.3), as any device merging them would merge them; or the conflict a person is to settle. */
-  const merged = (mine: Known, theirs: ChangeId): Result<{ readonly at: Known; readonly merge: HeldChange } | { readonly conflict: BookConflict }, BookSyncProblem> => {
-    const others = stateAt(mine, theirs)
+  const merged = (among: Held, mine: Known, theirs: ChangeId): Result<{ readonly at: Known; readonly merge: HeldChange } | { readonly conflict: BookConflict }, BookSyncProblem> => {
+    const others = stateAt(among, mine, theirs)
     if (!others.ok) return others
-    const from = mergeBaseOf(line.held, mine.id, theirs)
-    const base = from === undefined ? Ok({}) : stateAt(mine, from)
-    if (!base.ok) return base
+    const from = mergeBaseStateOf(among, (id) => stateAt(among, mine, id), mine.id, theirs)
+    if (!from.ok) return from
+    const base = from.value ?? {}
     const [first, second] = [mine.id, theirs].toSorted() as [ChangeId, ChangeId]
     const [firstFiles, secondFiles] = first === mine.id ? [mine.files, others.value] : [others.value, mine.files]
-    const made = mergeStates(base.value, firstFiles, secondFiles)
-    if (!made.ok) return Ok({ conflict: { mine: mine.id, theirs, base: base.value, ours: mine.files, others: others.value, files: made.error.files, merged: made.error.merged } })
+    const made = mergeStates(base, firstFiles, secondFiles)
+    if (!made.ok) return Ok({ conflict: { mine: mine.id, theirs, base, ours: mine.files, others: others.value, files: made.error.files, merged: made.error.merged } })
     const patches = patchesBetween(firstFiles, made.value)
     if (!patches.ok) return Err({ type: "broken", problem: patches.error })
-    const merge: Merge = { sort: "merge", parents: [first, second], writer: "", at: Math.max(line.held.get(first)?.at ?? 0, line.held.get(second)?.at ?? 0), patches: patches.value, result: stateDigestOf(made.value) }
+    const merge: Merge = { sort: "merge", parents: [first, second], writer: "", at: Math.max(among.get(first)?.at ?? 0, among.get(second)?.at ?? 0), patches: patches.value, result: stateDigestOf(made.value) }
     const id = changeIdOf(merge)
-    return Ok({ at: { id, files: made.value }, merge: kept(id, merge, seconds(ports)) })
+    return Ok({ at: { id, files: made.value }, merge: { id, change: merge, createdAt: seconds(ports) } })
   }
 
-  /** The device's head brought up to every head it may take: each it is behind taken, each beside it merged, and the first that will not merge set aside for a person. */
-  const advanced = (from: Known, among: ReadonlySet<ChangeId>): Result<Advanced, BookSyncProblem> =>
+  /** The changes held with others made and not yet kept. */
+  const heldWith = (made: readonly HeldChange[]): Held => new Map([...line.held, ...made.map((each) => [each.id, each.change] as const)])
+
+  /** The device's head brought up to every head it may take: each it is behind taken, each beside it merged, and the first that will not merge set aside for a person; none merged, and said to stand apart, until the line is quiet. */
+  const advanced = (from: Known, own: readonly HeldChange[], among: ReadonlySet<ChangeId>, quiet: boolean): Result<Advanced, BookSyncProblem> =>
     headsOf(line.held, among).reduce<Result<Advanced, BookSyncProblem>>((so, head) => {
-      if (!so.ok || head === so.value.at.id || descendsFrom(line.held, so.value.at.id, head)) return so
-      if (descendsFrom(line.held, head, so.value.at.id)) {
-        const files = stateAt(so.value.at, head)
+      if (!so.ok) return so
+      const held = heldWith([...own, ...so.value.merges])
+      if (head === so.value.at.id || descendsFrom(held, so.value.at.id, head)) return so
+      if (descendsFrom(held, head, so.value.at.id)) {
+        const files = stateAt(held, so.value.at, head)
         return files.ok ? Ok({ ...so.value, at: { id: head, files: files.value } }) : files
       }
-      const made = merged(so.value.at, head)
+      if (!quiet) return Ok({ ...so.value, apart: true })
+      const made = merged(held, so.value.at, head)
       if (!made.ok) return made
       if ("conflict" in made.value) return Ok({ ...so.value, conflict: so.value.conflict ?? made.value.conflict })
-      return Ok({ at: made.value.at, merges: [...so.value.merges, made.value.merge], conflict: so.value.conflict })
-    }, Ok({ at: from, merges: [], conflict: undefined }))
+      return Ok({ ...so.value, at: made.value.at, merges: [...so.value.merges, made.value.merge] })
+    }, Ok({ at: from, merges: [], conflict: undefined, apart: false }))
 
   /**
    * What the device's head and another's come to when hledger cannot read
    * it, as a conflict a person settles by taking one side whole: the other
    * side is the first head beside the device's own, which every device holds.
    */
-  const unreadableConflict = (mine: Known, target: Known, among: ReadonlySet<ChangeId>): Result<BookConflict, BookSyncProblem> => {
-    const theirs = headsOf(line.held, among).find((head) => head !== mine.id && !descendsFrom(line.held, mine.id, head)) ?? target.id
-    const others = stateAt(mine, theirs)
+  const unreadableConflict = (mine: Known, made: readonly HeldChange[], target: Known, among: ReadonlySet<ChangeId>): Result<BookConflict, BookSyncProblem> => {
+    const held = heldWith(made)
+    const theirs = headsOf(line.held, among).find((head) => head !== mine.id && !descendsFrom(held, mine.id, head)) ?? target.id
+    const others = stateAt(held, mine, theirs)
     return others.ok ? Ok({ mine: mine.id, theirs, base: mine.files, ours: mine.files, others: others.value, files: "unreadable", merged: target.files }) : others
   }
 
@@ -383,26 +456,34 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     const now = seconds(ports)
     const edit: Change = { sort: "edit", parents: [head.id], writer: signer.pubkey, at: now, patches: patches.value, result: stateDigestOf(files) }
     const id = changeIdOf(edit)
-    return Ok({ at: { id, files }, made: [kept(id, edit, now)], unwritten: undefined })
+    return Ok({ at: { id, files }, made: [{ id, change: edit, createdAt: now }], unwritten: undefined })
   }
 
-  /** What the line keeps once the book is a state, and what goes out of it. */
+  /** What the line keeps once the book is a state, with what goes out of it waiting in the outbox from the same moment; then that sent. */
   const settled = async (at: Known, made: readonly HeldChange[], floor: Floor = line.link.floor): Promise<boolean> => {
-    const keptThere = await ports.lines.settle({ link: { ...line.link, head: at.id, floor }, changes: made, shadow: at.files })
+    const events = await sealed(made, line.keys.signer)
+    if (!events.ok) {
+      stop({ type: "too-large" })
+      return false
+    }
+    const keptThere = await ports.lines.settle({ link: { ...line.link, head: at.id, floor }, changes: made, events: events.value, shadow: at.files })
     if (!keptThere.ok) {
       stop({ type: "kept", error: keptThere.error })
       return false
     }
     line.link = { ...line.link, head: at.id, floor }
     line.shadow = at.files
-    await sent(made, line.keys.signer)
+    holding(made)
+    events.value.forEach((event) => line.outbox.set(event.id, event))
+    told()
+    if (events.value.length > 0) void flush()
     return true
   }
 
   /** A new base, where one is due on an owner's device and nothing is in conflict: the book whole again, on the head, so that a device joining reads from here. */
   const baseIfDue = async (): Promise<void> => {
     const since = sinceBase(line.held, line.link.head)
-    if (owners === undefined || line.conflict !== undefined || (since.changes < BASE_AFTER.changes && since.bytes < BASE_AFTER.bytes)) return
+    if (owners === undefined || line.conflict !== undefined || line.apart !== undefined || (since.changes < BASE_AFTER.changes && since.bytes < BASE_AFTER.bytes)) return
     await newBase(owners.owner)
   }
 
@@ -410,7 +491,7 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     const now = seconds(ports)
     const base = baseOf(bookId, line.shadow, owner.pubkey, now, [line.link.head])
     const id = changeIdOf(base)
-    await settled({ id, files: line.shadow }, [kept(id, base, now)])
+    await settled({ id, files: line.shadow }, [{ id, change: base, createdAt: now }])
   }
 
   /**
@@ -422,7 +503,7 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
   const baseIfLost = async (): Promise<void> => {
     const base = baseUnder(line.held, line.link.head)
     const createdAt = base === undefined ? undefined : line.createdAt.get(base)
-    if (owners === undefined || createdAt === undefined || line.outbox.size > 0 || line.conflict !== undefined || line.link.floor.type === "awaiting") return
+    if (owners === undefined || createdAt === undefined || line.outbox.size > 0 || line.conflict !== undefined || line.apart !== undefined || line.link.floor.type === "awaiting") return
     const held = await holdsAt(connection, { kinds: [KIND.bookChange], "#v": [line.keys.v] }, createdAt)
     if (!held.ok || held.value) return
     await inTurn(async () => {
@@ -475,14 +556,15 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     const floor = floorOf()
     if (floor === undefined) return told()
     const head: Known = { id: line.link.head, files: line.shadow }
-    const [others, from] = [stateAt(head, floor), mergeBaseOf(line.held, line.link.head, floor)]
+    const others = stateAt(line.held, head, floor)
     if (!others.ok) return stop(others.error)
-    const base = from === undefined ? Ok({}) : stateAt(head, from)
-    if (!base.ok) return stop(base.error)
+    const from = mergeBaseStateOf(line.held, (id) => stateAt(line.held, head, id), line.link.head, floor)
+    if (!from.ok) return stop(from.error)
+    const base = from.value ?? {}
     const ours = stateOfBook(book, line.shadow)
-    const made = mergeStates(base.value, others.value, ours)
+    const made = mergeStates(base, others.value, ours)
     if (!made.ok) {
-      line.conflict = { mine: line.link.head, theirs: floor, base: base.value, ours, others: others.value, files: made.error.files, merged: made.error.merged }
+      line.conflict = { mine: line.link.head, theirs: floor, base, ours, others: others.value, files: made.error.files, merged: made.error.merged }
       return told()
     }
     line.conflict = undefined
@@ -504,7 +586,7 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     const now = seconds(ports)
     const edit: Change = { sort: "edit", parents: [floor], writer: signer.pubkey, at: now, patches: patches.value, result: stateDigestOf(files) }
     const id = changeIdOf(edit)
-    return Ok({ at: { id, files }, made: [kept(id, edit, now)] })
+    return Ok({ at: { id, files }, made: [{ id, change: edit, createdAt: now }] })
   }
 
   /** On the owner's devices: the epoch the head's roster names, moved to where it is not the one the device is at. */
@@ -520,8 +602,33 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     }
   }
 
+  /** What the heads held rest on and the device lacks, looked for again once the line was read through; what came to be lacked since is asked for at once. */
+  const lookedForLacking = (): void => {
+    line.hanging = lackedUnder(line.held)
+    const unasked = line.hanging.filter((id) => !line.lacks.includes(id))
+    if (unasked.length === 0) return
+    line.lacks = [...line.lacks, ...unasked]
+    line.tipSent = false
+  }
+
+  /** Whether the line was quiet long enough for heads beside each other to be merged, or they stood so for as long as they may. */
+  const isQuiet = (): boolean => ports.clock() >= Math.min(line.quietAt, line.apart === undefined ? Number.POSITIVE_INFINITY : line.apart + QUIET_MS.inAll)
+
+  /** Heads left beside each other until the line falls quiet, and merged then; or none any more. */
+  const standingApart = (apart: boolean): void => {
+    clearTimeout(line.merging)
+    if (!apart) {
+      line.apart = undefined
+      return
+    }
+    const now = ports.clock()
+    line.apart ??= now
+    line.merging = setTimeout(() => reconcileLater(0), Math.max(0, Math.min(line.quietAt, line.apart + QUIET_MS.inAll) - now))
+  }
+
   const reconcile = (): Promise<void> =>
     inTurn(async () => {
+      if (line.reading === "read") lookedForLacking()
       const stored = await ports.session.stored(bookId)
       if (!stored.ok) return stored.error.type === "storage" && stored.error.error.type === "book-missing" ? handlers.onGone() : stop({ type: "book", error: stored.error })
       if (line.link.floor.type === "awaiting") return rebased(stored.value.files)
@@ -529,12 +636,14 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
       const own = ownEdit(stored.value.files)
       if (!own.ok) return stop(own.error)
       if (own.value.unwritten === "held") return told()
-      const ahead = advanced(own.value.at, among)
+      const ahead = advanced(own.value.at, own.value.made, among, isQuiet())
       if (!ahead.ok) return stop(ahead.error)
+      standingApart(ahead.value.apart)
       const target = ahead.value.at
-      const unreadable = line.unreadable.has(target.id) ? unreadableConflict(own.value.at, target, among) : undefined
+      const unreadable = line.unreadable.has(target.id) ? unreadableConflict(own.value.at, own.value.made, target, among) : undefined
       if (unreadable !== undefined && !unreadable.ok) return stop(unreadable.error)
-      line.conflict = ahead.value.conflict ?? unreadable?.value
+      const stands = ahead.value.apart && line.conflict?.mine === target.id ? line.conflict : undefined
+      line.conflict = ahead.value.conflict ?? unreadable?.value ?? stands
       if ((target.id === own.value.at.id && own.value.unwritten === undefined) || unreadable !== undefined) {
         if (own.value.made.length > 0 && !(await settled(own.value.at, own.value.made))) return
         await ownersEpoch()
@@ -562,15 +671,17 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
 
   const reconcileLater = (delay: number): void => {
     clearTimeout(line.timer)
-    line.timer = setTimeout(() => void reconcile().then(afterTurn).then(() => (line.tipSent ? undefined : sendTip())), delay)
+    line.timer = setTimeout(() => void reconcile().then(afterTurn).then(flush).then(() => (line.tipSent ? undefined : sendTip())), delay)
   }
 
   /** A change taken off the line, once: what the roster lets be taken is worked out as the book is reconciled. */
   const taken = async (change: Change, createdAt: number): Promise<void> => {
     const id = changeIdOf(change)
     if (line.held.has(id)) return
-    const received = await ports.lines.receive(bookId, [kept(id, change, createdAt)])
+    const received = await ports.lines.receive(bookId, [{ id, change, createdAt }])
     if (!received.ok) return stop({ type: "kept", error: received.error })
+    holding([{ id, change, createdAt }])
+    line.quietAt = ports.clock() + QUIET_MS.least + Math.random() * (QUIET_MS.most - QUIET_MS.least)
     line.tipSent = false
     reconcileLater(0)
   }
@@ -609,8 +720,29 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     line.tips.set(d, tip)
   }
 
+  /**
+   * What other devices say they lack, sent again by this one where it holds
+   * it and may sign it: a change comes in an event its writer signed, or a
+   * merge with no writer in anyone's (PROTOCOL.md §5.1, §5.4).
+   */
+  const sentAgain = async (): Promise<void> => {
+    const signer = line.keys.signer
+    if (signer === undefined) return
+    const asked = new Set([...line.tips].flatMap(([d, tip]) => (d === line.tipAddress ? [] : tip.lacks)))
+    const now = seconds(ports)
+    const again = [...asked].flatMap((id): HeldChange[] => {
+      const change = line.held.get(id)
+      return change === undefined || line.resent.has(id) || (change.writer !== signer.pubkey && change.writer !== "") ? [] : [{ id, change, createdAt: now }]
+    })
+    if (again.length === 0) return
+    const events = await sealed(again, signer)
+    if (!events.ok) return
+    again.forEach(({ id }) => line.resent.add(id))
+    await queued(events.value)
+  }
+
   const onEvent = async (event: NostrEvent): Promise<void> => {
-    if (event.kind === KIND.tip) return onTip(event)
+    if (event.kind === KIND.tip) return onTip(event).then(() => inTurn(sentAgain))
     const opened = await openChangeEvent(ports.keys, line.keys, event)
     if (opened.type === "message") return onMessage(event, opened.message)
     if (opened.type === "loose") return keptLoose(event)
@@ -638,8 +770,12 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     stale.forEach((id) => line.outbox.delete(id))
     if (stale.length > 0) await ports.lines.sent(bookId, stale)
     line.tips.clear()
+    line.lacks = []
+    line.hanging = []
+    line.resent.clear()
     line.tipSent = false
     line.conflict = undefined
+    standingApart(false)
     line.moved = true
     listen()
   }
@@ -665,19 +801,34 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
 
   const mailboxFilter = (at: MailboxAt) => ({ kinds: [KIND.mailbox], authors: [line.keys.owner], "#v": [at.v], "#d": [at.d] })
 
-  /** Whether a change the device ought to hold is not held: a parent, or a head another device names. */
-  const lacking = (): boolean => missingOf(line.held).length > 0 || [...line.tips.values()].some((tip) => tip.heads.some((head) => !line.held.has(head)))
+  /** The changes the device ought to hold and does not: those its heads need, and the heads other devices name. */
+  const lacking = (): readonly ChangeId[] => [...new Set([...lackedUnder(line.held), ...[...line.tips.values()].flatMap((tip) => tip.heads.filter((head) => !line.held.has(head)))])]
+
+  /** The line read again a moment later, unless its socket closed meanwhile: it is read as that opens. */
+  const readLater = (): void => {
+    clearTimeout(line.rereading)
+    line.rereading = line.closed ? undefined : setTimeout(() => void (line.reach.type === "open" ? catchUp() : undefined), RETRY_WAIT_MS)
+  }
 
   /**
    * The person's mailbox first, where the device is let in; then every tip,
    * then the line since the mark, then — where a change is lacking — the line
-   * again from the earliest base a tip names (PROTOCOL.md §5.4, §11).
+   * again from the earliest base a tip names (PROTOCOL.md §5.4, §11). What
+   * is lacking still is said in the device's tip, and what other devices'
+   * tips say they lack is sent again.
    */
   const catchUp = async (): Promise<void> => {
     const startedAt = seconds(ports)
+    clearTimeout(line.rereading)
+    line.reading = "reading"
+    const unanswered = (): void => {
+      line.reading = "unanswered"
+      readLater()
+      told()
+    }
     if (mailbox !== undefined) {
       const said = await readSince(connection, mailboxFilter(mailbox))
-      if (!said.ok) return
+      if (!said.ok) return unanswered()
       const opened = (await Promise.all(said.value.map(openMailbox))).filter((each): each is Mailbox => each !== undefined)
       const latest = opened.reduce<Mailbox | undefined>((found, each) => (found === undefined || each.stamp > found.stamp ? each : found), undefined)
       if (latest !== undefined) await inTurn(() => onMailbox(latest))
@@ -686,22 +837,30 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     line.moved = false
     const v = line.keys.v
     const tips = await readSince(connection, { kinds: [KIND.tip], "#v": [v] })
-    if (!tips.ok) return
+    if (!tips.ok) return unanswered()
     await Promise.all(tips.value.map(onTip))
     const since = await readSince(connection, { kinds: [KIND.bookChange], "#v": [v], since: Math.max(0, line.link.mark - CATCH_UP_SLACK) })
-    if (!since.ok) return
+    if (!since.ok) return unanswered()
     for (const event of since.value.toSorted((one, other) => one.created_at - other.created_at)) await onEvent(event)
-    if (lacking()) {
+    if (lacking().length > 0) {
       const earliest = Math.min(...[...line.tips.values()].map((tip) => tip.base.createdAt))
       const again = Number.isFinite(earliest) ? await readSince(connection, { kinds: [KIND.bookChange], "#v": [v], since: Math.max(0, earliest - CATCH_UP_SLACK) }) : Ok([])
       if (again.ok) for (const event of again.value.toSorted((one, other) => one.created_at - other.created_at)) await onEvent(event)
+      if (again.ok) line.lacks = lacking()
+      line.reading = again.ok ? "read" : "unanswered"
+      if (!again.ok) readLater()
+    } else {
+      line.lacks = []
+      line.reading = "read"
     }
+    line.hanging = lackedUnder(line.held)
     line.link = { ...line.link, mark: startedAt }
     await ports.lines.putLink(line.link)
     await reconcile()
     if (line.moved) return afterTurn()
     await flush()
     await baseIfLost()
+    await inTurn(sentAgain)
     await sendTip()
   }
 
@@ -750,7 +909,7 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
         : { sort: "merge", parents: [first, second], writer: signer.pubkey, at: now, patches: patches.value, result: stateDigestOf(chosen) }
       const id = changeIdOf(change)
       const floor: Floor = rebasing ? { type: "at", id: conflict.theirs } : line.link.floor
-      const outcome = await folded(stored.value.files, { id, files: chosen }, [kept(id, change, now)], floor)
+      const outcome = await folded(stored.value.files, { id, files: chosen }, [{ id, change, createdAt: now }], floor)
       if (outcome.type === "unreadable") {
         result.value = Err({ type: "book", error: outcome.error })
         return
@@ -774,7 +933,7 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
     const now = seconds(ports)
     const edit: Change = { sort: "edit", parents: [line.link.head], writer: owner.pubkey, at: now, patches: patches.value, result: stateDigestOf(files) }
     const id = changeIdOf(edit)
-    return Ok({ at: { id, files }, made: kept(id, edit, now) })
+    return Ok({ at: { id, files }, made: { id, change: edit, createdAt: now } })
   }
 
   /** When the access list is written: later than the last, never twice in a second (PROTOCOL.md §3.4). */
@@ -868,7 +1027,7 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
       const now = seconds(ports)
       const base = baseOf(bookId, edit.value.at.files, owner.owner.pubkey, now, [edit.value.at.id])
       const id = changeIdOf(base)
-      if (!(await settled({ id, files: edit.value.at.files }, [kept(id, base, now)], { type: "at", id }))) return Err({ type: "unreachable" })
+      if (!(await settled({ id, files: edit.value.at.files }, [{ id, change: base, createdAt: now }], { type: "at", id }))) return Err({ type: "unreachable" })
       const at = accessTime()
       const staying = shared.flatMap((member) => (member.mailbox !== mailboxOfMember && member.role !== "sender" ? [{ ...member, role: member.role }] : []))
       const told = await mailboxEvent(ports.keys, owner.owner, gone.invitation, { type: "removed", role: gone.role, stamp: at }, at)
@@ -893,6 +1052,8 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
       line.closed = true
       clearTimeout(line.timer)
       clearTimeout(line.retry)
+      clearTimeout(line.rereading)
+      clearTimeout(line.merging)
       await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, CLOSING_WAIT_MS))])
       line.listening?.close()
       mailboxListening?.close()

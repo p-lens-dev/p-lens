@@ -31,18 +31,25 @@ export interface Tip {
   readonly base: { readonly id: ChangeId; readonly createdAt: number }
   /** Rising with each of the device's tips, so that an older one is never taken for its latest. */
   readonly stamp: number
+  /** The changes the device found named and nowhere on the line, for a device holding one to send again. */
+  readonly lacks: readonly ChangeId[]
 }
 
-export const tipJson = (tip: Tip): unknown => ({ heads: tip.heads, base: { id: tip.base.id, created_at: tip.base.createdAt }, stamp: tip.stamp })
+/** The most changes a tip says it lacks: what is left is asked for once these have come. */
+export const LACKS_AT_MOST = 100
+
+export const tipJson = (tip: Tip): unknown => ({ heads: tip.heads, base: { id: tip.base.id, created_at: tip.base.createdAt }, stamp: tip.stamp, ...(tip.lacks.length === 0 ? {} : { lacks: tip.lacks }) })
 
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 
+const isChangeIds = (value: unknown): value is readonly ChangeId[] => Array.isArray(value) && value.every((id) => typeof id === "string" && HEX64.test(id))
+
 export const readTip = (value: unknown): Tip | undefined => {
   if (!isRecord(value) || !isRecord(value["base"])) return undefined
-  const [heads, base, stamp] = [value["heads"], value["base"], value["stamp"]]
+  const [heads, base, stamp, lacks] = [value["heads"], value["base"], value["stamp"], value["lacks"] ?? []]
   const [id, createdAt] = [base["id"], base["created_at"]]
-  return Array.isArray(heads) && heads.length > 0 && heads.every((head) => typeof head === "string" && HEX64.test(head)) && typeof id === "string" && HEX64.test(id) && isCount(createdAt) && isCount(stamp)
-    ? { heads: heads as readonly ChangeId[], base: { id: id as ChangeId, createdAt }, stamp }
+  return isChangeIds(heads) && heads.length > 0 && typeof id === "string" && HEX64.test(id) && isCount(createdAt) && isCount(stamp) && isChangeIds(lacks) && lacks.length <= LACKS_AT_MOST
+    ? { heads, base: { id: id as ChangeId, createdAt }, stamp, lacks }
     : undefined
 }
 

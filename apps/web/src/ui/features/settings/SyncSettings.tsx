@@ -47,6 +47,7 @@ import {
 import { joinedInboxText } from "../../wording/sharing"
 import { Withheld } from "../mummer/Withheld"
 import { ViewHeader } from "../shell/ViewHeader"
+import { isTrouble } from "../sync/troubles"
 import { ConflictPanel } from "./ConflictPanel"
 import { JoinByCode, type JoinWording } from "./JoinByCode"
 import { settleConflict } from "./settle-conflict"
@@ -145,7 +146,7 @@ function BookRow(props: { readonly listed: Listed; readonly crossing: CrossingSe
         </Show>
       </div>
       <Show when={props.listed.link !== undefined ? standing() : undefined} keyed>
-        {(now) => <p class="text-xs" classList={{ "text-text-muted": now.type !== "conflict" && now.type !== "stopped", "text-negative": now.type === "conflict" || now.type === "stopped" }}>{standingText(now)}</p>}
+        {(now) => <p class="text-xs" classList={{ "text-text-muted": !isTrouble(now.type), "text-negative": isTrouble(now.type) }}>{standingText(now)}</p>}
       </Show>
       <Show when={((now) => (now?.type === "conflict" ? now.conflict : undefined))(standing())} keyed>
         {(conflict) => <ConflictPanel bookId={bookId()} conflict={conflict} onSettle={(files) => void settleConflict(app.bookLines, bookId(), files)} onUnreadable={() => toast({ title: CONFLICT_NOT_SETTLED, description: CONFLICT_SETTINGS_UNREADABLE, tone: "error" })} />}

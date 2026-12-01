@@ -1,9 +1,6 @@
 import type { Change, ChangeId } from "./change"
 import type { Held } from "./state"
 
-/** The ids a change's ancestry needs that are not held: what is fetched from the line by `ids`. */
-export const missingOf = (held: Held): readonly ChangeId[] => [...new Set([...held.values()].flatMap((change) => change.parents.filter((parent) => !held.has(parent))))].toSorted()
-
 /** Every change whose ancestry is held whole, down to a base: those a state can be worked out for. */
 export const wholeOf = (held: Held): ReadonlySet<ChangeId> => {
   const known = new Map<ChangeId, boolean>()
@@ -83,19 +80,30 @@ const depthsOf = (held: Held, ids: ReadonlySet<ChangeId>): ReadonlyMap<ChangeId,
   return depths
 }
 
+/** Every merge base of two heads: their common ancestors no other common ancestor descends from, lowest id first (PROTOCOL.md §5.3). */
+export const mergeBasesOf = (held: Held, first: ChangeId, second: ChangeId): readonly ChangeId[] => {
+  const ofFirst = ancestryOf(held, first)
+  return headsOf(held, new Set([...ancestryOf(held, second)].filter((id) => ofFirst.has(id) && held.has(id))))
+}
+
 /**
- * Where two heads are merged from (PROTOCOL.md §5.3): the common ancestor no
- * other common ancestor descends from; of several, the furthest from the
- * base, then the lowest id. None where the two share nothing held.
+ * The one merge base an earlier version merged two heads from: of several,
+ * the furthest from the base, then the lowest id. What it made so is still
+ * taken.
  */
 export const mergeBaseOf = (held: Held, first: ChangeId, second: ChangeId): ChangeId | undefined => {
-  const ofFirst = ancestryOf(held, first)
-  const common = new Set([...ancestryOf(held, second)].filter((id) => ofFirst.has(id)))
-  const below = new Set([...common].flatMap((id) => [...ancestryOf(held, id)].filter((each) => each !== id)))
-  const best = [...common].filter((id) => !below.has(id))
+  const best = mergeBasesOf(held, first, second)
   const depths = depthsOf(held, new Set(best))
   return best.toSorted((one, other) => (depths.get(other) ?? 0) - (depths.get(one) ?? 0) || (one < other ? -1 : one > other ? 1 : 0))[0]
 }
+
+/**
+ * What a device would need to work out every head it holds and does not: the
+ * changes named below one, down to the bases, that are not held. What stands
+ * under a base is none of them, as a base holds its state whole.
+ */
+export const lackedUnder = (held: Held): readonly ChangeId[] =>
+  [...new Set(headsOf(held, new Set(held.keys())).flatMap((head) => [...reachedFrom(held, head, true)].filter((id) => !held.has(id))))].toSorted()
 
 /** Whether one change descends from another, or is it. */
 export const descendsFrom = (held: Held, id: ChangeId, ancestor: ChangeId): boolean => ancestryOf(held, id).has(ancestor)

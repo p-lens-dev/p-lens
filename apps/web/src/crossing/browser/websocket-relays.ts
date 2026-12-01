@@ -15,6 +15,7 @@ type Held = {
   state: ConnectionState
   reconnect: ReturnType<typeof setTimeout> | undefined
   lastOpenAt: number | undefined
+  heardAt: number | undefined
   attempts: number
   next: number
   readonly subscriptions: Map<string, { readonly asked: () => readonly Filter[]; readonly handlers: SubscriptionHandlers }>
@@ -29,6 +30,7 @@ const connectTo = (url: string, WebSocketOf: typeof WebSocket): Connection => {
     state: { type: "connecting" },
     reconnect: undefined,
     lastOpenAt: undefined,
+    heardAt: undefined,
     attempts: 0,
     next: 0,
     subscriptions: new Map(),
@@ -87,7 +89,10 @@ const connectTo = (url: string, WebSocketOf: typeof WebSocket): Connection => {
       held.subscriptions.forEach(({ asked }, subscription) => sendNow({ type: "req", subscription, filters: asked() }))
       held.unsent.forEach((raw) => socket.send(raw))
     }
-    socket.onmessage = (message) => onMessage(message.data)
+    socket.onmessage = (message) => {
+      held.heardAt = Date.now()
+      onMessage(message.data)
+    }
     socket.onclose = () => {
       if (held.socket !== socket || held.state.type === "closed" || held.state.type === "paused") return
       held.socket = undefined
@@ -128,6 +133,7 @@ const connectTo = (url: string, WebSocketOf: typeof WebSocket): Connection => {
         held.waiting.set(event.id, { resolve, timer })
         sendNow({ type: "event", event })
       }),
+    heardAt: () => held.heardAt,
     reopen: () => {
       if (held.state.type !== "failing" && held.state.type !== "paused") return
       clearTimeout(held.reconnect)

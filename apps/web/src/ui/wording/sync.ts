@@ -105,6 +105,12 @@ export const standingText = (standing: LineStanding): string => {
       return "つないでいます…"
     case "synced":
       return "同期済み"
+    case "merging":
+      return "ほかの端末の変更と合わせています…"
+    case "awaiting":
+      return "ほかの端末の変更が届くのを待っています…"
+    case "lacking":
+      return "途中の変更がひとつ以上届いておらず、その先の変更を取り込めません。変更を書いた端末で、Pレンズを開いてみてください。"
     case "sending":
       return `送っています（${standing.waiting}件）`
     case "unreachable":
@@ -118,8 +124,8 @@ export const standingText = (standing: LineStanding): string => {
   }
 }
 
-/** What the top bar says while a book is in conflict. */
-export const CONFLICT_STANDS = "ファイルの競合が起きています"
+/** What the top bar says while a book's line goes no further. */
+export const troubleText = (what: "conflict" | "stopped"): string => (what === "conflict" ? "ファイルの競合が起きています" : "同期が止まっています")
 
 /** Whose a side of a conflict is. */
 export const sideName = (mine: boolean): string => (mine ? "この端末" : "ほかの端末")

@@ -1,8 +1,10 @@
 import { BOOK_FILES, type BookFiles } from "../../../core/journal/layout"
 import { titleOfMain } from "../../../core/journal/title"
 import { changeIdOf, stateDigestOf, type Change, type ChangeId, type Edit, type Merge } from "./change"
-import { ancestryOf, mergeBaseOf, wholeOf } from "./graph"
+import { Err, Ok } from "../../../core/result/result"
+import { ancestryOf, mergeBaseOf, mergeBasesOf, wholeOf } from "./graph"
 import { mergeStates } from "./merge"
+import { mergeBaseStateOf } from "./merge-base"
 import { isEditorIn, rosterOf, ROSTER_FILE } from "./roster"
 import { madeOn, patchesBetween, stateOf, type Held, type Known } from "./state"
 
@@ -79,28 +81,34 @@ export const takenOf = (held: Held, owner: string, trusted: ReadonlySet<ChangeId
     )
   }
 
+  /** The states two heads may have been merged from: the one they are merged from now, and, where they have several merge bases, the one an earlier version took alone. */
+  const basesFor = (first: ChangeId, second: ChangeId): readonly BookFiles[] => {
+    const now = mergeBaseStateOf(held, (id) => ((files) => (files === undefined ? Err("unknown" as const) : Ok(files)))(stateAt(id)), first, second)
+    const alone = mergeBasesOf(held, first, second).length > 1 ? mergeBaseOf(held, first, second) : undefined
+    const before = alone === undefined ? undefined : stateAt(alone)
+    return [...(now.ok ? [now.value ?? {}] : []), ...(before === undefined ? [] : [before])]
+  }
+
   /** The merge two heads come to, worked out again: the one any device makes of them (PROTOCOL.md §5.3). */
   const isTheMerge = (id: ChangeId, merge: Merge): boolean => {
     const [first, second] = merge.parents as [ChangeId, ChangeId]
-    const from = mergeBaseOf(held, first, second)
-    const [one, other, base] = [stateAt(first), stateAt(second), from === undefined ? {} : stateAt(from)]
-    if (one === undefined || other === undefined || base === undefined) return false
-    const made = mergeStates(base, one, other)
-    if (!made.ok) return false
-    const patches = patchesBetween(one, made.value)
-    if (!patches.ok) return false
-    const again: Merge = { sort: "merge", parents: [first, second], writer: "", at: Math.max(held.get(first)?.at ?? 0, held.get(second)?.at ?? 0), patches: patches.value, result: stateDigestOf(made.value) }
-    return changeIdOf(again) === id
+    const [one, other] = [stateAt(first), stateAt(second)]
+    if (one === undefined || other === undefined) return false
+    return basesFor(first, second).some((base) => {
+      const made = mergeStates(base, one, other)
+      const patches = made.ok ? patchesBetween(one, made.value) : undefined
+      if (!made.ok || patches?.ok !== true) return false
+      const again: Merge = { sort: "merge", parents: [first, second], writer: "", at: Math.max(held.get(first)?.at ?? 0, held.get(second)?.at ?? 0), patches: patches.value, result: stateDigestOf(made.value) }
+      return changeIdOf(again) === id
+    })
   }
 
   /** A merge an editor settled: theirs to make where its first parent's roster lists them, the roster it leaves the one its parents' merge to. */
   const editorsMerge = (id: ChangeId, merge: Merge): boolean => {
     const [first, second] = merge.parents as [ChangeId, ChangeId]
-    const from = mergeBaseOf(held, first, second)
-    const [one, other, base, after] = [stateAt(first), stateAt(second), from === undefined ? {} : stateAt(from), stateAt(id)]
-    if (one === undefined || other === undefined || base === undefined || after === undefined || !editorOn(first, merge.writer) || !leaves(id, merge)) return false
-    const rosters = mergeStates(rosterPart(base), rosterPart(one), rosterPart(other))
-    return rosters.ok && rosters.value[ROSTER_FILE] === after[ROSTER_FILE]
+    const [one, other, after] = [stateAt(first), stateAt(second), stateAt(id)]
+    if (one === undefined || other === undefined || after === undefined || !editorOn(first, merge.writer) || !leaves(id, merge)) return false
+    return basesFor(first, second).some((base) => ((rosters) => rosters.ok && rosters.value[ROSTER_FILE] === after[ROSTER_FILE])(mergeStates(rosterPart(base), rosterPart(one), rosterPart(other))))
   }
 
   const judged = (id: ChangeId, change: Change): boolean => {

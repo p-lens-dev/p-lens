@@ -38,6 +38,8 @@ export interface Connection {
   readonly subscribe: (asked: () => readonly Filter[], handlers: SubscriptionHandlers) => Subscription
   /** Sends an event and waits for the relay's `OK`, as long as `timeoutMs` at most. */
   readonly publish: (event: NostrEvent, timeoutMs: number) => Promise<Result<Answer, PublishFailure>>
+  /** When the relay last said anything, in milliseconds since the epoch: none while it has said nothing. */
+  readonly heardAt: () => number | undefined
   /** Opens again now, if it is failing or resting: the page came back in sight, or the device online. */
   readonly reopen: () => void
   /** Lets the socket rest, keeping its subscriptions and what waits to be sent, until `reopen`: the page went out of sight. */

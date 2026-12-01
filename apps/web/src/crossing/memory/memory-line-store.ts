@@ -40,8 +40,9 @@ export const createMemoryLineStore = (): LineStore => {
       changes.forEach((held) => of(bookId).changes.set(held.id, held))
       return done
     },
-    settle: async ({ link, changes, shadow }) => {
+    settle: async ({ link, changes, events, shadow }) => {
       changes.forEach((held) => of(link.bookId).changes.set(held.id, held))
+      events.forEach((event) => of(link.bookId).outbox.set(event.id, event))
       of(link.bookId).shadow = shadow
       links.set(link.bookId, link)
       return done

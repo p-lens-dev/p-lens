@@ -68,6 +68,7 @@ import {
 import { CONFLICT_NOT_SETTLED, CONFLICT_SETTINGS_UNREADABLE, describeBookSyncProblem, standingText } from "../../wording/sync"
 import { Withheld } from "../mummer/Withheld"
 import { ViewHeader } from "../shell/ViewHeader"
+import { isTrouble } from "../sync/troubles"
 import { ConflictPanel } from "./ConflictPanel"
 import { JoinByCode } from "./JoinByCode"
 import { settleConflict } from "./settle-conflict"
@@ -309,7 +310,7 @@ function LetInRow(props: { readonly listed: Listed; readonly role: MemberRole; r
       </div>
       <Show when={standing()} keyed>
         {(now) => (
-          <p class="text-xs" classList={{ "text-text-muted": now.type !== "conflict" && now.type !== "stopped", "text-negative": now.type === "conflict" || now.type === "stopped" }}>
+          <p class="text-xs" classList={{ "text-text-muted": !isTrouble(now.type), "text-negative": isTrouble(now.type) }}>
             {now.type === "conflict" && props.role === "viewer" ? CONFLICT_WAITS : standingText(now)}
           </p>
         )}

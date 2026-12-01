@@ -155,7 +155,7 @@ export const joinByCode = async (ports: BookSyncPorts, code: string): Promise<Re
   if (!books.ok) return Err({ type: "book", error: books.error })
   if (books.value.some((book) => book.id === bookId)) return Err({ type: "book-here" })
   const link: BookLink = { ...read.value.joining, bookId, floor: { type: "joined" }, device: deviceName(ports.keys), head, mark: startedAt, stamp: 0, tipAt: 0 }
-  const settled = await ports.lines.settle({ link, changes: read.value.changes, shadow: state.value })
+  const settled = await ports.lines.settle({ link, changes: read.value.changes, events: [], shadow: state.value })
   if (!settled.ok) return Err({ type: "kept", error: settled.error })
   const loose = await ports.lines.keepLoose(bookId, read.value.loose)
   if (!loose.ok) {

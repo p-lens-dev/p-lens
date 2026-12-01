@@ -169,13 +169,14 @@ export const createIndexedDbLineStore = (): LineStore => {
       return found.ok ? Ok(Object.fromEntries(found.value.map((record) => [record.key, record.text]))) : found
     },
     receive: (bookId, changes) => withDatabase((database) => written(database, [CHANGES], (transaction) => putChanges(transaction, bookId, changes))),
-    settle: ({ link, changes, shadow }) =>
+    settle: ({ link, changes, events: queued, shadow }) =>
       withDatabase(async (database) => {
         const kept = await allOf<{ readonly key: string; readonly text: string }>(database, SHADOW, link.bookId)
         if (!kept.ok) return kept
         const writes = shadowWrites(kept.value, shadow)
-        return written(database, [LINKS, CHANGES, SHADOW], (transaction) => {
+        return written(database, [LINKS, CHANGES, SHADOW, OUTBOX], (transaction) => {
           putChanges(transaction, link.bookId, changes)
+          queued.forEach((event) => transaction.objectStore(OUTBOX).put({ bookId: link.bookId, key: event.id, event }))
           writes.put.forEach(([path, text]) => transaction.objectStore(SHADOW).put({ bookId: link.bookId, key: path, text }))
           writes.gone.forEach((path) => transaction.objectStore(SHADOW).delete([link.bookId, path]))
           transaction.objectStore(LINKS).put(link)

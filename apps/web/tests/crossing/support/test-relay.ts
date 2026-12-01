@@ -6,11 +6,13 @@ const MAILBOX = 34743
 
 type Socket = ServerWebSocket<{ readonly id: number }>
 
+const dOf = (event: NostrEvent): string => event.tags.find((tag) => tag[0] === "d")?.[1] ?? ""
+
 type Filter = { readonly kinds?: number[]; readonly "#v"?: string[]; readonly since?: number; readonly until?: number; readonly limit?: number }
 
 /**
  * A relay for the tests: NIP-01 at its plainest (keeps every event, gives
- * what a REQ's kinds and `#v` match, passes new ones on), with what a test
+ * what a REQ's kinds and `#v` match, an addressable one's latest alone, passes new ones on), with what a test
  * needs to count what it handed out and was asked for, and to make it
  * misbehave: drop every socket, forget every event, refuse
  * with a reason, keep quiet, or hand on an event its author never signed;
@@ -25,6 +27,8 @@ export const startTestRelay = () => {
     refusal: undefined as string | undefined,
     silent: false,
     listedOnly: false,
+    refusedKind: undefined as number | undefined,
+    unanswered: false,
     next: 0,
     handedOut: 0,
     asked: [] as Filter[][],
@@ -37,16 +41,18 @@ export const startTestRelay = () => {
         (filter.since === undefined || event.created_at >= filter.since) &&
         (filter.until === undefined || event.created_at <= filter.until),
     )
-  /** What a REQ's filters match of what is held: the newest first where a filter asks for so many. */
+  /** Whether a later version of an addressable event is held, so that it is handed out no more. */
+  const replaced = (event: NostrEvent): boolean =>
+    event.kind >= 30_000 && event.kind < 40_000 && held.events.some((other) => other.kind === event.kind && other.pubkey === event.pubkey && dOf(other) === dOf(event) && other.created_at > event.created_at)
+  /** What a REQ's filters match of what is held, the latest alone of each address: the newest first where a filter asks for so many. */
   const stored = (filters: readonly Filter[]): readonly NostrEvent[] => {
-    const found = held.events.filter((event) => matches(filters, event))
+    const found = held.events.filter((event) => matches(filters, event) && !replaced(event))
     const limit = Math.min(...filters.map((filter) => filter.limit ?? Number.POSITIVE_INFINITY))
     return Number.isFinite(limit) ? found.toSorted((one, other) => other.created_at - one.created_at).slice(0, limit) : found
   }
   /** The latest of each access list its author keeps, by `d`. */
   const accessLists = (pubkey: string): readonly NostrEvent[] => {
     const lists = held.events.filter((event) => event.kind === ACCESS_LIST && event.pubkey === pubkey)
-    const dOf = (event: NostrEvent): string => event.tags.find((tag) => tag[0] === "d")?.[1] ?? ""
     return [...new Set(lists.map(dOf))].flatMap((d) => lists.filter((event) => dOf(event) === d).toSorted((one, other) => other.created_at - one.created_at).slice(0, 1))
   }
   /** A mailbox no access list of its author's holds, as the latest of each says. */
@@ -73,7 +79,7 @@ export const startTestRelay = () => {
         if (verb === "EVENT") {
           const event = first as NostrEvent
           if (held.silent) return
-          const refusal = held.refusal ?? (held.listedOnly && unlisted(event) ? "restricted: not on the access list" : undefined)
+          const refusal = held.refusal ?? (event.kind === held.refusedKind ? "blocked: for the test" : undefined) ?? (held.listedOnly && unlisted(event) ? "restricted: not on the access list" : undefined)
           if (refusal !== undefined) {
             socket.send(JSON.stringify(["OK", event.id, false, refusal]))
             return
@@ -88,6 +94,7 @@ export const startTestRelay = () => {
           const filters = rest as Filter[]
           held.asked.push(filters)
           held.subscriptions.get(socket)?.set(String(first), filters)
+          if (held.unanswered) return
           const found = stored(filters)
           held.handedOut += found.length
           found.forEach((event) => socket.send(JSON.stringify(["EVENT", first, event])))
@@ -113,6 +120,14 @@ export const startTestRelay = () => {
     },
     keepQuiet: (silent: boolean) => {
       held.silent = silent
+    },
+    /** One kind of event refused, or none again. */
+    refuseKind: (kind: number | undefined) => {
+      held.refusedKind = kind
+    },
+    /** Every REQ left unanswered, its subscription kept. */
+    leaveUnanswered: (on: boolean) => {
+      held.unanswered = on
     },
     refuseUnlistedMailboxes: (on: boolean) => {
       held.listedOnly = on

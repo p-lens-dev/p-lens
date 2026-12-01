@@ -235,12 +235,10 @@ export const startSync = async (ports: BookSyncPorts, bookId: BookId): Promise<R
   const base = baseOf(bookId, stored.value.files, owners.owner.pubkey, now, [])
   const id = changeIdOf(base)
   const link: BookLink = { bookId, ...secrets, epochNumber: 0, floor: { type: "joined" }, relay: addressFor(ports.relayUrl, labels.value), device: deviceName(ports.keys), head: id, mark: now, stamp: 0, tipAt: 0 }
-  const settled = kept(await ports.lines.settle({ link, changes: [{ id, change: base, createdAt: now }], shadow: stored.value.files }))
-  if (!settled.ok) return settled
   const events = await eventsOfChange(ports.keys, line, owners.owner, base, now)
   if (!events.ok) return Err({ type: "too-large" })
-  const queued = kept(await ports.lines.queue(bookId, events.value))
-  return queued.ok ? Ok(link) : queued
+  const settled = kept(await ports.lines.settle({ link, changes: [{ id, change: base, createdAt: now }], events: events.value, shadow: stored.value.files }))
+  return settled.ok ? Ok(link) : settled
 }
 
 /** The code another of the owner's devices joins a book's line by: the sync secret and the epoch the line is now at. */

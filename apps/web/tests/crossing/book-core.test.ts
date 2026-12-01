@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 
 import type { BookFiles } from "../../src/core/journal/layout"
+import { Err, Ok } from "../../src/core/result/result"
 import { canonicalJson } from "../../src/crossing/core/book/canonical"
 import { changeIdOf, readChange, stateDigestOf, type Change, type ChangeId } from "../../src/crossing/core/book/change"
-import { ancestryOf, headsOf, mergeBaseOf, missingOf, sinceBase, wholeOf } from "../../src/crossing/core/book/graph"
+import { ancestryOf, headsOf, lackedUnder, mergeBaseOf, mergeBasesOf, sinceBase, wholeOf } from "../../src/crossing/core/book/graph"
+import { mergeBaseStateOf } from "../../src/crossing/core/book/merge-base"
 import { contestedIn, mergeStates, outlineOf, settledText } from "../../src/crossing/core/book/merge"
 import { madeOn, patchesBetween, stateOf, takenBack, type Held } from "../../src/crossing/core/book/state"
 import { readLineMessage, readSyncCode, readTip, syncCodeText, tipJson } from "../../src/crossing/core/book/wire"
@@ -122,8 +124,16 @@ describe("states", () => {
     const gone = "9".repeat(64) as ChangeId
     const e = add(editOf(gone, { [JOURNAL]: "a" }, { [JOURNAL]: "b" }))
     expect(stateOf(held, undefined, e)).toEqual({ ok: false, error: { type: "missing", id: gone } })
-    expect(missingOf(held)).toEqual([gone])
     expect(wholeOf(held).has(e)).toBe(false)
+    expect(lackedUnder(held)).toEqual([gone])
+  })
+
+  test("what stands under a base that holds its state whole is lacked by nobody", () => {
+    const { held, add } = line()
+    const gone = "9".repeat(64) as ChangeId
+    const e = add(editOf(gone, { [JOURNAL]: "a" }, { [JOURNAL]: "b" }))
+    add({ ...baseOf({ [JOURNAL]: "b" }), parents: [e] })
+    expect(lackedUnder(held)).toEqual([])
   })
 })
 
@@ -150,6 +160,34 @@ describe("the graph", () => {
     const m2 = add({ sort: "merge", parents: [low, high], writer: WRITER, at: 4, patches: unwrapped(patchesBetween(low === a1 ? { [JOURNAL]: "x\na" } : { [JOURNAL]: "b\nx" }, both)), result: stateDigestOf(both) })
     expect(mergeBaseOf(held, m1, m2)).toBe(low)
     expect(mergeBaseOf(held, a1, b1)).toBe(b)
+    expect(mergeBasesOf(held, m1, m2)).toEqual([low, high])
+  })
+
+  test("two heads with several merge bases are merged from those merged first, and nothing either had comes twice", () => {
+    const { held, add } = line()
+    const states = new Map<ChangeId, BookFiles>()
+    const keep = (change: Change, files: BookFiles): ChangeId => ((id) => (states.set(id, files), id))(add(change))
+    const entry = (note: string): string => `\n2026-11-02 ${note}\n    x  1 JPY\n    y\n`
+    const of = (...notes: readonly string[]): BookFiles => ({ [JOURNAL]: ["2026-11-01 start\n    x  1 JPY\n    y\n", ...notes.map(entry)].join("") })
+    const b = keep(baseOf(of()), of())
+    const p1 = keep(editOf(b, of(), of("P1")), of("P1"))
+    const q1 = keep(editOf(b, of(), of("Q1"), 3), of("Q1"))
+    const mergedFrom = (base: BookFiles, one: ChangeId, other: ChangeId): BookFiles => {
+      const [first, second] = [one, other].toSorted() as [ChangeId, ChangeId]
+      return unwrapped(mergeStates(base, states.get(first) ?? {}, states.get(second) ?? {}))
+    }
+    const mergeOf = (one: ChangeId, other: ChangeId): ChangeId => {
+      const [first, second] = [one, other].toSorted() as [ChangeId, ChangeId]
+      const files = mergedFrom(of(), first, second)
+      return keep({ sort: "merge", parents: [first, second], writer: "", at: 5, patches: unwrapped(patchesBetween(states.get(first) ?? {}, files)), result: stateDigestOf(files) }, files)
+    }
+    const p2 = keep(editOf(p1, of("P1"), of("P1", "P2"), 4), of("P1", "P2"))
+    const [mine, theirs] = [mergeOf(p2, q1), mergeOf(p1, q1)]
+    const countsIn = (files: BookFiles): readonly number[] => ["P1", "P2", "Q1"].map((note) => (files[JOURNAL]?.split(note).length ?? 0) - 1)
+    expect(mergeBasesOf(held, mine, theirs)).toEqual([p1, q1].toSorted())
+    const stateAt = (id: ChangeId) => ((files) => (files === undefined ? Err("unknown" as const) : Ok(files)))(states.get(id))
+    expect(countsIn(mergedFrom(unwrapped(mergeBaseStateOf(held, stateAt, mine, theirs)) ?? {}, mine, theirs))).toEqual([1, 1, 1])
+    expect(countsIn(mergedFrom(states.get(mergeBaseOf(held, mine, theirs) as ChangeId) ?? {}, mine, theirs))).not.toEqual([1, 1, 1])
   })
 
   test("what a head carries above its base is counted", () => {
@@ -231,9 +269,13 @@ describe("the wire", () => {
   })
 
   test("a tip and a manifest read back, and a change is read only whole", () => {
-    const tip = { heads: ["1".repeat(64) as ChangeId], base: { id: "2".repeat(64) as ChangeId, createdAt: 10 }, stamp: 3 }
+    const tip = { heads: ["1".repeat(64) as ChangeId], base: { id: "2".repeat(64) as ChangeId, createdAt: 10 }, stamp: 3, lacks: [] }
     expect(readTip(JSON.parse(JSON.stringify(tipJson(tip))))).toEqual(tip)
     expect(readTip({ ...(tipJson(tip) as object), heads: [] })).toBeUndefined()
+    const lacking = { ...tip, lacks: ["8".repeat(64) as ChangeId] }
+    expect(readTip(JSON.parse(JSON.stringify(tipJson(lacking))))).toEqual(lacking)
+    expect(tipJson(tip)).not.toHaveProperty("lacks")
+    expect(readTip({ ...(tipJson(tip) as object), lacks: ["no id"] })).toBeUndefined()
     expect(readLineMessage({ parts: ["3".repeat(64)], sha256: "4".repeat(64) })).toEqual({ type: "manifest", parts: ["3".repeat(64)], sha256: "4".repeat(64) })
     expect(readLineMessage({ change: baseOf({ a: "b" }) })).toEqual({ type: "change", change: baseOf({ a: "b" }) })
     expect(readLineMessage({ change: { sort: "base" } })).toBeUndefined()

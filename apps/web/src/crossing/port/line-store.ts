@@ -62,10 +62,17 @@ export interface HeldChange {
   readonly createdAt: number
 }
 
-/** What a reconciliation keeps at once, or none of it: the changes it made, the state its book now is, and the link pointing there. */
+/**
+ * What a reconciliation keeps at once, or none of it: the changes it made,
+ * the signed events that carry them waiting in the outbox, the state its
+ * book now is, and the link pointing there. A change kept without its events
+ * would be one no other device ever gets, and nothing made on it could be
+ * taken there.
+ */
 export interface Settled {
   readonly link: BookLink
   readonly changes: readonly HeldChange[]
+  readonly events: readonly NostrEvent[]
   readonly shadow: BookFiles
 }
 

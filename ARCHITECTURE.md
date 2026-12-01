@@ -2216,21 +2216,43 @@ where a book is put on its line, joined from another device and settled.
   device checks it reaches. A base, the book whole, starts a line and
   comes again after 300 changes or a megabyte of patches; a change too
   large for one seal goes in parts.
+  A change made here is kept, the head moved to it and the events that
+  carry it put in the outbox in one transaction, and it is held only once
+  that is done: a change no other device is ever sent would leave them
+  unable to take anything made on it.
+- **A change that never came is asked for.** What is named and nowhere on
+  the line, once it was read again, a device says in its tip (`lacks`), and
+  a device holding it and able to sign it sends it again (`sentAgain`); all
+  that was made on it meanwhile, held and waiting, is then taken at once.
 - **Merged three ways, or put to a person.** Heads beside each other are
-  merged from their merge base (`mergeStates`): what one side changed
-  taken from it, what both did alike once, lines each added kept in a
-  journal or a log, settings merged key by key. A merge any device would
+  merged (`mergeStates`) from their merge base, or from what several come to
+  merged first (`mergeBaseStateOf`): what one side changed taken from it, what
+  both did alike once, lines each added kept in a journal or a log, settings
+  merged key by key. It waits until the line has fallen quiet (`QUIET_MS`),
+  so that devices writing at once never merge each other's merges. A merge any device would
   make is made the same, with the same id, by whichever makes it. One
   place changed two ways, a setting set two ways, a play recorded on both
   sides, or a merge hledger cannot read is a conflict: the book stays
   writable at its own head, and the person keeps one side stretch by
   stretch (`ConflictPanel`), written as a merge of their own.
-- **Said wherever the app is.** While a book in conflict stands that the
-  person may settle, the top bar says so in red (`ConflictNotice`,
-  `conflictsToSettle`; a burst alone where it is narrow), and pressed, goes
-  to that book's `ConflictPanel` — 端末の同期 for a book of their own, 帳簿の共有
-  for one they edit. One they may only read waits on somebody else, and is
-  not said.
+- **Said wherever the app is.** While a book's line goes no further — in a
+  conflict the person may settle, stopped, or lacking a change it needs —
+  the top bar says so in red (`SyncNotice`, `troublesOf`; a burst alone where
+  it is narrow), and pressed, goes to where it is told of: 端末の同期 for a
+  book of their own, 帳簿の共有 for one let in to, a conflict's
+  `ConflictPanel` brought into view. A conflict one may only read waits on
+  somebody else, and is not said.
+- **Nothing waits on the relay's answer but what is sent to it.** The outbox
+  goes in a pass of its own (`flush`), never waited for by what holds a turn
+  of the line's or of hledger's, so that a write is as quick over a slow
+  link as over none; a page is waited for as long as the socket says
+  anything at all (`readSince`), and what went unanswered is sent, or read,
+  again a moment later.
+- **Synced is said of nothing less.** A line is 同期済み only once it was read
+  through since its socket opened, nothing waits in the outbox, and nothing
+  named on it is lacking (`standingOf`); read in part, sending, lacking a
+  change (`lacking`) or waiting for one another device names (`awaiting`)
+  are each said as what they are.
 - **Joining** is by the book's sync code, a QR code or text
   (`p-lens-sync:1:…`): the code is the book's key, veiled while mumming.
   The joining device reads every device's tip, then the line from the
