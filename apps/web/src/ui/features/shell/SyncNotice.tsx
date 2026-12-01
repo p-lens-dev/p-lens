@@ -2,7 +2,7 @@ import { createMemo, createResource, Show, type JSX } from "solid-js"
 
 import { useApp } from "../../context"
 import { useMoves } from "../../navigation/moves"
-import { CollisionIcon } from "../../primitives/icons"
+import { CollisionIcon, StoppedIcon } from "../../primitives/icons"
 import { troubleText } from "../../wording/sync"
 import { troublesOf } from "../sync/troubles"
 
@@ -13,7 +13,7 @@ import { troublesOf } from "../sync/troubles"
  * is put right, what one device writes does not reach the others. Pressed,
  * it goes to where the first of them is told of, a conflict brought into
  * view. A narrow window's corner has no room for the words, so there it is a
- * burst alone, named by them.
+ * burst alone for a conflict, a stop sign alone for the rest, named by them.
  */
 export function SyncNotice(): JSX.Element {
   const app = useApp()
@@ -35,7 +35,9 @@ export function SyncNotice(): JSX.Element {
         >
           <span class="hidden whitespace-nowrap sm:inline">{troubleText(trouble().what)}</span>
           <span class="sm:hidden">
-            <CollisionIcon />
+            <Show when={trouble().what === "conflict"} fallback={<StoppedIcon />}>
+              <CollisionIcon />
+            </Show>
           </span>
         </button>
       )}

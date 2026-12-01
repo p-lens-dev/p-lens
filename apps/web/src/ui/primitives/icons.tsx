@@ -439,6 +439,13 @@ export const CollisionIcon = () => (
   </svg>
 )
 
+/** Stopped: an octagon as a stop sign is, filled so that it reads small, a pause's two bars cut out of it. */
+export const StoppedIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+    <path d="M7.9 2h8.200L22 7.900v8.200L16.100 22H7.900L2 16.100V7.900zM8.300 7.500h2.500v9H8.300zM13.200 7.500h2.500v9h-2.500z" />
+  </svg>
+)
+
 /** Backup: a box with its lid on, kept. */
 export const BackupIcon = () => (
   <Icon>

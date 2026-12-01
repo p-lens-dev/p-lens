@@ -867,6 +867,7 @@ export const openBookLine = async (ports: BookSyncPorts, link: BookLink, connect
   const stopHearing = connection.onState((state) => {
     const was = line.reach.type
     line.reach = state
+    if (state.type !== "open") line.reading = "reading"
     told()
     if (state.type === "open" && was !== "open") void catchUp()
   })

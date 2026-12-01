@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { EMPTY_PARLOR_LIST, type ParlorList } from "../../src/core/parlor/shared"
-import { Ok } from "../../src/core/result/result"
+import { Err, Ok } from "../../src/core/result/result"
 import { approximatedBy, createJsonlDirectory, mergedOfJsonl, parlorsOfJsonl, rejectionsOfJsonl } from "../../src/parlors/jsonl/jsonl-directory"
 import type { KeptList, ParlorCache } from "../../src/parlors/port/parlor-cache"
 
@@ -270,6 +270,47 @@ describe("the parlor list where it is published", () => {
     expect(asked.slice(10)).toEqual(["HEAD parlors.jsonl", "HEAD unplaced.jsonl", "HEAD rejections.jsonl", "HEAD merged.jsonl", "HEAD approximate.jsonl", "GET parlors.jsonl", "GET unplaced.jsonl", "GET rejections.jsonl", "GET merged.jsonl", "GET approximate.jsonl"])
     expect(await listed.list()).toMatchObject({ ok: true, value: { parlors: [NANKATSU, MEGA_CONDOR] } })
     expect(cache.version()).toBe("p2 u1 r1 m1 -")
+  })
+
+  test("gives a look up as the signal it was given says, the request with it, and looks for itself where the one running came to nothing", async () => {
+    const signals: (AbortSignal | null | undefined)[] = []
+    const listed = directory((url, init) => {
+      signals.push(init.signal)
+      return silent(url, init)
+    })
+    const running = listed.list()
+    const controller = new AbortController()
+    const asked = listed.refresh(controller.signal)
+    expect(await running).toMatchObject({ ok: false })
+    setTimeout(() => controller.abort(), 20)
+    expect(await asked).toMatchObject({ ok: false })
+    expect(signals.filter((signal) => signal === controller.signal).length).toBe(5)
+  })
+
+  test("says the device could not keep what it read when asked to look, and goes on with it meanwhile", async () => {
+    const unkept: ParlorCache = { ...memoryCache(), replace: async () => Err({ detail: "full" }), confirm: async () => Err({ detail: "full" }) }
+    const listed = directory(published({ "parlors.jsonl": [200, JSON.stringify(MEGA_CONDOR_LINE), "p1"], "rejections.jsonl": [200, "", "r1"] }), unkept as ReturnType<typeof memoryCache>)
+    expect(await listed.refresh()).toEqual({ ok: false, error: { type: "not-kept" } })
+    expect(await listed.list()).toMatchObject({ ok: true, value: { parlors: [MEGA_CONDOR] } })
+  })
+
+  test("looks at the published list when asked to, however lately it was looked at, and keeps the copy where it cannot", async () => {
+    const online = { now: true }
+    const clock = { now: 0 }
+    const listed = directory(
+      (url, init) => (online.now ? published({ "parlors.jsonl": [200, JSON.stringify(MEGA_CONDOR_LINE), "p1"], "rejections.jsonl": [200, "", "r1"] })(url, init) : offline()),
+      memoryCache(),
+      () => clock.now,
+    )
+    await listed.list()
+    clock.now = 500
+    expect(await listed.refresh()).toMatchObject({ ok: true, value: { parlors: [MEGA_CONDOR] } })
+    expect(await listed.readAt()).toBe("1970-01-01T00:00:00.500Z")
+    online.now = false
+    clock.now = 700
+    expect(await listed.refresh()).toMatchObject({ ok: false, error: { type: "unreachable" } })
+    expect(await listed.list()).toMatchObject({ ok: true, value: { parlors: [MEGA_CONDOR] } })
+    expect(await listed.readAt()).toBe("1970-01-01T00:00:00.500Z")
   })
 
   test("reads the files whole each time where the publisher tells no versions", async () => {

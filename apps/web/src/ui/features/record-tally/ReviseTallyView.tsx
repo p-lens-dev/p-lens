@@ -103,7 +103,7 @@ export function ReviseTallyView(props: { readonly place: Place; readonly bookId:
     <MainContent header={<ViewHeader place={props.place} title="収支の修正" />}>
       <Withheld kind="tally">
         <div class="max-w-5xl">
-          <ParlorListNote failure={offered.failure()} age={offered.age()} />
+          <ParlorListNote failure={offered.failure()} age={offered.age()} onRefreshed={offered.readAgain} />
           <Loaded outcome={revising()}>
             {(found) => {
               const tally: TallyHead = found.recorded.tally

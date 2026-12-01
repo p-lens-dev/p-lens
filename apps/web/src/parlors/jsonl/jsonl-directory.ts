@@ -10,7 +10,7 @@ import {
   type SharedParlorId,
 } from "../../core/parlor/shared"
 import type { SubmissionId } from "../../core/parlor/parlor"
-import { Err, Ok, type Result } from "../../core/result/result"
+import { Err, Ok, andThen, mapOk, type Result } from "../../core/result/result"
 import type { KeptList, ParlorCache } from "../port/parlor-cache"
 import type { DirectoryError, ParlorDirectory } from "../port/parlor-directory"
 
@@ -205,6 +205,12 @@ const mergedIn = (fetched: Fetched, before: readonly Merged[]): readonly Merged[
   return merged.length === 0 && text.trim() !== "" ? before : merged
 }
 
+/** The published list as it was looked at, and whether the device kept what it found. */
+interface Looked {
+  readonly list: ParlorList
+  readonly kept: boolean
+}
+
 /**
  * The parlor list, read from where it is published: the parlors placed on
  * the map, then those not placed yet, the ids it has let go of and about
@@ -225,15 +231,15 @@ const mergedIn = (fetched: Fetched, before: readonly Merged[]): readonly Merged[
  * same files, so which submission a device waits on stays on the device.
  */
 export const createJsonlDirectory = (ports: JsonlDirectoryPorts): ParlorDirectory => {
-  const held: { kept: KeptList | undefined; lookedAt: number | undefined; looking: Promise<Result<ParlorList, DirectoryError>> | undefined } = {
+  const held: { kept: KeptList | undefined; lookedAt: number | undefined; looking: Promise<Result<Looked, DirectoryError>> | undefined } = {
     kept: undefined,
     lookedAt: undefined,
     looking: undefined,
   }
 
-  const asked = async (file: string, method: "GET" | "HEAD"): Promise<Fetched> => {
+  const asked = async (file: string, method: "GET" | "HEAD", until: AbortSignal | undefined): Promise<Fetched> => {
     try {
-      const response = await ports.request(`${ports.base}${file}`, { method, signal: AbortSignal.timeout(ports.answerWithin) })
+      const response = await ports.request(`${ports.base}${file}`, { method, signal: until ?? AbortSignal.timeout(ports.answerWithin) })
       if (response.status === 404) return Ok(undefined)
       if (!response.ok) return Err(refusalOf(file, response.status))
       return Ok({ text: method === "HEAD" ? "" : await response.text(), version: response.headers.get("ETag") ?? undefined })
@@ -245,11 +251,11 @@ export const createJsonlDirectory = (ports: JsonlDirectoryPorts): ParlorDirector
   const versionsOf = (files: readonly Fetched[]): string | undefined => (files.every((file) => file.ok) ? versionOf(files.map((file) => (file.ok ? file.value?.version : undefined))) : undefined)
 
   /** The published list's version as it stands, asked for without its files; none where it cannot be told. */
-  const versionNow = async (): Promise<string | undefined> => versionsOf(await Promise.all(FILES.map((file) => asked(file, "HEAD"))))
+  const versionNow = async (until: AbortSignal | undefined): Promise<string | undefined> => versionsOf(await Promise.all(FILES.map((file) => asked(file, "HEAD", until))))
 
   /** The published list read whole and kept, in the order it is listed in; or why it could not be read. */
-  const read = async (): Promise<Result<ParlorList, DirectoryError>> => {
-    const [parlors, unplaced, rejections, merged, approximate] = await Promise.all([asked(FILES[0], "GET"), asked(FILES[1], "GET"), asked(FILES[2], "GET"), asked(FILES[3], "GET"), asked(FILES[4], "GET")])
+  const read = async (until: AbortSignal | undefined): Promise<Result<Looked, DirectoryError>> => {
+    const [parlors, unplaced, rejections, merged, approximate] = await Promise.all([asked(FILES[0], "GET", until), asked(FILES[1], "GET", until), asked(FILES[2], "GET", until), asked(FILES[3], "GET", until), asked(FILES[4], "GET", until)])
     if (!parlors.ok || parlors.value === undefined || !rejections.ok) return Err(failureOf(parlors, rejections))
     if (isNotTheList(parlors.value.text, parlorsOfJsonl(parlors.value.text))) return Err({ type: "unreadable-answer" })
     const lines = `${parlors.value.text}\n${unplaced.ok ? (unplaced.value?.text ?? "") : ""}`
@@ -257,28 +263,28 @@ export const createJsonlDirectory = (ports: JsonlDirectoryPorts): ParlorDirector
     const list: ParlorList = { parlors: listed, rejections: rejectionsOfJsonl(rejections.value?.text ?? ""), merged: mergedIn(merged, held.kept?.list.merged ?? []) }
     const version = versionsOf([parlors, unplaced, rejections, merged, approximate])
     const readAt = new Date(ports.now()).toISOString()
-    await ports.cache.replace({ list, version, readAt })
+    const kept = await ports.cache.replace({ list, version, readAt })
     held.kept = { list: { ...list, parlors: inDirectoryOrder(list.parlors) }, version, readAt }
     held.lookedAt = ports.now()
-    return Ok(held.kept.list)
+    return Ok({ list: held.kept.list, kept: kept.ok })
   }
 
   /** The published list looked at: left as it is where its version has not moved from the copy's, read whole where it has, or where either has none. */
-  const looked = async (): Promise<Result<ParlorList, DirectoryError>> => {
+  const looked = async (until: AbortSignal | undefined): Promise<Result<Looked, DirectoryError>> => {
     const copy = held.kept
-    if (copy === undefined || copy.version === undefined) return read()
-    const version = await versionNow()
-    if (version !== copy.version) return read()
+    if (copy === undefined || copy.version === undefined) return read(until)
+    const version = await versionNow(until)
+    if (version !== copy.version) return read(until)
     held.lookedAt = ports.now()
     const readAt = new Date(held.lookedAt).toISOString()
     held.kept = { ...copy, readAt }
-    await ports.cache.confirm(readAt)
-    return Ok(copy.list)
+    const kept = await ports.cache.confirm(readAt)
+    return Ok({ list: copy.list, kept: kept.ok })
   }
 
   /** One look at the published list at a time: whoever asks while one runs is given that one. */
-  const looking = (): Promise<Result<ParlorList, DirectoryError>> => {
-    const running = held.looking ?? looked().finally(() => (held.looking = undefined))
+  const looking = (until?: AbortSignal): Promise<Result<Looked, DirectoryError>> => {
+    const running = held.looking ?? looked(until).finally(() => (held.looking = undefined))
     held.looking = running
     return running
   }
@@ -296,12 +302,23 @@ export const createJsonlDirectory = (ports: JsonlDirectoryPorts): ParlorDirector
 
   const list: ParlorDirectory["list"] = async () => {
     const copy = await kept()
-    if (copy === undefined) return looking()
+    if (copy === undefined) return mapOk(await looking(), (found) => found.list)
     if (stale()) void looking()
     return Ok(copy.list)
   }
 
+  /** A look one asks for: the one running, where it goes through; else one of its own, given up on as it says. */
+  const lookedAtNow = async (until: AbortSignal | undefined): Promise<Result<Looked, DirectoryError>> => {
+    const running = await held.looking
+    return running?.ok === true ? running : looking(until)
+  }
+
+  const refresh: ParlorDirectory["refresh"] = async (until) => {
+    await kept()
+    return andThen(await lookedAtNow(until), (found) => (found.kept ? Ok(found.list) : Err({ type: "not-kept" })))
+  }
+
   const readAt: ParlorDirectory["readAt"] = async () => (await kept())?.readAt
 
-  return { list, readAt }
+  return { list, refresh, readAt }
 }

@@ -14,9 +14,9 @@ import { EmptyState, Loaded, Loading } from "../../primitives/states"
 import { createWait } from "../../primitives/wait"
 import type { Place } from "../../navigation/place"
 import { describeError } from "../../wording/errors"
-import { parlorListAsOfText } from "../../wording/parlor"
 import { ViewHeader } from "../shell/ViewHeader"
 import { listAgeOf, type ListAge } from "../parlor-offers/offered"
+import { CatalogAge } from "../parlor-offers/CatalogAge"
 import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 
@@ -34,7 +34,7 @@ const TITLES: Readonly<Record<PlayGameKind, string>> = { pachinko: "パチンコ
 export function StartPlayView(props: { readonly place: Place; readonly game: PlayGameKind }): JSX.Element {
   const app = useApp()
   const [books] = createResource(() => app.revision(), () => app.services.session.books())
-  const [parlors] = createResource(() => [app.revision(), app.reconnected()] as const, () => listSharedParlors(app.services.parlors))
+  const [parlors, { refetch: readParlorsAgain }] = createResource(() => [app.revision(), app.reconnected()] as const, () => listSharedParlors(app.services.parlors))
   const [submissions] = createResource(() => app.revision(), () => listSubmissions(app.services.submissions))
   const [readAt] = createResource(() => parlors(), () => parlorListReadAt(app.services.parlors))
   /** How old the list offered is, said where it is old. */
@@ -82,7 +82,7 @@ export function StartPlayView(props: { readonly place: Place; readonly game: Pla
                   {(error) => <p class="text-xs text-text-muted">{describeError(error)}店舗名なしでなら始められます。</p>}
                 </Show>
                 <Show when={((found) => (found.type === "old" ? found : undefined))(age())} keyed>
-                  {(old) => <p class="text-xs text-text-muted">{parlorListAsOfText(old.readAt)}</p>}
+                  {(old) => <CatalogAge readAt={old.readAt} onRefreshed={() => void readParlorsAgain()} />}
                 </Show>
                 <Show when={linkFailure()} keyed>
                   {(error) => <p class="text-xs text-text-muted">申請した店舗を帳簿に紐付けられませんでした。（{describeError(error)}）</p>}

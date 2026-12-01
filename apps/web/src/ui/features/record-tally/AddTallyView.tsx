@@ -98,7 +98,7 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
     <MainContent header={<ViewHeader place={props.place} title="収支を追加" />}>
       <Withheld kind="tally">
         <div class="max-w-5xl">
-          <ParlorListNote failure={offered.failure()} age={offered.age()} />
+          <ParlorListNote failure={offered.failure()} age={offered.age()} onRefreshed={offered.readAgain} />
           <Loaded outcome={context()}>
             {(found) => (
               <Show when={found.canWrite} fallback={<EmptyState title="この帳簿は閲覧のみです">記録するには、帳簿の所有者から編集者の権限を受け取ってください。</EmptyState>}>

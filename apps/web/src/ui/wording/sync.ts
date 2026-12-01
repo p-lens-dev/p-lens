@@ -124,6 +124,19 @@ export const standingText = (standing: LineStanding): string => {
   }
 }
 
+/** What the top bar's button that syncs now is called. */
+export const SYNC_NOW = "帳簿と稼働を同期"
+
+/** The same, while it does. */
+export const SYNCING_NOW = "同期しています"
+
+/** The same while the device is offline: the app goes on with what it has. */
+export const SYNC_OFFLINE = "オフライン（端末にあるもので、そのまま使えます）"
+
+/** What a sync asked for is titled that could not be done, and one that goes on after the button stopped turning. */
+export const NOT_SYNCED = "同期できていません"
+export const STILL_SYNCING = "まだ同期しています"
+
 /** What the top bar says while a book's line goes no further. */
 export const troubleText = (what: "conflict" | "stopped"): string => (what === "conflict" ? "ファイルの競合が起きています" : "同期が止まっています")
 

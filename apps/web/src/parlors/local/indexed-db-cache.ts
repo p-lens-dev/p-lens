@@ -1,6 +1,6 @@
 import { EMPTY_PARLOR_LIST, type ParlorList } from "../../core/parlor/shared"
 import { Err, Ok, mapOk, type Result } from "../../core/result/result"
-import { type Connection, SHARED_PARLORS, completionOf, resultOf } from "../../storage/browser/database"
+import { type Connection, SHARED_PARLORS, completionOf, resultOf, transactionOn } from "../../storage/browser/database"
 import type { StorageError } from "../../storage/port/book-storage"
 import type { CacheError, ParlorCache } from "../port/parlor-cache"
 
@@ -54,7 +54,9 @@ export const createIndexedDbParlorCache = (database: Connection): ParlorCache =>
   const read: ParlorCache["read"] = async () => {
     const db = fromStorage(await database())
     if (!db.ok) return db
-    const store = db.value.transaction(SHARED_PARLORS).objectStore(SHARED_PARLORS)
+    const transaction = fromStorage(transactionOn(db.value, SHARED_PARLORS))
+    if (!transaction.ok) return transaction
+    const store = transaction.value.objectStore(SHARED_PARLORS)
     const [found, at] = await Promise.all([resultOf<unknown>(store.get(LIST_KEY)), resultOf<unknown>(store.get(READ_AT_KEY))])
     const list = fromStorage(found)
     if (!list.ok) return list
@@ -66,18 +68,20 @@ export const createIndexedDbParlorCache = (database: Connection): ParlorCache =>
   const replace: ParlorCache["replace"] = async ({ list, version, readAt }) => {
     const db = fromStorage(await database())
     if (!db.ok) return db
-    const transaction = db.value.transaction(SHARED_PARLORS, "readwrite")
-    transaction.objectStore(SHARED_PARLORS).put({ id: LIST_KEY, parlors: list.parlors, rejections: list.rejections, merged: list.merged, ...(version === undefined ? {} : { version }) } satisfies ListRecord)
-    if (readAt !== undefined) transaction.objectStore(SHARED_PARLORS).put({ id: READ_AT_KEY, at: readAt } satisfies ReadAtRecord)
-    return mapOk(fromStorage(await completionOf(transaction)), () => undefined)
+    const transaction = fromStorage(transactionOn(db.value, SHARED_PARLORS, "readwrite"))
+    if (!transaction.ok) return transaction
+    transaction.value.objectStore(SHARED_PARLORS).put({ id: LIST_KEY, parlors: list.parlors, rejections: list.rejections, merged: list.merged, ...(version === undefined ? {} : { version }) } satisfies ListRecord)
+    if (readAt !== undefined) transaction.value.objectStore(SHARED_PARLORS).put({ id: READ_AT_KEY, at: readAt } satisfies ReadAtRecord)
+    return mapOk(fromStorage(await completionOf(transaction.value)), () => undefined)
   }
 
   const confirm: ParlorCache["confirm"] = async (readAt) => {
     const db = fromStorage(await database())
     if (!db.ok) return db
-    const transaction = db.value.transaction(SHARED_PARLORS, "readwrite")
-    transaction.objectStore(SHARED_PARLORS).put({ id: READ_AT_KEY, at: readAt } satisfies ReadAtRecord)
-    return mapOk(fromStorage(await completionOf(transaction)), () => undefined)
+    const transaction = fromStorage(transactionOn(db.value, SHARED_PARLORS, "readwrite"))
+    if (!transaction.ok) return transaction
+    transaction.value.objectStore(SHARED_PARLORS).put({ id: READ_AT_KEY, at: readAt } satisfies ReadAtRecord)
+    return mapOk(fromStorage(await completionOf(transaction.value)), () => undefined)
   }
 
   return { read, replace, confirm }

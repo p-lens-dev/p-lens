@@ -2237,17 +2237,23 @@ where a book is put on its line, joined from another device and settled.
   stretch (`ConflictPanel`), written as a merge of their own.
 - **Said wherever the app is.** While a book's line goes no further — in a
   conflict the person may settle, stopped, or lacking a change it needs —
-  the top bar says so in red (`SyncNotice`, `troublesOf`; a burst alone where
-  it is narrow), and pressed, goes to where it is told of: 端末の同期 for a
-  book of their own, 帳簿の共有 for one let in to, a conflict's
-  `ConflictPanel` brought into view. A conflict one may only read waits on
-  somebody else, and is not said.
+  the top bar says so in red (`SyncNotice`, `troublesOf`; where it is
+  narrow, a burst alone for a conflict and a stop sign alone for the rest),
+  and pressed, goes to where it is told of: 端末の同期 for a book of their
+  own, 帳簿の共有 for one let in to, a conflict's `ConflictPanel` brought into
+  view. A conflict one may only read waits on somebody else, and is not said.
 - **Nothing waits on the relay's answer but what is sent to it.** The outbox
   goes in a pass of its own (`flush`), never waited for by what holds a turn
   of the line's or of hledger's, so that a write is as quick over a slow
   link as over none; a page is waited for as long as the socket says
   anything at all (`readSince`), and what went unanswered is sent, or read,
   again a moment later.
+- **Synced by itself, and when asked.** The top bar's button (`SyncButton`,
+  `BookLines.syncNow`) has every line, of books, plays, what is sent and
+  received and the huddle, send what is due and its socket opened anew, so
+  that it reads from its mark as it does when the page comes back. It is
+  there on a device whose books are synced or shared, and turns until every book's line
+  is read and sent, fifteen seconds at most; the catalog is none of it.
 - **Synced is said of nothing less.** A line is 同期済み only once it was read
   through since its socket opened, nothing waits in the outbox, and nothing
   named on it is lacking (`standingOf`); read in part, sending, lacking a

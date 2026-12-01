@@ -67,6 +67,8 @@ export interface BookLines {
   readonly stopSending: (playId: PlayId) => Promise<Result<void, SendingProblem>>
   /** Who a book lets in changed here: its inbox read again by the senders its roster now names. */
   readonly rosterChanged: (bookId: BookId) => void
+  /** Every line held sent what is due, and its socket opened anew, so that what came since it was last read is read now. */
+  readonly syncNow: () => void
   /** A book's lines let go of: what waits sent for a moment, then the connection closed. */
   readonly letGo: (bookId: BookId) => void
   /** A destination's line let go of, as a book's is. */
@@ -75,6 +77,12 @@ export interface BookLines {
   readonly opened: Accessor<number>
   /** A book's lines kept open, under its book. */
   readonly keep: (bookId: BookId, line: OpenLine) => void
+}
+
+/** A connection let rest and opened again at once: each line it carries reads what came since it last did. */
+const openedAnew = (connection: Connection): void => {
+  connection.pause()
+  connection.reopen()
 }
 
 export const createBookLines = (): BookLines => {
@@ -125,6 +133,17 @@ export const createBookLines = (): BookLines => {
       return line === undefined ? Err({ type: "removed" }) : line.stop(playId)
     },
     rosterChanged: (bookId) => held.lines.get(bookId)?.inbox?.sendersChanged(),
+    syncNow: () => {
+      held.lines.forEach((line) => {
+        line.book.wrote()
+        line.plays?.copyNow()
+        openedAnew(line.connection)
+      })
+      held.sendings.forEach((sending) => {
+        sending.line.sendNow()
+        openedAnew(sending.connection)
+      })
+    },
     letGo: (bookId) => {
       const line = held.lines.get(bookId)
       held.lines.delete(bookId)

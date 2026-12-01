@@ -5,6 +5,7 @@ import type { Place } from "../../navigation/place"
 import { UNDER_THE_HOOD_TITLE } from "../../wording/under-the-hood"
 import * as PachinkoViews from "../pachinko"
 import { ViewHeader } from "../shell/ViewHeader"
+import { TopBarMarks } from "./TopBarMarks"
 
 /** One thing the screens do not show, folded under a heading that says it in a line, opened by whoever wants the rest. */
 function Fold(props: { readonly title: string; readonly children: JSX.Element }): JSX.Element {
@@ -22,6 +23,7 @@ function Fold(props: { readonly title: string; readonly children: JSX.Element })
 /**
  * このアプリの仕様: what cannot be seen from the screens alone, each folded under a
  * heading that says it in a line — what the colours of the buttons say,
+ * what the top bar's marks stand for and what a press of each does,
  * that cash never rises, how a book is kept as hledger's text with savings
  * as each parlor's currency and shared and consolidated, when a day turns, how a reading's outlay is
  * counted, how a spin performance and a border are, how far a measured
@@ -44,6 +46,9 @@ export function UnderTheHoodView(props: { readonly place: Place }): JSX.Element 
               <span class="font-semibold text-semipro-ink">緑</span>、さらに深く潜りたい人は<span class="font-semibold text-nerdpro-ink">紫</span>
               へ。パチンコの保留の期待度と同じように、色が変わるほど深くなります。
             </p>
+          </Fold>
+          <Fold title="上のバーに出るアイコン（押すとどうなるか）">
+            <TopBarMarks />
           </Fold>
           <Fold title="勝ち分の記録（現金は増加しない）">
             <p>勝った分は、現金ではなく景品（特殊景品・端玉景品等）として帳簿に残ります。玉やメダルを景品に替えるときに出る端数は、換算調整勘定で合わせます。</p>

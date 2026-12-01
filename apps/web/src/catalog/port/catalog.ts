@@ -101,7 +101,7 @@ export interface Catalog {
   readonly mark: (target: CatalogTarget, mark: Mark, on: boolean, voter: string) => Promise<Result<void, CatalogError>>
   readonly recordUse: (target: CatalogTarget) => Promise<Result<void, CatalogError>>
   /** Sends what is waiting, and takes a new delivery if the shared catalog has moved on: whether it had. */
-  readonly refresh: () => Promise<Result<{ readonly changed: boolean }, CatalogError>>
+  readonly refresh: (until?: AbortSignal) => Promise<Result<{ readonly changed: boolean }, CatalogError>>
   /** The formulas and 設定配分, by id, that a mark — a heart among them — put on here is still waiting to be sent for. */
   readonly unsentMarks: () => Promise<Result<ReadonlySet<string>, CatalogError>>
 }

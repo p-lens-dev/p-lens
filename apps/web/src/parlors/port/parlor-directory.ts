@@ -7,12 +7,14 @@ import type { Result } from "../../core/result/result"
  * - `unreachable`: no answer, none in time, or a gateway or a hall's login page answering in its place.
  * - `unreadable-answer`: something answered as if it were the list and was not: a page put in its place.
  * - `server-trouble`: where the list is published answered that it failed itself; a later try goes through.
+ * - `not-kept`: it was read, and the device could not keep it: it is gone once the app is closed.
  * - `unpublished`: there is no list where the build says it is.
  */
 export type DirectoryError =
   | { readonly type: "unreachable"; readonly detail: string }
   | { readonly type: "unreadable-answer" }
   | { readonly type: "server-trouble"; readonly status: number }
+  | { readonly type: "not-kept" }
   | { readonly type: "unpublished" }
 
 /**
@@ -23,6 +25,8 @@ export type DirectoryError =
 export interface ParlorDirectory {
   /** Every listed parlor, north to south, then by name, and the submissions turned down. */
   readonly list: () => Promise<Result<ParlorList, DirectoryError>>
+  /** The published list looked at now, however lately it was: what the device then has, or why it could not be read, its copy left as it was. It is given up on as the signal says, or after as long as an answer usually is waited for. */
+  readonly refresh: (until?: AbortSignal) => Promise<Result<ParlorList, DirectoryError>>
   /** When the list the device has was last read from the published one, or found the same as it: none where it has none, or keeps one from before the moment was kept. */
   readonly readAt: () => Promise<string | undefined>
 }

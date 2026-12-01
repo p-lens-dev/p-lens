@@ -40,7 +40,7 @@ export type DeliveryState = { readonly type: "idle" } | { readonly type: "refres
 export interface CatalogDelivery {
   readonly state: Accessor<DeliveryState>
   /** Refreshes now, and says how it went. */
-  readonly refresh: () => Promise<DeliveryState>
+  readonly refresh: (until?: AbortSignal) => Promise<DeliveryState>
   /** Refreshes now and a few times over the next minutes, until what was just shared has had time to come back. */
   readonly awaitShared: () => void
 }
@@ -179,9 +179,9 @@ export function AppProvider(props: {
   const huddleOthers = createMemo((): readonly HuddlePlay[] => ((joined) => (joined === undefined ? [] : listedFor(huddleCounted(), joined)))(huddle()))
   const [state, setState] = createSignal<DeliveryState>({ type: "idle" })
   const timers: { pending: readonly ReturnType<typeof setTimeout>[]; pruning: ReturnType<typeof setTimeout> | undefined } = { pending: [], pruning: undefined }
-  const refresh = async (): Promise<DeliveryState> => {
+  const refresh = async (until?: AbortSignal): Promise<DeliveryState> => {
     setState({ type: "refreshing" })
-    const done = await refreshCatalog(props.services.catalog)
+    const done = await refreshCatalog(props.services.catalog, until)
     const ended: DeliveryState = done.ok ? { type: "idle" } : { type: "failed", error: done.error }
     setState(ended)
     if (done.ok && done.value) wrote()

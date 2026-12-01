@@ -214,6 +214,15 @@ export const resultOf = <T>(request: IDBRequest<T>): Promise<Result<T | undefine
     request.onerror = () => settle(Err(unavailable(request.error)))
   })
 
+/** A transaction begun, or why it could not be: a database closing under it, or a store it lacks, is thrown by the browser and told as any other failure from here on. */
+export const transactionOn = (database: IDBDatabase, stores: string | readonly string[], mode: IDBTransactionMode = "readonly"): Result<IDBTransaction, StorageError> => {
+  try {
+    return Ok(database.transaction(typeof stores === "string" ? stores : [...stores], mode))
+  } catch (cause) {
+    return Err(unavailable(cause))
+  }
+}
+
 export const completionOf = (transaction: IDBTransaction): Promise<Result<void, StorageError>> =>
   new Promise((settle) => {
     transaction.oncomplete = () => settle(Ok(undefined))

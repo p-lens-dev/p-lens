@@ -105,9 +105,38 @@ export const typedParlorRefused = (doing: TypedNameRefused): string => `手入�
 /** What is said under the machine field while it holds a name that was typed and chose no machine: a tally names a machine of the catalog, or none. */
 export const typedMachineRefused = (doing: TypedNameRefused): string => `手入力の機種名では${REFUSED[doing]}。一覧から選ぶか、指定しないままにしてください。`
 
-/** Said quietly over a form offering the device's copy of the parlor list, where that copy is old: as of when it is, or that it is the copy kept, where the moment was never kept. */
-export const parlorListAsOfText = (readAt: string | undefined): string =>
-  readAt === undefined ? "店舗一覧は、この端末に保存してあるものです。" : `店舗一覧は ${formatMoment(readAt)} 時点のものです。`
+/**
+ * Said quietly over a form offering the device's copy of the parlor list,
+ * where that copy is old: as of when it is, or that it is the copy kept,
+ * where the moment was never kept. The catalog of machines is said with it,
+ * as the one button beside it looks at both; the moment is the parlor
+ * list's.
+ */
+export const catalogAsOfText = (readAt: string | undefined): string =>
+  readAt === undefined ? "店舗・機種カタログは、この端末に保存してあるものです。" : `店舗・機種カタログは ${formatMoment(readAt)} 時点のものです。`
+
+/** The small button beside it, which looks at the published parlor list and the shared catalog now. */
+export const REFRESH_CATALOG = "更新"
+
+/** What that button is read out as. */
+export const REFRESH_CATALOG_READ = "店舗・機種カタログを更新"
+
+/** What a press of it on a device offline is told: what it has is still there to use. */
+export const CATALOG_OFFLINE = { title: "オフラインです", description: "この端末にあるカタログのまま、そのまま使えます。" } as const
+
+/** What one not answered in time is told, with the button that tries again for longer; what is said while it does, and the button that stops it. */
+export const CATALOG_TIMED_OUT = { title: "接続タイムアウトしました", description: "この端末にあるカタログのまま使えます。" } as const
+
+export const RETRY_CATALOG = "再試行"
+
+export const retryingCatalogText = (seconds: number): string => `最大${String(seconds)}秒まで取得時間を延長して再試行しています`
+
+export const STOP_RETRYING = "中止"
+
+const NOT_REFRESHED: Readonly<Record<"parlors" | "machines" | "both", string>> = { parlors: "店舗一覧", machines: "機種カタログ", both: "店舗・機種カタログ" }
+
+/** What a press of it that failed is titled, by which could not be looked at. */
+export const catalogNotRefreshedText = (what: "parlors" | "machines" | "both"): string => `${NOT_REFRESHED[what]}を更新できませんでした`
 
 /** Said after why the parlor list could not be read, where a form goes on without it. */
 export const PARLORLESS_STILL = "一覧にない店舗は選べませんが、店舗なしでなら記録できます。"

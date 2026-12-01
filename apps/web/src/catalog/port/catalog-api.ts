@@ -31,8 +31,9 @@ export interface CatalogRequest {
  * against the quotas.
  */
 export interface CatalogApi {
-  readonly version: () => Promise<Result<string, ApiFailure>>
-  readonly catalog: () => Promise<Result<CatalogDto, ApiFailure>>
+  /** Each is given up on as the signal says, or after as long as an answer usually is waited for. */
+  readonly version: (until?: AbortSignal) => Promise<Result<string, ApiFailure>>
+  readonly catalog: (until?: AbortSignal) => Promise<Result<CatalogDto, ApiFailure>>
   /** Where this device stands against the quotas on registering, asked before anything is typed. */
   readonly quota: () => Promise<Result<QuotaDto, ApiFailure>>
   readonly register: (machine: RegisterMachineDto) => Promise<Result<RegisteredDto, ApiFailure>>

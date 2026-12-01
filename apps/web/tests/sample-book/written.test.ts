@@ -78,7 +78,7 @@ const setUp = async () => {
     session,
     maker: inProcessMaker(),
     catalog: CATALOG,
-    parlors: { list: async () => Ok({ parlors: PARLOR_LIST, rejections: [], merged: [] }), readAt: async () => undefined },
+    parlors: { list: async () => Ok({ parlors: PARLOR_LIST, rejections: [], merged: [] }), refresh: async () => Ok({ parlors: PARLOR_LIST, rejections: [], merged: [] }), readAt: async () => undefined },
     locate: async () => Ok({ latitude: 35.6, longitude: 139.7 }),
     deletion: {
       storage,

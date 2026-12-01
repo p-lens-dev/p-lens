@@ -16,7 +16,7 @@ import { quotaOf } from "../../core/catalog/quota"
 import type { MachineId } from "../../core/machine/machine"
 import type { Mark } from "../../core/formula/standing"
 import { Err, Ok, andThen, collect, mapOk, type Result } from "../../core/result/result"
-import { CATALOG, CATALOG_OUTBOX, type Connection, completionOf, resultOf } from "../../storage/browser/database"
+import { CATALOG, CATALOG_OUTBOX, type Connection, completionOf, resultOf, transactionOn } from "../../storage/browser/database"
 import type { StorageError } from "../../storage/port/book-storage"
 import type { Catalog, CatalogError, Solved } from "../port/catalog"
 import type { ApiFailure, CatalogApi, CatalogRequest } from "../port/catalog-api"
@@ -166,7 +166,9 @@ export const createDeliveredCatalog = (database: Connection, api: CatalogApi, ef
     if (held.delivered !== undefined) return Ok(held.delivered)
     const db = await opened()
     if (!db.ok) return db
-    const read = andThen(fromStorage(await resultOf<unknown>(db.value.transaction(CATALOG).objectStore(CATALOG).get("delivered"))), (kept) => (kept === undefined ? Ok(undefined) : keptAs(kept, isDeliveredRecord)))
+    const transaction = fromStorage(transactionOn(db.value, CATALOG))
+    if (!transaction.ok) return transaction
+    const read = andThen(fromStorage(await resultOf<unknown>(transaction.value.objectStore(CATALOG).get("delivered"))), (kept) => (kept === undefined ? Ok(undefined) : keptAs(kept, isDeliveredRecord)))
     if (read.ok) held.delivered = read.value
     return read
   }
@@ -222,17 +224,19 @@ export const createDeliveredCatalog = (database: Connection, api: CatalogApi, ef
     if (checks(kind) && !on) return Err({ type: "check-stands" })
     const db = await opened()
     if (!db.ok) return db
-    const transaction = db.value.transaction(CATALOG_OUTBOX, "readwrite")
-    queued(transaction, { method: on ? "PUT" : "DELETE", path: `${pathOf(target)}/marks/${kind}`, as: voter })
-    return fromStorage(await completionOf(transaction))
+    const transaction = fromStorage(transactionOn(db.value, CATALOG_OUTBOX, "readwrite"))
+    if (!transaction.ok) return transaction
+    queued(transaction.value, { method: on ? "PUT" : "DELETE", path: `${pathOf(target)}/marks/${kind}`, as: voter })
+    return fromStorage(await completionOf(transaction.value))
   }
 
   const recordUse: Catalog["recordUse"] = async (target) => {
     const db = await opened()
     if (!db.ok) return db
-    const transaction = db.value.transaction(CATALOG_OUTBOX, "readwrite")
-    queued(transaction, { method: "POST", path: `${pathOf(target)}/uses` })
-    return fromStorage(await completionOf(transaction))
+    const transaction = fromStorage(transactionOn(db.value, CATALOG_OUTBOX, "readwrite"))
+    if (!transaction.ok) return transaction
+    queued(transaction.value, { method: "POST", path: `${pathOf(target)}/uses` })
+    return fromStorage(await completionOf(transaction.value))
   }
 
   /** The waiting from the first on, sent in order until one cannot be sent for now; one the shared catalog refuses for good is let go. */
@@ -241,14 +245,18 @@ export const createDeliveredCatalog = (database: Connection, api: CatalogApi, ef
     if (record === undefined) return Ok(undefined)
     const sent = await api.send(record.request)
     if (!sent.ok && !forGood(sent.error)) return Err(fromApi(sent.error, OTHER))
-    const transaction = db.transaction(CATALOG_OUTBOX, "readwrite")
-    transaction.objectStore(CATALOG_OUTBOX).delete(record.id)
-    const removed = fromStorage(await completionOf(transaction))
+    const transaction = fromStorage(transactionOn(db, CATALOG_OUTBOX, "readwrite"))
+    if (!transaction.ok) return transaction
+    transaction.value.objectStore(CATALOG_OUTBOX).delete(record.id)
+    const removed = fromStorage(await completionOf(transaction.value))
     return removed.ok ? sentFrom(db, rest) : removed
   }
 
-  const waitingIn = async (db: IDBDatabase): Promise<Result<readonly OutboxRecord[], CatalogError>> =>
-    andThen(fromStorage(await resultOf<unknown[]>(db.transaction(CATALOG_OUTBOX).objectStore(CATALOG_OUTBOX).getAll())), (kept) => collect((kept ?? []).map((each) => keptAs(each, isOutboxRecord))))
+  const waitingIn = async (db: IDBDatabase): Promise<Result<readonly OutboxRecord[], CatalogError>> => {
+    const transaction = fromStorage(transactionOn(db, CATALOG_OUTBOX))
+    if (!transaction.ok) return transaction
+    return andThen(fromStorage(await resultOf<unknown[]>(transaction.value.objectStore(CATALOG_OUTBOX).getAll())), (kept) => collect((kept ?? []).map((each) => keptAs(each, isOutboxRecord))))
+  }
 
   const flush = async (): Promise<Result<void, CatalogError>> => {
     const db = await opened()
@@ -267,29 +275,30 @@ export const createDeliveredCatalog = (database: Connection, api: CatalogApi, ef
     const db = await opened()
     if (!db.ok) return db
     const record: DeliveredRecord = { key: "delivered", version: catalog.version, deliveredAt: effects.now(), machines: catalog.machines }
-    const transaction = db.value.transaction(CATALOG, "readwrite")
-    transaction.objectStore(CATALOG).put(record)
-    const kept = fromStorage(await completionOf(transaction))
+    const transaction = fromStorage(transactionOn(db.value, CATALOG, "readwrite"))
+    if (!transaction.ok) return transaction
+    transaction.value.objectStore(CATALOG).put(record)
+    const kept = fromStorage(await completionOf(transaction.value))
     if (kept.ok) held.delivered = record
     return kept
   }
 
-  const refreshed = async (): Promise<Result<{ readonly changed: boolean }, CatalogError>> => {
+  const refreshed = async (until: AbortSignal | undefined): Promise<Result<{ readonly changed: boolean }, CatalogError>> => {
     const sent = await flush()
     if (!sent.ok && sent.error.type === "no-catalog") return Ok({ changed: false })
     const current = await deliveredRecord()
     if (!current.ok) return current
-    const version = await api.version()
+    const version = await api.version(until)
     if (!version.ok) return Err(fromApi(version.error, OTHER))
     if (version.value === current.value?.version) return sent.ok ? Ok({ changed: false }) : sent
-    const catalog = await api.catalog()
+    const catalog = await api.catalog(until)
     if (!catalog.ok) return Err(fromApi(catalog.error, OTHER))
     return mapOk(await deliver(catalog.value), () => ({ changed: true }))
   }
 
-  const refresh: Catalog["refresh"] = () => {
+  const refresh: Catalog["refresh"] = (until) => {
     const before = held.refreshing
-    const running: Promise<Result<{ readonly changed: boolean }, CatalogError>> = (before === undefined ? refreshed() : before.then(refreshed)).finally(() => {
+    const running: Promise<Result<{ readonly changed: boolean }, CatalogError>> = (before === undefined ? refreshed(until) : before.then(() => refreshed(until))).finally(() => {
       if (held.refreshing === running) held.refreshing = undefined
     })
     held.refreshing = running

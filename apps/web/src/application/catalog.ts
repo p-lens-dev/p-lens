@@ -51,7 +51,7 @@ export const recordUse = async (catalog: Catalog, target: CatalogTarget): Promis
 export const loadUnsentMarks = async (catalog: Catalog): Promise<Outcome<ReadonlySet<string>>> => fromCatalog(await catalog.unsentMarks())
 
 /** Whatever is waiting sent, and a new delivery taken if the shared catalog has moved on: whether it had. */
-export const refreshCatalog = async (catalog: Catalog): Promise<Outcome<boolean>> => mapOk(fromCatalog(await catalog.refresh()), (done) => done.changed)
+export const refreshCatalog = async (catalog: Catalog, until?: AbortSignal): Promise<Outcome<boolean>> => mapOk(fromCatalog(await catalog.refresh(until)), (done) => done.changed)
 
 /** Where this device stands against the shared catalog's quotas on registering, before anything is typed. */
 export const loadQuota = async (catalog: Catalog): Promise<Outcome<Quota>> => fromCatalog(await catalog.quota())

@@ -273,6 +273,24 @@ describe("a book between the owner's devices", () => {
     expect(changes.map((held) => held.ok && lackedUnder(new Map(held.value.map((each) => [each.id, each.change]))))).toEqual([[], []])
   }, 90_000)
 
+  test("a line opened anew is not said to be synced until it was read again, and reads what came meanwhile", async () => {
+    const { one, other, lineOne, lineOther } = await twoDevices()
+    relayOf()?.leaveUnanswered(true)
+    const before = other.standings.length
+    lineOther.connection.pause()
+    lineOther.connection.reopen()
+    await until(() => lineOther.connection.state().type === "open")
+    await one.write(entryOf("2026-11-03", 1000, "つなぎ直しの間"))
+    lineOne.book.wrote()
+    await until(() => relayOf()?.events().filter((event) => event.kind === KIND.bookChange).length === 2)
+    expect(other.standings.slice(before).map((standing) => standing.type)).not.toContain("synced")
+    relayOf()?.leaveUnanswered(false)
+    lineOther.connection.pause()
+    lineOther.connection.reopen()
+    await until(() => other.last()?.type === "synced")
+    await until(async () => (await other.files())[FIXTURE_TRANSACTIONS]?.includes("つなぎ直しの間") === true)
+  }, 30_000)
+
   test("one line rewritten two ways waits on a person, and their choice reaches the other", async () => {
     const { one, other } = await twoDevices((files) => ({ ...files, [FIXTURE_TRANSACTIONS]: appendEntry(files[FIXTURE_TRANSACTIONS] ?? "", entryOf("2026-11-05", 500, "直す前")) }))
     await closeLines()

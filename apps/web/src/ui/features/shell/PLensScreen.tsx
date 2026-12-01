@@ -66,7 +66,7 @@ import { StoppedNotice } from "../consolidated/StoppedNotice"
 import { SpacesRail } from "./SpacesRail"
 import { ToastRegion } from "../../primitives/toast"
 import { ViewHeader } from "./ViewHeader"
-import { RefreshButton } from "./RefreshButton"
+import { SyncButton } from "./SyncButton"
 import { UpdateNotice } from "./UpdateNotice"
 import { ODD_PRIZE_CALCULATOR_LABEL } from "../../wording/odd-prize-calculator"
 import { bookTitle } from "../../wording/book"
@@ -350,7 +350,7 @@ export function PLensScreen(): JSX.Element {
                   <SyncNotice />
                   <BackupNotice />
                   <UpdateNotice />
-                  <RefreshButton />
+                  <SyncButton />
                   <AboutButton />
                 </div>
               }

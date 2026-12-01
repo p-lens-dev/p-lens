@@ -89,14 +89,14 @@ export const createHttpCatalogApi = (ports: HttpCatalogPorts): CatalogApi => {
     return token === undefined ? {} : { "X-Turnstile-Token": token }
   }
 
-  const asked = async <T>(method: string, path: string, body: unknown, sending: Sending, reads: (answer: unknown) => answer is T, as?: string): Promise<Result<T, ApiFailure>> => {
+  const asked = async <T>(method: string, path: string, body: unknown, sending: Sending, reads: (answer: unknown) => answer is T, as?: string, until?: AbortSignal): Promise<Result<T, ApiFailure>> => {
     try {
       const headers: Record<string, string> = body === undefined ? {} : { "Content-Type": "application/json" }
       const named = sending === "read" ? headers : { ...headers, "X-P-Lens-Device": as ?? (await ports.device()), ...(await checked(sending)) }
       const response = await ports.request(`${ports.base}${path}`, {
         method,
         headers: named,
-        signal: AbortSignal.timeout(ports.answerWithin),
+        signal: until ?? AbortSignal.timeout(ports.answerWithin),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       })
       const answer = response.status === 204 ? undefined : parsed(await response.text())
@@ -109,11 +109,11 @@ export const createHttpCatalogApi = (ports: HttpCatalogPorts): CatalogApi => {
   }
 
   return {
-    version: async () => {
-      const read = await asked("GET", "/catalog/version", undefined, "read", isVersion)
+    version: async (until) => {
+      const read = await asked("GET", "/catalog/version", undefined, "read", isVersion, undefined, until)
       return read.ok ? Ok(read.value.version) : read
     },
-    catalog: () => asked("GET", "/catalog", undefined, "read", isCatalog),
+    catalog: (until) => asked("GET", "/catalog", undefined, "read", isCatalog, undefined, until),
     quota: () => asked("GET", "/quota", undefined, "write", isQuota),
     register: (machine) => asked("POST", "/machines", machine, "register", isRegistered),
     addFormula: (machineId, formula) => asked("POST", `/machines/${encodeURIComponent(machineId)}/formulas`, formula, "register", isCreated),

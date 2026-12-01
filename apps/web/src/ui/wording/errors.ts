@@ -76,6 +76,8 @@ const describeDirectoryError = (error: DirectoryError): string => {
       return `店舗の一覧を読めませんでした。${NO_CONNECTION}`
     case "server-trouble":
       return `店舗の一覧を読めませんでした。${SERVER_TROUBLE}`
+    case "not-kept":
+      return DEVICE_STORAGE_UNAVAILABLE
     case "unpublished":
       return "店舗の一覧がまだ公開されていません。"
   }
