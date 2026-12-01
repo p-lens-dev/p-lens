@@ -143,7 +143,27 @@ at the end of its day's year as one change (`play-restored`). A removal
 is offered to be taken back on the activity screen only where no later
 line speaks of the same play, and refused where any of the person's
 books holds a tally of it already — put back before, or moved to another
-book, which a removal taken back would count twice. Lines of the same
+book, which a removal taken back would count twice.
+
+What was done to savings — an opening balance, an adjustment, a prize
+exchange, a forfeiture — is undone from its line in the same way
+(`core/activity/recorded-savings`, `application/undo-savings`): the entry
+the line put in is taken out of the year's file as one change
+(`savings-exchange-undone` and its like), and none is written against it.
+A line's `undone` part names the line it undid, so one is offered only
+where no line names it; it is refused where the entry no longer stands as
+it was recorded, tags added since — a parlor linked — aside. The accounts
+and the year it declared stay, and so does the difference of any
+adjustment made since.
+
+A change of exchange rate is undone so too (`rate-change-undone`,
+`core/activity/recorded-rate-change`, `application/undo-rate-change`): its
+price line is taken out, the right one of several that read the same,
+since of a day's rates the later written wins; an entry that wrote the
+rate in itself keeps it. It is refused where an entry in the pool's
+tokens would be left on a day with no rate.
+
+Lines of the same
 moment are shown the later written first, so that a thing done after
 another is never shown before it.
 

@@ -55,6 +55,10 @@ export const rateOn = (points: readonly PricePoint[], commodity: string, date: I
 export const latestRate = (points: readonly PricePoint[], commodity: string): PricePoint | undefined =>
   latestOf(points.filter((point) => point.commodity === commodity))
 
+/** The day a commodity was first given a rate from; none where it has none. */
+export const firstRateDay = (points: readonly PricePoint[], commodity: string): IsoDate | undefined =>
+  points.reduce<IsoDate | undefined>((earliest, point) => (point.commodity === commodity && (earliest === undefined || point.date < earliest) ? point.date : earliest), undefined)
+
 /**
  * The point that gives a commodity a rate on a day it has none: the first
  * rate it was ever given, reaching back to that day. A play dated before
@@ -65,7 +69,7 @@ export const latestRate = (points: readonly PricePoint[], commodity: string): Pr
  */
 export const rateReachingBack = (points: readonly PricePoint[], commodity: string, date: IsoDate): PricePoint | undefined => {
   if (rateOn(points, commodity, date) !== undefined) return undefined
-  const first = points.reduce<IsoDate | undefined>((earliest, point) => (point.commodity === commodity && (earliest === undefined || point.date < earliest) ? point.date : earliest), undefined)
+  const first = firstRateDay(points, commodity)
   const opened = first === undefined ? undefined : rateOn(points, commodity, first)
   return opened === undefined ? undefined : { ...opened, date }
 }

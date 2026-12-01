@@ -1,4 +1,4 @@
-import type { ApplicationError } from "../../application/errors"
+import type { ApplicationError, UndoingProblem } from "../../application/errors"
 import type { OpeningProblem } from "../../core/parlor/opening"
 import type { NumericField, TallyError, TextField } from "../../core/tally/tally"
 import type { ForfeitureProblem } from "../../core/savings/forfeiture"
@@ -164,6 +164,20 @@ const describeForfeitureProblem = (problem: ForfeitureProblem): string => {
   }
 }
 
+/** Why a thing done could not be undone, as a person is told. */
+const describeUndoingProblem = (problem: UndoingProblem): string => {
+  switch (problem.type) {
+    case "entry-unreadable":
+      return "この操作は取り消せません。90日より前の操作か、操作履歴に元の記載が残っていません。"
+    case "already-undone":
+      return "この操作はもう取り消されています。"
+    case "entry-changed":
+      return "この操作は取り消せません。記録した内容が、帳簿の中で書き換えられたか、なくなっています。"
+    case "rate-needed":
+      return "この交換率は取り消せません。取り消すと、交換率の決まっていない日の記録が残ります。"
+  }
+}
+
 /** Why a prize exchange could not be written, as a person is told. */
 const describePrizeExchangeProblem = (problem: PrizeExchangeProblem): string => {
   switch (problem.type) {
@@ -232,6 +246,8 @@ export const describeError = (error: ApplicationError): string => {
       return "この削除は取り消せません。90日より前の操作か、操作履歴に元の収支が残っていません。"
     case "removal-restored":
       return error.here ? "この収支は帳簿にもう戻っています。" : `${bookTitle({ title: error.title })}に同じ稼働の収支があります。ほかの帳簿へ移した収支は、取り消せません。`
+    case "undoing":
+      return describeUndoingProblem(error.problem)
     case "recount-refused":
       return error.refusal.type === "counter-went-back"
         ? `0Rの数え方を変えると、${error.refusal.index + 1}件目の読み取りでカウンタが ${error.refusal.expectedAtLeast} 回転より戻ります。記録済みのカウンタと合わないため、変えられません。`

@@ -36,7 +36,7 @@ export type ActivityId = string & { readonly __brand: "ActivityId" }
  * already — a theoretical value, tallies taken in from another app, what a thing done to savings said — the day and the
  * tokens it named, the prizes they were exchanged for, the rate a pool was
  * made ready at: what was asked, never what it came to, so the asking can
- * be done again — and the changes it made to the book's files — every
+ * be done again — the line of this activity it undid, and the changes it made to the book's files — every
  * file it touched but this log, as the lines replaced. A line is not one
  * of a closed list of shapes: it carries whichever parts apply, a new part
  * is added without touching the others, and whatever asks about a tally —
@@ -57,8 +57,10 @@ export interface Parts {
   readonly savings?: { readonly date: IsoDate; readonly kind: TokenKind; readonly tokens: Decimal }
   /** What special prizes tokens were exchanged for were worth, in yen. */
   readonly prizes?: { readonly specialPrizes: Decimal }
-  /** The rate a pool was made ready at, from a day. */
+  /** The rate a pool was made ready at, or set to, from a day. */
   readonly rate?: { readonly date: IsoDate; readonly rate: Decimal }
+  /** The line of this activity whose doing this undid. */
+  readonly undone?: { readonly id: ActivityId }
   readonly changes?: { readonly files: readonly FilePatch[] }
 }
 
@@ -104,9 +106,24 @@ const saidOf = (intent: ChangeIntent): Pick<ActivityLine, "did" | "parts"> | und
       return { did: intent.type, parts: { pool: { parlor: intent.parlor, tier: intent.tier }, savings: { date: intent.date, kind: intent.kind, tokens: intent.tokens } } }
     case "savings-exchanged":
       return { did: intent.type, parts: { pool: { parlor: intent.parlor, tier: intent.tier }, savings: { date: intent.date, kind: intent.kind, tokens: intent.tokens }, prizes: { specialPrizes: intent.specialPrizes } } }
+    case "savings-opening-undone":
+    case "savings-adjustment-undone":
+    case "savings-exchange-undone":
+    case "savings-forfeiture-undone":
+      return {
+        did: intent.type,
+        parts: {
+          pool: { parlor: intent.parlor, tier: intent.tier },
+          savings: { date: intent.date, kind: intent.kind, tokens: intent.tokens },
+          ...(intent.specialPrizes === undefined ? {} : { prizes: { specialPrizes: intent.specialPrizes } }),
+          undone: { id: intent.line },
+        },
+      }
     case "pool-opened":
     case "rate-changed":
       return { did: intent.type, parts: { pool: { parlor: intent.parlor, tier: intent.tier }, rate: { date: intent.date, rate: intent.rate } } }
+    case "rate-change-undone":
+      return { did: intent.type, parts: { pool: { parlor: intent.parlor, tier: intent.tier }, rate: { date: intent.date, rate: intent.rate }, undone: { id: intent.line } } }
     case "parlors-linked":
       return { did: intent.type, parts: { parlors: { names: intent.names } } }
     case "conflict-settled":
@@ -192,6 +209,7 @@ const partsOf = (line: Readonly<Record<string, unknown>>): Parts => ({
   ...part("savings", ({ date, kind, tokens }) => ((day, count) => (day === undefined || count === undefined || !isTokenKind(kind) ? undefined : { date: day, kind, tokens: count }))(dateOf(date), decimalOf(tokens)), line),
   ...part("prizes", ({ specialPrizes }) => ((found) => (found === undefined ? undefined : { specialPrizes: found }))(decimalOf(specialPrizes)), line),
   ...part("rate", ({ date, rate }) => ((day, found) => (day === undefined || found === undefined ? undefined : { date: day, rate: found }))(dateOf(date), decimalOf(rate)), line),
+  ...part("undone", ({ id }) => (typeof id === "string" && id !== "" ? { id: id as ActivityId } : undefined), line),
   ...part("changes", ({ files }) => (Array.isArray(files) && files.every(isFilePatch) ? { files } : undefined), line),
 })
 

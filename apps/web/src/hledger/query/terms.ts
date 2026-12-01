@@ -124,6 +124,9 @@ export const taggedAmongTerm = (tags: readonly string[], values: readonly string
 export const playedTokensTerm = (pools: readonly SavingsPool[]): string =>
   `any:"cur:${pools.length === 0 ? "^$" : pools.map((pool) => `^${escapeRegex(tokenCommodityPrefix(pool.kind, pool.tier))}.*$`).join("|")}"`
 
+/** Whatever is in a commodity, and no other that is named like it. */
+export const commodityTerm = (commodity: string): string => `"cur:^${escapeRegex(commodity)}$"`
+
 export const tallyTerm = (id: PlayId): string => `tag:${TALLY_TAGS.playId}=^${escapeRegex(id)}$`
 
 /** The entries of several tallies at once: any of their ids, each held to the whole of it. */

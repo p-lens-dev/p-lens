@@ -5,8 +5,11 @@ import { ACCOUNTS, savingsAccount } from "../journal/accounts"
 import { describedBy, type Entry } from "../journal/entry"
 import { identityTags, type Parlor, type SavingsPool } from "../parlor/parlor"
 
-/** The tag an entry about savings and no tally carries, saying which it is: an opening balance, an adjustment, or a prize exchange. */
+/** The tag an entry about savings and no tally carries, saying which it is: an opening balance, an adjustment, a prize exchange, or a forfeiture. */
 export const SAVINGS_TAG = "savings"
+
+/** What the tag says an entry about savings is. */
+export type SavingsEntryKind = "opening" | "adjustment" | "prize-exchange" | "forfeiture"
 
 /**
  * The accounts savings are set against, as a book declares them. Neither is
@@ -29,7 +32,7 @@ export interface SavingsAt {
   readonly date: IsoDate
 }
 
-const settingEntry = (at: SavingsAt, what: "opening" | "adjustment", title: string, against: string, tokens: Decimal): Entry => {
+const settingEntry = (at: SavingsAt, what: Extract<SavingsEntryKind, "opening" | "adjustment">, title: string, against: string, tokens: Decimal): Entry => {
   const commodity = tokenCommodity(at.pool.kind, at.parlor.name, at.pool.tier)
   return {
     date: at.date,

@@ -39,10 +39,20 @@ export const describeActivity = (line: ActivityLine, sourceName: (from: string) 
       return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}を${tokens === undefined ? "" : tokens}交換払出${prizes === undefined ? "" : `（特殊景品額 ${formatYen(seal.savings(prizes.specialPrizes))}）`}`
     case "savings-forfeited":
       return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}${tokens === undefined ? "" : `の${tokens}`}の失効を記録`
+    case "savings-opening-undone":
+      return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}の開始残高${tokens === undefined ? "" : `（${tokens}）`}の登録を取り消し`
+    case "savings-adjustment-undone":
+      return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}の残高${tokens === undefined ? "の" : `を${tokens}にした`}調整を取り消し`
+    case "savings-exchange-undone":
+      return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}の${tokens === undefined ? "" : `${tokens}の`}交換払出${prizes === undefined ? "" : `（特殊景品額 ${formatYen(seal.savings(prizes.specialPrizes))}）`}を取り消し`
+    case "savings-forfeiture-undone":
+      return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}の${tokens === undefined ? "" : `${tokens}の`}失効を取り消し`
     case "pool-opened":
       return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}を帳簿に用意${rate === undefined ? "" : `（交換率 ${formatRate(rate.rate)}円）`}`
     case "rate-changed":
       return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}の交換率を${rate === undefined ? "" : `${formatRate(rate.rate)}円に`}変更${rate === undefined ? "" : `（${formatDay(rate.date)}から）`}`
+    case "rate-change-undone":
+      return pool === undefined ? SOMETHING_DONE : `${parlorNameText(seal.parlor(pool.parlor))}の${pool.tier}の交換率${rate === undefined ? "の" : `を${formatRate(rate.rate)}円にした`}変更${rate === undefined ? "" : `（${formatDay(rate.date)}から）`}を取り消し`
     case "conflict-settled":
       return "ほかの端末と食い違った箇所を選び直し"
     case "play-recorded":

@@ -1,3 +1,4 @@
+import type { ActivityId } from "../activity/activity"
 import type { BookId, MemberId } from "../book/book"
 import type { IsoDate } from "../calendar/calendar"
 import type { TokenKind } from "../commodity/commodity"
@@ -12,6 +13,9 @@ export interface FileChange {
   readonly before: string | undefined
   readonly after: string
 }
+
+/** What was undone of a pool's savings. */
+export type SavingsUndone = "savings-opening-undone" | "savings-adjustment-undone" | "savings-exchange-undone" | "savings-forfeiture-undone"
 
 /**
  * Why a book changed, in terms a person reads. What the history shows as an
@@ -33,12 +37,16 @@ export type ChangeIntent =
   | { readonly type: "savings-adjusted"; readonly parlor: string; readonly tier: string; readonly date: IsoDate; readonly kind: TokenKind; readonly tokens: Decimal }
   /** So many of a pool's tokens exchanged on a day, for special prizes worth so many yen. */
   | { readonly type: "savings-exchanged"; readonly parlor: string; readonly tier: string; readonly date: IsoDate; readonly kind: TokenKind; readonly tokens: Decimal; readonly specialPrizes: Decimal }
+  /** A thing done to a pool's savings undone, its entry taken out of the book: the line of activity that recorded it, and what that line said of it. */
+  | { readonly type: SavingsUndone; readonly line: ActivityId; readonly parlor: string; readonly tier: string; readonly date: IsoDate; readonly kind: TokenKind; readonly tokens: Decimal; readonly specialPrizes: Decimal | undefined }
   /** So many of a pool's tokens taken back by the parlor on a day. */
   | { readonly type: "savings-forfeited"; readonly parlor: string; readonly tier: string; readonly date: IsoDate; readonly kind: TokenKind; readonly tokens: Decimal }
   /** A pool made ready in the book, exchanging at a rate from a day. */
   | { readonly type: "pool-opened"; readonly parlor: string; readonly tier: string; readonly date: IsoDate; readonly rate: Decimal }
   /** A pool's exchange rate set from a day. */
   | { readonly type: "rate-changed"; readonly parlor: string; readonly tier: string; readonly date: IsoDate; readonly rate: Decimal }
+  /** A change of a pool's exchange rate undone, its price line taken out of the book: the line of activity that recorded it, and what that line said of it. */
+  | { readonly type: "rate-change-undone"; readonly line: ActivityId; readonly parlor: string; readonly tier: string; readonly date: IsoDate; readonly rate: Decimal }
   | { readonly type: "parlors-linked"; readonly names: readonly string[] }
   | { readonly type: "conflict-settled"; readonly paths: readonly string[] }
   | {

@@ -43,6 +43,16 @@ export type BackupProblem =
   | { readonly type: "file-unopened" }
 
 /**
+ * Why a thing done to savings, or a change of their exchange rate, cannot be undone.
+ *
+ * - `entry-unreadable`: what it wrote cannot be read back from the book's activity: no such line, or its changes pruned.
+ * - `already-undone`: it was undone already.
+ * - `entry-changed`: its entry, or its price line, stands in the book no longer as it was recorded: a hand changed it, or took it out.
+ * - `rate-needed`: without the rate, an entry would be left on a day its pool has no rate for.
+ */
+export type UndoingProblem = { readonly type: "entry-unreadable" } | { readonly type: "already-undone" } | { readonly type: "entry-changed" } | { readonly type: "rate-needed" }
+
+/**
  * Everything a use case can fail with, each case carrying the failure it came
  * from. The screen decides what to say; nothing here is a sentence.
  */
@@ -71,6 +81,8 @@ export type ApplicationError =
   | { readonly type: "removal-unrestorable" }
   /** A removal to be taken back whose play has a tally in a book already: this one, put back before, or another, moved there. */
   | { readonly type: "removal-restored"; readonly title: string | undefined; readonly here: boolean }
+  /** A thing done to savings, or to their exchange rate, that cannot be undone. */
+  | { readonly type: "undoing"; readonly problem: UndoingProblem }
   /** A pachinko play's counter said to count a 0R otherwise, which the counter its readings showed does not bear out: the reading at `index` would show less than it must. */
   | { readonly type: "recount-refused"; readonly refusal: RevisionRefusal }
   /** A play's tally written into its book, and the play then not marked recorded on the device: the book has it, and it is not to be recorded again. */

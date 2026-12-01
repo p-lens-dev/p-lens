@@ -70,17 +70,27 @@ describe("a line of a book's activity", () => {
     const text = [
       at("savings-adjusted", ',"savings":{"date":"2026-10-05","kind":"ball","tokens":"4820"}'),
       at("savings-exchanged", ',"savings":{"date":"2026-10-05","kind":"medal","tokens":"1000"},"prizes":{"specialPrizes":"5000"}'),
+      at("savings-opening-undone", ',"savings":{"date":"2026-10-05","kind":"ball","tokens":"1200"},"undone":{"id":"x"}'),
+      at("savings-adjustment-undone", ',"savings":{"date":"2026-10-05","kind":"ball","tokens":"4820"},"undone":{"id":"x"}'),
+      at("savings-exchange-undone", ',"savings":{"date":"2026-10-05","kind":"medal","tokens":"1000"},"prizes":{"specialPrizes":"5000"},"undone":{"id":"x"}'),
+      at("savings-forfeiture-undone", ',"savings":{"date":"2026-10-05","kind":"ball","tokens":"300"},"undone":{"id":"x"}'),
       at("savings-forfeited", ',"savings":{"date":"2026-10-05","kind":"ball","tokens":"300"}'),
       at("pool-opened", ',"rate":{"date":"2026-10-01","rate":"3.5714"}'),
       at("rate-changed", ',"rate":{"date":"2026-10-15","rate":"3.5"}'),
+      at("rate-change-undone", ',"rate":{"date":"2026-10-15","rate":"3.5"},"undone":{"id":"x"}'),
       at("savings-opened", ""),
     ].join("\n")
     expect(activityOfText(text).map((line) => describeActivity(line, (from) => from))).toEqual([
       "東京皇国第8支店の4円の残高を4,820玉に調整",
       "東京皇国第8支店の4円を1,000枚交換払出（特殊景品額 ¥5,000）",
+      "東京皇国第8支店の4円の開始残高（1,200玉）の登録を取り消し",
+      "東京皇国第8支店の4円の残高を4,820玉にした調整を取り消し",
+      "東京皇国第8支店の4円の1,000枚の交換払出（特殊景品額 ¥5,000）を取り消し",
+      "東京皇国第8支店の4円の300玉の失効を取り消し",
       "東京皇国第8支店の4円の300玉の失効を記録",
       "東京皇国第8支店の4円を帳簿に用意（交換率 3.57円）",
       "東京皇国第8支店の4円の交換率を3.50円に変更（2026年10月15日(木)から）",
+      "東京皇国第8支店の4円の交換率を3.50円にした変更（2026年10月15日(木)から）を取り消し",
       "東京皇国第8支店の4円の開始残高を登録",
     ])
   })
