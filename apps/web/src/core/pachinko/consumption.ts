@@ -301,6 +301,21 @@ export const spinPerformanceOf = (measured: Measured, terms: PlayTerms): number 
 export const measuredSpinPerformance = (ordered: readonly Checkpoint[], terms: PlayTerms): number | undefined =>
   ((measured) => (measured === undefined ? undefined : spinPerformanceOf(measured, terms)))(consumptionOf(ordered, terms, undefined).measured)
 
+/** The rented balls a measurement played: never more than it played, some of those bought last being in hand still. */
+export const rentedPlayedOf = (measured: Measured): number => Math.min(measured.rentedBalls, measured.balls)
+
+/**
+ * The share of the balls a measurement played that cost no cash (持玉比率),
+ * from 0 to 1: the player's own and those drawn from savings, over those
+ * and the rented. The rented are taken as played first, as a play's border
+ * takes them (`playTheoreticalValue`).
+ */
+export const cashlessShareOf = (measured: Measured): number => 1 - rentedPlayedOf(measured) / measured.balls
+
+/** The share of the balls a play's log measured that cost no cash, as its live screen shows it: none until there is a stretch to measure. */
+export const measuredCashlessShare = (ordered: readonly Checkpoint[], terms: PlayTerms): number | undefined =>
+  ((measured) => (measured === undefined ? undefined : cashlessShareOf(measured)))(consumptionOf(ordered, terms, undefined).measured)
+
 /** The spin performance between two points the hand was known at; none where no regular game, or no ball, came between, or they cannot be measured across. */
 const stretchBetween = (from: Known, to: Known, terms: PlayTerms): number | undefined => {
   const step = stepMeasured(from, to)

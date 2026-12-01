@@ -271,7 +271,7 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
             </Show>
             <Notes tags={userTagsIn(found.transaction.ttags)} memo={userMemoIn(found.transaction.ttags)} />
             <Show when={found.log.type !== "none"}>
-              <TallyFiguresCard gameKind={found.summary.gameKind} figures={found.figures} />
+              <TallyFiguresCard gameKind={found.summary.gameKind} figures={found.figures} cashlessShare={found.cashlessShare} />
             </Show>
             <Unhatched>
               <section class="flex flex-col gap-2">

@@ -152,3 +152,6 @@ export const OVER_NOTE = "賞球15個のオーバー入賞が\n一つ決まれ�
 
 /** What a reading's 玉の受渡し says behind its i: balls shared with other players, a breakdown of the hand, carried into the hand from the next line on, reaching no figure. */
 export const HANDED_NOTE = "主に超ノリ打ち時の出玉共有で記入します。持ち玉を入力後、内訳として入力ください。次の行から受渡し後の持ち玉になります。以後は台間サンドの持玉数をそのまま入れてください。回転率・ボーダーなど、どの計算にも影響しません。"
+
+/** The share of a play's balls that cost no cash (持玉比率), to the percent, or dashes in its shape where none is known: `42%`, `--%`. */
+export const cashlessShareText = (share: number | undefined): string => `${share === undefined ? "--" : Math.round(share * 100)}%`

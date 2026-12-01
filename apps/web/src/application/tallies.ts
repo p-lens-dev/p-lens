@@ -3,6 +3,7 @@ import type { Decimal } from "../core/decimal/decimal"
 import type { BookFiles } from "../core/journal/layout"
 import { parlorsFromDeclarations } from "../core/parlor/parlor"
 import type { PlayId } from "../core/play/play"
+import * as Pachinko from "../core/pachinko"
 import type { PlayTerms } from "../core/parlor/terms"
 import { parsePlayLog, playLogPath, type Checkpoint, type PlayLogError } from "../core/play-log/checkpoint"
 import { termsInHead } from "../core/play-log/head"
@@ -65,6 +66,8 @@ export interface TallyDetail {
   readonly theoretical: Decimal
   /** Its own figures as its entry says them: cash, savings drawn, what its log counted, and what a spin was worth by the theoretical value it keeps, where it keeps one. */
   readonly figures: TallyFigures
+  /** The share of a pachinko play's balls that cost no cash (持玉比率), as its log measures it: none where it has no log, or the log's head no terms. */
+  readonly cashlessShare: number | undefined
 }
 
 const logTextOf = (files: BookFiles, summary: TallySummary): string | undefined => (summary.gameKind === undefined ? undefined : files[playLogPath(summary.gameKind, summary.id)])
@@ -88,6 +91,10 @@ const termsOf = (files: BookFiles, summary: TallySummary): PlayTerms | undefined
   const said = text === undefined ? undefined : termsInHead(text)
   return said?.type === "stated" ? said.terms : undefined
 }
+
+/** The share of a pachinko play's balls that cost no cash, worked out from its log each time and never kept in its entry. */
+const cashlessShareIn = (summary: TallySummary, log: TallyLog, terms: PlayTerms | undefined): number | undefined =>
+  summary.gameKind !== "pachinko" || log.type !== "read" || terms === undefined ? undefined : Pachinko.measuredCashlessShare(log.checkpoints, terms)
 
 /** One tally: its entry as hledger read it, what it made and what it should have, and its play's log where it has one. */
 export const loadTally = (session: BookSession, bookId: BookId, id: PlayId): Promise<Outcome<TallyDetail>> =>
@@ -129,6 +136,7 @@ export const loadTally = (session: BookSession, bookId: BookId, id: PlayId): Pro
               actual,
               theoretical: theoreticalValue,
               figures: tallyFiguresOf(transaction, drawn, summary.theoreticalValue === undefined && summary.inferredValue === undefined ? undefined : theoreticalValue),
+              cashlessShare: cashlessShareIn(summary, logOf(stored.files, summary), termsOf(stored.files, summary)),
             })),
             ),
             ),

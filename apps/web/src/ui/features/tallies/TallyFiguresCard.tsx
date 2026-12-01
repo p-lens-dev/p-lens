@@ -6,6 +6,7 @@ import type { TallyFigures } from "../../../core/report/tally-figures"
 import type { NetCounts } from "../../../core/tally/tally"
 import { seal } from "../../../mummer"
 import { formatTokens, formatYen, theoreticalFractionText } from "../../wording/numbers"
+import { cashlessShareText } from "../../wording/pachinko/play"
 import { countText, lastedText, perThousandText, TALLY_FIGURES_HEADING } from "../../wording/tally-figures"
 
 type Line = readonly [label: string, value: string]
@@ -32,11 +33,12 @@ const pachislotWins = (counts: NetCounts | undefined): Line => {
 
 const gamesOf = (counts: NetCounts | undefined): number | undefined => (counts === undefined || counts.type === "pachinko" ? undefined : counts.games)
 
-const pachinkoLines = (figures: TallyFigures): readonly Line[] => [
+const pachinkoLines = (figures: TallyFigures, cashlessShare: number | undefined): readonly Line[] => [
   ["現金投資", formatYen(seal.tally(figures.cash))],
   ["貯玉投資", formatTokens(seal.tally(figures.savingsDrawn), "ball")],
   ["大当り回数", countText(pachinkoCounts(figures.netCounts)?.jackpots, "回")],
   ["通常回転数", countText(pachinkoCounts(figures.netCounts)?.regularSpins, "回転")],
+  ["持玉比率", cashlessShareText(cashlessShare)],
   ["回転率", perThousandText(figures.spinPerformance)],
   ["実質ボーダー", perThousandText(figures.realBorder)],
   ["期待値（1回転）", perSpinText(figures.theoreticalPerSpin)],
@@ -56,13 +58,14 @@ const pachislotLines = (figures: TallyFigures): readonly Line[] => [
  * A tally's own figures in a card, a line to each and a rule between, as
  * a trial balance lists them: what the person's own playing came to as
  * the book keeps it, never what the cabinet's counter showed. A pachinko
- * tally's cash and balls, jackpots and regular spins, spin performance,
- * border and what a spin was worth; a pachislot tally's cash and medals,
+ * tally's cash and balls, jackpots and regular spins, the share of its
+ * balls that cost no cash — by its log, which the book keeps beside it —
+ * spin performance, border and what a spin was worth; a pachislot tally's cash and medals,
  * games, what they won and what a game was worth; and how long either
  * lasted. Dashes stand where the tally does not say.
  */
-export function TallyFiguresCard(props: { readonly gameKind: PlayGameKind | undefined; readonly figures: TallyFigures }): JSX.Element {
-  const lines = (): readonly Line[] => (props.gameKind === "pachislot" ? pachislotLines(props.figures) : pachinkoLines(props.figures))
+export function TallyFiguresCard(props: { readonly gameKind: PlayGameKind | undefined; readonly figures: TallyFigures; readonly cashlessShare: number | undefined }): JSX.Element {
+  const lines = (): readonly Line[] => (props.gameKind === "pachislot" ? pachislotLines(props.figures) : pachinkoLines(props.figures, props.cashlessShare))
   return (
     <section aria-label={TALLY_FIGURES_HEADING} class="flex flex-col gap-2">
       <h3 class="text-xs font-bold uppercase tracking-wide text-text-muted">{TALLY_FIGURES_HEADING}</h3>

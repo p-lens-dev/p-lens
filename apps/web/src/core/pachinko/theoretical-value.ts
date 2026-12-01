@@ -1,5 +1,5 @@
 import { tokenValueOf, type PlayTerms } from "../parlor/terms"
-import { rentedForThousand, spinPerformanceOf, type Consumption, type Measured } from "./consumption"
+import { rentedForThousand, rentedPlayedOf, spinPerformanceOf, type Consumption, type Measured } from "./consumption"
 import type { Figures } from "./figures"
 
 /** One person's play: how many spins ¥1,000 buys, and what a ball exchanges for. */
@@ -55,7 +55,7 @@ export interface PlayTheoreticalValue {
  */
 const costOf = (measured: Measured, terms: PlayTerms): number => {
   const ballValue = tokenValueOf(terms)
-  const rented = Math.min(measured.rentedBalls, measured.balls)
+  const rented = rentedPlayedOf(measured)
   const replayed = Math.min(measured.replayedBalls, measured.balls - rented)
   const own = measured.balls - rented - replayed
   return (rented * terms.rental.yen) / terms.rental.tokens + ((replayed * terms.replay.deducted) / terms.replay.paidOut) * ballValue + own * ballValue

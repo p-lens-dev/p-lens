@@ -1,7 +1,7 @@
 export type { Bonus, Formula, FormulaId, FormulaMaking, NewFormulaMaking } from "./formula"
 export type { Figures } from "./figures"
 export type { FormulaSnapshot } from "./snapshot"
-export { consumptionOf, measuredSpinPerformance } from "./consumption"
+export { consumptionOf, measuredCashlessShare, measuredSpinPerformance } from "./consumption"
 export { heldAsToldOf } from "./revision"
 export { playTheoreticalValue } from "./theoretical-value"
 export { inReliefDrive } from "./reading"

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { PlayTerms } from "../../../src/core/parlor/terms"
-import { consumptionOf } from "../../../src/core/pachinko/consumption"
+import { cashlessShareOf, consumptionOf, measuredCashlessShare } from "../../../src/core/pachinko/consumption"
 import { checkpointsForReading, type Reading } from "../../../src/core/pachinko/reading"
 import { playTheoreticalValue } from "../../../src/core/pachinko/theoretical-value"
 import type { Checkpoint } from "../../../src/core/play-log/checkpoint"
@@ -61,5 +61,26 @@ describe("a 1-yen play's spin performance and border, counted for each ¥1,000 p
   test("is set against a border lowered for balls drawn from savings, which cost what they exchange for", () => {
     expect(figuresOf(oneYen(890, 1000), "replayed")).toEqual({ spinPerformance: 17.8, border: 16.02 })
     expect(figuresOf(oneYen(1000, 1120), "replayed")).toEqual({ spinPerformance: 20, border: 18 })
+  })
+})
+
+describe("the share of a play's balls that cost no cash", () => {
+  test("is the player's own and those drawn from savings over every ball played", () => {
+    expect(cashlessShareOf({ spins: 400, balls: 5000, rentedBalls: 3000, replayedBalls: 500 })).toBeCloseTo(0.4, 12)
+  })
+
+  test("is all of them where nothing was rented, and none where every ball was", () => {
+    expect(cashlessShareOf({ spins: 200, balls: 2500, rentedBalls: 0, replayedBalls: 2500 })).toBe(1)
+    expect(cashlessShareOf({ spins: 400, balls: 5000, rentedBalls: 5000, replayedBalls: 0 })).toBe(0)
+  })
+
+  test("is never below none where some of the balls rented are in hand still", () => {
+    expect(cashlessShareOf({ spins: 400, balls: 5000, rentedBalls: 5250, replayedBalls: 0 })).toBe(0)
+  })
+
+  test("is by a log what its measured stretches come to, and none where nothing was measured", () => {
+    const log = played([reading({ counterSpins: 100, rented: 5_000 }), reading({ counterSpins: 400, replayed: 15_000 })])
+    expect(measuredCashlessShare(log, oneYen(1000, 1000))).toBeCloseTo(0.75, 12)
+    expect(measuredCashlessShare([SAT_DOWN], oneYen(1000, 1000))).toBeUndefined()
   })
 })

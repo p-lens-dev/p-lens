@@ -1,7 +1,7 @@
 import { Show, type JSX } from "solid-js"
 
 import { borderMarkOf, type BorderMark } from "../../../../core/pachinko/border-standing"
-import { spinPerformanceOf, type Consumption } from "../../../../core/pachinko/consumption"
+import { cashlessShareOf, spinPerformanceOf, type Consumption } from "../../../../core/pachinko/consumption"
 import { playBordersOf, playTheoreticalValue } from "../../../../core/pachinko/theoretical-value"
 import { tokenValueOf, type PlayTerms } from "../../../../core/parlor/terms"
 import type { FormulaSnapshot } from "../../../../core/pachinko/snapshot"
@@ -63,12 +63,13 @@ function Tile(props: { readonly label: string; readonly value: string; readonly 
  * The spin performance's name is followed by a small i that says where the
  * cabinet's own likely is (`SpinRangeNote`). Unfolded, the border is there
  * to be read as well, its name followed by a small i that gives the play's
- * borders all rented, six in ten its own and all its own (`BordersNote`); and
- * where the formula says how fast a cabinet plays, the value a spin is
- * followed by a small i that gives it over an hour (`HourlyValueNote`). What the
- * play is worth has its tiles from the start, each holding the shape of
- * its figure with nothing in it until a reading gives one: a figure
- * arriving changes a tile, and never the lay of the screen.
+ * borders all rented, six in ten its own and all its own, and the share
+ * of its balls that cost no cash (`BordersNote`); and where the formula
+ * says how fast a cabinet plays, the value a spin is followed by a small i
+ * that gives it over an hour (`HourlyValueNote`). What the play is worth
+ * has its tiles from the start, each holding the shape of its figure with
+ * nothing in it until a reading gives one: a figure arriving changes a
+ * tile, and never the lay of the screen.
  */
 export function LiveFigures(props: {
   readonly summary: LiveSummary
@@ -89,6 +90,7 @@ export function LiveFigures(props: {
     const measured = props.consumption?.measured
     return measured === undefined || props.terms === undefined ? undefined : spinPerformanceOf(measured, props.terms)
   }
+  const cashlessShare = (): number | undefined => ((measured) => (measured === undefined ? undefined : cashlessShareOf(measured)))(props.consumption?.measured)
   const theoretical = () =>
     props.formula === undefined || props.consumption === undefined ? undefined : playTheoreticalValue(props.formula.figures, props.terms, props.consumption, props.overEntry)
   const mark = (): BorderMark | undefined => borderMarkOf(theoretical()?.yenPerSpin, { spins: props.consumption?.measured?.spins ?? 0, minutes: props.minutesPlayed })
@@ -136,7 +138,7 @@ export function LiveFigures(props: {
                 label="実質ボーダー"
                 value={rateOf(theoretical()?.border)}
                 unit="回転/千円"
-                note={<BordersNote borders={playBordersOf(formula.figures, props.terms, props.consumption, props.overEntry)} />}
+                note={<BordersNote borders={playBordersOf(formula.figures, props.terms, props.consumption, props.overEntry)} cashlessShare={cashlessShare()} />}
               />
             </dl>
           </div>
