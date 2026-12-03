@@ -20,7 +20,7 @@ import { trailTo } from "./trail"
 /**
  * A machine's 更新履歴: its formulas as the lineage of their forks, each
  * under the one it was remade from, oldest first, with the day it was
- * registered, and its id where the pane has room for it whole.
+ * registered, and its id below it.
  * A formula is never edited, so this is how a machine's formulas came to
  * be what they are. Pressing one opens it.
  */
@@ -58,9 +58,9 @@ export function LineageView(props: { readonly place: Place; readonly machineId: 
                             <span class="relative flex min-w-0 flex-1 items-center gap-2 py-2 pl-1">
                               <TreeStem shown={row.forked} />
                               <KindMark kind={row.formula.kind} />
-                              <span class="flex min-w-0 flex-1 items-baseline gap-1">
+                              <span class="flex min-w-0 flex-1 flex-col">
                                 <span class="min-w-0 break-words text-text-primary">{markedFormulaText(row.formula.figures)}</span>
-                                <span class="hidden shrink-0 text-xs text-text-muted @roomy:inline">（{formulaIdLabel(row.formula.id)}）</span>
+                                <span class="text-[11px] tabular-nums text-text-muted">{formulaIdLabel(row.formula.id)}</span>
                               </span>
                               <span class="shrink-0 text-xs tabular-nums text-text-muted">{slashDay(localDayOf(new Date(row.formula.createdAt)))}</span>
                             </span>

@@ -174,6 +174,24 @@ describe("a machine's model name", () => {
   })
 })
 
+describe("adding a formula", () => {
+  test("one the machine shows already, figures, basis and bonuses alike, is refused with the one it is, remade from it or not, and signed or not", async () => {
+    const { client, machineId, manualId } = await registered(ALICE)
+    const again = await client.call("POST", `/machines/${machineId}/formulas`, { as: BOB, body: { ...manual(), derivedFrom: manualId, contributorName: "流しの旅打ち" } })
+    expect([again.status, again.body.error]).toEqual([409, { type: "same-formula", existing: manualId }])
+    expect(await formulasOf(client, machineId)).toHaveLength(2)
+    expect((await client.call("POST", `/machines/${machineId}/formulas`, { as: BOB, body: { ...manual(13.8), derivedFrom: manualId } })).status).toBe(201)
+  })
+
+  test("one hidden may be put back, and another machine's is no match", async () => {
+    const { client, machineId, manualId } = await registered(ALICE)
+    client.sqlite.query("UPDATE formulas SET hidden_at = '2026-12-03T00:00:00Z' WHERE id = ?1").run(manualId)
+    expect((await client.call("POST", `/machines/${machineId}/formulas`, { as: BOB, body: manual() })).status).toBe(201)
+    const other = await client.call("POST", "/machines", { as: BOB, body: { gameKind: "pachinko", modelName: "型式B2", name: "流星無双 甘", releasedOn: "2026-08-04", formula: manual(99.9) } })
+    expect((await client.call("POST", `/machines/${other.body.machineId}/formulas`, { as: BOB, body: manual() })).status).toBe(201)
+  })
+})
+
 describe("marks on a formula", () => {
   test("a device adopts one formula per machine: a new adoption replaces the old", async () => {
     const { client, machineId, manualId, simulatedId } = await registered(ALICE)

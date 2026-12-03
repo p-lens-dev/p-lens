@@ -237,7 +237,6 @@ export function SupportComposer(props: {
             onChange={(held) => change({ held, heldCarried: false })}
             inputMode="numeric"
             placeholder={((held) => (held === undefined ? "" : fieldAmountText(seal.play(held))))(before().held)}
-            faintPlaceholder
             suffix="玉"
             invalid={nudged("held")}
             onFocus={nudge.settle}

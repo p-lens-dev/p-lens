@@ -12,9 +12,8 @@ import { TextField } from "../../../primitives/text-field"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../primitives/tooltip"
 import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
-import { slashDay } from "../../../wording/dates"
 import { modelNameText, UNDELIVERED, UNDELIVERED_TITLE } from "../../../wording/catalog"
-import { machineDiscriminationText } from "../../../wording/pachislot/formula"
+import { machineDiscriminationText, machineReleasedText } from "../../../wording/pachislot/formula"
 import { useStartForm } from "../../live/start-form"
 import { ViewHeader } from "../../shell/ViewHeader"
 import { registerNewMachine } from "./new-machine"
@@ -36,7 +35,7 @@ function MachineList(props: { readonly machines: readonly MachineSummary[]; read
                 <span class="truncate text-xs text-text-muted">{modelNameText(machine.modelName)}</span>
               </span>
               <span class="flex shrink-0 flex-col items-end text-xs tabular-nums text-text-muted">
-                <span>{slashDay(machine.releasedOn)}</span>
+                <span>{machineReleasedText(machine.releasedOn)}</span>
                 <MachineDiscrimination line={machineDiscriminationText(machine.discrimination, machine.formulaUpdatedAt, app.services.now())} />
               </span>
             </button>

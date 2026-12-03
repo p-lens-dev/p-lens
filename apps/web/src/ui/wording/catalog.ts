@@ -22,7 +22,7 @@ const refusal = (reason: string): string => {
     case "forbidden-origin":
       return "このページからは共有カタログに書き込めません。公式のアプリから登録してください。"
     case "invalid-body":
-      return "入力に誤りがあるため、共有カタログが受け付けませんでした。機種名とリリース日を確かめてください。"
+      return "入力に誤りがあるため、共有カタログが受け付けませんでした。機種名と導入開始日を確かめてください。"
     case "basis-rejected":
       return "共有カタログの計算エンジンが、この解析値を受け付けませんでした。"
     case "figures-disagree-with-basis":
@@ -93,6 +93,8 @@ export const describeCatalogError = (error: CatalogError): string => {
       return `型式名「${error.modelName}」の機種はもう登録されています。その機種に算出条件を追加してください。`
     case "name-taken":
       return `「${error.name}」はもう登録されています。その機種に算出条件を追加してください。`
+    case "same-formula":
+      return "この機種には、同じ内容の算出条件がもう登録されています。値をどこか変えてから登録してください。"
     case "check-stands":
       return "検証は取り消せません。考えが変わったら、もう一方を押してください。"
     case "not-markable":
@@ -100,7 +102,7 @@ export const describeCatalogError = (error: CatalogError): string => {
     case "quota-reached":
       return `${REGISTRATION_NAMES[error.kind]}は、${formatMoment(error.nextAt)} から送れます。入力した内容はこの端末に残してあるので、その時刻になったらもう一度登録を押してください。`
     case "contributor-name-refused":
-      return "このハンドルネームは共有カタログが受け付けませんでした。別の名前にするか、空欄のまま登録してください。"
+      return "この投稿者名は共有カタログが受け付けませんでした。別の名前にするか、空欄のまま登録してください。"
     case "refused":
       return refusal(error.reason)
   }

@@ -90,7 +90,12 @@
   </head>
   <body>
     <noscript>%DEPLOYMENT_NAME_IN_JAPANESE%を使うには JavaScript を有効にしてください。</noscript>
-    <div id="root" data-nosnippet></div>
+    <!--
+      The heading is for crawlers that read the page before any script runs:
+      Bing asks for an h1 in the source. It is kept out of sight, and the
+      app clears it away before it renders its own.
+    -->
+    <div id="root" data-nosnippet><h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap">%DEPLOYMENT_NAME_IN_JAPANESE% パチンコ・パチスロの収支アプリ</h1></div>
     <script type="module" src="/src/app/index.tsx"></script>
   </body>
 </html>

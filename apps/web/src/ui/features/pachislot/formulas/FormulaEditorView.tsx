@@ -304,7 +304,7 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachislot-for
                 <div class="grid grid-cols-[minmax(0,1fr)_9rem] gap-2">
                   <TextField
                     label="機種名"
-                    placeholder="ホールでの呼び名"
+                    placeholder="ホールでの掲載名"
                     value={pachislot().newMachineName}
                     onChange={(newMachineName) => startForm.updatePachislot({ newMachineName })}
                     tidied={readName}
@@ -314,7 +314,7 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachislot-for
                     onFocus={nameNudge.settle}
                   />
                   <TextField
-                    label="導入日"
+                    label="導入開始日"
                     type="date"
                     value={pachislot().newMachineReleasedOn}
                     onChange={(newMachineReleasedOn) => startForm.updatePachislot({ newMachineReleasedOn })}
@@ -365,7 +365,9 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachislot-for
         </section>
         <section aria-label="情報提供" class={PART}>
           <div class="flex max-w-md flex-col gap-1">
-            <TextField label="ハンドルネーム（任意）" value={contributorTyped()} onChange={setContributorTyped} invalid={!contributorName().ok} error={contributorWording()} />
+            <div class="max-w-[14em]">
+              <TextField label="投稿者名（任意）" value={contributorTyped()} onChange={setContributorTyped} invalid={!contributorName().ok} error={contributorWording()} />
+            </div>
             <p class="text-xs text-text-muted">{CONTRIBUTOR_NAME_NOTE}</p>
           </div>
         </section>
@@ -452,7 +454,7 @@ export function FormulaEditorView(props: { readonly place: Place & { readonly ki
   const copy = (formula: Formula, from: string): void => {
     setRestored(startFrom(formula))
     moves.refine({ kind: "pachislot-formula-new", tab: remadeIn(formula) }, "")
-    toast({ title: `「${from}」の算出条件を入れました`, description: "機種名やリリース日はそのままです。数値を直して登録してください。" })
+    toast({ title: `「${from}」の算出条件を入れました`, description: "機種名や導入開始日はそのままです。数値を直して登録してください。" })
   }
   return (
     <MainContent header={<ViewHeader place={props.place} title="算出条件を作る" trail={trail()} />}>

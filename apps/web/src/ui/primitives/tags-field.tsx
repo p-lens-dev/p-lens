@@ -65,7 +65,7 @@ export function TagsField(props: {
             maxLength={props.maxLength}
             enterkeyhint="done"
             autocomplete="off"
-            class="h-8 min-w-20 flex-1 bg-transparent text-base text-text-primary outline-none placeholder:text-text-muted"
+            class="h-8 min-w-20 flex-1 bg-transparent text-base text-text-primary outline-none placeholder:text-text-placeholder"
           />
         </div>
       </div>

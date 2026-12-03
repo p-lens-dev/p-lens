@@ -14,4 +14,8 @@ const services = createServices()
 const crossing = crossingOf(services)
 
 const root = document.getElementById("root")
-if (root !== null) render(() => <App services={services} crossing={crossing} />, root)
+if (root !== null) {
+  // The heading the page is served with, for crawlers, goes before the app's own.
+  root.replaceChildren()
+  render(() => <App services={services} crossing={crossing} />, root)
+}

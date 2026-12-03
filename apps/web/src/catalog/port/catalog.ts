@@ -44,6 +44,8 @@ export type CatalogError =
   | { readonly type: "name-taken"; readonly name: string; readonly existing: MachineId | undefined }
   /** A machine already in the catalog has this model name: a model name is one machine's. */
   | { readonly type: "model-name-taken"; readonly modelName: string }
+  /** The machine shows a formula with this content already, `existing`: one remade with nothing changed is the one it was remade from. */
+  | { readonly type: "same-formula"; readonly existing: string }
   /** A check given stands: it is not taken back, only answered with the other. */
   | { readonly type: "check-stands" }
   /** A mark that cannot be put on what it was put on: rejecting or verifying a 設定配分. */

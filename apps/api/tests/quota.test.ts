@@ -89,7 +89,7 @@ describe("registering against the quotas", () => {
     expect(countOf(client, "users")).toBe(0)
     const machine = await client.call("POST", "/machines", { as: ALICE, headers: HOME, body: register("一台目") })
     expect((await client.call("POST", "/tags", { as: ALICE, headers: HOME, body: { name: "甘デジ" } })).status).toBe(201)
-    expect((await client.call("POST", `/machines/${machine.body.machineId}/formulas`, { as: ALICE, headers: HOME, body: register("x").formula })).status).toBe(201)
+    expect((await client.call("POST", `/machines/${machine.body.machineId}/formulas`, { as: ALICE, headers: HOME, body: { ...register("x").formula, figures: { roundChanceOneIn: 199.8, payoutPerRound: 140 } } })).status).toBe(201)
     clock.at(START + MINUTE)
     expect((await client.call("GET", "/quota", { as: ALICE, headers: HOME })).body).toEqual({
       type: "limited",

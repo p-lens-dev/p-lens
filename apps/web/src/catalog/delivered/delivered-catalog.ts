@@ -102,6 +102,7 @@ const fromApi = (failure: ApiFailure, sending: Sending): CatalogError => {
       if (error.type === "conflict" && sending.type === "registering")
         return { type: "name-taken", name: sending.machine.name, existing: machineNamed(sending.machines, sending.machine.name, sending.machine.gameKind) }
       if (error.type === "not-found" && sending.type === "to-machine") return { type: "machine-missing", id: sending.machineId }
+      if (error.type === "same-formula" && typeof error["existing"] === "string") return { type: "same-formula", existing: error["existing"] }
       if (sending.type !== "other" && tooHeavy(failure)) return { type: "too-heavy" }
       if (sending.type !== "other" && failure.status === 503 && failure.error.type === "unexpected") return { type: "gave-up" }
       if (error.type === "check-stands") return { type: "check-stands" }

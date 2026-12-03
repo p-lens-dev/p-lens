@@ -21,6 +21,10 @@ export type MarkTarget = "formula" | "distribution"
 
 const json = (value: unknown): string | null => (value === undefined ? null : JSON.stringify(value))
 
+/** What makes two formulas the same formula: its figures, basis and bonuses, whoever wrote it and whatever it was derived from. */
+const contentHashOf = (effects: Effects, formula: StoredFormula): Promise<string> =>
+  effects.contentHash({ figures: formula.figures, basis: formula.basis, normalized: formula.normalized, ...(formula.bonuses === undefined ? {} : { bonuses: formula.bonuses }) })
+
 /** The statement that stores a formula, for running alone or in a batch with its machine. */
 export const insertFormula = async (database: Database, effects: Effects, user: UserId, id: string, machineId: string, formula: StoredFormula): Promise<Statement> =>
   database
@@ -39,7 +43,7 @@ export const insertFormula = async (database: Database, effects: Effects, user: 
       formula.engineSchemaVersion ?? null,
       null,
       formula.derivedFrom ?? null,
-      await effects.contentHash({ figures: formula.figures, basis: formula.basis, normalized: formula.normalized, ...(formula.bonuses === undefined ? {} : { bonuses: formula.bonuses }) }),
+      await contentHashOf(effects, formula),
       user,
       effects.now(),
       json(formula.bonuses),
@@ -48,7 +52,23 @@ export const insertFormula = async (database: Database, effects: Effects, user: 
       formula.contributorName ?? null,
     )
 
+/** The formula the machine shows already with this content, if any: a hidden one does not count, so what was taken down can be put back. */
+const shownWithHash = async (database: Database, machineId: string, contentHash: string): Promise<Result<string | undefined, ApiError>> => {
+  const found = await firstRow<{ readonly id: string }>(
+    database.prepare("SELECT id FROM formulas WHERE machine_id = ?1 AND content_hash = ?2 AND hidden_at IS NULL LIMIT 1").bind(machineId, contentHash),
+  )
+  return found.ok ? Ok(found.value?.id) : Err(unexpected(found.error))
+}
+
+/**
+ * Stores a formula for a machine, unless the machine shows one with the same
+ * content already: a formula remade with nothing changed is the one it was
+ * remade from, and a second copy would only split its marks and uses.
+ */
 export const addFormula = async (database: Database, effects: Effects, user: UserId, machineId: string, formula: StoredFormula): Promise<Result<CreatedDto, ApiError>> => {
+  const existing = await shownWithHash(database, machineId, await contentHashOf(effects, formula))
+  if (!existing.ok) return existing
+  if (existing.value !== undefined) return Err({ type: "same-formula", existing: existing.value })
   const id = effects.newId()
   const inserted = await execute(await insertFormula(database, effects, user, id, machineId, formula))
   return inserted.ok ? Ok({ id }) : Err(unexpected(inserted.error))

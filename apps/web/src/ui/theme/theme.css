@@ -88,6 +88,7 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
+  --color-text-placeholder: color-mix(in oklab, var(--text-muted) 50%, transparent);
   --color-border: var(--border);
   --color-seam: var(--seam);
   --color-accent: var(--accent);

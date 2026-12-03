@@ -39,7 +39,7 @@ export function BonusRows(props: {
         <Index each={props.rows}>
           {(typed, row) => (
             <div class={ROW}>
-              <TextField label={BONUS_FIELDS.name} labelHidden={row > 0} value={typed().name} onChange={(text) => change(row, "name", text)} placeholder="10R確変" invalid={wrong(row, "name")} onFocus={props.onFocus} compact />
+              <TextField label={BONUS_FIELDS.name} labelHidden={row > 0} value={typed().name} onChange={(text) => change(row, "name", text)} placeholder="10R" invalid={wrong(row, "name")} onFocus={props.onFocus} compact />
               <TextField label={BONUS_FIELDS.payout} labelHidden={row > 0} value={typed().payout} onChange={(text) => change(row, "payout", text)} inputMode="numeric" suffix="玉" invalid={wrong(row, "payout")} onFocus={props.onFocus} compact />
               <TextField label={BONUS_FIELDS.spent} labelHidden={row > 0} value={typed().spent} onChange={(text) => change(row, "spent", text)} inputMode="numeric" suffix="玉" invalid={wrong(row, "spent")} onFocus={props.onFocus} compact />
               <TextField label="回数" labelHidden={row > 0} value={typed().jackpots} onChange={(text) => change(row, "jackpots", text)} inputMode="numeric" placeholder="1" suffix="回" invalid={!props.wanting && wrong(row, "jackpots")} onFocus={props.onFocus} compact />

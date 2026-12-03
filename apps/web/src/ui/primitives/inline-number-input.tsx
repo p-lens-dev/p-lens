@@ -38,7 +38,7 @@ export function InlineNumberInput(props: {
       onBeforeInput={over.onBeforeInput}
       inputMode={props.inputMode ?? "numeric"}
       placeholder="----"
-      class="h-6 w-14 rounded-[3px] px-1.5 text-right text-base tabular-nums outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-focus-ring"
+      class="h-6 w-14 rounded-[3px] px-1.5 text-right text-base tabular-nums outline-none placeholder:text-text-placeholder focus-visible:outline-2 focus-visible:outline-focus-ring"
       classList={{ "bg-accent/30 caret-transparent": over.waiting(), "bg-surface-input": !over.waiting(), "ring-1 ring-negative": props.invalid === true, "[-webkit-text-security:disc]": props.masked === true }}
     />
   )

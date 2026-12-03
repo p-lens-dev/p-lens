@@ -21,6 +21,8 @@ export type ApiError =
   /** More of one kind registered by a device, or from its address, than its quota takes: `nextAt` is from when the next is taken. */
   | { readonly type: "quota-reached"; readonly kind: RegistrationKindDto; readonly nextAt: string }
   | { readonly type: "conflict"; readonly what: "machine-name" | "model-name" | "tag-name" | "tagging" }
+  /** A formula the machine already shows, figures, basis and bonuses alike, by its content hash: `existing` is its id. */
+  | { readonly type: "same-formula"; readonly existing: string }
   /** A formula whose basis its game's engine refuses. */
   | { readonly type: "basis-rejected"; readonly error: PachinkoContract.EngineErrorDto | PachislotContract.EngineErrorDto }
   /** A formula whose figures are not what its basis comes to, named by the figure's path. */
@@ -53,6 +55,7 @@ export const statusOf = (error: ApiError): number => {
     case "quota-reached":
       return 429
     case "conflict":
+    case "same-formula":
       return 409
     case "basis-rejected":
     case "figures-disagree-with-basis":

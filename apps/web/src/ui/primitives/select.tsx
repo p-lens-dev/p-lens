@@ -65,7 +65,7 @@ export function Select(props: {
             class={TRIGGER}
             classList={redRing(props.invalid === true)}
           >
-            <span class="truncate text-text-muted">{props.placeholder}</span>
+            <span class="truncate text-text-placeholder">{props.placeholder}</span>
             <span class="text-text-muted">▾</span>
           </button>
         </div>
@@ -100,7 +100,7 @@ export function Select(props: {
           {props.labelMark?.()}
         </div>
         <SelectPrimitive.Trigger class={TRIGGER} classList={redRing(props.invalid === true)} onFocus={() => props.onFocus?.()}>
-          <SelectPrimitive.Value<SelectOption> class="flex min-w-0 items-center gap-2 data-[placeholder-shown]:text-text-muted">
+          <SelectPrimitive.Value<SelectOption> class="flex min-w-0 items-center gap-2 data-[placeholder-shown]:text-text-placeholder">
             {(state) => (
               <>
                 {state.selectedOption().mark?.()}

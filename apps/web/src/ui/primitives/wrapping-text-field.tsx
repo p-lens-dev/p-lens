@@ -80,7 +80,7 @@ export function WrappingTextField(props: {
           placeholder={props.placeholder}
           enterkeyhint="done"
           autocomplete="off"
-          class="block min-h-10 min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-3 py-2 text-base leading-6 text-text-primary outline-none placeholder:text-text-muted"
+          class="block min-h-10 min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-3 py-2 text-base leading-6 text-text-primary outline-none placeholder:text-text-placeholder"
         />
       </div>
       <Show when={props.error} keyed>

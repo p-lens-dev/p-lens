@@ -7,6 +7,8 @@ import type { CounterRefusal } from "../../../core/pachislot/reading"
 import type { RevisionRefusal } from "../../../core/pachislot/revision"
 import type { ReadingRefusal } from "../../../core/play-log/live"
 import { formulaIdLabel } from "../catalog"
+import type { IsoDate } from "../../../core/calendar/calendar"
+import { slashDay } from "../dates"
 import { amountText, formatCount, signedAmountText, UNSEEN_THEORETICAL, type Amount } from "../numbers"
 import { seal } from "../../../mummer"
 import type { TriggerWords } from "./trigger"
@@ -83,6 +85,9 @@ const updatedText = (updatedAt: string | undefined, now: string): string => {
   const days = Math.floor(hours / 24)
   return days > FRESH_DAYS ? "" : `${String(days)}日前更新・`
 }
+
+/** A machine's release as the machine list says it, over its 判別力 line: 2025/10/06 導入開始. */
+export const machineReleasedText = (releasedOn: IsoDate): string => `${slashDay(releasedOn)} 導入開始`
 
 /**
  * What a pachislot machine's line in a list says beside its release: the
