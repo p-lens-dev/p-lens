@@ -38,7 +38,7 @@ import { toast } from "../../../primitives/toast"
 import { useMoves } from "../../../navigation/moves"
 import { describeError } from "../../../wording/errors"
 import { FIELD_PROBLEM_TEXT, UNWRITABLE_TEXT } from "../../../wording/fields"
-import { chosenParlorText, locateRequest, parlorChoiceText, parlorNote, typedParlorRefused } from "../../../wording/parlor"
+import { chosenParlorText, locateRequest, parlorChoiceText, parlorNote, TYPED_PARLOR_REFUSED } from "../../../wording/parlor"
 import { formulaBorderText, formulaNameAmong } from "../../../wording/pachinko/formula"
 import { KindMark } from "../formulas/KindMark"
 import { HyenaHuntByRate } from "../formulas/HyenaHuntByRate"
@@ -89,7 +89,7 @@ function MachineField(props: {
           classList={redRing(props.invalid)}
           class="flex h-10 items-center justify-between gap-2 rounded-[3px] bg-surface-input px-3 text-left focus:outline-2 focus:outline-offset-0 focus:outline-focus-ring"
         >
-          <Show when={props.machine.type === "catalog" ? props.machine.name : undefined} keyed fallback={<span class="text-text-muted">機種選択</span>}>
+          <Show when={props.machine.type === "catalog" ? props.machine.name : undefined} keyed fallback={<span class="text-text-placeholder">機種選択</span>}>
             {(name) => <span class="truncate text-text-primary">{shownNameOf(app.machineNames(), name)}</span>}
           </Show>
           <span class="text-text-muted" aria-hidden="true">
@@ -168,7 +168,7 @@ function FormulaField(props: {
             classList={redRing(empty.red())}
             class="flex h-10 items-center justify-between gap-2 rounded-[3px] bg-surface-input px-3 text-left focus:outline-2 focus:outline-offset-0 focus:outline-focus-ring"
           >
-            <Show when={props.selection} keyed fallback={<span class="truncate text-text-muted">{waitingText()}</span>}>
+            <Show when={props.selection} keyed fallback={<span class="truncate text-text-placeholder">{waitingText()}</span>}>
               {(selected) => (
                 <span class="flex min-w-0 items-center gap-2 text-text-primary">
                   <KindMark kind={selected.listing.formula.kind} />
@@ -313,6 +313,9 @@ export function ParlorField(props: {
   readonly onTyped: (typed: string) => void
 }): JSX.Element {
   const waiting = (): readonly Waiting[] => waitingOf(props.list, props.submissions)
+  const [searching, setSearching] = createSignal(false)
+  /** A typed name is refused once the field is left with it, and not while it is still a search. */
+  const refused = (): boolean => props.typedOnly && !searching()
   /** The list's parlors by id: a search asks about every option in turn, and finding each among them all would be the list times itself. */
   const listedById = createMemo(() => new Map(props.list.parlors.map((parlor) => [parlor.id as string, parlor])))
   const listed = (): readonly { readonly parlor: SharedParlor; readonly note: string }[] => {
@@ -370,8 +373,9 @@ export function ParlorField(props: {
             onChange={(key) => props.onChoose(choiceOf(key))}
             matches={matches}
             placeholder="店舗名なし"
-            invalid={props.typedOnly}
+            invalid={refused()}
             onTyped={props.onTyped}
+            onSearching={setSearching}
           />
         </div>
         <button
@@ -389,9 +393,9 @@ export function ParlorField(props: {
       <Show when={((here) => (here?.ok === false ? here.error : undefined))(props.here)} keyed>
         {(error) => <p class="col-start-1 text-xs text-text-muted">{locateFailedText(error)}</p>}
       </Show>
-      <Show when={props.typedOnly}>
+      <Show when={refused()}>
         <p role="alert" class="col-start-1 text-xs text-negative">
-          {typedParlorRefused("starting")}
+          {TYPED_PARLOR_REFUSED}
         </p>
       </Show>
       <Show when={unplaced()} keyed>

@@ -26,7 +26,7 @@ import { toast } from "../../primitives/toast"
 import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
 import { describeError } from "../../wording/errors"
 import { amountText, formatRate, formatYen, signedAmountText } from "../../wording/numbers"
-import { chosenParlorText, locateFailedText, parlorChoiceText, parlorNameText, SURVEY_OFFLINE, typedParlorRefused } from "../../wording/parlor"
+import { chosenParlorText, locateFailedText, parlorChoiceText, parlorNameText, SURVEY_OFFLINE, TYPED_PARLOR_REFUSED } from "../../wording/parlor"
 import { submitAddress } from "../live/submission-return"
 import type { WrittenRate } from "../../../core/valuation/valuation"
 import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
@@ -105,6 +105,9 @@ export function OpeningBalanceForm(props: {
   const nudge = createNudge()
   const chosen = (): Parlor | undefined => offerOf().get(parlorKey())?.parlor
   const typedOnly = (): boolean => holdsTypedOnly(typed(), chosenParlorText(offerOf().get(parlorKey())?.name))
+  const [searching, setSearching] = createSignal(false)
+  /** A typed name is refused once the field is left with it, and not while it is still a search. */
+  const refused = (): boolean => typedOnly() && !searching()
   const day = () => parseIsoDate(date())
   const exchanged = (): PlayTerms["exchange"] | undefined => exchangeOfStated(game(), tidyTyped(exchange()).replaceAll(",", ""))
   const missing = (field: "parlor" | "exchange" | "tokens" | "date"): boolean => {
@@ -172,9 +175,10 @@ export function OpeningBalanceForm(props: {
                 value={parlorKey() === "" ? undefined : parlorKey()}
                 onChange={(key) => setParlorKey(key ?? "")}
                 matches={(key, text) => offerOf().get(key)?.matches(text) ?? false}
-                invalid={typedOnly() || missing("parlor")}
+                invalid={refused() || missing("parlor")}
                 onFocus={nudge.settle}
                 onTyped={setTyped}
+                onSearching={setSearching}
               />
             </div>
             <button type="button" aria-label={SUBMIT_PARLOR} title={SUBMIT_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={submitParlor} class={ROUND_BUTTON}>
@@ -184,9 +188,9 @@ export function OpeningBalanceForm(props: {
           <Show when={((found) => (found?.ok === false ? found.error : undefined))(here())} keyed>
             {(error) => <p class="text-xs text-text-muted">{locateFailedText(error)}</p>}
           </Show>
-          <Show when={typedOnly()}>
+          <Show when={refused()}>
             <p role="alert" class="text-xs text-negative">
-              {typedParlorRefused("registering")}
+              {TYPED_PARLOR_REFUSED}
             </p>
           </Show>
         </div>

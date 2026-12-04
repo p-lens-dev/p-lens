@@ -79,6 +79,8 @@ export function Combobox(props: {
   /** Marked as wrong without a word, as a field is after a press that needed it. */
   readonly invalid?: boolean
   readonly onFocus?: () => void
+  /** Told when the input takes the focus and when it leaves it: whatever is typed while it holds it is a search, not yet something said. */
+  readonly onSearching?: (searching: boolean) => void
   /** Takes the focus as it appears, its list open: it was brought up by a press that asked to choose. */
   readonly focusedAtOnce?: boolean
   /** Told what the input holds as it changes: what was typed stays when the input is left, chosen or not, so whoever asks can tell text that chose nothing. */
@@ -165,9 +167,13 @@ export function Combobox(props: {
           }}
           onFocus={(event) => {
             over.onFocus(event)
+            props.onSearching?.(true)
             props.onFocus?.()
           }}
-          onBlur={over.onBlur}
+          onBlur={() => {
+            over.onBlur()
+            props.onSearching?.(false)
+          }}
           onPointerDown={over.onPointerDown}
           onKeyDown={over.onKeyDown}
           onBeforeInput={over.onBeforeInput}

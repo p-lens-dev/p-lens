@@ -130,6 +130,9 @@ export function FinishTallyForm(props: {
   /** Whether the tags and note are open: closed as a play is recorded, until the person opens them. */
   const [notesOpen, setNotesOpen] = createSignal(false)
   const editing = props.editing
+  const [machineSearching, setMachineSearching] = createSignal(false)
+  /** A typed name is refused once the field is left with it, and not while it is still a search. */
+  const machineRefused = (): boolean => editing.machineTypedOnly() && !machineSearching()
   const unit = (): string => tokenUnit(tokenKindOf(props.gameKind))
   const theoretical = (): string => editing.value("theoreticalValue").trim()
   return (
@@ -144,11 +147,12 @@ export function FinishTallyForm(props: {
             value={editing.value("machine") === "" ? undefined : editing.value("machine")}
             onChange={(name) => editing.set("machine")(name ?? "")}
             matches={editing.machineMatches}
-            invalid={editing.machineTypedOnly() || editing.machineLacked()}
+            invalid={machineRefused() || editing.machineLacked()}
             onFocus={editing.nudge.settle}
             onTyped={editing.setMachineTyped}
+            onSearching={setMachineSearching}
           />
-          <Show when={editing.machineTypedOnly()}>
+          <Show when={machineRefused()}>
             <p role="alert" class="mt-1.5 text-xs text-negative">
               {typedMachineRefused("recording")}
             </p>

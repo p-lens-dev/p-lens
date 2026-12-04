@@ -1,10 +1,10 @@
-import { Show, type JSX } from "solid-js"
+import { createSignal, Show, type JSX } from "solid-js"
 
 import { identityKey } from "../../../core/parlor/parlor"
 import { Combobox } from "../../primitives/combobox"
 import { PlusIcon } from "../../primitives/icons"
 import { stayWhileOffline } from "../../primitives/leaving"
-import { locateFailedText, parlorChoiceText, SURVEY_OFFLINE, typedParlorRefused } from "../../wording/parlor"
+import { locateFailedText, parlorChoiceText, SURVEY_OFFLINE, TYPED_PARLOR_REFUSED } from "../../wording/parlor"
 import type { ParlorChoice } from "./parlor-choice"
 import { seal } from "../../../mummer"
 
@@ -15,6 +15,9 @@ const ROUND_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center roun
 /** The parlor a play started at none may still be said to have been at, chosen and never typed, with the way to submit one the list lacks: it stands where a play at a parlor has its name. */
 export function ParlorChoiceField(props: { readonly parlor: ParlorChoice }): JSX.Element {
   const parlor = props.parlor
+  const [searching, setSearching] = createSignal(false)
+  /** A typed name is refused once the field is left with it, and not while it is still a search. */
+  const refused = (): boolean => parlor.typedOnly() && !searching()
   return (
     <div class="flex flex-col gap-1.5 @roomy:max-w-xl">
       <div class="flex min-w-0 items-end gap-2">
@@ -26,8 +29,9 @@ export function ParlorChoiceField(props: { readonly parlor: ParlorChoice }): JSX
             value={parlor.key() === "" ? undefined : parlor.key()}
             onChange={(key) => parlor.choose(key ?? "")}
             matches={(key, typed) => parlor.offerOf().get(key)?.matches(typed) ?? false}
-            invalid={parlor.typedOnly()}
+            invalid={refused()}
             onTyped={parlor.setTyped}
+            onSearching={setSearching}
           />
         </div>
         <button type="button" aria-label={SUBMIT_PARLOR} title={SUBMIT_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => parlor.submitParlor()} class={ROUND_BUTTON}>
@@ -44,9 +48,9 @@ export function ParlorChoiceField(props: { readonly parlor: ParlorChoice }): JSX
           </a>
         )}
       </Show>
-      <Show when={parlor.typedOnly()}>
+      <Show when={refused()}>
         <p role="alert" class="text-xs text-negative">
-          {typedParlorRefused("recording")}
+          {TYPED_PARLOR_REFUSED}
         </p>
       </Show>
     </div>

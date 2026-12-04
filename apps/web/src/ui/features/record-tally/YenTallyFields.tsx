@@ -1,4 +1,4 @@
-import { Index, Show, type JSX } from "solid-js"
+import { createSignal, Index, Show, type JSX } from "solid-js"
 
 import { bookNameOf } from "../../../core/catalog/catalog"
 import { machineMatches } from "../../../core/catalog/description"
@@ -17,7 +17,7 @@ import { describeError } from "../../wording/errors"
 import * as PachinkoWording from "../../wording/pachinko/inference"
 import { stayWhileOffline } from "../../primitives/leaving"
 import { InlineNumberInput } from "../../primitives/inline-number-input"
-import { locateFailedText, parlorChoiceText, SURVEY_OFFLINE, typedMachineRefused, typedParlorRefused } from "../../wording/parlor"
+import { locateFailedText, parlorChoiceText, SURVEY_OFFLINE, TYPED_PARLOR_REFUSED, typedMachineRefused } from "../../wording/parlor"
 import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import * as PachislotWording from "../../wording/pachislot/inference"
@@ -81,6 +81,9 @@ export function DayAndHours(props: { readonly editing: YenTallyEditing }): JSX.E
 /** The parlor a play was at, chosen and never typed, with the way to submit one the list lacks. */
 export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.Element {
   const editing = props.editing
+  const [searching, setSearching] = createSignal(false)
+  /** A typed name is refused once the field is left with it, and not while it is still a search. */
+  const refused = (): boolean => editing.typedOnly() && !searching()
   return (
     <div class={`flex flex-col gap-1.5 ${HALF_ON_A_WIDE_SCREEN}`}>
       <div class="flex min-w-0 items-end gap-2">
@@ -92,9 +95,10 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
             value={editing.form().parlorKey === "" ? undefined : editing.form().parlorKey}
             onChange={(key) => editing.chooseParlor(key ?? "")}
             matches={(key, typed) => editing.offerOf().get(key)?.matches(typed) ?? false}
-            invalid={editing.typedOnly() || editing.nudged("parlor")}
+            invalid={refused() || editing.nudged("parlor")}
             onFocus={editing.nudge.settle}
             onTyped={editing.setParlorTyped}
+            onSearching={setSearching}
           />
         </div>
         <button
@@ -119,9 +123,9 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
           </a>
         )}
       </Show>
-      <Show when={editing.typedOnly()}>
+      <Show when={refused()}>
         <p role="alert" class="text-xs text-negative">
-          {typedParlorRefused(editing.refused)}
+          {TYPED_PARLOR_REFUSED}
         </p>
       </Show>
     </div>
@@ -160,7 +164,7 @@ function CabinetNumberInput(props: { readonly editing: YenTallyEditing }): JSX.E
 }
 
 /** The catalog's machines of the play's game to choose from, with its cabinet's number beside it. */
-function MachineChoice(props: { readonly editing: YenTallyEditing }): JSX.Element {
+function MachineChoice(props: { readonly editing: YenTallyEditing; readonly refused: boolean; readonly onSearching: (searching: boolean) => void }): JSX.Element {
   const editing = props.editing
   return (
     <Combobox
@@ -170,12 +174,13 @@ function MachineChoice(props: { readonly editing: YenTallyEditing }): JSX.Elemen
       value={editing.form().machine === "" ? undefined : editing.form().machine}
       onChange={(name) => editing.set("machine")(name ?? "")}
       matches={(name, typed) => editing.machines().some((machine) => bookNameOf(machine) === name && machineMatches(machine, typed))}
-      invalid={editing.machineTypedOnly() || editing.lacked("machine")}
+      invalid={props.refused || editing.lacked("machine")}
       onFocus={() => {
         editing.nudge.settle()
         editing.weighNudge.settle()
       }}
       onTyped={editing.setMachineTyped}
+      onSearching={props.onSearching}
       beside={
         <CabinetNumberInput editing={editing} />
       }
@@ -186,12 +191,15 @@ function MachineChoice(props: { readonly editing: YenTallyEditing }): JSX.Elemen
 /** The machine a play was on, one of the catalog's of its game or none: a field of its own for each game, so nothing typed for the one stands in the other's. */
 export function MachineField(props: { readonly editing: YenTallyEditing }): JSX.Element {
   const editing = props.editing
+  const [searching, setSearching] = createSignal(false)
+  /** A typed name is refused once the field is left with it, and not while it is still a search. */
+  const refused = (): boolean => editing.machineTypedOnly() && !searching()
   return (
     <div class={`flex flex-col gap-1.5 ${HALF_ON_A_WIDE_SCREEN}`}>
       <Show when={editing.form().gameKind} keyed>
-        {(_gameKind) => <MachineChoice editing={editing} />}
+        {(_gameKind) => <MachineChoice editing={editing} refused={refused()} onSearching={setSearching} />}
       </Show>
-      <Show when={editing.machineTypedOnly()}>
+      <Show when={refused()}>
         <p role="alert" class="text-xs text-negative">
           {typedMachineRefused(editing.refused)}
         </p>

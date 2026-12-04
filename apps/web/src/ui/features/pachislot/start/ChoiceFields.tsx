@@ -95,7 +95,7 @@ export function FormulaPicker(props: {
           classList={redRing(empty.red())}
           class="flex h-10 items-center justify-between gap-2 rounded-[3px] bg-surface-input px-3 text-left focus:outline-2 focus:outline-offset-0 focus:outline-focus-ring"
         >
-          <Show when={props.selection} keyed fallback={<span class="truncate text-text-muted">{waitingText()}</span>}>
+          <Show when={props.selection} keyed fallback={<span class="truncate text-text-placeholder">{waitingText()}</span>}>
             {(selected) => (
               <span class="flex min-w-0 items-center gap-2 text-text-primary">
                 <KindMark kind={selected.listing.formula.kind} />

@@ -125,6 +125,9 @@ export function TokenTallyEditor(props: {
   /** What the machine field holds, chosen or only typed: a name typed that chose no machine stops the tally being recorded. */
   const [machineTyped, setMachineTyped] = createSignal("")
   const machineTypedOnly = (): boolean => holdsTypedOnly(machineTyped(), machineChoices().find((option) => option.value === form().machine)?.label)
+  const [machineSearching, setMachineSearching] = createSignal(false)
+  /** A typed name is refused once the field is left with it, and not while it is still a search. */
+  const machineRefused = (): boolean => machineTypedOnly() && !machineSearching()
   const failure = (): ApplicationError | undefined => {
     const current = submission()
     return current.type === "failed" ? current.error : undefined
@@ -168,11 +171,12 @@ export function TokenTallyEditor(props: {
             value={form().machine === "" ? undefined : form().machine}
             onChange={(name) => set("machine")(name ?? "")}
             matches={(name, typed) => ((machine) => (machine === undefined ? name.includes(typed.trim()) : machineMatches(machine, typed)))(machines().find((machine) => bookNameOf(machine) === name))}
-            invalid={machineTypedOnly() || (nudge.red() && machineMissing())}
+            invalid={machineRefused() || (nudge.red() && machineMissing())}
             onFocus={nudge.settle}
             onTyped={setMachineTyped}
+            onSearching={setMachineSearching}
           />
-          <Show when={machineTypedOnly()}>
+          <Show when={machineRefused()}>
             <p role="alert" class="mt-1.5 text-xs text-negative">
               {typedMachineRefused("recording")}
             </p>
