@@ -1,4 +1,4 @@
-import { children, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js"
+import { children, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from "solid-js"
 
 import { ArrangementProvider } from "./context"
 import { visiblePanes, type Arrangement, type Focus } from "./panes"
@@ -34,6 +34,41 @@ const createWideWidth = (wide: () => boolean): { readonly width: () => number; r
 }
 
 /**
+ * A pane's scrolled places, kept through its being hidden: how far each
+ * thing in it was scrolled while it was shown, put back as it is shown
+ * again. WebKit forgets that of an element hidden by `display: none`, and
+ * an iPhone came back from a detail to its list at the top; a browser that
+ * remembers is put back where it already is. What is scrolled between its
+ * being shown and the places being put back is the forgetting, not the
+ * person, and is not noted.
+ */
+const keepScrolled = (shown: () => boolean): ((pane: HTMLElement) => void) => (pane) => {
+  const held: { scrolled: ReadonlyMap<Element, number>; seen: "shown" | "hidden" | "returning" } = { scrolled: new Map(), seen: "shown" }
+  const note = (event: Event): void => {
+    if (held.seen === "shown" && event.target instanceof Element) held.scrolled = new Map(held.scrolled).set(event.target, event.target.scrollTop)
+  }
+  const putBack = (): void => {
+    held.scrolled = new Map([...held.scrolled].filter(([scrolled]) => scrolled.isConnected))
+    held.scrolled.forEach((top, scrolled) => {
+      if (scrolled.scrollTop !== top) scrolled.scrollTop = top
+    })
+    held.seen = "shown"
+  }
+  pane.addEventListener("scroll", note, { capture: true, passive: true })
+  onCleanup(() => pane.removeEventListener("scroll", note, { capture: true }))
+  createEffect(
+    on(
+      shown,
+      (now) => {
+        held.seen = now ? "returning" : "hidden"
+        if (now) requestAnimationFrame(putBack)
+      },
+      { defer: true },
+    ),
+  )
+}
+
+/**
  * The frame itself, drawn inside the arrangement it provides: the detail
  * slot is resolved here and not a level up, so a panel in it asks the
  * arrangement of this shell — resolved outside, it found none, took the
@@ -46,6 +81,9 @@ function Frame(props: ShellProps): JSX.Element {
   const selection = createWideWidth(() => !narrow())
   const detail = createWideWidth(() => !narrow())
   createEffect(() => props.onBesideContent?.(selection.width() + (aux() === undefined ? 0 : detail.width())))
+  const keepSelection = keepScrolled(() => panes().selection)
+  const keepContent = keepScrolled(() => panes().content)
+  const keepDetail = keepScrolled(() => panes().detail)
 
   return (
     <div
@@ -57,14 +95,30 @@ function Frame(props: ShellProps): JSX.Element {
     >
       {props.topBar}
       <div class="flex min-h-0 flex-1">
-        <div ref={selection.watch} class="flex min-w-0" classList={{ "flex-1": narrow(), "shrink-0": !narrow() }} style={{ display: panes().selection ? undefined : "none" }}>
+        <div
+          ref={(element) => {
+            selection.watch(element)
+            keepSelection(element)
+          }}
+          class="flex min-w-0"
+          classList={{ "flex-1": narrow(), "shrink-0": !narrow() }}
+          style={{ display: panes().selection ? undefined : "none" }}
+        >
           {props.rail}
           {props.side}
         </div>
-        <div class="flex min-w-0 flex-1" style={{ display: panes().content ? undefined : "none" }}>
+        <div ref={keepContent} class="flex min-w-0 flex-1" style={{ display: panes().content ? undefined : "none" }}>
           {props.children}
         </div>
-        <div ref={detail.watch} class="flex min-w-0" classList={{ "flex-1": narrow() }} style={{ display: panes().detail ? undefined : "none" }}>
+        <div
+          ref={(element) => {
+            detail.watch(element)
+            keepDetail(element)
+          }}
+          class="flex min-w-0"
+          classList={{ "flex-1": narrow() }}
+          style={{ display: panes().detail ? undefined : "none" }}
+        >
           {aux()}
         </div>
       </div>
@@ -79,8 +133,9 @@ function Frame(props: ShellProps): JSX.Element {
  *
  * A frame and nothing more. Every pane arrives as a slot, and the shell keeps
  * no state: the host says which arrangement the window calls for and which pane
- * is in focus. Panes hidden in a narrow arrangement stay mounted, so coming
- * back to the list finds it scrolled where it was left.
+ * is in focus. Panes hidden in a narrow arrangement stay mounted, and how
+ * far each was scrolled is put back as it is shown again, so coming back to
+ * the list finds it scrolled where it was left.
  *
  * Its height is one screen with the safe-area insets subtracted; scrolling
  * happens inside each pane.
