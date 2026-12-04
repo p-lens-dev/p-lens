@@ -12,7 +12,7 @@ import { TextField } from "../../../primitives/text-field"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../primitives/tooltip"
 import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
-import { modelNameText, UNDELIVERED, UNDELIVERED_TITLE } from "../../../wording/catalog"
+import { modelNamesText, UNDELIVERED, UNDELIVERED_TITLE } from "../../../wording/catalog"
 import { machineDiscriminationText, machineReleasedText } from "../../../wording/pachislot/formula"
 import { useStartForm } from "../../live/start-form"
 import { ViewHeader } from "../../shell/ViewHeader"
@@ -32,7 +32,7 @@ function MachineList(props: { readonly machines: readonly MachineSummary[]; read
             >
               <span class="flex min-w-0 flex-col">
                 <span class="break-words font-bold text-text-primary">{machine.name}</span>
-                <span class="truncate text-xs text-text-muted">{modelNameText(machine.modelName)}</span>
+                <span class="truncate text-xs text-text-muted">{modelNamesText(machine)}</span>
               </span>
               <span class="flex shrink-0 flex-col items-end text-xs tabular-nums text-text-muted">
                 <span>{machineReleasedText(machine.releasedOn)}</span>

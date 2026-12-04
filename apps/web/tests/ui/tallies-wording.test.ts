@@ -12,8 +12,8 @@ import type { PlayTerms } from "../../src/core/parlor/terms"
 const PLAY: TallySummary = { id: "one" as PlayId, date: "2026-10-21" as IsoDate, description: "マレハン東京皇国第8支店", parlorId: undefined, gameKind: "pachinko", machine: undefined, cabinetNumber: undefined, importedFrom: undefined, theoreticalValue: undefined , inferredValue: undefined}
 
 const NAMES = machineNamesOf([
-  { name: "e風の剣豪", modelName: "e風の剣豪KZ" },
-  { name: "P流星群", modelName: undefined },
+  { name: "e風の剣豪", modelName: "e風の剣豪KZ", otherModelNames: [] },
+  { name: "P流星群", modelName: undefined, otherModelNames: [] },
 ])
 
 describe("what a tally is called in a list", () => {

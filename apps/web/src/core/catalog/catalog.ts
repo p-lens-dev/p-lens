@@ -34,6 +34,8 @@ export interface MachineSummary {
   readonly gameKind: GameKind
   readonly name: string
   readonly modelName: string | undefined
+  /** The other model names the same machine was approved under, by the same spec: found, shown and matched against a book, never written into one. */
+  readonly otherModelNames: readonly string[]
   readonly keywords: readonly string[]
   readonly hitChance: string | undefined
   readonly formulaHitChances: readonly ProbabilityDto[]
@@ -62,15 +64,22 @@ export const bookNameOf = (machine: Pick<MachineSummary, "name" | "modelName">):
  * the model name and nothing else does — every screen shows the halls'
  * name, and only a tally's own details say the model name beside it.
  */
-export type MachineNames = ReadonlyMap<string, Pick<MachineSummary, "name" | "modelName">>
+export type MachineNames = ReadonlyMap<string, Pick<MachineSummary, "name" | "modelName" | "otherModelNames">>
 
-export const machineNamesOf = (machines: readonly Pick<MachineSummary, "name" | "modelName">[]): MachineNames => new Map(machines.map((machine) => [bookNameOf(machine), machine]))
+/** The names a book may know a machine by: the one it goes into a book under, and its other model names, which a book written elsewhere may hold. */
+const bookNamesOf = (machine: Pick<MachineSummary, "name" | "modelName" | "otherModelNames">): readonly string[] => [bookNameOf(machine), ...machine.otherModelNames.map(writableText)]
+
+export const machineNamesOf = (machines: readonly Pick<MachineSummary, "name" | "modelName" | "otherModelNames">[]): MachineNames =>
+  new Map(machines.flatMap((machine) => bookNamesOf(machine).map((name) => [name, machine] as const)))
 
 /** What a machine a book names is shown as: the name the halls call it, or, the catalog knowing no machine under what the book says, what the book says. */
 export const shownNameOf = (names: MachineNames, bookName: string): string => names.get(bookName)?.name ?? bookName
 
-/** The model name of a machine a book names, where the catalog knows the machine and its model name. */
-export const modelNameOf = (names: MachineNames, bookName: string): string | undefined => names.get(bookName)?.modelName
+/** The model name of a machine a book names, where the catalog knows the machine and its model name: the other model name the book wrote, where it wrote one. */
+export const modelNameOf = (names: MachineNames, bookName: string): string | undefined => {
+  const machine = names.get(bookName)
+  return machine?.otherModelNames.find((name) => writableText(name) === bookName) ?? machine?.modelName
+}
 
 /** A pachinko machine and every formula of it, each with what people have done with it, and the handles they were signed with. */
 export interface PachinkoMachineDetail {

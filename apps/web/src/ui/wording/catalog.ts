@@ -1,6 +1,7 @@
 import { EARLIEST_RELEASE } from "@p-lens/contracts"
 
 import type { CatalogError } from "../../catalog/port/catalog"
+import type { MachineSummary } from "../../core/catalog/catalog"
 import type { ContributorNameProblem } from "../../core/catalog/contributor"
 import type { DescriptionProblem } from "../../core/catalog/description"
 import type { QuotaStanding, RegistrationKind } from "../../core/catalog/quota"
@@ -124,8 +125,9 @@ export const quotaStandingText = (kind: RegistrationKind, standing: QuotaStandin
 /** What stands where a machine has no model name: a row never shows a blank. */
 const NO_MODEL_NAME = "--"
 
-/** A machine's model name as a row shows it. */
-export const modelNameText = (modelName: string | undefined): string => modelName ?? NO_MODEL_NAME
+/** A machine's model names as a row shows them: the one it goes into a book under first, then the others it was approved under. */
+export const modelNamesText = (machine: Pick<MachineSummary, "modelName" | "otherModelNames">): string =>
+  machine.modelName === undefined ? NO_MODEL_NAME : [machine.modelName, ...machine.otherModelNames].join("、")
 
 
 /** What a new machine's description, as typed, is wrong with, beside its field. */

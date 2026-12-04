@@ -9,7 +9,7 @@ const CAROL = device(1_759_000_000_003)
 
 const UUIDV7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
-const DELIVERED_TABLES = ["machines", "machine_keywords", "formulas", "distributions", "formula_adoptions", "formula_rejections", "formula_verifications", "formula_favorites", "distribution_adoptions", "distribution_favorites"]
+const DELIVERED_TABLES = ["machines", "machine_other_model_names", "machine_keywords", "formulas", "distributions", "formula_adoptions", "formula_rejections", "formula_verifications", "formula_favorites", "distribution_adoptions", "distribution_favorites"]
 
 describe("the catalog's version", () => {
   test("every table the catalog delivers moves it on any write, and uses have no part in it", async () => {

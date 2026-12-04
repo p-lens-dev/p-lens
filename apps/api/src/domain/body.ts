@@ -66,6 +66,32 @@ export const optionalModelName = (body: Body, field: string): Result<string | un
   return !read.ok || read.value === undefined ? read : Ok(keptName(read.value))
 }
 
+/** The most other model names a machine is described with: a machine certified again and again is still a handful. */
+const OTHER_MODEL_NAMES = 8
+
+const otherModelNameOf = (value: unknown, field: string): Result<string, ApiError> => {
+  const read = optionalModelName({ [field]: value }, field)
+  if (!read.ok) return read
+  return read.value === undefined ? invalid(field, "missing") : Ok(read.value)
+}
+
+/**
+ * The other model names a machine was approved under: none where the field
+ * is left out, and otherwise a list of model names, each once however it is
+ * written.
+ */
+export const otherModelNames = (body: Body, field: string): Result<readonly string[], ApiError> => {
+  const value = body[field]
+  if (value === undefined || value === null) return Ok([])
+  if (!Array.isArray(value)) return invalid(field, "not-a-list")
+  const read = value.map((each) => otherModelNameOf(each, field))
+  const failed = read.find((each) => !each.ok)
+  if (failed !== undefined && !failed.ok) return failed
+  const names = read.flatMap((each) => (each.ok ? [each.value] : []))
+  const once = names.filter((name, index) => names.findIndex((other) => comparableName(other) === comparableName(name)) === index)
+  return once.length > OTHER_MODEL_NAMES ? invalid(field, "too-many") : Ok(once)
+}
+
 /** A 大当り確率 as a spec sheet writes it, `1/319.7`, or none where the field is left out or left empty. */
 export const optionalHitChance = (body: Body, field: string): Result<string | undefined, ApiError> => {
   const value = body[field]

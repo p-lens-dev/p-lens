@@ -14,7 +14,7 @@ import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
 import { useStartForm } from "../../live/start-form"
 import { slashDay } from "../../../wording/dates"
-import { modelNameText, UNDELIVERED, UNDELIVERED_TITLE } from "../../../wording/catalog"
+import { modelNamesText, UNDELIVERED, UNDELIVERED_TITLE } from "../../../wording/catalog"
 import { hitChanceText } from "../../../wording/pachinko/machine"
 import { ViewHeader } from "../../shell/ViewHeader"
 import { registerNewMachine } from "./new-machine"
@@ -33,7 +33,7 @@ function MachineList(props: { readonly machines: readonly MachineSummary[]; read
             >
               <span class="flex min-w-0 flex-col">
                 <span class="break-words font-bold text-text-primary">{machine.name}</span>
-                <span class="truncate text-xs text-text-muted">{modelNameText(machine.modelName)}</span>
+                <span class="truncate text-xs text-text-muted">{modelNamesText(machine)}</span>
               </span>
               <span class="flex shrink-0 flex-col items-end text-xs tabular-nums text-text-muted">
                 <span>{slashDay(machine.releasedOn)}</span>

@@ -27,7 +27,7 @@ const summaryOf = (
   id: machine.id as MachineId,
   gameKind,
   name: machine.name,
-  modelName: undefined,
+  modelName: undefined, otherModelNames: [],
   keywords: [],
   hitChance: undefined,
   formulaHitChances: [],

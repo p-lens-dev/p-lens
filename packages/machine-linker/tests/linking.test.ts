@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { machineLinker, type CatalogMachine } from "../src"
 
-const machine = (id: string, gameKind: string, name: string, keywords: readonly string[] = [], modelName?: string): CatalogMachine => ({ id, gameKind, name, modelName, keywords })
+const machine = (id: string, gameKind: string, name: string, keywords: readonly string[] = [], modelName?: string): CatalogMachine => ({ id, gameKind, name, modelName, otherModelNames: [], keywords })
 
 const links = machineLinker([
   machine("1", "pachinko", "e大航海物語5", ["だいこうかいものがたり"]),

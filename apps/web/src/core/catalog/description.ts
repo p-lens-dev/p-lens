@@ -8,9 +8,9 @@ import type { MachineSummary } from "./catalog"
 export const machineKeyOf = (text: string): string => searchKeyOf(text).replace(/[☆★]/g, "")
 
 /** Whether a machine is found by what was typed: by its name, its model name or any word it is searched by. */
-export const machineMatches = (machine: Pick<MachineSummary, "name" | "modelName" | "keywords">, typed: string): boolean => {
+export const machineMatches = (machine: Pick<MachineSummary, "name" | "modelName" | "otherModelNames" | "keywords">, typed: string): boolean => {
   const wanted = machineKeyOf(typed)
-  return wanted === "" || [machine.name, machine.modelName ?? "", ...machine.keywords].some((text) => machineKeyOf(text).includes(wanted))
+  return wanted === "" || [machine.name, machine.modelName ?? "", ...machine.otherModelNames, ...machine.keywords].some((text) => machineKeyOf(text).includes(wanted))
 }
 
 /**

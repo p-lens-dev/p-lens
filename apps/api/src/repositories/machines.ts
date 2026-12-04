@@ -15,6 +15,8 @@ interface MachineRow {
   readonly game_kind: GameKindDto
   readonly name: string
   readonly model_name: string | null
+  /** The other model names it was approved under, in the order given, as a JSON list. */
+  readonly other_model_names: string
   readonly hit_chance: string | null
   /** The words it is searched by, in the order given, as a JSON list. */
   readonly keywords: string
@@ -22,11 +24,17 @@ interface MachineRow {
   readonly formula_count: number
 }
 
+const otherModelNamesOf = (row: MachineRow): { readonly otherModelNames?: readonly string[] } => {
+  const names = JSON.parse(row.other_model_names) as readonly string[]
+  return names.length === 0 ? {} : { otherModelNames: names }
+}
+
 const summaryOf = (row: MachineRow): MachineSummaryDto => ({
   id: row.id,
   gameKind: row.game_kind,
   name: row.name,
   ...(row.model_name === null ? {} : { modelName: row.model_name }),
+  ...otherModelNamesOf(row),
   keywords: JSON.parse(row.keywords) as readonly string[],
   ...(row.hit_chance === null ? {} : { hitChance: row.hit_chance }),
   releasedOn: row.released_on,
@@ -37,6 +45,7 @@ const summaryOf = (row: MachineRow): MachineSummaryDto => ({
 export interface MachineDescription {
   readonly name: string
   readonly modelName: string | undefined
+  readonly otherModelNames: readonly string[]
   readonly keywords: readonly string[]
   readonly hitChance: string | undefined
 }
@@ -48,16 +57,26 @@ const FORMULA_COUNT = "(SELECT COUNT(*) FROM formulas f WHERE f.machine_id = m.i
 
 const KEYWORDS = "(SELECT json_group_array(keyword) FROM (SELECT k.keyword FROM machine_keywords k WHERE k.machine_id = m.id ORDER BY k.position)) AS keywords"
 
+const OTHER_MODEL_NAMES =
+  "(SELECT json_group_array(model_name) FROM (SELECT o.model_name FROM machine_other_model_names o WHERE o.machine_id = m.id ORDER BY o.position)) AS other_model_names"
+
 /** Everything a machine is read by. */
-const MACHINE = `m.id, m.game_kind, m.name, m.model_name, m.hit_chance, ${KEYWORDS}, m.released_on, ${FORMULA_COUNT}`
+const MACHINE = `m.id, m.game_kind, m.name, m.model_name, ${OTHER_MODEL_NAMES}, m.hit_chance, ${KEYWORDS}, m.released_on, ${FORMULA_COUNT}`
 
 const keywordInserts = (database: Database, machineId: string, keywords: readonly string[], now: string): readonly ReturnType<Database["prepare"]>[] =>
   keywords.map((keyword, position) =>
     database.prepare("INSERT INTO machine_keywords (machine_id, position, keyword, comparable_keyword, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(machineId, position, keyword, comparableName(keyword), now),
   )
 
+const otherModelNameInserts = (database: Database, machineId: string, names: readonly string[], now: string): readonly ReturnType<Database["prepare"]>[] =>
+  names.map((name, position) =>
+    database
+      .prepare("INSERT INTO machine_other_model_names (machine_id, position, model_name, comparable_model_name, created_at) VALUES (?1, ?2, ?3, ?4, ?5)")
+      .bind(machineId, position, name, comparableName(name), now),
+  )
+
 /**
- * Machines whose name or model name, as compared, or any word they are
+ * Machines whose name or any of their model names, as compared, or any word they are
  * searched by contains the term, newest release first; of one game, where
  * one is asked for. SQLite's own LIKE, no
  * outside service. A hidden machine, and anything hidden, is never found,
@@ -71,6 +90,7 @@ export const searchMachines = async (database: Database, term: string, gameKind:
         `SELECT ${MACHINE} FROM machines m
          WHERE m.hidden_at IS NULL AND (?3 IS NULL OR m.game_kind = ?3)
            AND (?1 = '' OR m.comparable_name LIKE ?2 ESCAPE '\\' OR LOWER(IFNULL(m.model_name, '')) LIKE ?2 ESCAPE '\\'
+                OR EXISTS (SELECT 1 FROM machine_other_model_names o WHERE o.machine_id = m.id AND o.comparable_model_name LIKE ?2 ESCAPE '\\')
                 OR EXISTS (SELECT 1 FROM machine_keywords k WHERE k.machine_id = m.id AND k.comparable_keyword LIKE ?2 ESCAPE '\\'))
          ORDER BY m.released_on DESC, m.created_at DESC, m.id DESC LIMIT 50`,
       )
@@ -86,19 +106,37 @@ export const gameOfMachine = async (database: Database, id: string): Promise<Res
 }
 
 /**
- * Whether a model name is another machine's already, as compared: a model
- * name is one machine's, of whichever game, since it is the name a machine
- * goes into a book under. A hidden machine lets its model name go as it
- * does its name. Asked before a machine is written, so the conflict is
- * said as such; two registered in the same instant are held apart by the
- * table, which keeps model names as compared unique.
+ * Whether a model name is another machine's already, as compared, as the
+ * model name it goes into a book under or as one of its others: a model
+ * name is one machine's, of whichever game, since a book names a machine by
+ * it. A hidden machine lets its model names go as it does its name. Asked
+ * before a machine is written, so the conflict is said as such; two
+ * registered in the same instant are held apart by the table, which keeps
+ * the model names books are written under unique.
  */
 const modelNameTaken = async (database: Database, modelName: string | undefined, but: string | undefined): Promise<Result<boolean, ApiError>> => {
   if (modelName === undefined) return Ok(false)
   const found = await firstRow<{ id: string }>(
-    database.prepare("SELECT id FROM machines WHERE hidden_at IS NULL AND comparable_model_name = ?1 AND (?2 IS NULL OR id <> ?2) LIMIT 1").bind(comparableName(modelName), but ?? null),
+    database
+      .prepare(
+        `SELECT m.id FROM machines m
+         WHERE m.hidden_at IS NULL AND (?2 IS NULL OR m.id <> ?2)
+           AND (m.comparable_model_name = ?1 OR EXISTS (SELECT 1 FROM machine_other_model_names o WHERE o.machine_id = m.id AND o.comparable_model_name = ?1))
+         LIMIT 1`,
+      )
+      .bind(comparableName(modelName), but ?? null),
   )
   return found.ok ? Ok(found.value !== undefined) : Err(unexpected(found.error))
+}
+
+/** Whether any of a machine's model names is another machine's already, or one of them is given twice. */
+const modelNamesTaken = async (database: Database, description: MachineDescription, but: string | undefined): Promise<Result<boolean, ApiError>> => {
+  const names = [...(description.modelName === undefined ? [] : [description.modelName]), ...description.otherModelNames]
+  if (new Set(names.map(comparableName)).size < names.length) return Ok(true)
+  const taken = await Promise.all(names.map((name) => modelNameTaken(database, name, but)))
+  const failed = taken.find((each) => !each.ok)
+  if (failed !== undefined) return failed
+  return Ok(taken.some((each) => each.ok && each.value))
 }
 
 /** A model name as it is compared and held unique, or none for a machine without one. */
@@ -120,7 +158,7 @@ export const registerMachine = async (
   machine: MachineDescription & { readonly gameKind: GameKindDto; readonly releasedOn: string },
   formula: StoredFormula,
 ): Promise<Result<RegisteredDto, ApiError>> => {
-  const taken = await modelNameTaken(database, machine.modelName, undefined)
+  const taken = await modelNamesTaken(database, machine, undefined)
   if (!taken.ok) return taken
   if (taken.value) return Err({ type: "conflict", what: "model-name" })
   const machineId = effects.newId()
@@ -130,6 +168,7 @@ export const registerMachine = async (
     database
       .prepare("INSERT INTO machines (id, game_kind, name, comparable_name, model_name, comparable_model_name, hit_chance, released_on, created_by, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")
       .bind(machineId, machine.gameKind, machine.name, comparableName(machine.name), machine.modelName ?? null, comparableModelName(machine.modelName), machine.hitChance ?? null, machine.releasedOn, user, now),
+    ...otherModelNameInserts(database, machineId, machine.otherModelNames, now),
     ...keywordInserts(database, machineId, machine.keywords, now),
     await insertFormula(database, effects, user, formulaId, machineId, formula),
   ])
@@ -138,19 +177,20 @@ export const registerMachine = async (
 }
 
 /**
- * Describe a machine anew: its name, its model name, its 大当り確率 and
+ * Describe a machine anew: its name, its model names, its 大当り確率 and
  * the words it is searched by, all at once, as an administrator sets them
  * right, and its release date where one is given — left as it is where
  * none is, since a machine always has one.
  * Its formulas are left as they are. A name another machine of its game
- * goes by is a conflict, and so is a model name another machine has; a
+ * goes by is a conflict, and so is a model name another machine has, or
+ * one given twice; a
  * hidden machine is described like any other.
  */
 export const describeMachine = async (database: Database, effects: Effects, id: string, described: MachineDescription, releasedOn: string | undefined): Promise<Result<void, ApiError>> => {
   const found = await firstRow<{ id: string }>(database.prepare("SELECT id FROM machines WHERE id = ?1").bind(id))
   if (!found.ok) return Err(unexpected(found.error))
   if (found.value === undefined) return Err({ type: "not-found", what: "machine" })
-  const taken = await modelNameTaken(database, described.modelName, id)
+  const taken = await modelNamesTaken(database, described, id)
   if (!taken.ok) return taken
   if (taken.value) return Err({ type: "conflict", what: "model-name" })
   const now = effects.now()
@@ -158,6 +198,8 @@ export const describeMachine = async (database: Database, effects: Effects, id: 
     database
       .prepare("UPDATE machines SET name = ?2, comparable_name = ?3, model_name = ?4, comparable_model_name = ?5, hit_chance = ?6, described_at = ?7, released_on = COALESCE(?8, released_on) WHERE id = ?1")
       .bind(id, described.name, comparableName(described.name), described.modelName ?? null, comparableModelName(described.modelName), described.hitChance ?? null, now, releasedOn ?? null),
+    database.prepare("DELETE FROM machine_other_model_names WHERE machine_id = ?1").bind(id),
+    ...otherModelNameInserts(database, id, described.otherModelNames, now),
     database.prepare("DELETE FROM machine_keywords WHERE machine_id = ?1").bind(id),
     ...keywordInserts(database, id, described.keywords, now),
   ])

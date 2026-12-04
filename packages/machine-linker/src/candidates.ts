@@ -1,11 +1,12 @@
 import { fieldOf, nearestPlaces, nearness, NO_OVERLAP, toHiragana, type Candidate, type Overlap } from "./likeness"
 
-/** A machine as a catalog has it, with its model name — the 型式名 it is registered under, which an app may keep in its name's place — and the other names it goes by. */
+/** A machine as a catalog has it, with its model names — the 型式名 it is registered under, which an app may keep in its name's place, and the others the same machine was approved under — and the other names it goes by. */
 export interface CatalogMachine {
   readonly id: string
   readonly gameKind: string
   readonly name: string
   readonly modelName: string | undefined
+  readonly otherModelNames: readonly string[]
   readonly keywords: readonly string[]
 }
 
@@ -48,7 +49,7 @@ const numbersOf = (name: string): string => (name.match(/[0-9]+/g) ?? []).join("
  * very name it asks of.
  */
 export const candidatesAmong = (machines: readonly CatalogMachine[]): ((name: string, gameKind: string | undefined, passed?: (form: string) => boolean) => readonly Candidate<string>[]) => {
-  const forms = machines.flatMap((machine, owner) => [...new Set([machine.name, machine.modelName ?? "", ...machine.keywords].map(plainOf))].filter((plain) => plain !== "").map((plain) => ({ owner, plain })))
+  const forms = machines.flatMap((machine, owner) => [...new Set([machine.name, machine.modelName ?? "", ...machine.otherModelNames, ...machine.keywords].map(plainOf))].filter((plain) => plain !== "").map((plain) => ({ owner, plain })))
   const field = fieldOf(forms.map((form) => form.plain))
   const formsOf = forms.reduce((held, form, at) => held.set(form.owner, [...(held.get(form.owner) ?? []), at]), new Map<number, readonly number[]>())
   return (name, gameKind, passed = () => false) => {

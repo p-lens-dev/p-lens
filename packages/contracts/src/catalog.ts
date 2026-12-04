@@ -33,8 +33,10 @@ export interface MachineSummaryDto {
   readonly gameKind: GameKindDto
   /** The name a machine goes by in a parlor. */
   readonly name: string
-  /** The model name the machine was approved under (型式名), where it is known. */
+  /** The model name the machine was approved under (型式名), where it is known: the one it goes into a book under. */
   readonly modelName?: string
+  /** The other model names the same machine was approved under, by the same spec, in the order given; left out where there are none. */
+  readonly otherModelNames?: readonly string[]
   /** Other words it is searched by: an abbreviation, a reading, a nickname. */
   readonly keywords: readonly string[]
   /** A pachinko machine's 大当り確率 as its spec sheet writes it, `1/319.7`, where it is known. */
@@ -102,13 +104,15 @@ export type RegisterMachineDto = {
 
 /**
  * How a machine is described, as an administrator sets it right: its name,
- * its model name, the words it is searched by and its 大当り確率, each as
+ * its model name and the other model names it was approved under, the
+ * words it is searched by and its 大当り確率, each as
  * it is to be from now on. Whatever but the name is left
  * out is taken away.
  */
 export interface MachineDescriptionDto {
   readonly name: string
   readonly modelName?: string
+  readonly otherModelNames?: readonly string[]
   readonly keywords?: readonly string[]
   readonly hitChance?: string
 }

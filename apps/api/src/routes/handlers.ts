@@ -1,6 +1,6 @@
 import type { CatalogDto, CatalogVersionDto, CreatedDto, GameKindDto, QuotaDto } from "@p-lens/contracts"
 
-import { all, decentName, id, isBody, keywords, machineName, object, oneOf, optionalHitChance, optionalModelName, releaseDay, type Body } from "../domain/body"
+import { all, decentName, id, isBody, keywords, machineName, object, oneOf, optionalHitChance, optionalModelName, otherModelNames, releaseDay, type Body } from "../domain/body"
 import type { ApiError } from "../domain/errors"
 import * as Pachinko from "../domain/pachinko/formula"
 import * as Pachislot from "../domain/pachislot/formula"
@@ -185,19 +185,20 @@ const preparedFor = (context: Context, gameKind: GameKindDto, body: Body): Resul
   return prepared.ok ? Ok({ gameKind, formula: prepared.value }) : prepared
 }
 
-/** How a machine is described, read from a body: its name, and its model name, 大当り確率 and keywords where given. */
+/** How a machine is described, read from a body: its name, and its model names, 大当り確率 and keywords where given. */
 export const descriptionOf = (body: Body): Result<MachineDescription, ApiError> =>
   all({
     name: machineName(body, "name"),
     modelName: optionalModelName(body, "modelName"),
+    otherModelNames: otherModelNames(body, "otherModelNames"),
     keywords: keywords(body, "keywords"),
     hitChance: optionalHitChance(body, "hitChance"),
   })
 
 /**
  * A machine with its first formula, both or neither, in the game it says it is. A machine is registered with its
- * model name and never with a 大当り確率: that is the administrator's to give, as the spec sheet writes it, and a
- * machine without one is shown with the chances its formulas' bases give.
+ * model name and never with a 大当り確率 or other model names: those are the administrator's to give, a 大当り確率 as
+ * the spec sheet writes it, and a machine without one is shown with the chances its formulas' bases give.
  */
 const postMachine = registering("machine", async (context, user, body) => {
   const fields = all({
@@ -209,6 +210,7 @@ const postMachine = registering("machine", async (context, user, body) => {
   if (!fields.ok) return fields
   if (fields.value.description.modelName === undefined) return Err({ type: "invalid-body", field: "modelName", reason: "missing" })
   if (fields.value.description.hitChance !== undefined) return Err({ type: "invalid-body", field: "hitChance", reason: "unknown-value" })
+  if (fields.value.description.otherModelNames.length > 0) return Err({ type: "invalid-body", field: "otherModelNames", reason: "unknown-value" })
   const prepared = preparedFor(context, fields.value.gameKind, fields.value.formula)
   if (!prepared.ok) return prepared
   const machine = { ...fields.value.description, gameKind: fields.value.gameKind, releasedOn: fields.value.releasedOn }

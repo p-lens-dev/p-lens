@@ -29,6 +29,7 @@ import { Select } from "../../../primitives/select"
 import { settleTyping, TextField } from "../../../primitives/text-field"
 import { toast } from "../../../primitives/toast"
 import { InlineNumberInput } from "../../../primitives/inline-number-input"
+import { modelNamesText } from "../../../wording/catalog"
 import { describeError } from "../../../wording/errors"
 import { UNWRITABLE_TEXT } from "../../../wording/fields"
 import { formulaBorderText, formulaNameAmong } from "../../../wording/pachinko/formula"
@@ -175,7 +176,7 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachinko
             <Combobox
               label="機種"
               placeholder={props.draft.machine === "" ? "機種選択" : shownNameOf(app.machineNames(), props.draft.machine)}
-              options={machines().map((machine) => ({ value: machine.id, label: machine.name, ...(machine.modelName === undefined ? {} : { note: machine.modelName }) }))}
+              options={machines().map((machine) => ({ value: machine.id, label: machine.name, ...(machine.modelName === undefined ? {} : { note: modelNamesText(machine) }) }))}
               value={machineId()}
               onChange={(id) => {
                 if (id !== undefined && id !== machineId()) choose({ machineId: id, formulaId: undefined })

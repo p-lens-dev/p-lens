@@ -12,7 +12,7 @@ interface Asked {
 }
 
 const catalog: readonly CatalogMachine[] = JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")).machines.map((each: { readonly machine: CatalogMachine }) => each.machine)
-const machines = catalog.map((machine) => ({ id: machine.id, gameKind: machine.gameKind, name: machine.name, modelName: machine.modelName ?? undefined, keywords: machine.keywords ?? [] }))
+const machines = catalog.map((machine) => ({ id: machine.id, gameKind: machine.gameKind, name: machine.name, modelName: machine.modelName ?? undefined, otherModelNames: machine.otherModelNames ?? [], keywords: machine.keywords ?? [] }))
 
 const held = { seed: 11 }
 

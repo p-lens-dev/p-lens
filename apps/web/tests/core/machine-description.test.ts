@@ -3,10 +3,10 @@ import { describe, expect, test } from "bun:test"
 import { bookNameOf, machineNamesOf, modelNameOf, shownNameOf } from "../../src/core/catalog/catalog"
 import { machineMatches, readKeywords, readModelName } from "../../src/core/catalog/description"
 
-const GENKI = { name: "e星都幻鬼", modelName: "e星都幻鬼W", keywords: ["ゲンキ", "TG"] }
-const HIKARI = { name: "P魔法少女ひかり☆ルミエ3", modelName: undefined, keywords: ["ひかルミ"] }
-const WELT = { name: "L機巧騎ヴェルトレイヴ", modelName: undefined, keywords: ["ヴヴヴ"] }
-const BARON = { name: "Pバロンの城", modelName: undefined, keywords: [] }
+const GENKI = { name: "e星都幻鬼", modelName: "e星都幻鬼W", otherModelNames: [], keywords: ["ゲンキ", "TG"] }
+const HIKARI = { name: "P魔法少女ひかり☆ルミエ3", modelName: undefined, otherModelNames: [], keywords: ["ひかルミ"] }
+const WELT = { name: "L機巧騎ヴェルトレイヴ", modelName: undefined, otherModelNames: [], keywords: ["ヴヴヴ"] }
+const BARON = { name: "Pバロンの城", modelName: undefined, otherModelNames: [], keywords: [] }
 
 describe("finding a machine", () => {
   test("by its name, its model name or a word it is searched by", () => {
@@ -66,14 +66,14 @@ describe("the name a machine goes into a book under", () => {
   })
 
   test("is shown as the halls call it, however it was written into the book", () => {
-    expect(shownNameOf(machineNamesOf([{ name: "SLOT STEINS;GATE", modelName: undefined }]), "SLOT STEINS；GATE")).toBe("SLOT STEINS;GATE")
+    expect(shownNameOf(machineNamesOf([{ name: "SLOT STEINS;GATE", modelName: undefined, otherModelNames: [] }]), "SLOT STEINS；GATE")).toBe("SLOT STEINS;GATE")
   })
 })
 
 describe("a machine a book names, on a screen", () => {
   const names = machineNamesOf([
-    { name: "e押忍!団長 王の頂 99ver.", modelName: "e/押忍団長 王の頂/A03" },
-    { name: "スロット ワールドダイスター", modelName: undefined },
+    { name: "e押忍!団長 王の頂 99ver.", modelName: "e/押忍団長 王の頂/A03", otherModelNames: [] },
+    { name: "スロット ワールドダイスター", modelName: undefined, otherModelNames: [] },
   ])
 
   test("is shown as the halls call it, with its model name known beside it", () => {
@@ -84,6 +84,14 @@ describe("a machine a book names, on a screen", () => {
   test("has no model name where the catalog knows none for it", () => {
     expect(shownNameOf(names, "スロット ワールドダイスター")).toBe("スロット ワールドダイスター")
     expect(modelNameOf(names, "スロット ワールドダイスター")).toBeUndefined()
+  })
+
+  test("is the same machine under any model name it was approved under, its other model name kept as the book wrote it", () => {
+    const ghoul = machineNamesOf([{ name: "東京喰種", modelName: "L東京喰種CT", otherModelNames: ["L東京喰種FT"] }])
+    expect(shownNameOf(ghoul, "L東京喰種FT")).toBe("東京喰種")
+    expect(modelNameOf(ghoul, "L東京喰種FT")).toBe("L東京喰種FT")
+    expect(modelNameOf(ghoul, "L東京喰種CT")).toBe("L東京喰種CT")
+    expect(machineMatches({ name: "東京喰種", modelName: "L東京喰種CT", otherModelNames: ["L東京喰種FT"], keywords: [] }, "喰種ft")).toBe(true)
   })
 
   test("is shown as the book says it, with no model name, where the catalog knows no such machine", () => {

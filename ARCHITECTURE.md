@@ -1517,6 +1517,20 @@ name is kept as a name is (`keptName`), on the device and again by the
 API, with a slash standing close between what it parts and a colon typed
 twice made one, as model names are written.
 
+A machine certified more than once by the same spec — L東京喰種CT and
+L東京喰種FT — is one machine with other model names
+(`otherModelNames`, `machine_other_model_names`), so that its formulas
+are registered once and its marks and uses are not split. An
+administrator alone gives them, describing the machine; a registration
+that sends any is refused. The first model name stays the one a machine
+goes into a book under, and the others are never written into one: they
+are what it is found by, shown after it in a row (`modelNamesText`,
+`L東京喰種CT、L東京喰種FT`), and matched against a book written elsewhere,
+whose play is shown as the halls call the machine and with the model name
+the book wrote, as 型式. A model name is one machine's whichever of its
+names it is; the API asks across both tables before writing, since no
+index reaches over two.
+
 A pachinko machine's bonuses — what a play records a jackpot as: a name,
 the balls it pays out and the balls shot to get them — are a formula's to
 state, not the machine's. A formula worked out from a basis has them from

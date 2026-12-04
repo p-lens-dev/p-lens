@@ -137,6 +137,35 @@ describe("an administrator setting right how a machine is described", () => {
     expect((await register(client, GENKI)).status).toBe(201)
   })
 
+  test("gives it the other model names it was approved under: found by each, delivered with it, and taken away when left out", async () => {
+    const client = await api({ adminToken: TOKEN })
+    const made = await register(client, GENKI)
+    const at = `/admin/machines/${made.body.machineId}/description`
+    expect((await client.call("PUT", at, { headers: AS_ADMIN, body: { ...described, otherModelNames: ["e星都幻鬼W2", "ｅ星都幻鬼Ｗ２", "e星都幻鬼W3"] } })).status).toBe(204)
+    expect((await client.call("GET", `/machines/${made.body.machineId}`)).body.machine.otherModelNames).toEqual(["e星都幻鬼W2", "e星都幻鬼W3"])
+    expect((await client.call("GET", "/catalog")).body.machines[0].machine.otherModelNames).toEqual(["e星都幻鬼W2", "e星都幻鬼W3"])
+    expect(await found(client, "幻鬼w3")).toEqual(["e星都幻鬼W"])
+    await client.call("PUT", at, { headers: AS_ADMIN, body: described })
+    expect((await client.call("GET", `/machines/${made.body.machineId}`)).body.machine).not.toHaveProperty("otherModelNames")
+    expect(await found(client, "幻鬼w3")).toEqual([])
+  })
+
+  test("never lets a model name be two machines', as the one a book is written under or as another", async () => {
+    const client = await api({ adminToken: TOKEN })
+    const first = await register(client, GENKI)
+    const other = await register(client, { ...GENKI, name: "別の機種", modelName: "e別の機種X" })
+    expect((await client.call("PUT", `/admin/machines/${first.body.machineId}/description`, { headers: AS_ADMIN, body: { ...described, otherModelNames: ["e別の機種X"] } })).body.error).toEqual({ type: "conflict", what: "model-name" })
+    expect((await client.call("PUT", `/admin/machines/${first.body.machineId}/description`, { headers: AS_ADMIN, body: { ...described, otherModelNames: ["e星都幻鬼W1"] } })).body.error).toEqual({ type: "conflict", what: "model-name" })
+    expect((await client.call("PUT", `/admin/machines/${first.body.machineId}/description`, { headers: AS_ADMIN, body: { ...described, otherModelNames: ["e星都幻鬼W2"] } })).status).toBe(204)
+    expect((await client.call("PUT", `/admin/machines/${other.body.machineId}/description`, { headers: AS_ADMIN, body: { name: "別の機種", modelName: "e星都幻鬼W2" } })).body.error).toEqual({ type: "conflict", what: "model-name" })
+    expect((await register(client, { ...GENKI, name: "三つ目の機種", modelName: "e星都幻鬼W2" })).body.error).toEqual({ type: "conflict", what: "model-name" })
+  })
+
+  test("other model names are the administrator's to give, never a registration's", async () => {
+    const client = await api({ adminToken: TOKEN })
+    expect((await register(client, { ...GENKI, otherModelNames: ["e星都幻鬼W2"] })).body.error).toEqual({ type: "invalid-body", field: "otherModelNames", reason: "unknown-value" })
+  })
+
   test("is no one without the token, and finds no machine that is not there", async () => {
     const client = await api({ adminToken: TOKEN })
     const made = await register(client, GENKI)

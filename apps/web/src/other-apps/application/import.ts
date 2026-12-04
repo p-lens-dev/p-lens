@@ -118,7 +118,7 @@ export interface Catalogue {
 }
 
 /** What a machine goes by, as a search compares text: its name, its model name — another app may keep either — and the words it is searched by — widths, case, kana, spaces and stars aside. */
-const keysOf = (machine: MachineSummary): readonly string[] => [...new Set([machine.name, machine.modelName ?? "", ...machine.keywords].map(machineKeyOf))].filter((key) => key !== "")
+const keysOf = (machine: MachineSummary): readonly string[] => [...new Set([machine.name, machine.modelName ?? "", ...machine.otherModelNames, ...machine.keywords].map(machineKeyOf))].filter((key) => key !== "")
 
 /** How many times each of some values comes, in the order each first came. */
 const countsOf = (values: readonly string[]): ReadonlyMap<string, number> => values.reduce((counted, value) => counted.set(value, (counted.get(value) ?? 0) + 1), new Map<string, number>())

@@ -130,6 +130,7 @@ const summaryOf = (detail: MachineDetailDto): MachineSummary => ({
   gameKind: detail.machine.gameKind,
   name: detail.machine.name,
   modelName: detail.machine.modelName,
+  otherModelNames: detail.machine.otherModelNames ?? [],
   keywords: detail.machine.keywords ?? [],
   hitChance: detail.machine.hitChance,
   formulaHitChances: formulaHitChancesOf(detail),
