@@ -106,13 +106,56 @@ const ANSWER_WITHIN = 120_000
 /** Whether the browser knows itself offline: Google's window would open on its own offline page, and closing it would read as a refusal. */
 const knownOffline = (): boolean => typeof navigator !== "undefined" && navigator.onLine === false
 
-const windowAsked = (identity: GoogleIdentity, config: GoogleAuthorizerConfig): Promise<Result<Held, StoreFailure>> =>
+/** How long after a press Google's window is to have taken the page's place, in milliseconds. Google's script, left over from a window it lost track of, sometimes opens none and never answers; the press is over, and the person told to press again. */
+const OPENED_WITHIN = 8_000
+
+/** How long Google is given to answer once the person is back on the page, in milliseconds. A phone's app on the home screen opens Google's window apart from itself, and Google cannot always tell it was closed: coming back without an answer is taken as not signing in. */
+const ANSWER_AFTER_RETURN = 3_000
+
+const pageInView = (): boolean => document.visibilityState === "visible" && document.hasFocus()
+
+/**
+ * Google's window, asked for and watched until it answers: or until the
+ * page is back in view with no answer, or it never left view and no window
+ * can have opened, or the longest wait is over. A token Google gives after
+ * the wait was ended is still handed to `late`, so the next press needs no
+ * window.
+ */
+const windowAsked = (identity: GoogleIdentity, config: GoogleAuthorizerConfig, late: (held: Held) => void): Promise<Result<Held, StoreFailure>> =>
   new Promise((settle) => {
-    const waiting = setTimeout(() => settle(Err({ type: "sign-in-declined", reason: "no answer" })), ANSWER_WITHIN)
+    const watch: { left: boolean; settled: boolean; back: ReturnType<typeof setTimeout> | undefined } = { left: false, settled: false, back: undefined }
     const answer = (result: Result<Held, StoreFailure>): void => {
+      if (watch.settled) {
+        if (result.ok) late(result.value)
+        return
+      }
+      watch.settled = true
       clearTimeout(waiting)
+      clearTimeout(opening)
+      clearTimeout(watch.back)
+      document.removeEventListener("visibilitychange", moved)
+      window.removeEventListener("blur", moved)
+      window.removeEventListener("focus", moved)
       settle(result)
     }
+    const moved = (): void => {
+      if (!pageInView()) {
+        watch.left = true
+        clearTimeout(watch.back)
+        watch.back = undefined
+        return
+      }
+      if (watch.left && watch.back === undefined) watch.back = setTimeout(() => answer(Err({ type: "sign-in-declined", reason: "closed unanswered" })), ANSWER_AFTER_RETURN)
+    }
+    const opened = (): void => {
+      if (!pageInView()) watch.left = true
+      if (!watch.left) answer(Err({ type: "sign-in-blocked" }))
+    }
+    const waiting = setTimeout(() => answer(Err({ type: "sign-in-declined", reason: "no answer" })), ANSWER_WITHIN)
+    const opening = setTimeout(opened, OPENED_WITHIN)
+    document.addEventListener("visibilitychange", moved)
+    window.addEventListener("blur", moved)
+    window.addEventListener("focus", moved)
     identity.accounts.oauth2
       .initTokenClient({
         client_id: config.clientId,
@@ -123,8 +166,8 @@ const windowAsked = (identity: GoogleIdentity, config: GoogleAuthorizerConfig): 
       .requestAccessToken()
   })
 
-const asked = (identity: GoogleIdentity, config: GoogleAuthorizerConfig): Promise<Result<Held, StoreFailure>> =>
-  knownOffline() ? Promise.resolve(Err({ type: "unreachable", detail: "offline" })) : windowAsked(identity, config)
+const asked = (identity: GoogleIdentity, config: GoogleAuthorizerConfig, late: (held: Held) => void): Promise<Result<Held, StoreFailure>> =>
+  knownOffline() ? Promise.resolve(Err({ type: "unreachable", detail: "offline" })) : windowAsked(identity, config, late)
 
 /**
  * Sign-in by Google Identity Services' token model, the way Google gives a
@@ -147,6 +190,9 @@ export const createGoogleAuthorizer = (config: GoogleAuthorizerConfig): GoogleAu
     kept.identity = loading
     return loading
   }
+  const keepLate = (held: Held): void => {
+    kept.held = held
+  }
   const keep = (got: Result<Held, StoreFailure>): Result<string, StoreFailure> => {
     if (!got.ok) return got
     kept.held = got.value
@@ -156,7 +202,7 @@ export const createGoogleAuthorizer = (config: GoogleAuthorizerConfig): GoogleAu
     token: () => {
       if (kept.held !== undefined && Date.now() < kept.held.until) return Promise.resolve(Ok(kept.held.token))
       const found = identityOnPage()
-      const got = found === undefined ? identity().then((ready) => (ready.ok ? asked(ready.value, config) : ready)) : asked(found, config)
+      const got = found === undefined ? identity().then((ready) => (ready.ok ? asked(ready.value, config, keepLate) : ready)) : asked(found, config, keepLate)
       return got.then(keep)
     },
     warm: () => {

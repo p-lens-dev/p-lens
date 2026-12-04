@@ -2,10 +2,11 @@ import type { CreatedDto, StandingDto } from "@p-lens/contracts"
 import type * as PachinkoContract from "@p-lens/contracts/pachinko"
 import type * as PachislotContract from "@p-lens/contracts/pachislot"
 
+import { canonicalJson, withoutEmptyMembers } from "../domain/canonical"
 import type { ApiError } from "../domain/errors"
 import { Err, Ok, type Result } from "../domain/result"
 import type { StoredFormula } from "../domain/stored-formula"
-import { type Database, execute, executeAll, firstRow, type Statement, unexpected } from "../infrastructure/database"
+import { allRows, type Database, execute, executeAll, firstRow, type Statement, unexpected } from "../infrastructure/database"
 import type { Effects } from "../infrastructure/effects"
 import type { UserId } from "./users"
 
@@ -52,12 +53,46 @@ export const insertFormula = async (database: Database, effects: Effects, user: 
       formula.contributorName ?? null,
     )
 
-/** The formula the machine shows already with this content, if any: a hidden one does not count, so what was taken down can be put back. */
-const shownWithHash = async (database: Database, machineId: string, contentHash: string): Promise<Result<string | undefined, ApiError>> => {
-  const found = await firstRow<{ readonly id: string }>(
-    database.prepare("SELECT id FROM formulas WHERE machine_id = ?1 AND content_hash = ?2 AND hidden_at IS NULL LIMIT 1").bind(machineId, contentHash),
+/** What two formulas are told the same by: their figures, basis and bonuses, with whatever holds nothing left out, as a component written empty is one not written. */
+interface Content {
+  readonly figures: unknown
+  readonly basis: unknown
+  readonly normalized: unknown
+  readonly bonuses: unknown
+}
+
+const samenessOf = (content: Content): string => canonicalJson(withoutEmptyMembers(content))
+
+interface ShownContentRow {
+  readonly id: string
+  readonly figures_json: string
+  readonly basis_json: string | null
+  readonly normalized_spec_json: string | null
+  readonly bonuses_json: string | null
+}
+
+const parsed = (text: string | null): unknown => (text === null ? undefined : JSON.parse(text))
+
+const contentOf = (row: ShownContentRow): Content => ({
+  figures: parsed(row.figures_json),
+  basis: parsed(row.basis_json),
+  normalized: parsed(row.normalized_spec_json),
+  bonuses: parsed(row.bonuses_json),
+})
+
+/**
+ * The formula the machine shows already with the same content, if any: a
+ * hidden one does not count, so what was taken down can be put back. The
+ * machine's formulas are compared afresh rather than by their stored hash,
+ * which tells apart a component written empty from one not written.
+ */
+const shownAlike = async (database: Database, machineId: string, formula: StoredFormula): Promise<Result<string | undefined, ApiError>> => {
+  const shown = await allRows<ShownContentRow>(
+    database.prepare("SELECT id, figures_json, basis_json, normalized_spec_json, bonuses_json FROM formulas WHERE machine_id = ?1 AND hidden_at IS NULL").bind(machineId),
   )
-  return found.ok ? Ok(found.value?.id) : Err(unexpected(found.error))
+  if (!shown.ok) return Err(unexpected(shown.error))
+  const wanted = samenessOf({ figures: formula.figures, basis: formula.basis, normalized: formula.normalized, bonuses: formula.bonuses })
+  return Ok(shown.value.find((row) => samenessOf(contentOf(row)) === wanted)?.id)
 }
 
 /**
@@ -66,7 +101,7 @@ const shownWithHash = async (database: Database, machineId: string, contentHash:
  * remade from, and a second copy would only split its marks and uses.
  */
 export const addFormula = async (database: Database, effects: Effects, user: UserId, machineId: string, formula: StoredFormula): Promise<Result<CreatedDto, ApiError>> => {
-  const existing = await shownWithHash(database, machineId, await contentHashOf(effects, formula))
+  const existing = await shownAlike(database, machineId, formula)
   if (!existing.ok) return existing
   if (existing.value !== undefined) return Err({ type: "same-formula", existing: existing.value })
   const id = effects.newId()

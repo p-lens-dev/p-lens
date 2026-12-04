@@ -8,6 +8,7 @@ import type { Receipt } from "../../../core/backup/standing"
 import type { BookId } from "../../../core/book/book"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
+import { BusyWords } from "../../primitives/busy-words"
 import { ConfirmDialog } from "../../primitives/dialog"
 import { TrashIcon } from "../../primitives/icons"
 import { EmptyState, Loaded } from "../../primitives/states"
@@ -42,7 +43,7 @@ function WorkingNote(props: { readonly working: Working; readonly busy: string }
     <Switch>
       <Match when={props.working.type === "working"}>
         <p class="text-sm text-text-muted" role="status">
-          {props.busy}
+          <BusyWords words={props.busy} />
         </p>
       </Match>
       <Match when={props.working.type === "failed" && props.working} keyed>
@@ -93,7 +94,7 @@ function BookRow(props: { readonly listed: BookStanding; readonly store: BackupS
           </Button>
         </div>
       </div>
-      <WorkingNote working={working()} busy="バックアップしています…" />
+      <WorkingNote working={working()} busy="バックアップしています" />
     </li>
   )
 }
@@ -214,7 +215,7 @@ function Restore(props: { readonly store: BackupStore | undefined }): JSX.Elemen
             </Button>
             <input ref={(element) => (picker.input = element)} type="file" accept=".zip,application/zip" class="hidden" onChange={(event) => picked(event.currentTarget)} />
           </div>
-          <WorkingNote working={working()} busy="処理しています…" />
+          <WorkingNote working={working()} busy="処理しています" />
         </div>
       </section>
       <Show when={props.store} keyed>
@@ -227,7 +228,7 @@ function Restore(props: { readonly store: BackupStore | undefined }): JSX.Elemen
                   {destinationName(store.destination)}のバックアップを見る
                 </Button>
               </div>
-              <WorkingNote working={looking()} busy="処理しています…" />
+              <WorkingNote working={looking()} busy="処理しています" />
               <ConfirmDialog
                 open={removing() !== undefined}
                 title="バックアップを削除しますか？"

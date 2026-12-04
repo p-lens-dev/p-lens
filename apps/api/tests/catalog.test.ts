@@ -183,6 +183,19 @@ describe("adding a formula", () => {
     expect((await client.call("POST", `/machines/${machineId}/formulas`, { as: BOB, body: { ...manual(13.8), derivedFrom: manualId } })).status).toBe(201)
   })
 
+  test("a member written empty is one not written: a stored formula holding empty ones is the same as one sent without them", async () => {
+    const { client, machineId, manualId } = await registered(ALICE)
+    client.sqlite.query("UPDATE formulas SET hidden_at = '2026-12-04T00:00:00Z' WHERE id = ?1").run(manualId)
+    client.sqlite
+      .query(
+        `INSERT INTO formulas (id, machine_id, kind, figures_json, basis_json, normalized_spec_json, engine_schema_version, sampling_json, derived_from, content_hash, created_by, created_at, bonuses_json, checked, engine_version, contributor_name)
+         SELECT 'written-empty', machine_id, kind, '{"roundChanceOneIn":13.9,"payoutPerRound":140,"cue":{},"moment":[],"watch":{"inner":[]}}', basis_json, normalized_spec_json, engine_schema_version, sampling_json, derived_from, 'written-empty', created_by, created_at, bonuses_json, checked, engine_version, contributor_name FROM formulas WHERE id = ?1`,
+      )
+      .run(manualId)
+    const again = await client.call("POST", `/machines/${machineId}/formulas`, { as: BOB, body: { ...manual(), derivedFrom: manualId } })
+    expect([again.status, again.body.error]).toEqual([409, { type: "same-formula", existing: "written-empty" }])
+  })
+
   test("one hidden may be put back, and another machine's is no match", async () => {
     const { client, machineId, manualId } = await registered(ALICE)
     client.sqlite.query("UPDATE formulas SET hidden_at = '2026-12-03T00:00:00Z' WHERE id = ?1").run(manualId)
