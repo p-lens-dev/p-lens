@@ -27,16 +27,18 @@ export interface TallyList {
   readonly total: number
 }
 
-const PAGE_SIZE = 50
+/** How many tallies a page holds: what a list shows at first, and how many more it reads each time its end is reached. */
+export const TALLY_PAGE_SIZE = 50
 
 /**
  * The tallies a query matches, newest first, one page at a time, each with
  * what it made: the page's entries, then one income statement of those
- * tallies alone, a row a tally. A page of none asks for no statement.
+ * tallies alone, a row a tally. A page of none asks for no statement. A
+ * page longer than one is how a list read so far is read again at once.
  */
-export const loadTallies = (session: BookSession, bookId: BookId, query: string, offset: number): Promise<Outcome<TallyList>> =>
+export const loadTallies = (session: BookSession, bookId: BookId, query: string, offset: number, limit: number = TALLY_PAGE_SIZE): Promise<Outcome<TallyList>> =>
   viewedFor(session, query, "moved").read(bookId, async (journal) => {
-    const page = fromHledger(await journal.ask(talliesRequest(query, { limit: PAGE_SIZE, offset })))
+    const page = fromHledger(await journal.ask(talliesRequest(query, { limit, offset })))
     if (!page.ok) return page
     const tallies = tallySummariesOf(page.value.items)
     if (tallies.length === 0) return Ok({ tallies: [], total: page.value.total })

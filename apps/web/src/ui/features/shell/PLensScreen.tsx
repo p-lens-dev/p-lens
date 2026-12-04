@@ -3,7 +3,7 @@ import { createMemo, createResource, onMount, Show, untrack, type JSX } from "so
 import { createArrangement, GatheringShell, MainContent, TopBar } from "solid-gathering-shell"
 
 import type { Outcome } from "../../../application/errors"
-import type { ListedBook } from "../../../core/book/book"
+import type { BookId, ListedBook } from "../../../core/book/book"
 import { EVERY_TALLY } from "../../../core/report/narrowing"
 import { useApp } from "../../context"
 import { bookOf, focusOf, inConsolidation, inHuddleRoom, inOddPrizeCalculator, inSettings, placeOf, screenOf, type Place } from "../../navigation/place"
@@ -108,6 +108,10 @@ function ChooseFromList(props: { readonly place: Place; readonly title: string; 
  */
 const liveAs = <P extends Place>(live: () => Place, drawnFor: P): P => ((now) => (now.kind === drawnFor.kind ? (now as P) : drawnFor))(live())
 
+/** The place a book's list of tallies is at now: the list alone, or with one of its tallies opened beside it — which is the same screen, drawn once. */
+const listedAs = (live: () => Place, drawnFor: Place & { readonly bookId: BookId }): Place =>
+  ((now) => ((now.kind === "tally" || (now.kind === "book-view" && now.view === "tallies")) && now.bookId === drawnFor.bookId ? now : drawnFor))(live())
+
 const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Element => {
   switch (place.kind) {
     case "live":
@@ -135,7 +139,7 @@ const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Elem
     case "book-breakdown":
       return <BreakdownView place={liveAs(live, place)} bookId={place.bookId} by={place.by} narrowing={liveAs(live, place).narrowing ?? EVERY_TALLY} query={query()} />
     case "tally":
-      return <TalliesView place={place} bookId={place.bookId} query={query()} />
+      return <TalliesView place={listedAs(live, place)} bookId={place.bookId} query={query()} />
     case "tally-new":
       return <AddTallyView place={place} bookId={place.bookId} />
     case "tally-days":
@@ -270,7 +274,7 @@ const bookViewFor = (place: Extract<Place, { kind: "book-view" }>, query: () => 
     case "holdings":
       return <HoldingsView place={liveAs(live, place)} bookId={place.bookId} rates={liveAs(live, place).rates} query={query()} opening={live().kind === "opening-balance-new"} />
     case "tallies":
-      return <TalliesView place={place} bookId={place.bookId} query={query()} />
+      return <TalliesView place={listedAs(live, place)} bookId={place.bookId} query={query()} />
     case "result-calendar":
       return <ResultCalendarView place={liveAs(live, place)} bookId={place.bookId} senders={liveAs(live, place).senders} />
     case "activity":

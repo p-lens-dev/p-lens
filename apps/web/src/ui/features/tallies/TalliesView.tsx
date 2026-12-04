@@ -1,13 +1,15 @@
-import { createResource, createSignal, For, Show, type JSX } from "solid-js"
+import { createEffect, createResource, createSignal, For, on, Show, untrack, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
-import { loadTallies } from "../../../application/tallies"
+import type { Outcome } from "../../../application/errors"
+import { loadTallies, TALLY_PAGE_SIZE, type TallyList } from "../../../application/tallies"
 import type { BookId } from "../../../core/book/book"
 import type { ListedTally } from "../../../core/report/tallies"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { filterButtonClass, FilterMark } from "../../primitives/filter"
 import { createLongPress } from "../../primitives/long-press"
+import { NearEnd } from "../../primitives/near-end"
 import { CloseIcon, PlusIcon } from "../../primitives/icons"
 import { EmptyState, Loaded } from "../../primitives/states"
 import { useMoves } from "../../navigation/moves"
@@ -82,6 +84,24 @@ function TallyRow(props: { readonly tally: ListedTally; readonly selected: boole
 
 const FILTER = "絞り込み"
 
+/** A book's tallies as a query was read: from the newest, as many as the list showed when it was read. */
+interface FirstRead {
+  readonly bookId: BookId
+  readonly query: string
+  readonly outcome: Outcome<TallyList>
+}
+
+/** Tallies read on past a first read, a page each time the list's end came near: of that read alone, and how the next page is going. */
+interface ReadOn {
+  readonly of: FirstRead
+  readonly tallies: readonly ListedTally[]
+  readonly next: "idle" | "reading" | "failed"
+}
+
+/** How many tallies a list is read with: as many as it shows, where it is the same book and query read again after a write, and a page where it is another, or the first. */
+const countToRead = (was: FirstRead | undefined, bookId: BookId, query: string, shown: () => number): number =>
+  was !== undefined && was.bookId === bookId && was.query === query ? Math.max(TALLY_PAGE_SIZE, shown()) : TALLY_PAGE_SIZE
+
 /**
  * The tallies the query matches, newest first. Choosing one opens its detail
  * beside the list. The funnel at the end of the count's row — the list's
@@ -93,26 +113,56 @@ const FILTER = "絞り込み"
  * list is narrowed the funnel is filled in and wears a dot, so a part is
  * not taken for all the tallies there are. A book with no tally at all
  * says where its ＋ is, and offers 収支を追加 under it, a blue outline, as on
- * a phone the side's ＋ is not in sight.
+ * a phone the side's ＋ is not in sight. As the list's end comes near,
+ * the next page is read on to it, the end saying so; a write reads again
+ * as many as are shown, so the list stays as far down as it was read;
+ * another book or narrowing is read from the top, where it is shown.
  */
 export function TalliesView(props: { readonly place: Place; readonly bookId: BookId; readonly query: string }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
-  const [tallies] = createResource(
+  const [firstRead] = createResource(
     () => ({ bookId: props.bookId, query: props.query, revision: app.revision() }),
-    (source) => loadTallies(app.services.session, source.bookId, source.query, 0),
+    async (source, info): Promise<FirstRead> => ({
+      bookId: source.bookId,
+      query: source.query,
+      outcome: await loadTallies(app.services.session, source.bookId, source.query, 0, countToRead(info.value, source.bookId, source.query, () => untrack(listed).length)),
+    }),
   )
+  const [readOn, setReadOn] = createSignal<ReadOn | undefined>()
+  const [near, setNear] = createSignal(false)
+  /** What was read on past the first read now shown: none from an earlier one. */
+  const carried = (): ReadOn | undefined => ((first, on) => (first !== undefined && on?.of === first ? on : undefined))(firstRead(), readOn())
+  /** Every tally the list holds, the first read's and those read on past it. */
+  const listed = (): readonly ListedTally[] => ((first) => (first?.outcome.ok === true ? [...first.outcome.value.tallies, ...(carried()?.tallies ?? [])] : []))(firstRead())
+  const total = (): number => ((first) => (first?.outcome.ok === true ? first.outcome.value.total : 0))(firstRead())
+  const readNext = async (): Promise<void> => {
+    const first = firstRead()
+    const before = carried()
+    if (first === undefined || before?.next === "reading" || listed().length >= total()) return
+    const offset = listed().length
+    const tallies = before?.tallies ?? []
+    setReadOn({ of: first, tallies, next: "reading" })
+    const page = await loadTallies(app.services.session, first.bookId, first.query, offset)
+    if (firstRead() !== first) return
+    setReadOn({ of: first, tallies: page.ok ? [...tallies, ...page.value.tallies] : tallies, next: page.ok ? "idle" : "failed" })
+  }
+  createEffect(() => {
+    if (near() && carried()?.next !== "failed") void readNext()
+  })
+  const held: { top: HTMLDivElement | undefined } = { top: undefined }
+  createEffect(on([() => props.bookId, () => props.query], () => held.top?.scrollIntoView({ block: "nearest" }), { defer: true }))
   /** Whether the filter's card is out: it stays above the list until its cross, or the funnel, is pressed, whatever is chosen in it. */
   const [filtering, setFiltering] = createSignal(false)
   const narrowed = (): boolean => props.query !== ""
   /** How many tallies are listed, of how many there are: nothing while they are awaited or could not be read, which is said below. */
-  const countText = (): string => ((found) => (found?.ok !== true ? "" : found.value.tallies.length < found.value.total ? `新しい順に${formatCount(found.value.tallies.length)}件を表示（全${formatCount(found.value.total)}件）` : `全${formatCount(found.value.total)}件`))(tallies())
+  const countText = (): string => (firstRead()?.outcome.ok !== true ? "" : listed().length < total() ? `新しい順に${formatCount(listed().length)}件を表示（全${formatCount(total())}件）` : `全${formatCount(total())}件`)
 
   return (
     <MainContent header={<ViewHeader place={props.place} title="最近の収支" />}>
       <div class="max-w-5xl">
         <div class="flex flex-col gap-2 p-2">
-          <div class="flex items-center justify-between gap-2 pl-3 pr-1 pt-1">
+          <div ref={(element) => (held.top = element)} class="flex items-center justify-between gap-2 pl-3 pr-1 pt-1">
             <p class="text-xs text-text-muted">{countText()}</p>
             <button type="button" aria-label={FILTER} title={FILTER} aria-expanded={filtering()} onClick={() => setFiltering((open) => !open)} class={filterButtonClass(narrowed())}>
               <FilterMark narrowed={narrowed()} />
@@ -134,7 +184,7 @@ export function TalliesView(props: { readonly place: Place; readonly bookId: Boo
               </div>
             </section>
           </Show>
-          <Loaded outcome={tallies()}>
+          <Loaded outcome={firstRead()?.outcome}>
             {(found) => (
               <Show
                 when={found.tallies.length > 0}
@@ -151,7 +201,7 @@ export function TalliesView(props: { readonly place: Place; readonly bookId: Boo
                 }
               >
                 <ul class="flex flex-col gap-0.5">
-                  <For each={found.tallies}>
+                  <For each={listed()}>
                     {(tally) => (
                       <TallyRow
                         tally={tally}
@@ -161,6 +211,17 @@ export function TalliesView(props: { readonly place: Place; readonly bookId: Boo
                     )}
                   </For>
                 </ul>
+                <Show when={listed().length < total()}>
+                  <NearEnd onNear={setNear} />
+                  <Show when={carried()?.next === "failed"} fallback={<p class="px-3 py-2 text-xs text-text-muted">続きを読み込んでいます…</p>}>
+                    <p role="alert" class="flex items-center gap-2 px-3 py-2 text-xs text-text-muted">
+                      続きを読み込めませんでした
+                      <button type="button" class="text-accent underline underline-offset-2" onClick={() => void readNext()}>
+                        再試行
+                      </button>
+                    </p>
+                  </Show>
+                </Show>
               </Show>
             )}
           </Loaded>

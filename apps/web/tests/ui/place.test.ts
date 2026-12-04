@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { consolidatedBooksOf, focusOf, inConsolidation, parentOf, pathOf, placeOf, screenOf, type Place } from "../../src/ui/navigation/place"
 import type { BookId } from "../../src/core/book/book"
+import type { PlayId } from "../../src/core/play/play"
 
 const PLACES: readonly Place[] = [
   { kind: "live" },
@@ -80,6 +81,7 @@ describe("the screen a place is drawn on", () => {
     expect(screenOf({ kind: "book-view", bookId: book, view: "result-calendar", senders: ["s1"] })).toBe(screenOf({ kind: "book-view", bookId: book, view: "result-calendar", senders: undefined }))
     expect(screenOf({ kind: "book-view", bookId: book, view: "holdings", rates: [] })).toBe(screenOf({ kind: "book-view", bookId: book, view: "holdings", rates: ["ball:4円"] }))
     expect(screenOf({ kind: "opening-balance-new", bookId: book })).toBe(screenOf({ kind: "book-view", bookId: book, view: "holdings", rates: undefined }))
+    expect(screenOf({ kind: "tally", bookId: book, playId: "p1" as PlayId })).toBe(screenOf({ kind: "book-view", bookId: book, view: "tallies" }))
     expect(screenOf({ kind: "consolidated-breakdown", by: "machine", bookIds: [book] })).toBe(screenOf({ kind: "consolidated-breakdown", by: "machine", bookIds: undefined }))
     expect(screenOf({ kind: "pachinko-formula-new", tab: "basis" })).toBe(screenOf({ kind: "pachinko-formula-new", tab: "manual" }))
     expect(screenOf({ kind: "pachislot-formula-new", tab: "basis" })).toBe(screenOf({ kind: "pachislot-formula-new", tab: "manual" }))
