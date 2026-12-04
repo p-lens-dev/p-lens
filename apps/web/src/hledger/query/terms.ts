@@ -19,6 +19,14 @@ import { UNSENT } from "../../core/report/senders"
 
 const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
+/**
+ * A pattern held together as one term: hledger splits a query at its
+ * spaces, and a parlor's name may have one (キコーナ 大東店), whose halves
+ * would each be a term of their own and match other parlors. A double
+ * quote inside, which would end it, is matched by any character instead.
+ */
+const quoted = (pattern: string): string => `"${pattern.replaceAll('"', ".")}"`
+
 /** Everything up to and including a day; hledger's end is exclusive. */
 export const untilTerm = (date: IsoDate): string => `date:..${nextDay(date)}`
 
@@ -34,7 +42,7 @@ export const rangeTerm = (from: IsoDate | undefined, to: IsoDate | undefined): s
 export const cashTerm = `^${escapeRegex(ACCOUNTS.cash)}$`
 
 /** One account, and no account under another name. */
-export const accountTerm = (account: string): string => `^${escapeRegex(account)}$`
+export const accountTerm = (account: string): string => quoted(`^${escapeRegex(account)}$`)
 
 /** A branch of the account tree: its root and every account under it. */
 export const branchTerm = (root: string): string => `^${escapeRegex(root)}(:|$)`
@@ -52,10 +60,10 @@ export const drawnTerm = "amt:<0"
 export const savingsTerm = `^(${escapeRegex(savingsRoot("ball"))}|${escapeRegex(savingsRoot("medal"))}):`
 
 /** Every pool of savings at one parlor, balls and medals alike. */
-export const parlorSavingsTerm = (parlorName: string): string => `^(${escapeRegex(savingsRoot("ball"))}|${escapeRegex(savingsRoot("medal"))}):${escapeRegex(parlorName)}:`
+export const parlorSavingsTerm = (parlorName: string): string => quoted(`^(${escapeRegex(savingsRoot("ball"))}|${escapeRegex(savingsRoot("medal"))}):${escapeRegex(parlorName)}:`)
 
 /** The entries that registered the savings a pool began with. */
-export const openingBalanceTerm = (kind: TokenKind, parlorName: string, tier: string): string => `tag:${SAVINGS_TAG}=^opening$ ^${escapeRegex(savingsAccount(kind, parlorName, tier))}$`
+export const openingBalanceTerm = (kind: TokenKind, parlorName: string, tier: string): string => `tag:${SAVINGS_TAG}=^opening$ ${accountTerm(savingsAccount(kind, parlorName, tier))}`
 
 /** The theoretical value's account and what is kept under it: the measured and the inferred together. */
 export const theoreticalValueTerm = `^${escapeRegex(ACCOUNTS.theoreticalValue)}(:|$)`

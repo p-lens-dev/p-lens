@@ -32,6 +32,7 @@ import type { WrittenRate } from "../../../core/valuation/valuation"
 import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
 import { seal } from "../../../mummer"
 import { Withheld } from "../mummer/Withheld"
+import { ExchangeFeeCalculator } from "./ExchangeFeeCalculator"
 
 const SUBMIT_PARLOR = "一覧にない店舗を申請する"
 
@@ -199,10 +200,11 @@ export function OpeningBalanceForm(props: {
           <ToggleGroupItem value="pachinko">貯玉</ToggleGroupItem>
           <ToggleGroupItem value="pachislot">貯メダル</ToggleGroupItem>
         </ToggleGroup>
-        <div class="grid grid-cols-3 items-end gap-1.5 lg:max-w-sm">
+        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-1.5 lg:max-w-sm">
           <TextField label="交換(100円)" value={exchange()} onChange={setExchange} inputMode="decimal" suffix={USUAL[game()].unit} invalid={missing("exchange")} onFocus={nudge.settle} compact />
-          <div class="col-span-2">
-            <TextField label="残高" value={tokens()} onChange={setTokens} inputMode="numeric" suffix={USUAL[game()].unit} invalid={missing("tokens")} onFocus={nudge.settle} compact />
+          <TextField label="残高" value={tokens()} onChange={setTokens} inputMode="numeric" suffix={USUAL[game()].unit} invalid={missing("tokens")} onFocus={nudge.settle} compact />
+          <div class="flex h-10 items-center">
+            <ExchangeFeeCalculator game={game()} unit={USUAL[game()].unit} exchange={exchange()} onEnter={setExchange} />
           </div>
         </div>
         <div class="w-48">
@@ -527,13 +529,16 @@ export function RateChangeForm(props: {
       </div>
       <p class="text-xs text-text-muted">変更日から、この交換率で貯玉・貯メダルを評価します。</p>
       <Failure saving={saving()} />
-      <div class="flex gap-2">
+      <div class="flex items-center gap-2">
         <Button type="submit" size="small">
           {saving().type === "saving" ? "変更中…" : "変更する"}
         </Button>
         <Button variant="ghost" size="small" onClick={() => props.onDone()}>
           やめる
         </Button>
+        <div class="ml-auto">
+          <ExchangeFeeCalculator game={game()} unit={props.unit} exchange={exchange()} onEnter={setExchange} />
+        </div>
       </div>
     </form>
   )

@@ -1,4 +1,4 @@
-import { createEffect, createResource, createSignal, For, on, Show, type JSX } from "solid-js"
+import { createEffect, createMemo, createResource, createSignal, For, on, Show, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
 import { loadHoldings, loadLastMoved } from "../../../application/holdings"
@@ -227,9 +227,11 @@ export function HoldingsView(props: { readonly place: Place; readonly bookId: Bo
    * once it has — and its button coming back then, not under it.
    */
   const [unfolded, setUnfolded] = createSignal(false)
+  /** Whether the opening balance form is asked for and may be written: told only when it turns, never as the book is read again under it. */
+  const openable = createMemo(() => props.opening && writable() !== undefined)
   createEffect(
     on(
-      () => props.opening && writable() !== undefined,
+      openable,
       (shown) => {
         if (shown) requestAnimationFrame(() => requestAnimationFrame(() => setUnfolded(true)))
         else setUnfolded(false)
@@ -274,10 +276,10 @@ export function HoldingsView(props: { readonly place: Place; readonly bookId: Bo
               </div>
             </div>
           </Show>
-          <Show when={props.opening ? writable() : undefined} keyed>
+          <Show when={props.opening ? writable() : undefined}>
             {(found) => (
               <Unfolding open={unfolded()} gap="-mt-4" onFolded={() => moves.up(openingPlace(), props.query)}>
-                <OpeningBalanceForm bookId={props.bookId} context={found} list={listedParlors.list()} submissions={listedParlors.submissions()} onDone={() => setUnfolded(false)} />
+                <OpeningBalanceForm bookId={props.bookId} context={found()} list={listedParlors.list()} submissions={listedParlors.submissions()} onDone={() => setUnfolded(false)} />
               </Unfolding>
             )}
           </Show>

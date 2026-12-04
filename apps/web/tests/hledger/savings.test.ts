@@ -8,7 +8,7 @@ import { createBookSession } from "../../src/application/book-session"
 import { loadHoldings } from "../../src/application/holdings"
 import { loadOtherGains } from "../../src/application/other-gains"
 import { loadOverall } from "../../src/application/overall"
-import { adjustBalance, recordForfeiture, recordParlorForfeiture, recordPrizeExchange, registerOpeningBalance } from "../../src/application/savings"
+import { adjustBalance, loadParlorPassbook, recordForfeiture, recordParlorForfeiture, recordPrizeExchange, registerOpeningBalance } from "../../src/application/savings"
 import type { BookId } from "../../src/core/book/book"
 import type { IsoDate } from "../../src/core/calendar/calendar"
 import { toPlainString } from "../../src/core/decimal/decimal"
@@ -78,6 +78,22 @@ describe("the savings a person already had", () => {
       ["ダイナモなんかつ新館", "20円", "300"],
       ["ダイナモなんかつ新館", "4円", "5000"],
     ])
+  })
+  test("are told apart by a parlor's whole name, a space in it: a chain's other parlor, or one whose name ends the same, is no opening of its own", async () => {
+    const { session } = await setUp()
+    const opening = (id: string, parlorName: string): PoolOpening => ({ ...NAMBA, identity: { type: "listed", id: id as ParlorId }, parlorName })
+    await registerOpeningBalance(session, BOOK, opening("osm-1", "ダイナモ 第三新東京店"), dec("5000"))
+    await registerOpeningBalance(session, BOOK, opening("osm-2", "マレハン箱根店"), dec("700"))
+    expect((await registerOpeningBalance(session, BOOK, opening("osm-3", "ダイナモ 箱根店"), dec("300"))).ok).toBe(true)
+    expect(await held(session)).toEqual(
+      expect.arrayContaining([
+        ["ダイナモ 第三新東京店", "4円", "5000"],
+        ["マレハン箱根店", "4円", "700"],
+        ["ダイナモ 箱根店", "4円", "300"],
+      ]),
+    )
+    const passbook = await loadParlorPassbook(session, BOOK, "ダイナモ 箱根店", undefined, "every")
+    expect(passbook.ok && passbook.value.days.map((day) => [day.date, day.balance === undefined ? undefined : toPlainString(day.balance)])).toEqual([["2026-10-01", "1071.4287"]])
   })
 })
 
