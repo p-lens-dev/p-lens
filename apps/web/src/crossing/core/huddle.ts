@@ -37,10 +37,11 @@ export const huddleExpiration = (day: IsoDate): number => {
   return Date.UTC(year, month - 1, date + 2) / 1000
 }
 
-/** The name of the address an entry is kept at: a play's showing and its taking back share one; a member's leaving has its own. */
+/** The name of the address an entry is kept at: a play's showing and its taking back share one; a member's coming and leaving one; where a push reaches it its own. */
 export const addressNameOf = (entry: HuddleEntry): string => {
   if ("play" in entry) return NAMES.huddlePlay(entry.play.id)
   if ("withdrawn" in entry) return NAMES.huddlePlay(entry.withdrawn)
+  if ("push" in entry) return NAMES.huddlePush
   return NAMES.huddleWord
 }
 

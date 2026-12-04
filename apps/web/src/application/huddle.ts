@@ -1,5 +1,5 @@
 import type { IsoDate } from "../core/calendar/calendar"
-import { huddleInOn, huddleOn, huddlePlayKey, huddleText, readHuddle, type Huddle } from "../core/huddle/huddle"
+import { huddleInOn, huddleOn, huddlePlayKey, huddleText, readHuddle, type PushReach, type Huddle } from "../core/huddle/huddle"
 import type { PlayId } from "../core/play/play"
 import type { Preferences } from "../preferences/port/preferences"
 
@@ -20,6 +20,14 @@ export const renameInHuddle = (preferences: Pick<Preferences, "setHuddle">, hudd
   const renamed = { ...huddle, name }
   preferences.setHuddle(huddleText(renamed))
   return renamed
+}
+
+/** Keep where this device is told of the others' wins, or, with none, that it is told of none. */
+export const keepHuddlePush = (preferences: Pick<Preferences, "setHuddle">, huddle: Huddle, push: PushReach | undefined): Huddle => {
+  const { push: _was, ...rest } = huddle
+  const kept = push === undefined ? rest : { ...rest, push }
+  preferences.setHuddle(huddleText(kept))
+  return kept
 }
 
 /** Let one of the others' plays go from this device's list: theirs, and the others', stay as they are. */

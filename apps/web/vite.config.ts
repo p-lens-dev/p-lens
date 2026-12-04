@@ -180,6 +180,7 @@ export default defineConfig(({ mode }) => {
             { urlPattern: ({ url }) => /\/assets\/pachislot[^/]*$/.test(url.pathname), handler: "CacheFirst", options: { cacheName: "pachislot" } },
             { urlPattern: ({ url }) => /\/assets\/model[^/]*\.bin$/.test(url.pathname), handler: "CacheFirst", options: { cacheName: "parlor-reading" } },
           ],
+          importScripts: ["/push-worker.js"],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [/\.(md|txt)$/],
           clientsClaim: true,

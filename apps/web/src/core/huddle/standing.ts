@@ -115,3 +115,21 @@ export const huddleTurnOf = (before: string, now: string): HuddleTurn | undefine
 
 /** A turn seen on top of one not yet looked at: a win stays the louder until the list is looked at. */
 export const louderTurn = (so: HuddleTurn | undefined, now: HuddleTurn | undefined): HuddleTurn | undefined => (so === "won" || now === "won" ? "won" : (now ?? so))
+
+/** A win of one of one's own plays the others are told of by a push: a jackpot — an AT, on a pachislot AT machine — or a bonus, by its label; a 遊タイム or a 時短 is none. */
+export interface HuddleWin {
+  /** The play, and a bonus by the line it was won on: the same for as long as a jackpot goes on, so that a run is told of once. */
+  readonly key: string
+  readonly gameKind: PlayGameKind
+  readonly standing: Extract<HuddleStanding, { readonly type: "jackpot" | "bonus" }>
+}
+
+const winOf = (play: Play): readonly HuddleWin[] => {
+  const standing = huddleStandingOf(play)
+  if (standing.type === "jackpot") return [{ key: play.id, gameKind: play.gameKind, standing }]
+  if (standing.type === "bonus") return [{ key: `${play.id} ${standing.line}`, gameKind: play.gameKind, standing }]
+  return []
+}
+
+/** The wins one's own plays stand in now. */
+export const winsOf = (plays: readonly Play[]): readonly HuddleWin[] => plays.flatMap(winOf)

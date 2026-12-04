@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test"
 
 import type { BookId } from "../../src/core/book/book"
 import type { IsoDate } from "../../src/core/calendar/calendar"
-import { huddleInOn, huddleNameOf, huddleOn, huddleText, readHuddle, type Huddle } from "../../src/core/huddle/huddle"
-import { givenUp, huddleArrivalOf, huddleDepartureOf, latestEntries, othersHere, huddleEntryText, huddlePostOf, huddleWithdrawalOf, listedFor, othersPlays, readHuddleEntry, type HuddlePost } from "../../src/core/huddle/post"
-import { huddleStandingOf, huddleTurnOf, jackpotStreakOf, louderTurn, wonNow } from "../../src/core/huddle/standing"
+import { huddleInOn, huddleNameOf, huddleOn, huddleText, readHuddle, type PushReach, type Huddle } from "../../src/core/huddle/huddle"
+import { givenUp, huddleArrivalOf, huddlePushOf, huddleDepartureOf, othersPushReaches, latestEntries, othersHere, huddleEntryText, huddlePostOf, huddleWithdrawalOf, listedFor, othersPlays, readHuddleEntry, type HuddlePost } from "../../src/core/huddle/post"
+import { huddleStandingOf, huddleTurnOf, jackpotStreakOf, louderTurn, winsOf, wonNow } from "../../src/core/huddle/standing"
 import type { PachinkoDraft } from "../../src/core/live-play/draft"
 import type { FormulaSnapshot } from "../../src/core/pachislot/snapshot"
 import type { PlayTerms } from "../../src/core/parlor/terms"
@@ -336,5 +336,42 @@ describe("how the huddle's game turned", () => {
     expect(louderTurn("ended", "won")).toBe("won")
     expect(louderTurn(undefined, "ended")).toBe("ended")
     expect(louderTurn("ended", undefined)).toBe("ended")
+  })
+})
+
+const REACH: PushReach = { endpoint: "https://fcm.googleapis.com/fcm/send/x", p256dh: "BKey", auth: "auth", via: "https://relay.example.com/push", veiled: false }
+
+describe("a huddle's pushes", () => {
+  test("reach a device as kept with the huddle, and come back as they went: one that is no reach let go of", () => {
+    const pushed = { ...HUDDLE, push: REACH }
+    expect(readHuddle(huddleText(pushed))).toEqual(pushed)
+    expect(readHuddle(huddleText({ ...HUDDLE, push: { ...REACH, via: "ftp://relay.example.com/push" } }))).toEqual(HUDDLE)
+  })
+
+  test("reach a device as carried on the line, and read back", () => {
+    const entry = huddlePushOf(HUDDLE, REACH, "2026-10-20T01:00:00Z")
+    expect(readHuddleEntry(huddleEntryText(entry))).toEqual(entry)
+    expect(readHuddleEntry(huddleEntryText({ ...entry, push: { ...REACH, veiled: "no" } } as unknown as typeof entry))).toBeUndefined()
+  })
+
+  test("go to the others' latest reach, none of whoever left, never one's own", () => {
+    const of = (member: string, postedAt: string, endpoint: string) => huddlePushOf({ ...HUDDLE, member }, { ...REACH, endpoint }, postedAt)
+    const entries = [
+      of("a", "2026-10-20T01:00:00Z", "https://fcm.googleapis.com/old"),
+      of("a", "2026-10-20T02:00:00Z", "https://fcm.googleapis.com/new"),
+      of("b", "2026-10-20T01:00:00Z", "https://fcm.googleapis.com/b"),
+      huddleDepartureOf({ ...HUDDLE, member: "b" }, "2026-10-20T03:00:00Z"),
+      of(MEMBER, "2026-10-20T01:00:00Z", "https://fcm.googleapis.com/me"),
+    ]
+    expect(othersPushReaches(entries, MEMBER).map((reach) => reach.endpoint)).toEqual(["https://fcm.googleapis.com/new"])
+  })
+
+  test("are sent for a jackpot or a bonus, once a run, and never for a 遊タイム", () => {
+    const JACKPOT = '{"spins":0,"outlay":0}\n{"spins":120,"outlay":3000,"event":{"kind":"jackpot"}}\n'
+    const AGAIN = `${JACKPOT}{"spins":120,"outlay":3000,"event":{"kind":"jackpot"}}\n`
+    expect(winsOf([withLog(JACKPOT)]).map((win) => [win.key, win.standing.type])).toEqual([[DRAFT.id, "jackpot"]])
+    expect(winsOf([withLog(AGAIN)]).map((win) => win.key)).toEqual(winsOf([withLog(JACKPOT)]).map((win) => win.key))
+    expect(winsOf([onMachine(BIG_WON, BONUS_MACHINE)]).map((win) => [win.key, win.standing])).toEqual([[`${DRAFT.id} 2`, { type: "bonus", bonus: "BIG", line: 2 }]])
+    expect(winsOf([withLog(RELIEF)])).toEqual([])
   })
 })

@@ -16,6 +16,8 @@ import { NOT_YET, type Reach } from "../../primitives/reach"
  * - `shownAt`: when this device last showed its plays, in milliseconds.
  * - `shown`: each of its plays' log as it was last shown, by its id.
  * - `arrived`: whether it has said it came in, under the name it goes by, since the line was taken up.
+ * - `pushReach`: where a push reaches it, as it was last put on the line, as its text, since the line was taken up.
+ * - `wins`: the wins its own plays stood in at its last showing, by their keys; none before the first, so that a win already standing rings nobody.
  *
  * `heard` is how reading the line stands, the others' plays as the page has
  * them; `told` how showing this device's own plays there does. Each is
@@ -37,7 +39,7 @@ export interface HuddleLine {
   readonly setUrged: Setter<HuddleTurn | undefined>
   readonly keptUp: Accessor<string | undefined>
   readonly setKeptUp: Setter<string | undefined>
-  readonly held: { secret: string | undefined; line: OpenLine | undefined; shownAt: number; shown: ReadonlyMap<string, string>; arrived: boolean }
+  readonly held: { secret: string | undefined; line: OpenLine | undefined; shownAt: number; shown: ReadonlyMap<string, string>; arrived: boolean; pushReach: string | undefined; wins: ReadonlySet<string> | undefined }
 }
 
 export const createHuddleLine = (): HuddleLine => {
@@ -46,5 +48,5 @@ export const createHuddleLine = (): HuddleLine => {
   const [told, setTold] = createSignal<Reach<HuddleProblem>>(NOT_YET)
   const [urged, setUrged] = createSignal<HuddleTurn | undefined>(undefined)
   const [keptUp, setKeptUp] = createSignal<string | undefined>(undefined)
-  return { entries, setEntries, heard, setHeard, told, setTold, urged, setUrged, keptUp, setKeptUp, held: { secret: undefined, line: undefined, shownAt: 0, shown: new Map(), arrived: false } }
+  return { entries, setEntries, heard, setHeard, told, setTold, urged, setUrged, keptUp, setKeptUp, held: { secret: undefined, line: undefined, shownAt: 0, shown: new Map(), arrived: false, pushReach: undefined, wins: undefined } }
 }

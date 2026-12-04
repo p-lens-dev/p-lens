@@ -1,4 +1,4 @@
-import type { HuddleStanding } from "../../core/huddle/standing"
+import type { HuddleStanding, HuddleWin } from "../../core/huddle/standing"
 import type { PlayGameKind } from "../../core/play/play"
 import type { HuddleProblem, Refusal } from "../../crossing"
 import { NO_CONNECTION } from "./connection"
@@ -9,6 +9,21 @@ export const HUDDLE_HEADING = "ノリ打ち"
 
 /** What a jackpot is said as, by the game: on a pachislot machine the jackpot a play stands in is an AT. */
 const IN_JACKPOT: Readonly<Record<PlayGameKind, string>> = { pachinko: "大当り中", pachislot: "AT中" }
+
+/** What a jackpot won is said as, by the game. */
+const JACKPOT_WON: Readonly<Record<PlayGameKind, string>> = { pachinko: "大当り", pachislot: "AT" }
+
+/** What a push tells the others of a win: who won what, or, to a device shown to an audience, only that someone in the huddle won. */
+export const huddleWinPush = (name: string, win: HuddleWin, veiled: boolean): { readonly title: string; readonly body: string } =>
+  veiled ? { title: HUDDLE_HEADING, body: "ノリ打ちで当たり" } : { title: HUDDLE_HEADING, body: `${name} ${win.standing.type === "jackpot" ? JACKPOT_WON[win.gameKind] : win.standing.bonus}` }
+
+/** The words of a huddle's pushes: the way to be told of the others' wins, the way to stop, and why it cannot be. */
+export const PUSH_ON = "当たりを通知で受け取る"
+export const PUSH_OFF = "通知を止める"
+export const PUSH_RINGING = "ほかの人の当たりを通知で受け取っています。"
+export const PUSH_NOT_INSTALLED = "ホーム画面に追加すると、当たりを通知で受け取れます。"
+export const PUSH_DENIED = "通知が許可されていません。端末の設定で許可してください。"
+export const PUSH_FAILED = "通知を受け取れるようにできませんでした。"
 
 /** What a mark beside one of the others' plays in the day's list says of where it stands, where it says anything: a 遊タイム reached by its name, a bonus just won by its label, as a jackpot's line says AT当選. */
 export const huddleStandingText = (standing: Exclude<HuddleStanding, { readonly type: "playing" }>, gameKind: PlayGameKind): string => {

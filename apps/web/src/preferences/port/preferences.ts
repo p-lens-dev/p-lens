@@ -29,6 +29,9 @@ export interface Preferences {
   /** The huddle this device is in, as it was written when it was joined, or none. */
   readonly huddle: () => string | undefined
   readonly setHuddle: (written: string | undefined) => void
+  /** Whether this device stopped being told of a huddle's wins by a push: told of them on every huddle it joins, until it stops, and then on none until asked again. */
+  readonly huddlePushDeclined: () => boolean
+  readonly setHuddlePushDeclined: (declined: boolean) => void
   /** A formula of a game the shared catalog did not take, as it was written to be sent again, or none. */
   readonly formulaDraft: (gameKind: GameKind) => string | undefined
   readonly setFormulaDraft: (gameKind: GameKind, written: string | undefined) => void

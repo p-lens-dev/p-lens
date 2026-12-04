@@ -1,7 +1,7 @@
 import type { PlayDraft } from "../live-play/draft"
 import { readPlay, type Play } from "../live-play/draft-reading"
 import type { PlayId } from "../play/play"
-import { huddlePlayKey, type Huddle } from "./huddle"
+import { huddlePlayKey, readPushReach, type PushReach, type Huddle } from "./huddle"
 
 /**
  * One play as a member of a huddle shows it to the others: the play as
@@ -58,8 +58,17 @@ export interface HuddleArrival {
   readonly here: true
 }
 
-/** What a huddle's line carries: a play shown, one taken back, a member come, or a member leaving. */
-export type HuddleEntry = HuddlePost | HuddleWithdrawal | HuddleArrival | HuddleDeparture
+/** A member being told of the others' wins by a push: where it reaches their device. The latest stands. */
+export interface HuddlePush {
+  readonly member: string
+  readonly name: string
+  /** ISO 8601. */
+  readonly postedAt: string
+  readonly push: PushReach
+}
+
+/** What a huddle's line carries: a play shown, one taken back, a member come, a member leaving, or where a push reaches one. */
+export type HuddleEntry = HuddlePost | HuddleWithdrawal | HuddleArrival | HuddleDeparture | HuddlePush
 
 export const isShown = (entry: HuddleEntry): entry is HuddlePost => "play" in entry
 
@@ -80,6 +89,9 @@ export const huddleWithdrawalOf = (playId: PlayId, huddle: Huddle, postedAt: str
 /** This device come into a huddle. */
 export const huddleArrivalOf = (huddle: Huddle, postedAt: string): HuddleArrival => ({ member: huddle.member, name: huddle.name, postedAt, here: true })
 
+/** Where a push reaches this device, for the others' wins. */
+export const huddlePushOf = (huddle: Huddle, push: PushReach, postedAt: string): HuddlePush => ({ member: huddle.member, name: huddle.name, postedAt, push })
+
 /** This device leaving a huddle. */
 export const huddleDepartureOf = (huddle: Huddle, postedAt: string): HuddleDeparture => ({ member: huddle.member, name: huddle.name, postedAt, left: true })
 
@@ -93,6 +105,8 @@ const DEPARTED_PARTS: ReadonlySet<string> = new Set(["format", "member", "name",
 
 const ARRIVED_PARTS: ReadonlySet<string> = new Set(["format", "member", "name", "postedAt", "here"])
 
+const PUSH_PARTS: ReadonlySet<string> = new Set(["format", "member", "name", "postedAt", "push"])
+
 const isText = (value: unknown): value is string => typeof value === "string" && value !== ""
 
 type Fields = Readonly<Record<string, unknown>>
@@ -104,6 +118,7 @@ const entryOf = (fields: Fields): HuddleEntry | undefined => {
   if (fields["format"] !== FORMAT || !isText(member) || !isText(name) || !isText(postedAt)) return undefined
   if ("withdrawn" in fields) return partsAre(fields, WITHDRAWN_PARTS) && isText(fields["withdrawn"]) ? { member, name, postedAt, withdrawn: fields["withdrawn"] as PlayId } : undefined
   if ("left" in fields) return partsAre(fields, DEPARTED_PARTS) && fields["left"] === true ? { member, name, postedAt, left: true } : undefined
+  if ("push" in fields) return ((push) => (partsAre(fields, PUSH_PARTS) && push !== undefined ? { member, name, postedAt, push } : undefined))(readPushReach(fields["push"]))
   if ("here" in fields) return partsAre(fields, ARRIVED_PARTS) && fields["here"] === true ? { member, name, postedAt, here: true } : undefined
   const play = readPlay(fields["play"])
   return partsAre(fields, SHOWN_PARTS) && play !== undefined ? { member, name, postedAt, play } : undefined
@@ -193,6 +208,15 @@ export const othersPlays = (entries: readonly HuddleEntry[], member: string): re
   const latest = marked.filter((each) => each.latest)
   const moved = marked.filter((each) => !each.latest).toSorted((one, other) => begunLaterFirst(one.post, other.post))
   return [...latest.filter((shown) => !shown.departed), ...latest.filter((shown) => shown.departed), ...moved]
+}
+
+/** Where pushes reach the others still in a huddle: each one's latest, none of whoever left. */
+export const othersPushReaches = (entries: readonly HuddleEntry[], member: string): readonly PushReach[] => {
+  const departed = departedOn(entries)
+  const latest = entries
+    .filter((entry): entry is HuddlePush => "push" in entry && entry.member !== member && !departed.has(entry.member))
+    .reduce((found, entry) => ((kept) => (kept !== undefined && kept.postedAt > entry.postedAt ? found : new Map(found).set(entry.member, entry)))(found.get(entry.member)), new Map<string, HuddlePush>())
+  return [...latest.values()].map((entry) => entry.push)
 }
 
 /** One of the others in a huddle, as the line last named them. */

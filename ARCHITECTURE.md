@@ -2597,6 +2597,28 @@ wherever its player records it, as it would be without the huddle.
   missed. Nothing moves on and on: a page in motion without end runs a
   phone down over a day of play.
 
+- **Wins told by a push** (`Pushes`, `HuddlePush`, `winsOf`,
+  `othersPushReaches`; p-lens-relay's PROTOCOL.md §8.1): the relay the
+  build names sends pushes on, at its `/push` address. The press that
+  begins a huddle, or joins one by the camera, asks for notifications to
+  be allowed; once they are, the device subscribes on joining
+  (`HuddleRunner`) and puts where a push reaches it on the line at an
+  address of its own (`push`), kept with the huddle (`Huddle.push`).
+  通知を止める in the huddle's dialog unsubscribes, and the device stays
+  so on every huddle after (`Preferences.huddlePushDeclined`) until
+  当たりを通知で受け取る is pressed. Each of one's own plays that comes to
+  a jackpot — an AT, on a pachislot AT machine — or a bonus (BIG, REG) as
+  it is shown sends the others, none of whoever left, a push sealed on
+  the device for each (RFC 8291), naming who and what, which the relay
+  signs and sends on, reading nothing. A run is pushed once; a 遊タイム or
+  a 時短 never. A device mumming is told only that someone in the huddle
+  won: starting or stopping mumming lets its subscription go and makes a
+  new one, and leaving the huddle lets it go. The red urge in the app is
+  untouched by it: a device not subscribed, or that cannot be pushed to —
+  an iPhone with the app not on its home screen — is urged as ever. That
+  a push was sent, and when, is a win the relay and the push service can
+  read, and PROTOCOL.md §1.2 lists it.
+
 ## The unhatched egg
 
 新機能実験モード, the unhatched egg (`unhatched-egg/`), is what is tried

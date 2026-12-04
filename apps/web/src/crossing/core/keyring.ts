@@ -33,6 +33,8 @@ export const NAMES = {
   huddlePlay: (playId: string): string => `play:${playId}`,
   /** A member's last word in a huddle: that they left. */
   huddleWord: "word",
+  /** Where a member asked to be told of the others' wins (PROTOCOL.md §8.1). */
+  huddlePush: "push",
 } as const
 
 /** The labels HKDF is given for each use of a secret (PROTOCOL.md §3.1). */

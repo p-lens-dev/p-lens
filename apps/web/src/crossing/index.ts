@@ -12,8 +12,10 @@ import type { DraftStorage } from "../storage/port/draft-storage"
 import type { Preferences } from "../preferences/port/preferences"
 import type { BookSyncPorts } from "./application/book-sync"
 import type { HuddlePorts } from "./application/huddle"
+import type { Pushes } from "./port/pushes"
 import { createFetchRelayInformation } from "./browser/fetch-relay-information"
 import { createIndexedDbLineStore } from "./browser/indexed-db-line-store"
+import { createWebPushes } from "./browser/web-pushes"
 import { createWebCryptoKeys } from "./browser/web-crypto-keys"
 import { createWebSocketRelays } from "./browser/websocket-relays"
 
@@ -33,10 +35,12 @@ export { openPlaysLine, type PlaysLine, type TakeOverProblem } from "./applicati
 export type { BookLink, Destination, FollowedPlay, SentPlay } from "./port/line-store"
 export type { Connection } from "./port/relay"
 export type { Refusal } from "./core/messages"
+export type { PushProblem, Pushes } from "./port/pushes"
 
-/** Everything that crosses devices, made once for the app: huddles, and books — between one's own devices, shared, and sent plays to. */
+/** Everything that crosses devices, made once for the app: huddles and their pushes, and books — between one's own devices, shared, and sent plays to. */
 export interface CrossingServices {
   readonly huddle: HuddlePorts
+  readonly pushes: Pushes
   readonly books: BookSyncPorts
 }
 
@@ -50,13 +54,17 @@ export interface CrossingNeeds {
   readonly newId: () => string
 }
 
-/** What crosses devices, made with the browser's WebCrypto, WebSocket, fetch and IndexedDB, on the relay the build names. */
+/** Where a relay takes pushes: its address over https, at `/push` (PROTOCOL.md §8.1). */
+const pushAddressOf = (relayUrl: string): string => `${new URL(relayUrl.replace(/^ws/, "http")).origin}/push`
+
+/** What crosses devices, made with the browser's WebCrypto, WebSocket, fetch, IndexedDB and Push API, on the relay the build names. */
 export const createCrossing = (relayUrl: string, needs: CrossingNeeds): CrossingServices => {
   const keys = createWebCryptoKeys()
   const relays = createWebSocketRelays()
   const information = createFetchRelayInformation()
   return {
     huddle: { keys, relays, information, preferences: needs.preferences, relayUrl },
+    pushes: createWebPushes(pushAddressOf(relayUrl)),
     books: { keys, relays, information, lines: createIndexedDbLineStore(), session: needs.session, drafts: needs.drafts, me: needs.me, businessDay: needs.businessDay, relayUrl, clock: () => Date.now(), newId: needs.newId },
   }
 }

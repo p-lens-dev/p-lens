@@ -1,6 +1,24 @@
 import { parseIsoDate, type IsoDate } from "../calendar/calendar"
 
 /**
+ * Where a push reaches a device (PROTOCOL.md §8.1), so that it is told of
+ * the others' wins while its page is out of sight: a Web Push subscription,
+ * sealed for by its keys, the relay that sends it on, and whether the
+ * device is shown to an audience, so that a push to it names nobody and
+ * nothing.
+ */
+export interface PushReach {
+  readonly endpoint: string
+  /** The subscription's P-256 key, base64url. */
+  readonly p256dh: string
+  /** The subscription's authentication secret, base64url. */
+  readonly auth: string
+  /** Where the relay takes pushes, its `/push` address. */
+  readonly via: string
+  readonly veiled: boolean
+}
+
+/**
  * A huddle (ノリ打ち): people playing together, each shown the others'
  * plays as they go. It is no book's, and writes in none: each play is
  * still recorded wherever its player records it. One line on a relay
@@ -26,6 +44,8 @@ export interface Huddle {
   readonly dismissed: readonly string[]
   /** Whether this device left it: it shows and is shown nothing until it joins again. */
   readonly left?: true
+  /** Where this device asked to be told of the others' wins, while it does. */
+  readonly push?: PushReach
 }
 
 /** One of the others' plays as the device names it: who showed it, and its id. */
@@ -58,6 +78,15 @@ export const huddleText = (huddle: Huddle): string => JSON.stringify(huddle)
 
 const isText = (value: unknown): value is string => typeof value === "string"
 
+const isFlag = (value: unknown): value is boolean => typeof value === "boolean"
+
+/** Where a push reaches a device, as it is kept or shown, or none where it is not that. */
+export const readPushReach = (value: unknown): PushReach | undefined => {
+  if (typeof value !== "object" || value === null) return undefined
+  const { endpoint, p256dh, auth, via, veiled } = value as Readonly<Record<string, unknown>>
+  return isText(endpoint) && endpoint.startsWith("https://") && isText(p256dh) && isText(auth) && isText(via) && /^https?:\/\//.test(via) && isFlag(veiled) ? { endpoint, p256dh, auth, via, veiled } : undefined
+}
+
 /** What was let go of, as kept: none where a device kept no list, as one that joined before any could be. */
 const dismissedOf = (kept: unknown): readonly string[] | undefined => (kept === undefined ? [] : Array.isArray(kept) && kept.every(isText) ? kept : undefined)
 
@@ -67,13 +96,14 @@ export const readHuddle = (written: string | undefined): Huddle | undefined => {
   try {
     const kept: unknown = JSON.parse(written)
     if (typeof kept !== "object" || kept === null) return undefined
-    const { secret, businessDay, relay, seed, member, name, dismissed, left } = kept as Readonly<Record<string, unknown>>
+    const { secret, businessDay, relay, seed, member, name, dismissed, left, push } = kept as Readonly<Record<string, unknown>>
     const day = isText(businessDay) ? parseIsoDate(businessDay) : undefined
     const letGo = dismissedOf(dismissed)
+    const reach = push === undefined ? undefined : readPushReach(push)
     const wellFormed =
       isText(secret) && SECRET.test(secret) && isText(seed) && SECRET.test(seed) && isText(relay) && RELAY.test(relay) && isText(member) && MEMBER.test(member)
     return wellFormed && day?.ok === true && isText(name) && huddleNameOf(name) === name && letGo !== undefined && (left === undefined || left === true)
-      ? { secret, businessDay: day.value, relay, seed, member, name, dismissed: letGo, ...(left === true ? { left } : {}) }
+      ? { secret, businessDay: day.value, relay, seed, member, name, dismissed: letGo, ...(left === true ? { left } : {}), ...(reach === undefined ? {} : { push: reach }) }
       : undefined
   } catch {
     return undefined
