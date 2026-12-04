@@ -205,40 +205,14 @@ export function HuddleRunner(props: { readonly place: Place; readonly crossing: 
     if (!onOwnPlay()) line.setUrged(undefined)
   })
 
-  /** Subscribed once a huddle and a way of showing, so that a subscription that fails is not tried again and again. */
-  const subscribing: { tried: string | undefined } = { tried: undefined }
-
-  /** Subscribed for the others' wins, where notifications are allowed and this device has not stopped them, and kept with the huddle it still is. */
-  const subscribe = async (huddle: Huddle, mumming: boolean): Promise<void> => {
-    const tried = `${huddle.secret} ${String(mumming)}`
-    const pushes = props.crossing.pushes
-    if (subscribing.tried === tried || app.services.preferences.huddlePushDeclined() || !pushes.allowed()) return
-    subscribing.tried = tried
-    const made = await pushes.subscribe(mumming)
-    const now = app.huddle.now()
-    if (!made.ok || now?.secret !== huddle.secret || now.push !== undefined) return
-    keepHuddlePush(app.services.preferences, now, made.value)
-    app.huddle.changed()
-  }
-
-  /**
-   * Told of the others' wins from joining; no longer once the huddle is
-   * left, or its day turns; and subscribed again as the device starts or
-   * stops being shown to an audience, the last subscription let go of
-   * first, so that no push names anyone on a device mumming.
-   */
+  /** Told of the others' wins no longer once the huddle is left, or its day turns; nor once the device starts or stops being shown to an audience, until asked for again, so that no push names anyone on a device mumming. */
   createEffect(on([() => app.huddle.now(), isMumming], ([huddle, mumming], before) => {
-    if (huddle === undefined) {
-      if (before?.[0]?.push !== undefined) void props.crossing.pushes.unsubscribe()
-      return
-    }
-    if (huddle.push !== undefined && huddle.push.veiled !== mumming) {
+    if (huddle === undefined && before?.[0]?.push !== undefined) void props.crossing.pushes.unsubscribe()
+    else if (huddle?.push !== undefined && huddle.push.veiled !== mumming) {
       void props.crossing.pushes.unsubscribe()
       keepHuddlePush(app.services.preferences, huddle, undefined)
       app.huddle.changed()
-      return
     }
-    if (huddle.push === undefined) void subscribe(huddle, mumming)
   }))
 
   /** Back in sight: the line opened again, and what has not reached it tried again. */

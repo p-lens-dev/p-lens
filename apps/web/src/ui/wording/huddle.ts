@@ -19,8 +19,9 @@ export const huddleWinPush = (name: string, win: HuddleWin, veiled: boolean): { 
 
 /** The words of a huddle's pushes: the way to be told of the others' wins, the way to stop, and why it cannot be. */
 export const PUSH_ON = "当たりを通知で受け取る"
-export const PUSH_OFF = "通知を止める"
-export const PUSH_RINGING = "ほかの人の当たりを通知で受け取っています。"
+export const PUSH_INVITED = "画面を消していても、仲間の当たりがスマホに届きます。"
+export const PUSH_OFF = "止める"
+export const PUSH_RINGING = "ほかの人の当たりを通知します"
 export const PUSH_NOT_INSTALLED = "ホーム画面に追加すると、当たりを通知で受け取れます。"
 export const PUSH_DENIED = "通知が許可されていません。端末の設定で許可してください。"
 export const PUSH_FAILED = "通知を受け取れるようにできませんでした。"

@@ -22,10 +22,7 @@ export interface PushMessage {
 export interface Pushes {
   /** Whether the browser takes a push here. */
   readonly available: () => boolean
-  /** Whether it takes one and notifications are allowed: a subscription is then made without asking anything. */
-  readonly allowed: () => boolean
-  /** Notifications asked to be allowed, where they are neither allowed nor refused yet: called on a press, which a browser asks for. */
-  readonly askPermission: () => Promise<void>
+  /** Subscribed, notifications asked to be allowed first where they are neither allowed nor refused yet: called on a press, which a browser asks for. */
   readonly subscribe: (veiled: boolean) => Promise<Result<PushReach, PushProblem>>
   /** Whatever this device subscribed to, unsubscribed: nothing reaches it after. */
   readonly unsubscribe: () => Promise<void>

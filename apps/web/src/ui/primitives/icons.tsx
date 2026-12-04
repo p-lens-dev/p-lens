@@ -206,6 +206,14 @@ export const SettingsIcon = () => (
   </Icon>
 )
 
+/** Being told of something by a notification: a bell, its clapper below its rim. */
+export const BellIcon = () => (
+  <Icon>
+    <path d="M6 17 V11 A6 6 0 0 1 18 11 V17 L20 19 H4 Z" />
+    <path d="M10 21.5 H14" />
+  </Icon>
+)
+
 /** Something set finer than the fields beside it show: three sliders, each with its knob somewhere else. */
 export const SlidersIcon = () => (
   <Icon>

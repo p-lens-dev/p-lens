@@ -10,7 +10,6 @@ const BUSINESS_DAY_TURN = "p-lens.business-day-turn"
 const PARLOR_SETTING = "p-lens.parlor-setting"
 const TOKENS_IN_HAND = "p-lens.tokens-in-hand"
 const HUDDLE = "p-lens.huddle"
-const HUDDLE_PUSH_DECLINED = "p-lens.huddle-push-declined"
 const CONSOLIDATION_SHOWN = "p-lens.consolidation-shown"
 const STAGE_STEP = "p-lens.stage-step"
 const BOX_SIZES = "p-lens.box-sizes"
@@ -65,12 +64,11 @@ const forget = (key: string): void => {
 export const createLocalStoragePreferences = (): Preferences => {
   const weighedUnwritten = new Map<BookId, ReadonlySet<PlayId>>()
   const weighedUnwrittenOf = (bookId: BookId): ReadonlySet<PlayId> => weighedUnwritten.get(bookId) ?? idsIn(stored(weighedUnwrittenKey(bookId)))
-  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; huddlePushDeclined: boolean; consolidationShown: boolean; stageStep: StageStep; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
+  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
     businessDayTurn: readBusinessDayTurn(stored(BUSINESS_DAY_TURN)),
     parlorSetting: stored(PARLOR_SETTING),
     tokensInHand: stored(TOKENS_IN_HAND),
     huddle: stored(HUDDLE),
-    huddlePushDeclined: stored(HUDDLE_PUSH_DECLINED) === ON,
     consolidationShown: stored(CONSOLIDATION_SHOWN) === ON,
     stageStep: readStageStep(stored(STAGE_STEP)),
     boxSizes: stored(BOX_SIZES),
@@ -123,11 +121,6 @@ export const createLocalStoragePreferences = (): Preferences => {
     setFiguresUnfolded: (gameKind, unfolded) => {
       held.figuresUnfolded[gameKind] = unfolded
       keep(FIGURES_UNFOLDED[gameKind], unfolded ? ON : "off")
-    },
-    huddlePushDeclined: () => held.huddlePushDeclined,
-    setHuddlePushDeclined: (declined) => {
-      held.huddlePushDeclined = declined
-      keep(HUDDLE_PUSH_DECLINED, declined ? ON : "off")
     },
     consolidationShown: () => held.consolidationShown,
     setConsolidationShown: (shown) => {

@@ -50,10 +50,6 @@ const send = async (reach: PushReach, message: PushMessage): Promise<void> => {
 /** A huddle's pushes by the browser's Push API, subscribed by the relay whose pushes are at `via`. */
 export const createWebPushes = (via: string): Pushes => ({
   available,
-  allowed: () => available() && Notification.permission === "granted",
-  askPermission: async () => {
-    if (available() && Notification.permission === "default") await Notification.requestPermission().catch(() => undefined)
-  },
   subscribe: (veiled) => (available() ? subscribed(via, veiled) : Promise.resolve(Err({ type: "unavailable" }))),
   unsubscribe: async () => {
     if (!available()) return

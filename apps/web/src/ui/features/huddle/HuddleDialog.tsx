@@ -8,6 +8,7 @@ import { huddleCodeOf, joinHuddle, startHuddle, type PushProblem, type Pushes, t
 import { isMumming } from "../../../mummer"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
+import { BellIcon } from "../../primitives/icons"
 import { PanelDialog } from "../../primitives/dialog"
 import { QrCode } from "../../primitives/qr-code"
 import { qrInImage } from "../../primitives/qr-image"
@@ -17,6 +18,7 @@ import { toast } from "../../primitives/toast"
 import {
   PUSH_DENIED,
   PUSH_FAILED,
+  PUSH_INVITED,
   PUSH_NOT_INSTALLED,
   PUSH_OFF,
   PUSH_ON,
@@ -81,20 +83,13 @@ function Renaming(props: { readonly huddle: Huddle; readonly onDone: () => void 
 
 const PUSH_PROBLEM: Readonly<Record<PushProblem["type"], string>> = { unavailable: PUSH_NOT_INSTALLED, denied: PUSH_DENIED, unreachable: PUSH_FAILED }
 
-/**
- * Being told of the others' wins by a push while the app is out of sight:
- * on from joining, where notifications are allowed (`HuddleRunner`);
- * stopped by a press, and then on no huddle this device joins until it is
- * asked for again by another — a second press while it is asked passed
- * over. Where the browser takes no push, what would let it.
- */
+/** Being told of the others' wins by a push while the app is out of sight: offered at the top, in a frame of the accent's colour, with why — the one press most want — asked for by it, which asks for notifications to be allowed — a second press while it is asked passed over — and stopped by another; where the browser takes no push, what would let it. */
 function PushChoice(props: { readonly huddle: Huddle; readonly pushes: Pushes }): JSX.Element {
   const app = useApp()
   const [asking, setAsking] = createSignal(false)
   const ask = async (): Promise<void> => {
     if (asking()) return
     setAsking(true)
-    app.services.preferences.setHuddlePushDeclined(false)
     const made = await props.pushes.subscribe(isMumming())
     setAsking(false)
     if (!made.ok) return void toast({ title: HUDDLE_HEADING, description: PUSH_PROBLEM[made.error.type], tone: "error" })
@@ -102,7 +97,6 @@ function PushChoice(props: { readonly huddle: Huddle; readonly pushes: Pushes })
     app.huddle.changed()
   }
   const stop = (): void => {
-    app.services.preferences.setHuddlePushDeclined(true)
     void props.pushes.unsubscribe()
     keepHuddlePush(app.services.preferences, props.huddle, undefined)
     app.huddle.changed()
@@ -112,16 +106,20 @@ function PushChoice(props: { readonly huddle: Huddle; readonly pushes: Pushes })
       <Show
         when={props.huddle.push !== undefined}
         fallback={
-          <div class="flex justify-end">
-            <Button variant="outline" size="small" onClick={() => void ask()}>
-              {PUSH_ON}
-            </Button>
+          <div class="flex flex-col gap-2 rounded-[3px] border border-accent p-3">
+            <p class="text-sm text-text-primary">{PUSH_INVITED}</p>
+            <div class="flex justify-end">
+              <Button onClick={() => void ask()}>
+                <BellIcon />
+                {PUSH_ON}
+              </Button>
+            </div>
           </div>
         }
       >
         <div class="flex items-center gap-2">
           <p class="text-sm">{PUSH_RINGING}</p>
-          <Button variant="outline" size="small" class="ml-auto shrink-0" onClick={stop}>
+          <Button variant="ghost" size="small" class="ml-auto shrink-0" onClick={stop}>
             {PUSH_OFF}
           </Button>
         </div>
@@ -130,7 +128,7 @@ function PushChoice(props: { readonly huddle: Huddle; readonly pushes: Pushes })
   )
 }
 
-/** The huddle this device is in: the name it is in it as, changed where it stands at the top so that no keyboard hides the field, its QR code for the others to read — on this screen, or as a screenshot sent on — being told of wins, and below, the way to change the name and the way out. */
+/** The huddle this device is in: the name it is in it as, changed where it stands at the top so that no keyboard hides the field, being told of wins, its QR code for the others to read — on this screen, or as a screenshot sent on — and below, the way to change the name and the way out. */
 function JoinedHuddle(props: { readonly huddle: Huddle; readonly pushes: Pushes; readonly onLeave: () => void }): JSX.Element {
   const [renaming, setRenaming] = createSignal(false)
   return (
@@ -138,9 +136,9 @@ function JoinedHuddle(props: { readonly huddle: Huddle; readonly pushes: Pushes;
       <Show when={renaming()} fallback={<p class="font-semibold text-text-primary">{huddleJoinedAs(props.huddle.name)}</p>}>
         <Renaming huddle={props.huddle} onDone={() => setRenaming(false)} />
       </Show>
+      <PushChoice huddle={props.huddle} pushes={props.pushes} />
       <QrCode text={huddleCodeOf(props.huddle)} label={HUDDLE_HEADING} class="mx-auto w-56 max-w-full" />
       <p>{HUDDLE_SHOW_CODE}</p>
-      <PushChoice huddle={props.huddle} pushes={props.pushes} />
       <Show when={!renaming()}>
         <div class="flex flex-wrap justify-between gap-2">
           <Button variant="outline" size="small" onClick={() => setRenaming(true)}>
@@ -167,10 +165,6 @@ function NewHuddle(props: { readonly crossing: CrossingServices; readonly onJoin
     setNameMissed(name === undefined)
     if (name !== undefined) then(name)
   }
-  /** Notifications asked to be allowed on the press that begins or joins a huddle, which a browser asks for, so that the others' wins are pushed from joining (`HuddleRunner`), looked at again once it is answered, however long that takes; not where this device stopped them. */
-  const askingPushes = (): void => {
-    if (!app.services.preferences.huddlePushDeclined()) void props.crossing.pushes.askPermission().then(app.huddle.changed)
-  }
   const join = (code: string): void => named((name) => void joinHuddle(props.crossing.huddle, code, name, app.services.businessDay()).then(props.onJoined))
   const picked = async (input: HTMLInputElement): Promise<void> => {
     const image = input.files?.[0]
@@ -191,16 +185,10 @@ function NewHuddle(props: { readonly crossing: CrossingServices; readonly onJoin
             <Button variant="outline" size="small" onClick={() => named(() => picker.input?.click())}>
               {JOIN_BY_IMAGE}
             </Button>
-            <Button variant="outline" size="small" onClick={() => named(() => {
-                askingPushes()
-                setScanning(true)
-              })}>
+            <Button variant="outline" size="small" onClick={() => named(() => setScanning(true))}>
               {JOIN_HUDDLE}
             </Button>
-            <Button size="small" onClick={() => named((name) => {
-                askingPushes()
-                void startHuddle(props.crossing.huddle, name, app.services.businessDay()).then(props.onJoined)
-              })}>
+            <Button size="small" onClick={() => named((name) => void startHuddle(props.crossing.huddle, name, app.services.businessDay()).then(props.onJoined))}>
               {START_HUDDLE}
             </Button>
           </div>
