@@ -69,10 +69,9 @@
  * paler shade of its colour passing across it — in a darker shade of
  * each where the appearance is dark and a pale one where it is light,
  * its words dark on it there (`special-bar`, `rapid-bar`, with their
- * `-glow` and `on-…-bar`). The one button on it switches to the other
- * phase and wears the other's vivid colour, laid flat, rimmed and
- * raised: green on 確変's purple, purple on 時短's green, so that it says
- * where it goes and is never taken for the bar.
+ * `-glow` and `on-…-bar`). The one button on it is its own vivid colour
+ * laid flat, rimmed and raised, so that the button stands out from the
+ * bar and the two are never taken for each other.
  *
  * The bonus a line of a pachinko play's log won is a chip of its own
  * (`bonus-chip`, `on-bonus-chip`): a pale shade of the theme's accent —

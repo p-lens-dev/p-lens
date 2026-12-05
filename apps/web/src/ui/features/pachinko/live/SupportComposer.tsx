@@ -188,7 +188,7 @@ export function SupportComposer(props: {
           <button
             type="button"
             class="shrink-0 rounded-md border-2 px-3 py-2 text-sm font-bold shadow-md active:translate-y-px active:shadow-sm focus-visible:outline-2 focus-visible:outline-focus-ring"
-            classList={{ "border-on-rapid-banner bg-rapid-banner text-on-rapid-banner": phase() === "special", "border-on-special-banner bg-special-banner text-on-special-banner": phase() === "rapid" }}
+            classList={{ "border-on-special-banner bg-special-banner text-on-special-banner": phase() === "special", "border-on-rapid-banner bg-rapid-banner text-on-rapid-banner": phase() === "rapid" }}
             onClick={() => {
               feelTap()
               void switchPhase()
