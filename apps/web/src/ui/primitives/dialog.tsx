@@ -7,10 +7,12 @@ import { CloseIcon } from "./icons"
 /**
  * Something a person is to read before they go on: laid over the screen,
  * which is dimmed behind it, and gone once they say they have. Escape and a
- * press outside it close it as its button does.
+ * press outside it close it as its button does. A veiled one is open, its
+ * contents at work, and not yet seen.
  */
 export function NoticeDialog(props: {
   readonly open: boolean
+  readonly veiled?: boolean
   readonly title: string
   readonly acknowledge: string
   readonly onAcknowledged: () => void
@@ -24,8 +26,8 @@ export function NoticeDialog(props: {
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay class="fixed inset-0 z-50 bg-surface-0/80" />
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <DialogPrimitive.Overlay class="fixed inset-0 z-50 bg-surface-0/80" classList={{ "opacity-0": props.veiled === true }} />
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4" classList={{ "opacity-0": props.veiled === true }}>
           <DialogPrimitive.Content class="flex max-h-full w-[min(30rem,100%)] flex-col gap-4 overflow-y-auto rounded-md border border-border bg-surface-1 p-5 shadow-lg outline-none">
             <DialogPrimitive.Title class="text-base font-semibold text-text-primary">{props.title}</DialogPrimitive.Title>
             <DialogPrimitive.Description as="div" class="flex flex-col gap-3 text-sm leading-relaxed text-text-secondary">

@@ -1,4 +1,4 @@
-import { createMemo, createResource, For, Show, type JSX } from "solid-js"
+import { createEffect, createMemo, createResource, For, Show, type JSX } from "solid-js"
 
 import { hyenaHuntAcrossRates, reliefDriveAhead, type HuntAcrossRates, type ReliefDriveAhead } from "../../../../application/pachinko/hyena-hunt"
 import type { Basis } from "../../../../core/pachinko/formula"
@@ -152,6 +152,7 @@ function Found(props: { readonly found: HuntAcrossRates; readonly ahead: ReliefD
  * what is shown, and the rate, where one is known, is a dot on the curve.
  * `usual` is the formula's own border, for setting the hunt's against. A
  * counter past the 遊タイム is said to be: there is nothing left to hunt.
+ * `onAnswered` is told each time the engine's answer has come, failed or not.
  */
 export function HyenaHuntByRate(props: {
   readonly basis: Basis
@@ -159,6 +160,7 @@ export function HyenaHuntByRate(props: {
   readonly ballValue: number
   readonly usual: number | undefined
   readonly rate: number | undefined
+  readonly onAnswered?: () => void
 }): JSX.Element {
   const app = useApp()
   const asked = createMemo(() => ({ basis: props.basis, ballValue: props.ballValue, initialSpins: props.initialSpins }), undefined, { equals: sameFields })
@@ -167,6 +169,9 @@ export function HyenaHuntByRate(props: {
     asked,
     (source) => hyenaHuntAcrossRates(app.services.pachinko, source.basis, source.ballValue, source.initialSpins),
   )
+  createEffect(() => {
+    if (found() !== undefined) props.onAnswered?.()
+  })
   return (
     <Loaded outcome={found()}>
       {(across) => (

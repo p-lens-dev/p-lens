@@ -80,6 +80,8 @@ export function HyenaHuntRun(props: {
   readonly onUnready: () => void
   /** What stands before the button, on its line: the field its run turns on, where the two belong side by side. */
   readonly leading?: JSX.Element
+  /** Told each time the exact theoretical value has come, failed or not. */
+  readonly onAnswered?: () => void
 }): JSX.Element {
   const app = useApp()
   const [trials, setTrials] = createSignal(String(TRIALS_BY_DEFAULT))
@@ -97,6 +99,9 @@ export function HyenaHuntRun(props: {
       return rows.ok ? { ok: true as const, value: rows.value[0] } : rows
     },
   )
+  createEffect(() => {
+    if (exact() !== undefined) props.onAnswered?.()
+  })
   const running = (): (Run & { type: "running" }) | undefined => {
     const current = run()
     return current.type === "running" ? current : undefined
