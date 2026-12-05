@@ -272,6 +272,7 @@ API=https://app.example.com/api
 AUTH="Authorization: Bearer $ADMIN_TOKEN"
 
 curl -H "$AUTH" "$API/admin/recent?limit=50"                       # recent registrations, with device ids
+curl -H "$AUTH" "$API/admin/presence?from=2026-11-01&to=2026-11-30"  # devices a business day, and the span's each counted once (HyperLogLog, about ±1.6%); by default the last 30 days
 curl -X PUT -H "$AUTH" -d '{"reason":"nonsense"}' "$API/admin/machine/<id>/hidden"   # hide one (formula / distribution likewise)
 curl -X DELETE -H "$AUTH" "$API/admin/machine/<id>/hidden"         # show it again
 curl -X PUT -H "$AUTH" -d '{"reason":"vandalism"}' "$API/admin/devices/<device id>/hidden"  # hide everything that device registered

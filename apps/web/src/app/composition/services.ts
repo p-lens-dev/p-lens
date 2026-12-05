@@ -20,6 +20,7 @@ import { createAbsentCatalogApi } from "../../catalog/absent/absent-catalog-api"
 import { createDeliveredCatalog } from "../../catalog/delivered/delivered-catalog"
 import { createHttpCatalogApi } from "../../catalog/http/http-catalog-api"
 import { createIndexedDbDevice } from "../../storage/browser/indexed-db-device"
+import { startPresence } from "../../presence"
 import { createTurnstileCheck } from "../../catalog/turnstile/turnstile"
 import { readingModelFrom } from "../../parlors/http/reading-model"
 import { createAbsentDirectory } from "../../parlors/absent/absent-directory"
@@ -224,6 +225,16 @@ export const createServices = (): Services => {
     unnamedTitle: (taken) => unnamedTitle(taken, freshFraction()),
     firstBook: () => firstBook(freshUuidV7() as string as BookId, LOCAL_MEMBER, unnamedTitle([], freshFraction())),
     storageKeeper: createBrowserStorageKeeper(),
+    startPresence: () => {
+      if (CATALOG_URL === undefined) return
+      startPresence({
+        base: CATALOG_URL.replace(/\/+$/, ""),
+        request: (url, init) => fetch(url, init),
+        answerWithin: ANSWER_WITHIN,
+        device: createIndexedDbDevice(database, "presence", freshUuidV7),
+        businessDay: () => businessDayOf(clock(), preferences.businessDayTurn()),
+      })
+    },
     deviceData: withLines(createBrowserDeviceData(database)),
     deletion: { storage, history, receipts, drafts },
     playIdOn: (fresh, date) => uuidV7On(fresh as string as UuidV7, date) as string as PlayId,

@@ -38,8 +38,8 @@ export interface Ports {
 
 const READS = new Set(["GET", "HEAD"])
 
-/** Whether a write registers something new — a machine, a formula, a 設定配分, a tag — rather than marking or using what is there. */
-const registers = (method: string, path: string): boolean => method === "POST" && !path.endsWith("/uses")
+/** Whether a write registers something new — a machine, a formula, a 設定配分, a tag — rather than marking or using what is there, or saying a device is present. */
+const registers = (method: string, path: string): boolean => method === "POST" && !path.endsWith("/uses") && path !== "/presence"
 
 const addressOf = (request: Request): string | undefined => request.headers.get("CF-Connecting-IP") ?? undefined
 

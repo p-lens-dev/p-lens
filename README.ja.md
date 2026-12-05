@@ -223,6 +223,7 @@ API=https://app.example.com/api
 AUTH="Authorization: Bearer $ADMIN_TOKEN"
 
 curl -H "$AUTH" "$API/admin/recent?limit=50"                       # 最近の登録（端末 id つき）
+curl -H "$AUTH" "$API/admin/presence?from=2026-11-01&to=2026-11-30"  # 営業日ごとの端末数と、期間で重複を除いた端末数（HyperLogLog、誤差およそ±1.6%）。省くと直近30日
 curl -X PUT -H "$AUTH" -d '{"reason":"でたらめ"}' "$API/admin/machine/<id>/hidden"   # 1件を非表示（formula / distribution も同じ）
 curl -X DELETE -H "$AUTH" "$API/admin/machine/<id>/hidden"         # 表示に戻す
 curl -X PUT -H "$AUTH" -d '{"reason":"荒らし"}' "$API/admin/devices/<端末id>/hidden"  # その端末の登録を全部非表示

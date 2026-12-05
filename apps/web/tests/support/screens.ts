@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from "node:fs"
  * whole: each reached only through its index, its `core/` as pure as the
  * app's and its `application/` knowing no screen.
  */
-export const WALLED = ["sample-book", "sunk", "first-touch", "crossing", "other-apps"] as const
+export const WALLED = ["sample-book", "sunk", "first-touch", "crossing", "other-apps", "presence"] as const
 
 /**
  * The other apps of 他アプリ連携, a folder each beside what they share

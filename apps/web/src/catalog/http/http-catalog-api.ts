@@ -53,8 +53,8 @@ const givenUpAfter = (milliseconds: number): Promise<never> =>
 
 const isTimeout = (cause: unknown): boolean => cause instanceof DOMException && (cause.name === "TimeoutError" || cause.name === "AbortError")
 
-/** How a request is sent: read, as this device — a write, or a reading that is the device's own — or registering something new, which also carries the check that a person is doing it. */
-type Sending = "read" | "write" | "register"
+/** How a request is sent: read, or a use counted, naming no device; as this device — a write, or a reading that is the device's own; or registering something new, which also carries the check that a person is doing it. */
+type Sending = "read" | "unnamed" | "write" | "register"
 
 type Json = Readonly<Record<string, unknown>>
 
@@ -92,7 +92,7 @@ export const createHttpCatalogApi = (ports: HttpCatalogPorts): CatalogApi => {
   const asked = async <T>(method: string, path: string, body: unknown, sending: Sending, reads: (answer: unknown) => answer is T, as?: string, until?: AbortSignal): Promise<Result<T, ApiFailure>> => {
     try {
       const headers: Record<string, string> = body === undefined ? {} : { "Content-Type": "application/json" }
-      const named = sending === "read" ? headers : { ...headers, "X-P-Lens-Device": as ?? (await ports.device()), ...(await checked(sending)) }
+      const named = sending === "read" || sending === "unnamed" ? headers : { ...headers, "X-P-Lens-Device": as ?? (await ports.device()), ...(await checked(sending)) }
       const response = await ports.request(`${ports.base}${path}`, {
         method,
         headers: named,
@@ -119,7 +119,7 @@ export const createHttpCatalogApi = (ports: HttpCatalogPorts): CatalogApi => {
     addFormula: (machineId, formula) => asked("POST", `/machines/${encodeURIComponent(machineId)}/formulas`, formula, "register", isCreated),
     addDistribution: (machineId, distribution) => asked("POST", `/machines/${encodeURIComponent(machineId)}/distributions`, distribution, "register", isCreated),
     send: async (request: CatalogRequest) => {
-      const sent = await asked(request.method, request.path, undefined, "write", isFromCatalog, request.as)
+      const sent = await asked(request.method, request.path, undefined, request.unnamed === true ? "unnamed" : "write", isFromCatalog, request.as)
       return sent.ok ? Ok(undefined) : sent
     },
   }

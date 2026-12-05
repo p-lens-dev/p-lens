@@ -114,6 +114,8 @@ export interface Services {
   readonly firstBook: () => StoredBook
   /** The browser's word on whether what this device stores is kept. */
   readonly storageKeeper: StorageKeeper
+  /** Starts saying this device is present, once a business day, for counting devices; a build that names no catalog says nothing. */
+  readonly startPresence: () => void
   /** Everything this device keeps for the app, for emptying it. */
   readonly deviceData: DeviceData
   /** Everywhere this device keeps something of a book, for taking one off it. */

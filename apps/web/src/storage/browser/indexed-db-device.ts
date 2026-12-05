@@ -2,13 +2,14 @@ import { type Connection, DEVICE, completionOf, resultOf } from "./database"
 
 /**
  * What a device's id is for: the name it writes to the shared catalog
- * under. An id for another use is one of its own, never this one, so that
- * nothing sent to the catalog ties anything else to it.
+ * under, or what its presence is worked out from, for counting devices.
+ * Each use has an id of its own, never another's, so that nothing sent
+ * for one ties anything sent for another to it.
  */
-type DeviceIdUse = "catalog"
+type DeviceIdUse = "catalog" | "presence"
 
 /** The key each id is kept under. */
-const KEPT_UNDER: Readonly<Record<DeviceIdUse, string>> = { catalog: "device" }
+const KEPT_UNDER: Readonly<Record<DeviceIdUse, string>> = { catalog: "device", presence: "presence" }
 
 interface DeviceRecord {
   readonly key: string

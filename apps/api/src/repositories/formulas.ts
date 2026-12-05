@@ -174,7 +174,7 @@ export const FORMULA_STANDING = `
   (SELECT COUNT(*) FROM formula_adoptions a WHERE a.formula_id = f.id) AS adoptions,
   (SELECT COUNT(*) FROM formula_rejections r WHERE r.formula_id = f.id) AS rejections,
   (SELECT COUNT(*) FROM formula_favorites p WHERE p.formula_id = f.id) AS favorites,
-  (SELECT COUNT(*) FROM formula_uses u WHERE u.formula_id = f.id) AS uses`
+  COALESCE((SELECT u.uses FROM formula_use_counts u WHERE u.formula_id = f.id), 0) AS uses`
 
 /** The table each target is kept in, and the column its marks and uses name it by. The only place a target meets SQL. */
 const TARGETS: Readonly<Record<MarkTarget, { readonly table: string; readonly column: string }>> = {
@@ -291,11 +291,13 @@ export const setMark = async (
   return done.ok ? Ok(undefined) : Err(unexpected(done.error))
 }
 
-export const recordUse = async (database: Database, effects: Effects, user: UserId, target: MarkTarget, id: string): Promise<Result<void, ApiError>> => {
+/** A play started with a formula or a 設定配分, counted: one more on its count, and nothing kept of who started it or when. */
+export const recordUse = async (database: Database, target: MarkTarget, id: string): Promise<Result<void, ApiError>> => {
   const head = await readTargetHead(database, target, id)
   if (!head.ok) return head
+  const { column } = TARGETS[target]
   const done = await execute(
-    database.prepare(`INSERT INTO ${target}_uses (id, user_id, ${TARGETS[target].column}, used_at) VALUES (?1, ?2, ?3, ?4)`).bind(effects.newId(), user, id, effects.now()),
+    database.prepare(`INSERT INTO ${target}_use_counts (${column}, uses) VALUES (?1, 1) ON CONFLICT (${column}) DO UPDATE SET uses = uses + 1`).bind(id),
   )
   return done.ok ? Ok(undefined) : Err(unexpected(done.error))
 }

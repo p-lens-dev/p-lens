@@ -173,7 +173,7 @@ describe("dependency direction", () => {
   })
 
   test("playing alone reaches nothing that crosses devices: only the composition and the screens reach it", async () => {
-    const alone = ["core", "application", "storage", "history", "hledger", "backup", "consolidation", "preferences", "onboarding", "catalog", "parlors", "download", "pachinko-engine", "pachislot-engine", "reasoning", "mummer", "sample-book", "sunk", "first-touch", "unhatched-egg", "pwa", "other-apps"]
+    const alone = ["core", "application", "storage", "history", "hledger", "backup", "consolidation", "preferences", "onboarding", "catalog", "parlors", "download", "pachinko-engine", "pachislot-engine", "reasoning", "mummer", "sample-book", "sunk", "first-touch", "unhatched-egg", "pwa", "other-apps", "presence"]
     const reaching = (await Promise.all(alone.map((layer) => offendingIfThere(`${WEB}src/${layer}/`, /(^|\/)crossing(\/|$)/)))).flat()
     expect(reaching).toEqual([])
   })

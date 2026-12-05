@@ -1,9 +1,10 @@
 import type { CatalogDto, CatalogVersionDto, CreatedDto, GameKindDto, QuotaDto } from "@p-lens/contracts"
 
-import { all, decentName, id, isBody, keywords, machineName, object, oneOf, optionalHitChance, optionalModelName, otherModelNames, releaseDay, type Body } from "../domain/body"
+import { all, decentName, id, isBody, keywords, machineName, object, oneOf, optionalHitChance, optionalModelName, otherModelNames, presence, releaseDay, type Body } from "../domain/body"
 import type { ApiError } from "../domain/errors"
 import * as Pachinko from "../domain/pachinko/formula"
 import * as Pachislot from "../domain/pachislot/formula"
+import { presenceDayOf } from "../domain/presence"
 import { type Quotas, type RegistrationKind, standingOf } from "../domain/quota"
 import { Err, Ok, type Result } from "../domain/result"
 import { GAME_KINDS, type PreparedOfGame, storedOf } from "../domain/stored-formula"
@@ -17,6 +18,7 @@ import type * as PachislotEngine from "../infrastructure/pachislot/engine"
 import { addDistribution } from "../repositories/pachislot/distributions"
 import { addFormula, type Mark, type MarkTarget, recordUse, setMark } from "../repositories/formulas"
 import { catalogVersion, favoriteMachine, gameOfMachine, type MachineDescription, readCatalog, readMachine, registerMachine, searchMachines } from "../repositories/machines"
+import { recordPresence } from "../repositories/presence"
 import { recordRegistration, registeredLately } from "../repositories/registrations"
 import { createTag, createTagging, deleteTagging, tagExists, targetExists } from "../repositories/tags"
 import { knownUser, type UserId, userFor } from "../repositories/users"
@@ -247,6 +249,12 @@ const postDistribution = registering("addition", async (context, user, body) => 
 
 const markOf = (context: Context): Result<Mark, ApiError> => oneOf({ mark: param(context, "mark") }, "mark", MARKS)
 
+/** A play started with a target, counted naming no device: a use is no device's own, as a mark is. */
+const counting =
+  (target: MarkTarget): Handler =>
+  async (context) =>
+    noContent(await recordUse(context.database, target, param(context, "id")))
+
 /** The handlers marking, and counting the uses of, one kind of target. */
 const marksOn = (target: MarkTarget) => ({
   put: writing(async (context, user) => {
@@ -257,7 +265,7 @@ const marksOn = (target: MarkTarget) => ({
     const mark = markOf(context)
     return mark.ok ? noContent(await setMark(context.database, context.effects, user, target, param(context, "id"), mark.value, false)) : mark
   }),
-  use: writing(async (context, user) => noContent(await recordUse(context.database, context.effects, user, target, param(context, "id")))),
+  use: counting(target),
 })
 
 const FORMULA_MARKS = marksOn("formula")
@@ -290,7 +298,15 @@ const postTagging = registering("tag", async (context, user, body) => {
 
 const removeTagging = writing(async (context, user) => noContent(await deleteTagging(context.database, user, param(context, "id"))))
 
-/** Every route the API has. Reads are open; writes name their device. None calculates. */
+/** A device present today, as the register its own hash sets: no device is named, and nothing else is read of the request. */
+const postPresence: Handler = async (context) => {
+  const body = await readBody(context.request)
+  if (!body.ok) return body
+  const read = presence(body.value)
+  return read.ok ? noContent(await recordPresence(context.database, presenceDayOf(context.effects.now()), read.value)) : read
+}
+
+/** Every route the API has. Reads are open; writes name their device, but for a presence, which names none. None calculates. */
 export const ROUTES: readonly Route<Handler>[] = [
   { method: "GET", path: "/catalog", handler: getCatalog },
   { method: "GET", path: "/catalog/version", handler: getCatalogVersion },
@@ -311,4 +327,5 @@ export const ROUTES: readonly Route<Handler>[] = [
   { method: "POST", path: "/tags", handler: postTag },
   { method: "POST", path: "/taggings", handler: postTagging },
   { method: "DELETE", path: "/taggings/:id", handler: removeTagging },
+  { method: "POST", path: "/presence", handler: postPresence },
 ]

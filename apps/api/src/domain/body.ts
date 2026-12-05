@@ -1,4 +1,4 @@
-import { comparableName, CONTRIBUTOR_NAME, isHitChanceText, readableContributorName, keptName, MACHINE_BONUSES, MACHINE_KEYWORDS, type MachineBonusDto, namesSettingLevel, releaseDateProblem } from "@p-lens/contracts"
+import { comparableName, CONTRIBUTOR_NAME, isHitChanceText, isPresence, readableContributorName, keptName, MACHINE_BONUSES, MACHINE_KEYWORDS, type MachineBonusDto, namesSettingLevel, type PresenceDto, releaseDateProblem } from "@p-lens/contracts"
 import { isUuidV7, type UuidV7 } from "@p-lens/uuidv7"
 
 import type { ApiError } from "./errors"
@@ -208,6 +208,13 @@ export const oneOf = <T extends string>(body: Body, field: string, allowed: read
   const value = body[field]
   if (value === undefined) return invalid(field, "missing")
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? Ok(value as T) : invalid(field, "unknown-value")
+}
+
+/** A register of the sketch devices are counted by: a bucket it has, and a rank a 64-bit hash can come to. */
+export const presence = (body: Body): Result<PresenceDto, ApiError> => {
+  if (body["bucket"] === undefined) return invalid("bucket", "missing")
+  if (body["rank"] === undefined) return invalid("rank", "missing")
+  return isPresence(body["bucket"], body["rank"]) ? Ok({ bucket: body["bucket"] as number, rank: body["rank"] as number }) : invalid("bucket", "unknown-value")
 }
 
 /** Several fields read together: every value, or the first field that failed. */

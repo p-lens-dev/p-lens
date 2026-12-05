@@ -18,4 +18,5 @@ if (root !== null) {
   // The heading the page is served with, for crawlers, goes before the app's own.
   root.replaceChildren()
   render(() => <App services={services} crossing={crossing} />, root)
+  services.startPresence()
 }

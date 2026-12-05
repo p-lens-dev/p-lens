@@ -46,7 +46,7 @@ const isDeliveredRecord = (value: unknown): value is DeliveredRecord =>
 const METHODS: ReadonlySet<unknown> = new Set(["PUT", "DELETE", "POST"])
 
 const isRequest = (value: unknown): value is CatalogRequest =>
-  isFields(value) && METHODS.has(value["method"]) && typeof value["path"] === "string" && (value["as"] === undefined || typeof value["as"] === "string")
+  isFields(value) && METHODS.has(value["method"]) && typeof value["path"] === "string" && (value["as"] === undefined || typeof value["as"] === "string") && (value["unnamed"] === undefined || value["unnamed"] === true)
 
 const isOutboxRecord = (value: unknown): value is OutboxRecord => isFields(value) && typeof value["id"] === "string" && isRequest(value["request"])
 
@@ -236,7 +236,7 @@ export const createDeliveredCatalog = (database: Connection, api: CatalogApi, ef
     if (!db.ok) return db
     const transaction = fromStorage(transactionOn(db.value, CATALOG_OUTBOX, "readwrite"))
     if (!transaction.ok) return transaction
-    queued(transaction.value, { method: "POST", path: `${pathOf(target)}/uses` })
+    queued(transaction.value, { method: "POST", path: `${pathOf(target)}/uses`, unnamed: true })
     return fromStorage(await completionOf(transaction.value))
   }
 

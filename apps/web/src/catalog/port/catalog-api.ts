@@ -17,11 +17,12 @@ export type ApiFailure =
   /** An answer that says it went through and is not what was asked for: a page a hall's network put in its place, or one cut short. */
   | { readonly type: "unreadable-answer" }
 
-/** A mark or a use, as it is sent: what to ask of which path, and — a mark — the voter it is asked as, in place of this device. */
+/** A mark or a use, as it is sent: what to ask of which path, and — a mark — the voter it is asked as, in place of this device; a use, that it names no device at all, being counted and no one's. */
 export interface CatalogRequest {
   readonly method: "PUT" | "DELETE" | "POST"
   readonly path: string
   readonly as?: string
+  readonly unnamed?: true
 }
 
 /**

@@ -47,6 +47,13 @@ describe("the shared catalog over HTTP", () => {
     expect(new Headers(asked[0]?.init.headers).get("X-P-Lens-Device")).toBe("voter-1")
   })
 
+  test("sends a use naming no device at all", async () => {
+    const { api, asked } = answering(() => new Response(null, { status: 204 }))
+    expect(await api.send({ method: "POST", path: "/formulas/f1/uses", unnamed: true })).toEqual({ ok: true, value: undefined })
+    expect(asked[0]).toMatchObject({ url: "https://api.example/formulas/f1/uses", init: { method: "POST" } })
+    expect(new Headers(asked[0]?.init.headers).get("X-P-Lens-Device")).toBeNull()
+  })
+
   test("sends the check that a person is registering with what is registered", async () => {
     const { api, asked } = answering(() => json(201, { id: "f1" }))
     await api.addFormula("m1", { kind: "manual", figures: { roundChanceOneIn: 319.7, payoutPerRound: 140 }, bonuses: [{ name: "10R", payout: 1500, spent: 100 }] })
