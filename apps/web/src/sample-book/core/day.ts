@@ -8,13 +8,14 @@ import { prizeExchangeEntry, type PrizeExchangeProblem } from "../../core/saving
 import { composeTokenTallyEntry } from "../../core/tally/compose"
 import type { TallyError, TokenTally } from "../../core/tally/tally"
 import type { PricePoint } from "../../core/valuation/valuation"
-import { between, chance, weighted, wholeBetween, type Draws, type Drawn } from "./draws"
+import { chance, weighted, wholeBetween, type Draws, type Drawn } from "./draws"
 import { machineOn, onSaleOn, type OnSale } from "./lineup"
 import * as Pachinko from "./pachinko"
 import * as Pachislot from "./pachislot"
 import { cornerRateOn, type Corner, type SampleParlor } from "./parlors"
-import { clockTimeOf, closingOf, lunchOf, moveOf, NOON, OPENING, SHORTEST_SITTING, type Minutes } from "./schedule"
+import { clockTimeOf, moveOf, NOON, SHORTEST_SITTING, type Minutes } from "./schedule"
 import type { Sitting, SittingTerms, Stretch } from "./sitting"
+import { givingUpYenFor, goesHomeAfter, hoursFor, mostSittingsFor, type Stance } from "./stance"
 
 /** The machines a sample book may play, of each game, each from the day it went on sale. */
 export interface Lineup {
@@ -22,8 +23,10 @@ export interface Lineup {
   readonly pachislot: readonly OnSale<Pachislot.Seat>[]
 }
 
-/** Everything a day of a sample book is played from, the same every day. */
+/** Everything a day of a sample book is played from, the same every day: the game and how it is played, too. */
 export interface Playing {
+  readonly gameKind: PlayGameKind
+  readonly stance: Stance
   readonly parlors: readonly SampleParlor[]
   readonly lineup: Lineup
   readonly prices: readonly PricePoint[]
@@ -46,18 +49,6 @@ export interface DayPlayed {
 }
 
 export type DayProblem = { readonly type: "tally"; readonly error: TallyError } | { readonly type: "exchange"; readonly problem: PrizeExchangeProblem }
-
-/** How likely a day is played at pachinko rather than pachislot. */
-const PACHINKO_SHARE = 0.6
-
-/** Machines played on a day at most. */
-const MOST_SITTINGS = 5
-
-/** How much a person loses at a machine with no win before giving it up, in yen, drawn for each day. */
-const GIVING_UP_YEN = { low: 15000, high: 40000 } as const
-
-/** How likely a person is to get up once a run ends. */
-const LEAVING_AFTER_RUN = 0.05
 
 /** How many tokens a pool holds before its savings are now and then exchanged, how likely that is at a day's end, and the cabinets' numbers. */
 const EXCHANGE_FLOORS: Readonly<Record<PlayGameKind, number>> = {
@@ -113,13 +104,8 @@ const tablesOf = (lineup: Lineup): Readonly<Record<PlayGameKind, Table>> => ({
   pachislot: tableOf("pachislot", lineup.pachislot, Pachislot.sittingOf),
 })
 
-/** The game a day is played at: pachinko more often than not, and the other where nothing of the one is out yet. */
-const tableOn = (lineup: Lineup, day: IsoDate, draws: Draws): Drawn<Table | undefined> => {
-  const tables = tablesOf(lineup)
-  const [pachinko, next] = chance(draws, PACHINKO_SHARE)
-  const [first, second] = pachinko ? [tables.pachinko, tables.pachislot] : [tables.pachislot, tables.pachinko]
-  return [first.onSale(day) > 0 ? first : second.onSale(day) > 0 ? second : undefined, next]
-}
+/** The sample book's game as a day plays it: none where nothing of it is out yet. */
+const tableOn = (playing: Playing, day: IsoDate): Table | undefined => ((table) => (table.onSale(day) > 0 ? table : undefined))(tablesOf(playing.lineup)[playing.gameKind])
 
 /** The tokens in hand and what has paid for them so far in a day: cash, and savings replayed. */
 interface Funds {
@@ -158,16 +144,26 @@ const funded =
     }
   }
 
+/**
+ * A sitting's theoretical value, reckoned as a live play's is: its tokens
+ * at what they exchange for, less what renting cost above that for those
+ * shot of the rented, which are taken as shot first — so the more of a
+ * sitting the hand and savings paid for, the more it was worth.
+ */
+const theoreticalValueOf = (sitting: Sitting, corner: Corner, rate: number, rented: number): number =>
+  sitting.valueAtExchange - Math.min(rented, sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)) * (corner.terms.rental.yen / corner.terms.rental.tokens - rate)
+
 const whole = (value: number): Decimal => decimal(BigInt(Math.round(value)), 0)
 
 const tenths = (value: number): Decimal => decimal(BigInt(Math.round(value * 10)), 1)
 
 const numberOf = (value: Decimal): number => Number(toPlainString(value))
 
-/** A day as far as it has gone: the clock, lunch still to be taken, the tokens and funds, the machines left, and its tallies. */
+/** A day as far as it has gone: the clock, lunch still to be taken, the tokens and funds, the machines left and how many of the last were seen through in a row, and its tallies. */
 interface Going {
   readonly clock: Minutes
   readonly lunchLeft: Minutes
+  readonly seenThroughInARow: number
   readonly funds: Funds
   readonly left: readonly string[]
   readonly tallies: readonly TokenTally[]
@@ -181,25 +177,27 @@ interface DayTerms {
   readonly parlor: SampleParlor
   readonly corner: Corner
   readonly closing: Minutes
-  readonly lunch: Minutes
   readonly givingUpAfter: number
 }
 
-/** One sitting after another, until the day is over, every machine on sale has been left, or the last a day may sit at was played until it was. */
+/** One sitting after another, until the day is over, every machine on sale has been left, the last a day may sit at was played until it was, or the person went home after seeing through so many in a row. */
 const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> => {
   const budget = terms.closing - going.clock - going.lunchLeft
-  if (going.tallies.length >= MOST_SITTINGS || budget < SHORTEST_SITTING) return [going, draws]
+  const most = mostSittingsFor(terms.playing.stance)
+  if (going.tallies.length >= most || budget < SHORTEST_SITTING) return [going, draws]
   const [machine, afterMachine] = terms.table.machineOn(terms.date, going.left, draws)
   if (machine === undefined) return [going, afterMachine]
-  const last = going.tallies.length === MOST_SITTINGS - 1
+  const last = going.tallies.length === most - 1
   const rate = numberOf(cornerRateOn(terms.corner, terms.date))
   const [sitting, afterSitting] = machine.sit(
     {
       minutes: budget,
       tokensPerThousand: terms.corner.terms.rental.tokens,
       tokenValue: rate,
+      ownAvailable: going.funds.hand + Math.min(going.funds.stored, going.funds.replayLeft),
       givingUpAfter: last ? undefined : terms.givingUpAfter,
-      leavingAfterRun: last ? 0 : LEAVING_AFTER_RUN,
+      stance: terms.playing.stance,
+      last,
     },
     afterMachine,
   )
@@ -209,13 +207,14 @@ const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> =
   const finish = going.clock + sitting.minutes + (lunched ? going.lunchLeft : 0)
   const start: Funds = { ...going.funds, cash: 0, rented: 0, replayed: 0 }
   const funds = sitting.stretches.reduce(funded(terms.corner), start)
+  const theoreticalValue = theoreticalValueOf(sitting, terms.corner, rate, funds.rented)
   const tally: TokenTally = {
     id: terms.playing.playIdOn(terms.date, going.tallies.length),
     date: terms.date,
     gameKind: terms.table.gameKind,
     machine: machine.name,
     cabinetNumber: String(cabinet),
-    theoreticalValue: whole(sitting.theoreticalValue),
+    theoreticalValue: whole(theoreticalValue),
     clock: { started: clockTimeOf(going.clock), finished: clockTimeOf(finish) },
     ...(sitting.spinPerformance === undefined ? {} : { spinPerformance: tenths(sitting.spinPerformance) }),
     parlor: terms.parlor.parlor,
@@ -229,6 +228,7 @@ const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> =
   const next: Going = {
     clock: finish + move,
     lunchLeft: lunched ? 0 : going.lunchLeft,
+    seenThroughInARow: sitting.leaving === "saw-through" ? going.seenThroughInARow + 1 : 0,
     funds: {
       ...funds,
       cash: going.funds.cash + funds.cash,
@@ -237,9 +237,9 @@ const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> =
     },
     left: [...going.left, machine.id],
     tallies: [...going.tallies, tally],
-    theoreticalValue: going.theoreticalValue + sitting.theoreticalValue,
+    theoreticalValue: going.theoreticalValue + theoreticalValue,
   }
-  return sitting.leaving === "closing" ? [next, afterMove] : sittingsOf(terms, next, afterMove)
+  return sitting.leaving === "closing" || goesHomeAfter(terms.playing.stance, next.seenThroughInARow) ? [next, afterMove] : sittingsOf(terms, next, afterMove)
 }
 
 /** What a pool's savings are exchanged for at a day's end, now and then, where they have grown: all but what the next days may replay. */
@@ -262,11 +262,11 @@ const exchangeOf = (terms: DayTerms, stored: number, draws: Draws): Drawn<{ read
 const resultOf = (funds: Funds, rate: Decimal): number => numberOf(multiply(whole(funds.hand - funds.replayed), rate)) - funds.cash
 
 /**
- * A day of a sample book played: at one parlor, a game and its newest
- * machines, from ten until somewhere between six and nine, one machine
- * after another; the tokens left at the end put into savings, and those
- * now and then exchanged for prizes. Nothing, where no machine of either
- * game is out yet. Every entry is composed as the app composes one, so the
+ * A day of a sample book played: at one parlor, its game's newest
+ * machines, for the hours its stance plays — from ten until somewhere
+ * between six and nine, or a weekday evening — one machine after another;
+ * the tokens left at the end put into savings, and those now and then
+ * exchanged for prizes. Nothing, where no machine of its game is out yet. Every entry is composed as the app composes one, so the
  * book is no different from one a person kept.
  */
 export const dayOf = (
@@ -282,22 +282,20 @@ export const dayOf = (
   },
   DayProblem
 > => {
-  const [table, afterTable] = tableOn(playing.lineup, date, draws)
-  const [parlor, afterParlor] = weighted(afterTable, playing.parlors, (choice) => choice.pull)
+  const table = tableOn(playing, date)
+  const [parlor, afterParlor] = weighted(draws, playing.parlors, (choice) => choice.pull)
   if (table === undefined || parlor === undefined) return Ok({ day: undefined, savings, draws: afterParlor })
   const corner = parlor.corners[table.gameKind]
   const account = savingsAccount(corner.pool.kind, parlor.parlor.name, corner.pool.tier)
-  const [closing, afterClosing] = closingOf(afterParlor)
-  const [lunch, afterLunch] = lunchOf(afterClosing)
-  const [givingUpYen, afterGivingUp] = between(afterLunch, GIVING_UP_YEN.low, GIVING_UP_YEN.high)
+  const [hours, afterHours] = hoursFor(playing.stance, date, afterParlor)
+  const [givingUpYen, afterGivingUp] = givingUpYenFor(playing.stance, date, afterHours)
   const terms: DayTerms = {
     playing,
     date,
     table,
     parlor,
     corner,
-    closing,
-    lunch,
+    closing: hours.closing,
     givingUpAfter: (givingUpYen / 1000) * corner.terms.rental.tokens,
   }
   const funds: Funds = {
@@ -311,8 +309,9 @@ export const dayOf = (
   const [gone, afterSittings] = sittingsOf(
     terms,
     {
-      clock: OPENING,
-      lunchLeft: lunch,
+      clock: hours.opening,
+      lunchLeft: hours.lunch,
+      seenThroughInARow: 0,
       funds,
       left: [],
       tallies: [],

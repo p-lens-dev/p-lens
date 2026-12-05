@@ -1,4 +1,6 @@
 import type { SampleProblem } from "../application/make-sample-book"
+import type { PlayGameKind } from "../../core/play/play"
+import type { Stance } from "../core/stance"
 import { describeTitleProblem } from "../../ui/wording/book"
 import { formatCount } from "../../ui/wording/numbers"
 
@@ -17,25 +19,73 @@ export const SAMPLE_HEADING = "サンプル帳簿を作る"
 
 export const SAMPLE_ABOUT = "近くのホールで新台を打った3年分の収支を、この端末で作ります。"
 
-/** How a sample book's plays are made, as a person is told before making one: honestly, that they are made up and made to win. */
-export const SAMPLE_TERMS = [
-  "その日に出ている新しい機種を中心に打ちます",
-  "10時から18〜21時まで、1日8〜11時間打ちます",
-  "パチンコはボーダーの6〜28%上の台です",
-  "パチスロは設定4〜6の台です",
-  "貯玉を使い、ときどき交換払出します",
-  "抽選で作った架空の収支で、実際より勝ちやすい条件です",
-] as const
+/** The stances a sample book may be made in, by name, as the menu offers them. */
+export const STANCE_LABELS: Readonly<Record<Stance, string>> = {
+  pro: "プロ打ち",
+  "semi-pro": "セミプロ打ち",
+  border: "ボーダー打ち",
+  fodder: "養分打ち",
+}
 
-export const MAKE = "作成"
+const WHOLE_DAYS = "10時から18〜21時まで、1日8〜11時間打ちます"
+
+/** How a stance plays, as a person is told before making a book in it: the hours, the machines of each game it sits at, how it judges them, and honestly how the made-up result leans. */
+interface StanceTerms {
+  readonly hours: string
+  readonly pachinko: string
+  readonly pachislot: string
+  readonly judging: string
+  readonly leaning: string
+}
+
+const STANCE_TERMS: Readonly<Record<Stance, StanceTerms>> = {
+  pro: {
+    hours: WHOLE_DAYS,
+    pachinko: "パチンコは、ボーダー18回の台なら主に21〜24回まわる台に座ります",
+    pachislot: "スロットは主に設定5〜6の台に座ります",
+    judging: "前もって調べた台を1日1〜3台打ち、期待値が時給1,500円に届かない台は5,000円〜1万円で見切ります",
+    leaning: "抽選で作った架空の収支で、実際より勝ちやすい条件です",
+  },
+  "semi-pro": {
+    hours: WHOLE_DAYS,
+    pachinko: "パチンコは、ボーダー18回の台なら15〜22回まわる台に座ります",
+    pachislot: "スロットは設定1〜6の台に座ります",
+    judging: "ボーダーを下回る台は早めに見切り、ボーダーを少し超える程度の台からはよく移ります",
+    leaning: "抽選で作った架空の収支で、理論上勝ちやすい条件です",
+  },
+  border: {
+    hours: WHOLE_DAYS,
+    pachinko: "パチンコは、ボーダー18回の台なら17〜19回まわる台に座ります",
+    pachislot: "スロットは設定2〜5の台に座ります",
+    judging: "回転率や設定を気にせず打ちます",
+    leaning: "抽選で作った架空の収支で、勝ち負けは運しだいです",
+  },
+  fodder: {
+    hours: "平日は仕事帰りに2〜5時間、土日は10時から18〜21時まで打ちます",
+    pachinko: "パチンコは、ボーダー18回の台なら主に12〜16回まわる台に座ります",
+    pachislot: "スロットは主に設定1〜2の台に座ります",
+    judging: "回転率や設定を気にせず、7と8のつく日と給料日のあとはよく打ちます",
+    leaning: "抽選で作った架空の収支で、理論上負けやすい条件です",
+  },
+}
+
+/** How a sample book of a stance is made, as a person is told before making one: honestly, that its plays are made up, and which way they lean. */
+export const sampleTermsOf = (stance: Stance): readonly string[] => {
+  const terms = STANCE_TERMS[stance]
+  return ["その日に出ている新しい機種を中心に打ちます", terms.hours, terms.pachinko, terms.pachislot, terms.judging, "貯玉を使い、ときどき交換払出します", terms.leaning]
+}
+
+/** The buttons a sample book is made by, one a game: pachinko on the left, as in ライブ計測. */
+export const MAKE_LABELS: Readonly<Record<PlayGameKind, string>> = {
+  pachinko: "パチンコで作成",
+  pachislot: "スロットで作成",
+}
 
 export const STOP = "中止"
 
 export const OPEN = "開く"
 
 export const CLOSE = "閉じる"
-
-export const REDRAW_LABEL = "絵柄を引き直す"
 
 export const WAITING_LINE = "しばらくお待ちください…"
 

@@ -1,6 +1,8 @@
 import type { JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
+import { SampleBookGuide } from "../../../sample-book"
+
 import type { Place } from "../../navigation/place"
 import { UNDER_THE_HOOD_TITLE } from "../../wording/under-the-hood"
 import * as PachinkoViews from "../pachinko"
@@ -32,7 +34,7 @@ function Fold(props: { readonly title: string; readonly children: JSX.Element })
  * pachinko's live spin performance stand for, which formula opens first,
  * how many jackpots a bonus is, how a pachislot play's medals in hand are
  * likely reckoned at 収支を記帳, what stays out of 収支, how 推定期待値
- * answers, and when a backup is made. Never how to use the app, which its
+ * answers, how a sample book is made, and when a backup is made. Never how to use the app, which its
  * own site says, nor anything of the catalog, which its users make.
  */
 export function UnderTheHoodView(props: { readonly place: Place }): JSX.Element {
@@ -113,6 +115,9 @@ export function UnderTheHoodView(props: { readonly place: Place }): JSX.Element 
             <p>貯玉・貯メダルの開始残高・残高調整・交換払出・失効も、同じ90日のあいだ「取り消す」で取り消せます。仕訳は帳簿から取り除かれ、取り消したことが操作履歴に残ります。仕訳を直接書き換えていると取り消せません。あとから残高調整をしていると、その調整の増減はそのまま残ります。</p>
             <p>交換率の変更も、同じように取り消せます。前の交換率に戻りますが、交換払出など、記録したときの交換率が仕訳に書かれているものは変わりません。取り消すと交換率の決まっていない日に記録が残るときは、取り消せません。</p>
             <p>アプリは、どのファイルも自動では消しません。仕訳・計測履歴・お気に入りなども、ずっと残ります。</p>
+          </Fold>
+          <Fold title="サンプル帳簿の作られ方">
+            <SampleBookGuide />
           </Fold>
           <Fold title="バックアップの実行条件（手動のみ）">
             <p>バックアップは、ボタンを押したときにだけ作ります。アプリが自分からバックアップ先に送ったり、問い合わせたりすることはありません。共有している帳簿の同期は、これとは別です。</p>

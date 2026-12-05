@@ -1,0 +1,218 @@
+import type { IsoDate } from "../../core/calendar/calendar"
+import { between, chance, wholeBetween, type Draws, type Drawn } from "./draws"
+import { closingOf, daysFrom, lunchOf, OPENING, playDaysOf, type Minutes, type Run } from "./schedule"
+
+/**
+ * How the person a sample book is made for plays: a professional, who
+ * reads every machine by what an hour of it is worth and leaves a poor one
+ * as soon as it shows; a semi-professional, who stays above the border and
+ * roams from what barely clears it; a border player, who sits near the
+ * border and never judges; and fodder (養分), who plays after work and at
+ * weekends at machines well under it and chases a loss.
+ */
+export type Stance = "pro" | "semi-pro" | "border" | "fodder"
+
+export const STANCES: readonly Stance[] = ["pro", "semi-pro", "border", "fodder"]
+
+export const DEFAULT_STANCE: Stance = "pro"
+
+/** Machines played on a day at most: a professional goes to the machine found the day before and seldom needs a third, a semi-professional roams through many. */
+const MOST_SITTINGS: Readonly<Record<Stance, number>> = {
+  pro: 3,
+  "semi-pro": 10,
+  border: 5,
+  fodder: 5,
+}
+
+export const mostSittingsFor = (stance: Stance): number => MOST_SITTINGS[stance]
+
+/** How many machines seen through in a row send a semi-professional home for the day: seldom, since a machine worth a little is still played, its theoretical value only piling up by playing. */
+const SEEN_THROUGH_HOME = 5
+
+/** Whether a person of a stance goes home for the day, having seen through so many machines in a row. */
+export const goesHomeAfter = (stance: Stance, seenThroughInARow: number): boolean => stance === "semi-pro" && seenThroughInARow >= SEEN_THROUGH_HOME
+
+/** What a machine was found to be worth: an hour of it in yen at the parlor's exchange, and whether its game gives it away at once — a pachislot's setting level 1, by its zones. */
+export interface Worth {
+  readonly yenPerHour: number
+  readonly givenAway: boolean
+}
+
+/** How a person goes on at a machine once they can tell its worth: the yen shot into it, won back or not, after which they leave, if any, and how likely they are to get up as a run ends. */
+export interface Judgement {
+  readonly leavingAfterYen: number | undefined
+  readonly leavingAfterRun: number
+}
+
+/**
+ * How a stance reads a machine, by an hour of it in yen: under `poorBelow`
+ * it is left after ¥5,000 — a spin performance under its border shows no
+ * sooner — under `seenThroughBelow` after ¥5,000 to ¥10,000, and under
+ * `roamsBelow` it is played but often left as a run ends. None, for one
+ * who never judges.
+ */
+interface Eye {
+  readonly poorBelow: number
+  readonly seenThroughBelow: number | undefined
+  readonly roamsBelow: number | undefined
+}
+
+const EYES: Readonly<Record<Stance, Eye | undefined>> = {
+  pro: { poorBelow: 0, seenThroughBelow: 1500, roamsBelow: undefined },
+  "semi-pro": { poorBelow: 300, seenThroughBelow: undefined, roamsBelow: 1500 },
+  border: undefined,
+  fodder: undefined,
+}
+
+/** Yen into a machine its game gives away at once before it is left. */
+const GIVEN_AWAY_YEN = { low: 1000, high: 3000 } as const
+
+const POOR_YEN = 5000
+
+const SEEN_THROUGH_YEN = { low: 5000, high: 10000 } as const
+
+/** How likely a person is to get up once a run ends, settled at a machine and roaming from one. */
+const SETTLED_LEAVING = 0.05
+
+const ROAMING_LEAVING = 0.5
+
+const SETTLED: Judgement = { leavingAfterYen: undefined, leavingAfterRun: SETTLED_LEAVING }
+
+const leavingAfter = (draws: Draws, yen: { readonly low: number; readonly high: number }): Drawn<Judgement> => {
+  const [drawn, next] = between(draws, yen.low, yen.high)
+  return [{ leavingAfterYen: drawn, leavingAfterRun: SETTLED_LEAVING }, next]
+}
+
+const judgedBy = (eye: Eye | undefined, worth: Worth, draws: Draws): Drawn<Judgement> => {
+  if (eye === undefined) return [SETTLED, draws]
+  if (worth.givenAway) return leavingAfter(draws, GIVEN_AWAY_YEN)
+  if (worth.yenPerHour < eye.poorBelow) return [{ leavingAfterYen: POOR_YEN, leavingAfterRun: SETTLED_LEAVING }, draws]
+  if (eye.seenThroughBelow !== undefined && worth.yenPerHour < eye.seenThroughBelow) return leavingAfter(draws, SEEN_THROUGH_YEN)
+  if (eye.roamsBelow !== undefined && worth.yenPerHour < eye.roamsBelow) return [{ leavingAfterYen: undefined, leavingAfterRun: ROAMING_LEAVING }, draws]
+  return [SETTLED, draws]
+}
+
+/** How a person of a stance goes on at a machine of this worth: on the day's last machine they never get up as a run ends, though a poor one is left all the same. */
+export const judgementOf = (stance: Stance, worth: Worth, last: boolean, draws: Draws): Drawn<Judgement> => {
+  const [judgement, next] = judgedBy(EYES[stance], worth, draws)
+  return [last ? { ...judgement, leavingAfterRun: 0 } : judgement, next]
+}
+
+const dayOfMonth = (date: IsoDate): number => Number(date.slice(8, 10))
+
+const isWeekend = (date: IsoDate): boolean => ((weekday) => weekday === 0 || weekday === 6)(new Date(`${date}T00:00:00Z`).getUTCDay())
+
+/** A day parlors make much of: one whose number has a 7 or an 8 in it (7, 8, 17, 18, 27, 28), alike at every parlor. */
+const isSpecialDay = (date: IsoDate): boolean => /[78]/.test(String(dayOfMonth(date)))
+
+/** How likely fodder is to play on a weekday and at a weekend, and how much likelier on a special day, in the days after payday (25th to 27th) and in those before it (18th to 24th); never more than certain. */
+const FODDER_GOING = { weekday: 0.2, weekend: 0.7 } as const
+
+const SPECIAL_PULL = 3
+
+const PAYDAY_PULL = { after: 1.5, before: 0.5 } as const
+
+const paydayPullOn = (date: IsoDate): number => ((day) => (day >= 25 && day <= 27 ? PAYDAY_PULL.after : day >= 18 && day <= 24 ? PAYDAY_PULL.before : 1))(dayOfMonth(date))
+
+const fodderGoingOn = (date: IsoDate): number =>
+  Math.min(1, (isWeekend(date) ? FODDER_GOING.weekend : FODDER_GOING.weekday) * (isSpecialDay(date) ? SPECIAL_PULL : 1) * paydayPullOn(date))
+
+const fodderDaysOf = (from: IsoDate, through: IsoDate, draws: Draws): Drawn<readonly IsoDate[]> =>
+  daysFrom(from, through).reduce<Drawn<readonly IsoDate[]>>(
+    ([played, run], date) => {
+      const [goes, next] = chance(run, fodderGoingOn(date))
+      return [goes ? [...played, date] : played, next]
+    },
+    [[], draws],
+  )
+
+/**
+ * How many days in a row a professional rests between days out, one to
+ * three as likely — about 252 days out a year — and how likely a day out is to find nothing worth playing and end
+ * with none: a day that leaves nothing in the book.
+ */
+const PRO_RESTED_RUNS: readonly Run[] = [
+  { days: 1, weight: 1 },
+  { days: 2, weight: 1 },
+  { days: 3, weight: 1 },
+]
+
+const PRO_EMPTY_HANDED = 0.1
+
+const proDaysOf = (from: IsoDate, through: IsoDate, draws: Draws): Drawn<readonly IsoDate[]> => {
+  const [out, afterOut] = playDaysOf(from, through, draws, PRO_RESTED_RUNS)
+  return out.reduce<Drawn<readonly IsoDate[]>>(
+    ([played, run], date) => {
+      const [emptyHanded, next] = chance(run, PRO_EMPTY_HANDED)
+      return [emptyHanded ? played : [...played, date], next]
+    },
+    [[], afterOut],
+  )
+}
+
+/** The days a person of a stance plays between two days: fodder by the weekday and the date, a professional now and then coming home with nothing played, everyone else as one who plays like work. */
+export const playDaysFor = (stance: Stance, from: IsoDate, through: IsoDate, draws: Draws): Drawn<readonly IsoDate[]> =>
+  stance === "fodder" ? fodderDaysOf(from, through, draws) : stance === "pro" ? proDaysOf(from, through, draws) : playDaysOf(from, through, draws)
+
+/** When a day's play begins and ends, and lunch, where it is taken. */
+export interface Hours {
+  readonly opening: Minutes
+  readonly closing: Minutes
+  readonly lunch: Minutes
+}
+
+/** A weekday after work: two to five hours, a quarter at a time, begun at five or later and over by a quarter to eleven, when parlors close. */
+const AFTER_WORK: Minutes = 17 * 60
+
+const PARLOR_CLOSING: Minutes = 22 * 60 + 45
+
+const QUARTER: Minutes = 15
+
+const EVENING_QUARTERS = { low: 8, high: 20 } as const
+
+const eveningOf = (draws: Draws): Drawn<Hours> => {
+  const [quarters, afterLength] = wholeBetween(draws, EVENING_QUARTERS.low, EVENING_QUARTERS.high)
+  const length = quarters * QUARTER
+  const [late, afterStart] = wholeBetween(afterLength, 0, Math.floor((PARLOR_CLOSING - AFTER_WORK - length) / QUARTER))
+  const opening = AFTER_WORK + late * QUARTER
+  return [{ opening, closing: opening + length, lunch: 0 }, afterStart]
+}
+
+const wholeDayOf = (draws: Draws): Drawn<Hours> => {
+  const [closing, afterClosing] = closingOf(draws)
+  const [lunch, afterLunch] = lunchOf(afterClosing)
+  return [{ opening: OPENING, closing, lunch }, afterLunch]
+}
+
+/** A day's hours: from opening to the evening, but fodder's weekdays, played after work. */
+export const hoursFor = (stance: Stance, date: IsoDate, draws: Draws): Drawn<Hours> => (stance === "fodder" && !isWeekend(date) ? eveningOf(draws) : wholeDayOf(draws))
+
+/**
+ * How much a person loses at a machine with no win before giving it up, in
+ * yen: a professional goes on at a machine worth it up to ¥80,000 and no
+ * further; a semi-professional
+ * gives up somewhere between ¥40,000 and ¥80,000, a border player between
+ * ¥15,000 and ¥40,000; fodder chases further, and further still at
+ * weekends, on special days and now and then besides.
+ */
+const PRO_GIVING_UP_YEN = 80000
+
+const SEMI_PRO_GIVING_UP_YEN = { low: 40000, high: 80000 } as const
+
+const GIVING_UP_YEN = { low: 15000, high: 40000 } as const
+
+const FODDER_GIVING_UP_YEN = { low: 30000, high: 60000 } as const
+
+const FODDER_CHASING_YEN = { low: 30000, high: 150000 } as const
+
+const FODDER_CHASING = 0.1
+
+/** How much a person of a stance loses at a machine with no win before giving it up on a day, in yen. */
+export const givingUpYenFor = (stance: Stance, date: IsoDate, draws: Draws): Drawn<number> => {
+  if (stance === "pro") return [PRO_GIVING_UP_YEN, draws]
+  if (stance === "semi-pro") return between(draws, SEMI_PRO_GIVING_UP_YEN.low, SEMI_PRO_GIVING_UP_YEN.high)
+  if (stance === "border") return between(draws, GIVING_UP_YEN.low, GIVING_UP_YEN.high)
+  const [chases, next] = chance(draws, FODDER_CHASING)
+  const yen = chases || isWeekend(date) || isSpecialDay(date) ? FODDER_CHASING_YEN : FODDER_GIVING_UP_YEN
+  return between(next, yen.low, yen.high)
+}

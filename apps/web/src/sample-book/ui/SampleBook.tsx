@@ -5,12 +5,14 @@ import type { RailItem } from "solid-gathering-shell"
 import { makeSampleBook, type SampleEnd, type SampleReport } from "../application/make-sample-book"
 import type { BookId } from "../../core/book/book"
 import { previousDay } from "../../core/calendar/calendar"
+import type { PlayGameKind } from "../../core/play/play"
 import { decimal } from "../../core/decimal/decimal"
+import { DEFAULT_STANCE, STANCES, type Stance } from "../core/stance"
 import { sampleTitleOf } from "../core/title"
 import { useApp } from "../../ui/context"
 import { useMoves } from "../../ui/navigation/moves"
 import { Button } from "../../ui/primitives/button"
-import { DiceIcon } from "../../ui/primitives/icons"
+import { MenuButton } from "../../ui/primitives/menu-button"
 import { toast } from "../../ui/primitives/toast"
 import { formatDay } from "../../ui/wording/dates"
 import { describeError } from "../../ui/wording/errors"
@@ -21,7 +23,7 @@ import {
   gatheringText,
   MADE_TOAST,
   madeText,
-  MAKE,
+  MAKE_LABELS,
   makingText,
   ofDaysText,
   OPEN,
@@ -32,10 +34,10 @@ import {
   placedLine,
   UNLOCATED_LINE,
   WAITING_LINE,
-  REDRAW_LABEL,
   RESULT_LABEL,
   SAMPLE_ABOUT,
-  SAMPLE_TERMS,
+  sampleTermsOf,
+  STANCE_LABELS,
   SAMPLE_HEADING,
   SAMPLE_LABEL,
   SAMPLE_LINES,
@@ -235,8 +237,10 @@ function Running(props: { readonly report: SampleReport | undefined; readonly li
 }
 
 /**
- * Making a sample book, laid over whatever screen the person is on: its
- * title, with a die to draw another picture, and a button to make it; then
+ * Making a sample book, laid over whatever screen the person is on: how
+ * it is played, chosen at its top right and told below — a professional's,
+ * every time it is opened — and a button to make it for each game, its
+ * title a picture drawn for it unseen; then
  * its days racing up as they are played, each day's parlor and machines
  * shown as it goes by, and what the book has come to so far; then what it
  * came to, and the book to open. Stopped before it is written, nothing is
@@ -247,6 +251,7 @@ function SampleBookDialog(props: { readonly open: boolean; readonly titles: read
   const moves = useMoves()
   const [stage, setStage] = createSignal<Stage>({ type: "ready" })
   const [unnamed, setUnnamed] = createSignal(app.services.unnamedTitle(props.titles))
+  const [stance, setStance] = createSignal<Stance>(DEFAULT_STANCE)
   const [lines, setLines] = createSignal<readonly Line[]>([])
   /** The making under way, by what stops it: a making stopped and another begun, the first's end is not this screen's to show. */
   const held: { making: AbortController | undefined; lately: readonly string[]; staged: number } = {
@@ -295,9 +300,10 @@ function SampleBookDialog(props: { readonly open: boolean; readonly titles: read
     if (writing()) return
     if (stage().type === "running") stop()
     else if (stage().type !== "stopping") setStage({ type: "ready" })
+    setStance(DEFAULT_STANCE)
     props.onClose()
   }
-  const make = async (): Promise<void> => {
+  const make = async (gameKind: PlayGameKind): Promise<void> => {
     if (stage().type === "running" || stage().type === "stopping") return
     const making = new AbortController()
     held.making = making
@@ -316,6 +322,8 @@ function SampleBookDialog(props: { readonly open: boolean; readonly titles: read
       },
       {
         title: title(),
+        gameKind,
+        stance: stance(),
         fresh: services.firstBook(),
         through: previousDay(services.businessDay()),
         seed: services.newSeed(),
@@ -375,30 +383,26 @@ function SampleBookDialog(props: { readonly open: boolean; readonly titles: read
         <DialogPrimitive.Overlay class="fixed inset-0 z-50 bg-surface-0/80" />
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
           <DialogPrimitive.Content class="flex max-h-full w-[min(26rem,100%)] flex-col gap-4 overflow-y-auto rounded-md border border-border bg-surface-1 p-5 shadow-lg outline-none">
-            <DialogPrimitive.Title class="text-base font-semibold text-text-primary">{SAMPLE_HEADING}</DialogPrimitive.Title>
+            <div class="flex min-h-8 items-center justify-between gap-2">
+              <DialogPrimitive.Title class="text-base font-semibold text-text-primary">{SAMPLE_HEADING}</DialogPrimitive.Title>
+              <Show when={stage().type === "ready" || stage().type === "stopped" || stage().type === "failed"}>
+                <MenuButton label={STANCE_LABELS[stance()]} choices={STANCES.map((choice) => ({ label: STANCE_LABELS[choice], onPress: () => setStance(choice) }))} />
+              </Show>
+            </div>
             <Switch>
               <Match when={stage().type === "ready" || stage().type === "stopped" || stage().type === "failed"}>
                 <DialogPrimitive.Description as="div" class="flex flex-col gap-2 text-sm leading-relaxed text-text-secondary">
                   <p>{SAMPLE_ABOUT}</p>
                   <ul class="flex list-disc flex-col gap-0.5 pl-5 text-xs text-text-muted">
-                    <For each={SAMPLE_TERMS}>{(term) => <li>{term}</li>}</For>
+                    <For each={sampleTermsOf(stance())}>{(term) => <li>{term}</li>}</For>
                   </ul>
                 </DialogPrimitive.Description>
-                <div class="flex items-center gap-2">
-                  <span class="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary">{title()}</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    class="shrink-0"
-                    aria-label={REDRAW_LABEL}
-                    title={REDRAW_LABEL}
-                    onClick={() => setUnnamed(app.services.unnamedTitle([...props.titles, unnamed()]))}
-                  >
-                    <DiceIcon />
+                <div class="flex justify-end gap-2">
+                  <Button type="button" onClick={() => void make("pachinko")}>
+                    {MAKE_LABELS.pachinko}
                   </Button>
-                  <Button type="button" class="shrink-0" onClick={() => void make()}>
-                    {MAKE}
+                  <Button type="button" onClick={() => void make("pachislot")}>
+                    {MAKE_LABELS.pachislot}
                   </Button>
                 </div>
                 <Show when={stage().type === "stopped"}>

@@ -7,12 +7,14 @@ import { renderPricePoint, workedOut, type PricePoint } from "../../core/valuati
 import { dayOf, type DayPlayed, type DayProblem, type Lineup, type Playing, type Savings } from "./day"
 import { drawsFrom, type Draws } from "./draws"
 import { cornerRateOn, type SampleParlor } from "./parlors"
-import { playDaysOf } from "./schedule"
+import { playDaysFor, type Stance } from "./stance"
 
-/** What a sample book is made from, as it can be handed to another thread: its days, its parlors and machines, and the seed its draws are drawn from. */
+/** What a sample book is made from, as it can be handed to another thread: its days, its game and how it is played, its parlors and machines, and the seed its draws are drawn from. */
 export interface SampleWork {
   readonly from: IsoDate
   readonly through: IsoDate
+  readonly gameKind: PlayGameKind
+  readonly stance: Stance
   readonly parlors: readonly SampleParlor[]
   readonly lineup: Lineup
   readonly seed: string
@@ -31,42 +33,36 @@ export interface Making {
   readonly draws: Draws
 }
 
-const GAME_KINDS: readonly PlayGameKind[] = ["pachinko", "pachislot"]
+/** Every exchange rate of the parlors' corners of the game, as the book's prices keep them. */
+const pricesOf = (parlors: readonly SampleParlor[], gameKind: PlayGameKind): readonly PricePoint[] =>
+  parlors.flatMap((sample) => {
+    const corner = sample.corners[gameKind]
+    return corner.rates.map((rate) => ({
+      date: rate.from,
+      commodity: tokenCommodity(corner.pool.kind, sample.parlor.name, corner.pool.tier),
+      ...workedOut(rate.rate),
+    }))
+  })
 
-/** Every exchange rate of the parlors, as the book's prices keep them. */
-const pricesOf = (parlors: readonly SampleParlor[]): readonly PricePoint[] =>
-  parlors.flatMap((sample) =>
-    GAME_KINDS.flatMap((gameKind) => {
-      const corner = sample.corners[gameKind]
-      return corner.rates.map((rate) => ({
-        date: rate.from,
-        commodity: tokenCommodity(corner.pool.kind, sample.parlor.name, corner.pool.tier),
-        ...workedOut(rate.rate),
-      }))
-    }),
-  )
-
-/** What a sample book's accounts and prices begin with: every parlor's pools declared, and every rate they are exchanged at. */
+/** What a sample book's accounts and prices begin with: every parlor's pool of the game declared, and every rate it is exchanged at. */
 export const openingOf = (order: SampleWork): { readonly declarations: string; readonly prices: string } => ({
   declarations: order.parlors
-    .flatMap((sample) =>
-      GAME_KINDS.map(
-        (gameKind) =>
-          openingText(
-            {
-              identity: sample.parlor.identity,
-              parlorName: sample.parlor.name,
-              pool: sample.corners[gameKind].pool,
-              rate: cornerRateOn(sample.corners[gameKind], order.from),
-              date: order.from,
-            },
-            [],
-            [],
-          ).declarations ?? "",
-      ),
+    .map(
+      (sample) =>
+        openingText(
+          {
+            identity: sample.parlor.identity,
+            parlorName: sample.parlor.name,
+            pool: sample.corners[order.gameKind].pool,
+            rate: cornerRateOn(sample.corners[order.gameKind], order.from),
+            date: order.from,
+          },
+          [],
+          [],
+        ).declarations ?? "",
     )
     .join(""),
-  prices: pricesOf(order.parlors)
+  prices: pricesOf(order.parlors, order.gameKind)
     .toSorted((left, right) => left.date.localeCompare(right.date))
     .map(renderPricePoint)
     .join(""),
@@ -74,14 +70,16 @@ export const openingOf = (order: SampleWork): { readonly declarations: string; r
 
 /** A sample book about to be made: its days drawn, none played yet. */
 export const makingOf = (order: SampleOrder): Making => {
-  const [days, draws] = playDaysOf(order.from, order.through, drawsFrom(order.seed))
+  const [days, draws] = playDaysFor(order.stance, order.from, order.through, drawsFrom(order.seed))
   return { days, at: 0, savings: new Map(), draws }
 }
 
 const playingOf = (order: SampleOrder): Playing => ({
+  gameKind: order.gameKind,
+  stance: order.stance,
   parlors: order.parlors,
   lineup: order.lineup,
-  prices: pricesOf(order.parlors),
+  prices: pricesOf(order.parlors, order.gameKind),
   playIdOn: order.playIdOn,
 })
 

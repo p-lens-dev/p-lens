@@ -42,27 +42,31 @@ const playedEntries = (order: SampleOrder): readonly Entry[] => {
   return held.entries
 }
 
+/** A sample book of both games: a professional's pachinko and fodder's pachislot, written into one book. */
 const sampleBook = () => {
   const [placing] = sampleParlorsOf(PARLOR_LIST, undefined, FROM, THROUGH, drawsFrom("lines:parlors"))
   const counter = { next: 0 }
-  const order: SampleOrder = {
+  const orderOf = (gameKind: SampleOrder["gameKind"], stance: SampleOrder["stance"]): SampleOrder => ({
     from: FROM,
     through: THROUGH,
+    gameKind,
+    stance,
     parlors: placing.parlors,
     lineup: LINEUP,
-    seed: "lines",
+    seed: `lines:${gameKind}`,
     playIdOn: (date) => {
       counter.next += 1
       return `lines-${date}-${String(counter.next)}` as PlayId
     },
-  }
-  const entries = playedEntries(order)
+  })
+  const orders = [orderOf("pachinko", "pro"), orderOf("pachislot", "fodder")]
+  const entries = orders.flatMap(playedEntries)
   const fresh = firstBook(BOOK, ME, "マイ帳簿")
-  const opening = openingOf(order)
+  const openings = orders.map(openingOf)
   const opened = {
     ...fresh.files,
-    [BOOK_FILES.accounts]: `${(fresh.files[BOOK_FILES.accounts] ?? "").replace(/\n*$/, "\n")}${opening.declarations}`,
-    [BOOK_FILES.prices]: `${fresh.files[BOOK_FILES.prices] ?? ""}${opening.prices}`,
+    [BOOK_FILES.accounts]: `${(fresh.files[BOOK_FILES.accounts] ?? "").replace(/\n*$/, "\n")}${openings.map((opening) => opening.declarations).join("")}`,
+    [BOOK_FILES.prices]: `${fresh.files[BOOK_FILES.prices] ?? ""}${openings.map((opening) => opening.prices).join("")}`,
   }
   return { ...fresh, files: withEntriesFiled(entries.reduce(withAccountsFor, opened), entries.map((entry) => ({ date: entry.date, text: renderEntry(entry) }))) }
 }

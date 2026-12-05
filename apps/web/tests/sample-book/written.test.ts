@@ -97,6 +97,8 @@ describe("a sample book made", () => {
       ports,
       {
         title: "🍀サンプル帳簿",
+        gameKind: "pachislot",
+        stance: "pro",
         fresh: firstBook("sample" as BookId, ME, "マイ帳簿"),
         through: "2025-06-30" as IsoDate,
         seed: "written",
@@ -127,7 +129,7 @@ describe("a sample book made", () => {
     const days: number[] = []
     const made = await makeSampleBook(
       ports,
-      { title: "🍀サンプル帳簿", fresh: firstBook("halfway" as BookId, ME, "マイ帳簿"), through: "2025-06-30" as IsoDate, seed: "halfway" },
+      { title: "🍀サンプル帳簿", gameKind: "pachinko", stance: "fodder", fresh: firstBook("halfway" as BookId, ME, "マイ帳簿"), through: "2025-06-30" as IsoDate, seed: "halfway" },
       {
         onReport: (report) => {
           if (report.type !== "making") return
@@ -149,6 +151,8 @@ describe("a sample book made", () => {
       ports,
       {
         title: "🍀サンプル帳簿",
+        gameKind: "pachinko",
+        stance: "pro",
         fresh: firstBook("stopped" as BookId, ME, "マイ帳簿"),
         through: "2025-06-30" as IsoDate,
         seed: "stopped",

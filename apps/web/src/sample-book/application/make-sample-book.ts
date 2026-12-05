@@ -7,6 +7,7 @@ import { renderEntry, type Entry } from "../../core/journal/entry"
 import { withEntriesFiled } from "../../core/journal/filing"
 import { BOOK_FILES } from "../../core/journal/layout"
 import type { Coordinates } from "../../core/parlor/shared"
+import type { PlayGameKind } from "../../core/play/play"
 import { Err, Ok, type Result } from "../../core/result/result"
 import { openingOf, type SampleWork } from "../core/book"
 import type { DayProblem, Lineup } from "../core/day"
@@ -16,6 +17,7 @@ import * as Pachinko from "../core/pachinko"
 import type * as Pachislot from "../core/pachislot"
 import { sampleParlorsOf } from "../core/parlors"
 import { daysBetween, threeYearsTo } from "../core/schedule"
+import type { Stance } from "../core/stance"
 import type { Locator } from "../../location/port/locator"
 import type { ParlorDirectory } from "../../parlors/port/parlor-directory"
 import type { DaySeen, SampleMaker } from "../port/sample-maker"
@@ -38,9 +40,11 @@ export interface SamplePorts {
   readonly deletion: DeletionPorts
 }
 
-/** A sample book asked for: its title, the book it is made as, the business day its owner's books turn over at, its last day, and its seed. */
+/** A sample book asked for: its title, the book it is made as, its game and how it is played, its last day, and its seed. */
 export interface SampleRequest {
   readonly title: string
+  readonly gameKind: PlayGameKind
+  readonly stance: Stance
   readonly fresh: StoredBook
   readonly through: IsoDate
   readonly seed: string
@@ -100,14 +104,11 @@ const dayProblemOf = (problem: DayProblem): ApplicationError => (problem.type ==
 
 const hereOf = async (locate: Locator): Promise<Coordinates | undefined> => ((found) => (found.ok ? found.value : undefined))(await locate())
 
-/** The catalog's machines of both games with a formula, out by the last day and not long before the first. */
-const summariesOf = async (catalog: Catalog, from: IsoDate, through: IsoDate): Promise<Outcome<readonly MachineSummary[]>> => {
-  const [pachinko, pachislot] = await Promise.all([catalog.search("", "pachinko"), catalog.search("", "pachislot")])
-  const balls = fromCatalog(pachinko)
-  if (!balls.ok) return balls
-  const medals = fromCatalog(pachislot)
-  if (!medals.ok) return medals
-  return Ok([...balls.value, ...medals.value].filter((machine) => machine.formulaCount > 0 && machine.releasedOn <= through && daysBetween(machine.releasedOn, from) <= OLDEST_MACHINE_DAYS))
+/** The catalog's machines of the game with a formula, out by the last day and not long before the first. */
+const summariesOf = async (catalog: Catalog, gameKind: PlayGameKind, from: IsoDate, through: IsoDate): Promise<Outcome<readonly MachineSummary[]>> => {
+  const found = fromCatalog(await catalog.search("", gameKind))
+  if (!found.ok) return found
+  return Ok(found.value.filter((machine) => machine.formulaCount > 0 && machine.releasedOn <= through && daysBetween(machine.releasedOn, from) <= OLDEST_MACHINE_DAYS))
 }
 
 type Seated = { readonly gameKind: "pachinko"; readonly onSale: OnSale<Pachinko.Seat> } | { readonly gameKind: "pachislot"; readonly onSale: OnSale<Pachislot.Seat> }
@@ -193,8 +194,9 @@ const writeYears = async (ports: SamplePorts, bookId: BookId, order: SampleWork,
 }
 
 /**
- * Make a sample book: three years of plays at eight or nine parlors near
- * where the device is, at the machines out on each day, newest likeliest,
+ * Make a sample book: three years of plays at one game, as a stance plays
+ * it, at eight or nine parlors near where the device is, at the machines
+ * of the game out on each day, newest likeliest,
  * written as a book of the person's own beside the others — so a person
  * who has kept nothing yet sees what keeping comes to. The days are played
  * away from the screen, by the maker, and every one before anything is written, so a person who stops it is left with
@@ -215,13 +217,13 @@ export const makeSampleBook = async (ports: SamplePorts, request: SampleRequest,
   watch.onReport({ type: "placed", located: here !== undefined, prefecture, parlors: parlors.length })
   await watch.pause()
   if (watch.stopped.aborted) return CANCELLED
-  const summaries = await summariesOf(ports.catalog, from, request.through)
+  const summaries = await summariesOf(ports.catalog, request.gameKind, from, request.through)
   if (!summaries.ok) return summaries
   const lineup = await lineupOf(ports.catalog, summaries.value, watch)
-  if (lineup.pachinko.length === 0 && lineup.pachislot.length === 0) return Ok(Err({ type: "no-machines" }))
+  if (lineup[request.gameKind].length === 0) return Ok(Err({ type: "no-machines" }))
   await watch.pause()
   if (watch.stopped.aborted) return CANCELLED
-  const order: SampleWork = { from, through: request.through, parlors, lineup, seed: request.seed }
+  const order: SampleWork = { from, through: request.through, gameKind: request.gameKind, stance: request.stance, parlors, lineup, seed: request.seed }
   watch.onReport({ type: "starting" })
   const played = await ports.maker.play(order, {
     onDay: (made) => watch.onReport({ type: "making", done: made.done, of: made.of, day: made.day, result: made.tallied.result, theoreticalValue: made.tallied.theoreticalValue }),
