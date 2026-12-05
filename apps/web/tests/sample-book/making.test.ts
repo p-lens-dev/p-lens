@@ -248,7 +248,7 @@ describe("a sitting, played out many times", () => {
   test("at pachinko spins as far from the border as the stance sits", () => {
     const spinsOf = (stance: Stance): readonly number[] => sittingsOf((draws) => Pachinko.sittingOf(PACHINKO_SEAT, pachinkoTerms(stance), draws), 300).map((sitting) => sitting.spinPerformance ?? 0)
     expect(spinsOf("pro").every((spins) => spins >= 15.9 && spins <= 24.1)).toBe(true)
-    expect(spinsOf("border").every((spins) => spins >= 16.9 && spins <= 19.1)).toBe(true)
+    expect(spinsOf("border").every((spins) => spins >= 15.9 && spins <= 19.1)).toBe(true)
     const fodder = spinsOf("fodder")
     expect(fodder.every((spins) => spins >= 11.9 && spins <= 19.1)).toBe(true)
     expect(fodder.filter((spins) => spins > 16.1).length).toBeGreaterThan(10)

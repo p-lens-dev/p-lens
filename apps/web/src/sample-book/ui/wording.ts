@@ -55,7 +55,7 @@ const STANCE_TERMS: Readonly<Record<Stance, StanceTerms>> = {
   },
   border: {
     hours: WHOLE_DAYS,
-    pachinko: "パチンコは、ボーダー18回の台なら17〜19回まわる台に座ります",
+    pachinko: "パチンコは、ボーダー18回の台なら16〜19回まわる台に座ります",
     pachislot: "スロットは設定2〜5の台に座ります",
     judging: "回転率や設定を気にせず打ちます",
     leaning: "抽選で作った架空の収支で、勝ち負けは運しだいです",
@@ -357,6 +357,9 @@ export const gatheringText = (done: number, of: number): string => `機種を集
 export const makingText = "日目を作成中…"
 
 export const ofDaysText = (of: number): string => `/ ${formatCount(of)}日`
+
+/** The machines of a day left unnamed as it goes by, by their count. */
+export const moreMachinesText = (more: number): string => `ほか${formatCount(more)}台`
 
 export const writingText = (done: number, of: number): string => `帳簿に書き込み中… ${formatCount(done + 1)}/${formatCount(of)}年`
 

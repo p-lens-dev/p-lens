@@ -25,6 +25,7 @@ import {
   madeText,
   MAKE_LABELS,
   makingText,
+  moreMachinesText,
   ofDaysText,
   OPEN,
   LOCATING_LINES,
@@ -80,6 +81,13 @@ function SignedYen(props: { readonly label: string; readonly value: number }): J
   )
 }
 
+/** Lines a day's machines are shown in as it goes by, which the space below the bar holds: more machines than that and the last line counts the rest, so the dialog never grows or shrinks from one day to the next. */
+const MACHINE_LINES = 5
+
+/** A day's machines as they are shown going by: every one where they fit, else all but a line's worth and how many more there were. */
+const shownMachinesOf = (machines: readonly string[]): { readonly named: readonly string[]; readonly more: number } =>
+  machines.length <= MACHINE_LINES ? { named: machines, more: 0 } : { named: machines.slice(0, MACHINE_LINES - 1), more: machines.length - (MACHINE_LINES - 1) }
+
 /** A day being made: its number racing up against them all, the day, where it was played and at which machines, and what the book has come to so far. */
 function Making(props: { readonly report: Extract<SampleReport, { readonly type: "making" }> }): JSX.Element {
   return (
@@ -99,16 +107,22 @@ function Making(props: { readonly report: Extract<SampleReport, { readonly type:
       </div>
       <div class="flex min-h-[8.5rem] flex-col gap-1">
         <Show when={props.report.day} keyed>
-          {(day) => (
-            <>
-              <p class="text-xs text-text-muted">
-                {formatDay(day.date)}・{parlorNameText(seal.parlor(day.parlor))}
-              </p>
-              <ul class="flex flex-col gap-0.5 text-sm text-text-primary">
-                <Index each={day.machines}>{(machine) => <li class="truncate">{machine()}</li>}</Index>
-              </ul>
-            </>
-          )}
+          {(day) => {
+            const shown = shownMachinesOf(day.machines)
+            return (
+              <>
+                <p class="text-xs text-text-muted">
+                  {formatDay(day.date)}・{parlorNameText(seal.parlor(day.parlor))}
+                </p>
+                <ul class="flex flex-col gap-0.5 text-sm text-text-primary">
+                  <Index each={shown.named}>{(machine) => <li class="truncate">{machine()}</li>}</Index>
+                  <Show when={shown.more > 0}>
+                    <li class="text-text-muted">{moreMachinesText(shown.more)}</li>
+                  </Show>
+                </ul>
+              </>
+            )
+          }}
         </Show>
       </div>
       <dl class="flex flex-col gap-1 border-t border-border pt-2">
