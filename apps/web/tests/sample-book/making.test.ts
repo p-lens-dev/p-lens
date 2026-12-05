@@ -86,6 +86,14 @@ describe("the parlors a sample book plays at", () => {
     expect(new Set(parlors.map((sample) => sample.parlor.name)).size).toBe(parlors.length)
   })
 
+  test("exchange at 25 to 33 balls for ¥100, their pachislot corner at the same step in medals, 等価 and 28 the most in 関東", () => {
+    const parlors = Array.from({ length: 40 }, (_, index) => sampleParlorsOf(PARLOR_LIST, TOKYO, FROM, THROUGH, drawsFrom(`exchange-${String(index)}`))[0].parlors).flat()
+    const balls = parlors.map((sample) => sample.corners.pachinko.terms.exchange.tokens)
+    expect(balls.every((tokens) => [250, 275, 280, 300, 330].includes(tokens))).toBe(true)
+    expect(parlors.every((sample) => sample.corners.pachislot.terms.exchange.tokens === sample.corners.pachinko.terms.exchange.tokens * 2)).toBe(true)
+    expect(balls.filter((tokens) => tokens === 250 || tokens === 280).length / balls.length).toBeGreaterThan(0.6)
+  })
+
   test("are of a prefecture with enough of them where the device does not know where it is", () => {
     const [{ parlors }] = sampleParlorsOf(PARLOR_LIST, undefined, FROM, THROUGH, drawsFrom("anywhere"))
     expect(parlors.every((sample) => sample.parlor.name.startsWith("東京都"))).toBe(true)

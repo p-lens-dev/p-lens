@@ -36,11 +36,62 @@ const MOST_PARLORS = 9
 /** How often the nearest parlors are gone to against the rest: three a person goes to most. */
 const PULLS = [5, 3, 2] as const
 
-/** Balls ¥1,000 exchanges for at a pachinko corner, as boards state ¥100's: 25玉 (等価) to 28玉. */
-const BALL_EXCHANGES = [250, 260, 275, 280] as const
+/**
+ * Balls ¥100 exchanges for at a parlor, as boards state it: 25 (等価) to
+ * 33. A parlor's pachislot corner exchanges at the same step, a fifth as
+ * many medals: 5.0枚 to 6.6枚.
+ */
+type ExchangeStep = 25 | 27.5 | 28 | 30 | 33
 
-/** Medals ¥10,000 exchanges for at a pachislot corner, as boards state ¥100's: 5.0枚 (等価) to 5.6枚. */
-const MEDAL_EXCHANGES = [500, 510, 530, 550, 560] as const
+/** The eight regions of the country, each with its prefectures. */
+const REGIONS = {
+  北海道東北: ["北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県"],
+  関東: ["茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県"],
+  中部: ["新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県", "静岡県", "愛知県"],
+  近畿: ["三重県", "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県"],
+  中国: ["鳥取県", "島根県", "岡山県", "広島県", "山口県"],
+  四国: ["徳島県", "香川県", "愛媛県", "高知県"],
+  九州沖縄: ["福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"],
+} as const satisfies Readonly<Record<string, readonly Prefecture[]>>
+
+type Region = keyof typeof REGIONS
+
+type Mix = readonly (readonly [ExchangeStep, number])[]
+
+/**
+ * How many parlors in twenty exchange at each step in a region: its
+ * prefectures' mainstream exchanges blended, as one who plays goes to
+ * the prefectures beside theirs too (imakati.jp's table of 2023-01), and
+ * 30 and 33 seldom anywhere.
+ */
+const REGION_MIXES: Readonly<Record<Region, Mix>> = {
+  北海道東北: [[28, 14], [25, 3], [27.5, 1], [30, 1], [33, 1]],
+  関東: [[25, 8], [28, 7], [27.5, 3], [30, 1], [33, 1]],
+  中部: [[27.5, 9], [28, 6], [25, 3], [30, 1], [33, 1]],
+  近畿: [[28, 13], [25, 3], [27.5, 2], [30, 1], [33, 1]],
+  中国: [[25, 9], [28, 5], [27.5, 4], [30, 1], [33, 1]],
+  四国: [[28, 9], [27.5, 6], [25, 3], [30, 1], [33, 1]],
+  九州沖縄: [[27.5, 12], [25, 3], [28, 3], [30, 1], [33, 1]],
+}
+
+/** The mix where the prefecture is not known: 28 the most, 等価 next, then 27.5, and 30 and 33 seldom. */
+const NATIONWIDE_MIX: Mix = [[28, 9], [25, 5], [27.5, 4], [30, 1], [33, 1]]
+
+const regionOf = (prefecture: Prefecture | undefined): Region | undefined =>
+  (Object.keys(REGIONS) as Region[]).find((region) => (REGIONS[region] as readonly (Prefecture | undefined)[]).includes(prefecture))
+
+const mixOf = (prefecture: Prefecture | undefined): Mix => {
+  const region = regionOf(prefecture)
+  return region === undefined ? NATIONWIDE_MIX : REGION_MIXES[region]
+}
+
+const drawStep = (draws: Draws, mix: Mix): Drawn<ExchangeStep> => {
+  const [drawn, after] = weighted(draws, mix, ([, weight]) => weight)
+  return [drawn?.[0] ?? 28, after]
+}
+
+/** Tokens a step exchanges for at a corner, as its terms state them: balls for ¥1,000, medals for ¥10,000. */
+const exchangeTokensOf = (gameKind: PlayGameKind, step: ExchangeStep): number => (gameKind === "pachinko" ? step * 10 : step * 20)
 
 /** Medals ¥1,000 rents at a pachislot corner. */
 const MEDAL_RENTALS = [50, 47, 46] as const
@@ -69,40 +120,25 @@ const termsOf = (gameKind: PlayGameKind, rentalTokens: number, exchangeTokens: n
   replay: { paidOut: 1, deducted: 1 },
 })
 
-/** A corner's exchange rates over the three years: one from the first day, and now and then another set later. */
-const ratesOf = (gameKind: PlayGameKind, terms: PlayTerms, exchanges: readonly number[], days: readonly IsoDate[], draws: Draws): Drawn<Corner["rates"]> => {
-  const first = {
-    from: days[0] ?? ("" as IsoDate),
-    rate: exchangeRateOf(terms),
-  }
-  const [changes, afterChanging] = chance(draws, RATE_CHANGING)
+/** The steps a parlor exchanges at over the three years, from the day each was set: one from the first day, and now and then another of the same mix set later. */
+const stepsOf = (mix: Mix, days: readonly IsoDate[], draws: Draws): Drawn<readonly { readonly from: IsoDate; readonly step: ExchangeStep }[]> => {
+  const [step, afterStep] = drawStep(draws, mix)
+  const first = { from: days[0] ?? ("" as IsoDate), step }
+  const [changes, afterChanging] = chance(afterStep, RATE_CHANGING)
   if (!changes || days.length <= 2 * RATE_CHANGE_MARGIN_DAYS) return [[first], afterChanging]
   const [at, afterAt] = wholeBetween(afterChanging, RATE_CHANGE_MARGIN_DAYS, days.length - RATE_CHANGE_MARGIN_DAYS)
-  const [exchange, afterExchange] = pick(
+  const [next, afterNext] = drawStep(
     afterAt,
-    exchanges.filter((tokens) => tokens !== terms.exchange.tokens),
+    mix.filter(([other]) => other !== step),
   )
   const day = days[at]
-  return exchange === undefined || day === undefined
-    ? [[first], afterExchange]
-    : [
-        [
-          first,
-          {
-            from: day,
-            rate: exchangeRateOf(termsOf(gameKind, terms.rental.tokens, exchange)),
-          },
-        ],
-        afterExchange,
-      ]
+  return day === undefined ? [[first], afterNext] : [[first, { from: day, step: next }], afterNext]
 }
 
-const cornerOf = (gameKind: PlayGameKind, days: readonly IsoDate[], draws: Draws): Drawn<Corner> => {
-  const exchanges = gameKind === "pachinko" ? BALL_EXCHANGES : MEDAL_EXCHANGES
+const cornerOf = (gameKind: PlayGameKind, steps: readonly { readonly from: IsoDate; readonly step: ExchangeStep }[], draws: Draws): Drawn<Corner> => {
   const [rental, afterRental] = gameKind === "pachinko" ? [250, draws] : pick(draws, MEDAL_RENTALS)
-  const [exchange, afterExchange] = pick(afterRental, exchanges)
-  const terms = termsOf(gameKind, rental ?? 50, exchange ?? exchanges[0])
-  const [rates, afterRates] = ratesOf(gameKind, terms, exchanges, days, afterExchange)
+  const termsAt = (step: ExchangeStep): PlayTerms => termsOf(gameKind, rental ?? 50, exchangeTokensOf(gameKind, step))
+  const terms = termsAt(steps[0]?.step ?? 28)
   return [
     {
       gameKind,
@@ -110,15 +146,16 @@ const cornerOf = (gameKind: PlayGameKind, days: readonly IsoDate[], draws: Draws
       terms,
       cashStep: CASH_STEPS[gameKind],
       replayCap: REPLAY_CAPS[gameKind],
-      rates,
+      rates: steps.map(({ from, step }) => ({ from, rate: exchangeRateOf(termsAt(step)) })),
     },
-    afterRates,
+    afterRental,
   ]
 }
 
 const sampleParlorOf = (shared: SharedParlor, pull: number, days: readonly IsoDate[], draws: Draws): Drawn<SampleParlor> => {
-  const [pachinko, afterPachinko] = cornerOf("pachinko", days, draws)
-  const [pachislot, afterPachislot] = cornerOf("pachislot", days, afterPachinko)
+  const [steps, afterSteps] = stepsOf(mixOf(shared.prefecture), days, draws)
+  const [pachinko, afterPachinko] = cornerOf("pachinko", steps, afterSteps)
+  const [pachislot, afterPachislot] = cornerOf("pachislot", steps, afterPachinko)
   return [
     {
       parlor: {
@@ -167,7 +204,8 @@ export interface Placing {
  * The parlors a sample book plays at, from the parlor list: eight or nine
  * of one prefecture — the nearest, where the device knows where it is, and
  * any where it does not — the first three gone to most, each with its
- * corners' terms drawn, since the list says nothing of a parlor's rates.
+ * exchange drawn from its region's mix, since the list says nothing of a
+ * parlor's rates.
  */
 export const sampleParlorsOf = (listed: readonly SharedParlor[], here: Coordinates | undefined, from: IsoDate, through: IsoDate, draws: Draws): Drawn<Placing> => {
   const parlors = writable(listed)
