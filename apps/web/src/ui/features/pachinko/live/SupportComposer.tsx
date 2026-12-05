@@ -174,8 +174,8 @@ export function SupportComposer(props: {
         role="status"
         class="flex h-20 items-center justify-between gap-3 rounded-lg bg-linear-110 bg-size-[300%_100%] px-4 motion-safe:animate-[sweep_2.4s_linear_infinite]"
         classList={{
-          "from-special-bar from-43% via-special-bar-glow via-50% to-special-bar to-57% text-on-special-banner": phase() === "special",
-          "from-rapid-bar from-43% via-rapid-bar-glow via-50% to-rapid-bar to-57% text-on-rapid-banner": phase() === "rapid",
+          "from-special-bar from-43% via-special-bar-glow via-50% to-special-bar to-57% text-on-special-bar": phase() === "special",
+          "from-rapid-bar from-43% via-rapid-bar-glow via-50% to-rapid-bar to-57% text-on-rapid-bar": phase() === "rapid",
         }}
       >
         <span
@@ -188,7 +188,7 @@ export function SupportComposer(props: {
           <button
             type="button"
             class="shrink-0 rounded-md border-2 px-3 py-2 text-sm font-bold shadow-md active:translate-y-px active:shadow-sm focus-visible:outline-2 focus-visible:outline-focus-ring"
-            classList={{ "border-on-special-banner bg-special-banner text-on-special-banner": phase() === "special", "border-on-rapid-banner bg-rapid-banner text-on-rapid-banner": phase() === "rapid" }}
+            classList={{ "border-on-rapid-banner bg-rapid-banner text-on-rapid-banner": phase() === "special", "border-on-special-banner bg-special-banner text-on-special-banner": phase() === "rapid" }}
             onClick={() => {
               feelTap()
               void switchPhase()

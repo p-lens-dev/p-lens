@@ -12,7 +12,7 @@ import type { PlayId } from "../../src/core/play/play"
 import { huddleRoomLabel, huddleStandingText } from "../../src/ui/wording/huddle"
 
 const DAY = "2026-10-20" as IsoDate
-const HUDDLE: Huddle = { secret: "a".repeat(43), businessDay: DAY, relay: "wss://relay.example.com/3f", seed: "s".repeat(43), member: "me", name: "ルパン", dismissed: [] }
+const HUDDLE: Huddle = { secret: "a".repeat(43), businessDay: DAY, relay: "wss://relay.example.com/3f", seed: "s".repeat(43), member: "me", name: "ルパン" }
 
 /** 280 balls to ¥1,000: a ball is worth 1000/280 yen. */
 const TERMS: PlayTerms = { rental: { yen: 1000, tokens: 250 }, exchange: { yen: 1000, tokens: 280 }, replay: { paidOut: 250, deducted: 250 } }

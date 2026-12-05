@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { BookId } from "../../src/core/book/book"
 import type { IsoDate } from "../../src/core/calendar/calendar"
 import { huddleInOn, huddleNameOf, huddleOn, huddleText, readHuddle, type PushReach, type Huddle } from "../../src/core/huddle/huddle"
-import { givenUp, huddleArrivalOf, huddlePushOf, huddleDepartureOf, othersPushReaches, latestEntries, othersHere, huddleEntryText, huddlePostOf, huddleWithdrawalOf, listedFor, othersPlays, readHuddleEntry, type HuddlePost } from "../../src/core/huddle/post"
+import { givenUp, huddleArrivalOf, huddlePushOf, huddleDepartureOf, othersPushReaches, latestEntries, othersHere, huddleEntryText, huddlePostOf, huddleWithdrawalOf, othersPlays, readHuddleEntry, type HuddlePost } from "../../src/core/huddle/post"
 import { huddleStandingOf, huddleTurnOf, jackpotStreakOf, louderTurn, winsOf, wonNow } from "../../src/core/huddle/standing"
 import type { PachinkoDraft } from "../../src/core/live-play/draft"
 import type { FormulaSnapshot } from "../../src/core/pachislot/snapshot"
@@ -14,7 +14,7 @@ import { MALEHAN } from "../support/values"
 const SECRET = "a".repeat(43)
 const DAY = "2026-10-20" as IsoDate
 const MEMBER = "e".repeat(64)
-const HUDDLE: Huddle = { secret: SECRET, businessDay: DAY, relay: "wss://relay.example.com/3f", seed: "s".repeat(43), member: MEMBER, name: "ルパン", dismissed: [] }
+const HUDDLE: Huddle = { secret: SECRET, businessDay: DAY, relay: "wss://relay.example.com/3f", seed: "s".repeat(43), member: MEMBER, name: "ルパン" }
 
 const TERMS: PlayTerms = { rental: { yen: 1000, tokens: 250 }, exchange: { yen: 1000, tokens: 280 }, replay: { paidOut: 250, deducted: 250 } }
 
@@ -79,13 +79,6 @@ describe("the huddle a device is in", () => {
     expect(readHuddle(JSON.stringify({ ...HUDDLE, left: false }))).toBeUndefined()
   })
 
-  test("keeps the others' plays it let go of, and has let go of none where it kept no list", () => {
-    const letGo = { ...HUDDLE, dismissed: ["b p-1"] }
-    expect(readHuddle(huddleText(letGo))).toEqual(letGo)
-    const { dismissed: _none, ...before } = HUDDLE
-    expect(readHuddle(JSON.stringify(before))).toEqual(HUDDLE)
-    expect(readHuddle(JSON.stringify({ ...HUDDLE, dismissed: [1] }))).toBeUndefined()
-  })
 
   test("is none where what was kept is not one", () => {
     expect(readHuddle(undefined)).toBeUndefined()
@@ -187,11 +180,6 @@ describe("the others' plays", () => {
     expect(othersPlays(posts, MEMBER).map(({ post: shown, latest }) => [shown.play.machine, latest])).toEqual([["right machine", true]])
   })
 
-  test("in this device's list leave out those it let go of, and only those, while every one is still there to be counted", () => {
-    const posts = [post("b", "2026-10-20T01:00:00Z", "let go"), post("b", "2026-10-20T01:05:00Z", "kept", "p-2")]
-    expect(listedFor(othersPlays(posts, MEMBER), { ...HUDDLE, dismissed: ["b p-1"] }).map(({ post: shown }) => shown.play.machine)).toEqual(["kept"])
-    expect(othersPlays(posts, MEMBER)).toHaveLength(2)
-  })
 
   test("mark the plays of one who left the huddle, and put the one they were on after those still in it", () => {
     const left = { member: "b", name: "b", postedAt: "2026-10-20T01:10:00Z", left: true as const }

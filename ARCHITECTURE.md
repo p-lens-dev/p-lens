@@ -2474,15 +2474,11 @@ wherever its player records it, as it would be without the huddle.
   say. The runner takes back each play the line says this device showed
   and it no longer keeps, whichever screen gave it up and whenever, the
   page loaded again or not: what it showed is on the line to be read.
-- **Let go of from one's own list** (`dismissHuddlePlay`,
-  `Huddle.dismissed`, `othersPlaysFor`): one of the others' plays, held or
-  by its cross, goes from this device's list alone, kept with the huddle
-  so that it does not come back as the line is read again, and forgotten
-  with it as the day turns. Nothing is put on the line: theirs and the
-  others' stay. It is the list's alone (`listedFor`): the total and the
-  settling up count every play (`HuddleJoined.counted`), since letting one
-  go from the list takes nothing it spent out of them. Leaving a huddle takes nothing back either, so a play is
-  there to be looked over after the fun is had.
+- **Every play stays in the list**: the others' plays are only looked
+  at, never let go of from one device's list — a play given up is taken
+  back by its player, one moved, left or gone quiet goes below the rest,
+  and the members' filter narrows the list. Leaving a huddle takes nothing
+  back either, so a play is there to be looked over after the fun is had.
 - **Leaving is said, and coming back is the same member**
   (`HuddleDeparture`, `leaveHuddle`, `Huddle.left`): a device that leaves
   puts an entry saying so on the line, and keeps the huddle that day as

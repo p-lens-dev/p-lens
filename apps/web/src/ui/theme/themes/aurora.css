@@ -7,12 +7,14 @@
   --text-primary: #eef2fa;
   --text-secondary: #b4bfd3;
   --text-muted: #94a0b8;
-  --border: #36425d;
+  --border: #4c5b7c;
   --seam: var(--surface-0);
-  --accent: #2fb8a6;
-  --accent-hover: #26998a;
-  --accent-contrast: #061a17;
-  --amateur: #2fb8a6;
-  --amateur-hover: #26998a;
-  --on-amateur: #061a17;
+  --accent: #008674;
+  --accent-hover: #007666;
+  --accent-contrast: #ffffff;
+  --bonus-chip: #1f7470;
+  --on-bonus-chip: #d6f8f2;
+  --amateur: #008674;
+  --amateur-hover: #007666;
+  --on-amateur: #ffffff;
 }

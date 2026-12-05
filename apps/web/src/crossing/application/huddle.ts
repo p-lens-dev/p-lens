@@ -83,14 +83,14 @@ export const startHuddle = async (ports: HuddlePorts, name: string, day: IsoDate
   if (!labels.ok) return Err({ type: "unreachable" })
   const secret = toBase64Url(ports.keys.newSecret())
   const seed = toBase64Url(ports.keys.newSecret())
-  return kept(ports, { secret, businessDay: day, relay: addressFor(ports.relayUrl, labels.value), seed, member: await memberOf(ports.keys, secret, seed, day), name, dismissed: [] })
+  return kept(ports, { secret, businessDay: day, relay: addressFor(ports.relayUrl, labels.value), seed, member: await memberOf(ports.keys, secret, seed, day), name })
 }
 
 /**
  * Join a huddle by its code, under a name. A device that reads the code of
  * the huddle it is already in, or left that day, keeps its seed and so stays
- * the member it was, under the name given now, and keeps what it let go of
- * from its list. A code of another business day is over.
+ * the member it was, under the name given now. A code of another business
+ * day is over.
  */
 export const joinHuddle = async (ports: HuddlePorts, code: string, name: string, day: IsoDate): Promise<Result<Huddle, HuddleProblem>> => {
   const read = readHuddleCode(code)
@@ -99,5 +99,5 @@ export const joinHuddle = async (ports: HuddlePorts, code: string, name: string,
   const already = huddleOn(readHuddle(ports.preferences.huddle()), day)
   const same = already?.secret === read.secret ? already : undefined
   const seed = same?.seed ?? toBase64Url(ports.keys.newSecret())
-  return kept(ports, { secret: read.secret, businessDay: day, relay: read.relay, seed, member: await memberOf(ports.keys, read.secret, seed, day), name, dismissed: same?.dismissed ?? [] })
+  return kept(ports, { secret: read.secret, businessDay: day, relay: read.relay, seed, member: await memberOf(ports.keys, read.secret, seed, day), name })
 }

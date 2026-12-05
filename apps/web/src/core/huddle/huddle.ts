@@ -40,8 +40,6 @@ export interface Huddle {
   readonly member: string
   /** What this person is called in the huddle, as they said. */
   readonly name: string
-  /** The others' plays this device let go of from its own list, each a member and a play's id (`huddlePlayKey`): theirs to keep, gone from here alone. */
-  readonly dismissed: readonly string[]
   /** Whether this device left it: it shows and is shown nothing until it joins again. */
   readonly left?: true
   /** Where this device asked to be told of the others' wins, while it does. */
@@ -87,8 +85,6 @@ export const readPushReach = (value: unknown): PushReach | undefined => {
   return isText(endpoint) && endpoint.startsWith("https://") && isText(p256dh) && isText(auth) && isText(via) && /^https?:\/\//.test(via) && isFlag(veiled) ? { endpoint, p256dh, auth, via, veiled } : undefined
 }
 
-/** What was let go of, as kept: none where a device kept no list, as one that joined before any could be. */
-const dismissedOf = (kept: unknown): readonly string[] | undefined => (kept === undefined ? [] : Array.isArray(kept) && kept.every(isText) ? kept : undefined)
 
 /** A huddle read back from what the device kept, or none where it is not one. */
 export const readHuddle = (written: string | undefined): Huddle | undefined => {
@@ -96,14 +92,13 @@ export const readHuddle = (written: string | undefined): Huddle | undefined => {
   try {
     const kept: unknown = JSON.parse(written)
     if (typeof kept !== "object" || kept === null) return undefined
-    const { secret, businessDay, relay, seed, member, name, dismissed, left, push } = kept as Readonly<Record<string, unknown>>
+    const { secret, businessDay, relay, seed, member, name, left, push } = kept as Readonly<Record<string, unknown>>
     const day = isText(businessDay) ? parseIsoDate(businessDay) : undefined
-    const letGo = dismissedOf(dismissed)
     const reach = push === undefined ? undefined : readPushReach(push)
     const wellFormed =
       isText(secret) && SECRET.test(secret) && isText(seed) && SECRET.test(seed) && isText(relay) && RELAY.test(relay) && isText(member) && MEMBER.test(member)
-    return wellFormed && day?.ok === true && isText(name) && huddleNameOf(name) === name && letGo !== undefined && (left === undefined || left === true)
-      ? { secret, businessDay: day.value, relay, seed, member, name, dismissed: letGo, ...(left === true ? { left } : {}), ...(reach === undefined ? {} : { push: reach }) }
+    return wellFormed && day?.ok === true && isText(name) && huddleNameOf(name) === name && (left === undefined || left === true)
+      ? { secret, businessDay: day.value, relay, seed, member, name, ...(left === true ? { left } : {}), ...(reach === undefined ? {} : { push: reach }) }
       : undefined
   } catch {
     return undefined

@@ -237,6 +237,3 @@ export const othersHere = (entries: readonly HuddleEntry[], member: string): rea
   const named = said.reduce((found, entry) => new Map(found).set(entry.member, entry.name), new Map<string, string>())
   return [...new Set(said.map((entry) => entry.member))].filter((who) => !departed.has(who)).map((who) => ({ member: who, name: named.get(who) ?? "" }))
 }
-
-/** The others' plays as this device's list has them: those given, less those it let go of. Letting go is the list's alone: what the plays came to together still counts them. */
-export const listedFor = (plays: readonly HuddlePlay[], huddle: Huddle): readonly HuddlePlay[] => plays.filter(({ post }) => !huddle.dismissed.includes(huddlePlayKey(post.member, post.play.id)))

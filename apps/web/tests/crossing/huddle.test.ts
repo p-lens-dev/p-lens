@@ -99,12 +99,12 @@ describe("beginning and joining a huddle", () => {
     expect(unwrapped(await startHuddle(deviceOn("wss://plain.example.com"), "ルパン", DAY)).relay).toBe("wss://plain.example.com")
   })
 
-  test("makes a device the same member when it reads the same code again, keeping what it let go of", async () => {
+  test("makes a device the same member when it reads the same code again", async () => {
     const device = deviceOn("wss://relay.example.com")
     const begun = unwrapped(await startHuddle(device, "ルパン", DAY))
-    device.preferences.setHuddle(huddleText({ ...begun, dismissed: ["x p-9"], left: true }))
+    device.preferences.setHuddle(huddleText({ ...begun, left: true }))
     const again = unwrapped(await joinHuddle(device, huddleCodeOf(begun), "すばやいおサル", DAY))
-    expect([again.member, again.seed, again.dismissed, again.left]).toEqual([begun.member, begun.seed, ["x p-9"], undefined])
+    expect([again.member, again.seed, again.left]).toEqual([begun.member, begun.seed, undefined])
     expect(huddleNow(device.preferences, DAY)?.name).toBe("すばやいおサル")
   })
 

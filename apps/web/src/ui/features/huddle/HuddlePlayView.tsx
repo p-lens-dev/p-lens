@@ -45,7 +45,7 @@ export function HuddlePlayView(props: { readonly place: Place; readonly member: 
     const huddle = app.huddle.now()
     if (huddle === undefined) return undefined
     if (own()) return ((read) => (read?.ok === true ? { play: read.value, name: HUDDLE_OWN, shownAt: undefined } : undefined))(draft.latest)
-    return ((shown) => (shown === undefined ? undefined : { play: shown.post.play, name: shown.post.name, shownAt: shown.post.postedAt }))(app.huddle.counted().find(({ post }) => post.member === props.member && post.play.id === props.playId))
+    return ((shown) => (shown === undefined ? undefined : { play: shown.post.play, name: shown.post.name, shownAt: shown.post.postedAt }))(app.huddle.others().find(({ post }) => post.member === props.member && post.play.id === props.playId))
   }
   const title = (): string => ((seen) => (seen === undefined ? "" : `${seen.name}・${shownNameOf(app.machineNames(), seen.play.machine)}${seen.play.cabinetNumber === undefined ? "" : ` ${cabinetText(seal.cabinet(seen.play.cabinetNumber))}`}`))(found())
   return (

@@ -146,7 +146,7 @@ function Line(props: { readonly step: Step; readonly rate: StretchRate | undefin
       </div>
       <Show when={jackpotText(checkpoint())} keyed>
         {(won) => (
-          <span class="col-start-2 row-span-2 row-start-1 flex max-w-[11rem] flex-col items-end self-start rounded bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-contrast">
+          <span class="col-start-2 row-span-2 row-start-1 flex max-w-[11rem] flex-col items-end self-start rounded bg-bonus-chip px-1.5 py-0.5 text-xs font-semibold text-on-bonus-chip">
             <span class="max-w-full truncate">{won.first}</span>
             <Show when={won.second}>{(second) => <span class="max-w-full truncate">{second()}</span>}</Show>
           </span>

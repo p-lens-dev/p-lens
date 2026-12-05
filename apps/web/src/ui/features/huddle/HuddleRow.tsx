@@ -4,9 +4,7 @@ import { shownNameOf } from "../../../core/catalog/catalog"
 import type { RoomPlay } from "../../../core/huddle/room"
 import { huddleStandingOf, jackpotStreakOf } from "../../../core/huddle/standing"
 import { useApp } from "../../context"
-import { CloseIcon } from "../../primitives/icons"
-import { createLongPress } from "../../primitives/long-press"
-import { HUDDLE_DEPARTED, HUDDLE_DISMISS, HUDDLE_IDLE, HUDDLE_MOVED, huddleStandingText } from "../../wording/huddle"
+import { HUDDLE_DEPARTED, HUDDLE_IDLE, HUDDLE_MOVED, huddleStandingText } from "../../wording/huddle"
 import { captionOf } from "../live/play-caption"
 
 /**
@@ -78,10 +76,8 @@ function MarkShown(props: { readonly mark: Mark }): JSX.Element {
  * long (動きなし) — what the play said last being likely over by then;
  * where and since when; and on the
  * third line who plays it as a chip, with the line's width to itself.
- * Pressed, it opens. One of the others' is only to be looked at, and held
- * — or by a small cross where a pointer hovers — asks to be let go of from
- * this device's list alone; nothing is sent. One's own is never let go
- * of here: it is given up in the live space.
+ * Pressed, it opens, only to be looked at; one's own is given up in the
+ * live space.
  */
 export function HuddleRow(props: {
   readonly shown: RoomPlay
@@ -91,26 +87,16 @@ export function HuddleRow(props: {
   readonly presence: Presence
   readonly selected: boolean
   readonly onSelect: () => void
-  readonly onDismiss: (() => void) | undefined
 }): JSX.Element {
   const app = useApp()
-  const hold = createLongPress(() => props.onDismiss?.())
   const play = () => props.shown.play
   return (
-    <li class="group relative">
+    <li>
       <button
         type="button"
         aria-current={props.selected ? "page" : undefined}
-        onClick={() => {
-          if (!hold.wasLong()) props.onSelect()
-        }}
-        onPointerDown={hold.onPointerDown}
-        onPointerMove={hold.onPointerMove}
-        onPointerUp={hold.onPointerUp}
-        onPointerLeave={hold.onPointerLeave}
-        onPointerCancel={hold.onPointerCancel}
-        onContextMenu={hold.onContextMenu}
-        class="flex w-full select-none flex-col gap-0.5 rounded px-2 py-1.5 text-left transition-colors [-webkit-touch-callout:none]"
+        onClick={() => props.onSelect()}
+        class="flex w-full flex-col gap-0.5 rounded px-2 py-1.5 text-left transition-colors"
         classList={{ "bg-surface-3 text-text-primary": props.selected, "text-text-muted hover:bg-surface-3/60 hover:text-text-secondary": !props.selected }}
       >
         <span class="flex min-w-0 items-center gap-1.5 text-[15px]">
@@ -124,19 +110,6 @@ export function HuddleRow(props: {
           <span class="truncate rounded-full bg-accent/30 px-2 text-[11px] font-semibold leading-5 text-text-primary">{props.who}</span>
         </span>
       </button>
-      <Show when={props.onDismiss} keyed>
-        {(dismiss) => (
-          <button
-            type="button"
-            aria-label={HUDDLE_DISMISS}
-            title={HUDDLE_DISMISS}
-            onClick={() => dismiss()}
-            class="absolute bottom-0.5 right-0.5 hidden size-5 items-center justify-center rounded text-text-muted hover:bg-surface-0 hover:text-text-primary focus-visible:flex group-hover:flex [&_svg]:size-3.5"
-          >
-            <CloseIcon label="" />
-          </button>
-        )}
-      </Show>
     </li>
   )
 }

@@ -67,10 +67,18 @@
  * (`rapid-banner`), each brighter than the soft `special` and `rapid` a
  * line of the play is tinted with. The bar is a sign and lights up — a
  * paler shade of its colour passing across it — in a darker shade of
- * each (`special-bar`, `rapid-bar`, with their `-glow`), while the one
- * button on it is the vivid colour laid flat, rimmed and raised, so that
- * the button stands out from the bar and the two are never taken for
- * each other.
+ * each where the appearance is dark and a pale one where it is light,
+ * its words dark on it there (`special-bar`, `rapid-bar`, with their
+ * `-glow` and `on-…-bar`). The one button on it switches to the other
+ * phase and wears the other's vivid colour, laid flat, rimmed and
+ * raised: green on 確変's purple, purple on 時短's green, so that it says
+ * where it goes and is never taken for the bar.
+ *
+ * The bonus a line of a pachinko play's log won is a chip of its own
+ * (`bonus-chip`, `on-bonus-chip`): a pale shade of the theme's accent —
+ * a deep one in a dark theme — with its words a strong shade of it, set
+ * by hand in each theme so that a blue stays blue, never filled as a
+ * button is, so that it is not taken for one.
  *
  * A QR code is black on white in every theme (`qr-…`): a camera reads
  * one so, and not every reader reads it the other way round.
@@ -94,6 +102,8 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-contrast: var(--accent-contrast);
+  --color-bonus-chip: var(--bonus-chip);
+  --color-on-bonus-chip: var(--on-bonus-chip);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);
@@ -109,8 +119,10 @@
   --color-on-rapid-banner: var(--on-rapid-banner);
   --color-special-bar: var(--special-bar);
   --color-special-bar-glow: var(--special-bar-glow);
+  --color-on-special-bar: var(--on-special-bar);
   --color-rapid-bar: var(--rapid-bar);
   --color-rapid-bar-glow: var(--rapid-bar-glow);
+  --color-on-rapid-bar: var(--on-rapid-bar);
   --color-semipro: var(--semipro);
   --color-semipro-hover: var(--semipro-hover);
   --color-on-semipro: var(--on-semipro);

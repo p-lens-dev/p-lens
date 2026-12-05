@@ -93,15 +93,14 @@ const dueText = (due: Amount<number>): string => ((tone) => (tone === "neutral" 
  * Nothing is written anywhere: it is reckoned to be settled by
  * hand. One who left the huddle is settled up with the rest, marked 離脱,
  * until they are unticked in the total's filter — having settled up apart.
- * Every play is counted, those let go of from the room's list too.
  */
 export function HuddleSettlementView(props: { readonly place: Place }): JSX.Element {
   const app = useApp()
   const hour = createHourStruck()
   const [drafts] = createResource(() => [app.revision(), hour()] as const, () => loadTodaysPlays(app.services.drafts, app.services.businessDay()))
-  const plays = (): readonly RoomPlay[] => ((huddle, found) => (huddle === undefined ? [] : roomPlaysOf(huddle, found?.ok === true ? found.value : [], app.huddle.counted(), app.huddle.idle())))(app.huddle.now(), drafts())
+  const plays = (): readonly RoomPlay[] => ((huddle, found) => (huddle === undefined ? [] : roomPlaysOf(huddle, found?.ok === true ? found.value : [], app.huddle.others(), app.huddle.idle())))(app.huddle.now(), drafts())
   const members = (): readonly RoomMember[] =>
-    ((huddle, chosen) => (huddle === undefined ? [] : roomMembersOf(huddle, app.huddle.counted(), app.huddle.here()).filter((each) => chosen === undefined || chosen.includes(each.member))))(app.huddle.now(), app.huddle.chosen.totalled())
+    ((huddle, chosen) => (huddle === undefined ? [] : roomMembersOf(huddle, app.huddle.others(), app.huddle.here()).filter((each) => chosen === undefined || chosen.includes(each.member))))(app.huddle.now(), app.huddle.chosen.totalled())
   const exchangeFee = (): Decimal => exchangeFeeReckoned(app.huddle.chosen.exchangeFee())
   const feeUnread = (): boolean => readExchangeFee(app.huddle.chosen.exchangeFee()) === undefined
   const reckoned = (): readonly Reckoned[] => members().map((member) => reckonedOf(member, plays(), app.huddle.chosen.prizes().get(member.member), exchangeFee()))
@@ -110,7 +109,7 @@ export function HuddleSettlementView(props: { readonly place: Place }): JSX.Elem
   const nameOf = (member: string): string => ((found) => (found === undefined ? "" : roomMemberText(found.name, found.own)))(members().find((each) => each.member === member))
   const dueOf = (member: string): number => settlement()?.members.find((each) => each.member === member)?.due ?? 0
   const resultOf = (member: string): number => settlement()?.members.find((each) => each.member === member)?.result ?? 0
-  const departed = (member: string): boolean => app.huddle.counted().some((shown) => shown.post.member === member && shown.departed)
+  const departed = (member: string): boolean => app.huddle.others().some((shown) => shown.post.member === member && shown.departed)
   const type = (member: string, typed: string): void => void app.huddle.chosen.setPrizes((so) => new Map(so).set(member, typed))
   return (
     <MainContent header={<ViewHeader place={props.place} title={HUDDLE_SETTLEMENT} />}>

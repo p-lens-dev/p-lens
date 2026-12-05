@@ -1,6 +1,5 @@
 import type { IsoDate } from "../core/calendar/calendar"
-import { huddleInOn, huddleOn, huddlePlayKey, huddleText, readHuddle, type PushReach, type Huddle } from "../core/huddle/huddle"
-import type { PlayId } from "../core/play/play"
+import { huddleInOn, huddleOn, huddleText, readHuddle, type PushReach, type Huddle } from "../core/huddle/huddle"
 import type { Preferences } from "../preferences/port/preferences"
 
 /**
@@ -28,14 +27,6 @@ export const keepHuddlePush = (preferences: Pick<Preferences, "setHuddle">, hudd
   const kept = push === undefined ? rest : { ...rest, push }
   preferences.setHuddle(huddleText(kept))
   return kept
-}
-
-/** Let one of the others' plays go from this device's list: theirs, and the others', stay as they are. */
-export const dismissHuddlePlay = (preferences: Pick<Preferences, "setHuddle">, huddle: Huddle, member: string, playId: PlayId): Huddle => {
-  const key = huddlePlayKey(member, playId)
-  const letGo = huddle.dismissed.includes(key) ? huddle : { ...huddle, dismissed: [...huddle.dismissed, key] }
-  preferences.setHuddle(huddleText(letGo))
-  return letGo
 }
 
 /** Leave the huddle: the device keeps it that day as left, showing and shown nothing more; telling the others is the line's. */

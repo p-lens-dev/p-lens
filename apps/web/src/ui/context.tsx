@@ -6,7 +6,7 @@ import { pruneEveryBookActivity } from "../application/prune-activity"
 import type { Services } from "../application/services"
 import type { MachineNames } from "../core/catalog/catalog"
 import type { Huddle } from "../core/huddle/huddle"
-import { listedFor, othersHere, othersPlays, type HuddleOther, type HuddlePlay } from "../core/huddle/post"
+import { othersHere, othersPlays, type HuddleOther, type HuddlePlay } from "../core/huddle/post"
 import { idleMembers } from "../core/huddle/standing"
 import { huddleNow } from "../application/huddle"
 import type { CrossingServices } from "../crossing"
@@ -66,10 +66,8 @@ export interface HuddleJoined {
   readonly line: HuddleLine
   /** Whose plays its room lists and adds up. */
   readonly chosen: RoomChoices
-  /** The others' plays as the line was last read and the list has them (`listedFor`), worked out once for every screen that shows them: none where the device is in no huddle. */
+  /** The others' plays as the line was last read (`othersPlays`), worked out once for every screen that shows or counts them: none where the device is in no huddle. */
   readonly others: Accessor<readonly HuddlePlay[]>
-  /** Every one of the others' plays, those let go of from the list too (`othersPlays`): what the total and the settling up count, since letting a play go from the list takes nothing it spent out of them. */
-  readonly counted: Accessor<readonly HuddlePlay[]>
   /** The members who have said nothing for long (`idleMembers`), looked at once a minute while the device is in a huddle. */
   readonly idle: Accessor<ReadonlySet<string>>
   /** The others come into the huddle and not left, a play shown or none yet (`othersHere`): who the room has in it. */
@@ -174,9 +172,8 @@ export function AppProvider(props: {
   /** The moment the others are known up to: now while the line is heard, and the last time it was while it is not — so their silence is never blamed for this device's. */
   const heardUpTo = (): number => ((heard) => (heard.type === "unreached" && heard.since !== undefined ? Math.min(minute(), Date.parse(heard.since)) : minute()))(huddleLine.heard())
   const huddleIdle = createMemo((): ReadonlySet<string> => (huddle() === undefined ? new Set() : idleMembers(huddleLine.entries(), heardUpTo())))
-  const huddleCounted = createMemo((): readonly HuddlePlay[] => ((joined) => (joined === undefined ? [] : othersPlays(huddleLine.entries(), joined.member)))(huddle()))
+  const huddleOthers = createMemo((): readonly HuddlePlay[] => ((joined) => (joined === undefined ? [] : othersPlays(huddleLine.entries(), joined.member)))(huddle()))
   const huddleHere = createMemo((): readonly HuddleOther[] => ((joined) => (joined === undefined ? [] : othersHere(huddleLine.entries(), joined.member)))(huddle()))
-  const huddleOthers = createMemo((): readonly HuddlePlay[] => ((joined) => (joined === undefined ? [] : listedFor(huddleCounted(), joined)))(huddle()))
   const [state, setState] = createSignal<DeliveryState>({ type: "idle" })
   const timers: { pending: readonly ReturnType<typeof setTimeout>[]; pruning: ReturnType<typeof setTimeout> | undefined } = { pending: [], pruning: undefined }
   const refresh = async (until?: AbortSignal): Promise<DeliveryState> => {
@@ -253,7 +250,7 @@ export function AppProvider(props: {
         machineNames,
         reconnected,
         backups: { count: backupsMade, made: backupMade },
-        huddle: { now: huddle, changed: () => setHuddleChanges((count) => count + 1), line: huddleLine, chosen: roomChoices, others: huddleOthers, counted: huddleCounted, idle: huddleIdle, here: huddleHere },
+        huddle: { now: huddle, changed: () => setHuddleChanges((count) => count + 1), line: huddleLine, chosen: roomChoices, others: huddleOthers, idle: huddleIdle, here: huddleHere },
         bookLines,
       }}>
       {props.children}

@@ -59,13 +59,13 @@ export function HuddleTotalView(props: { readonly place: Place }): JSX.Element {
   const moves = useMoves()
   const hour = createHourStruck()
   const [drafts] = createResource(() => [app.revision(), hour()] as const, () => loadTodaysPlays(app.services.drafts, app.services.businessDay()))
-  const members = (): readonly RoomMember[] => ((huddle) => (huddle === undefined ? [] : roomMembersOf(huddle, app.huddle.counted(), app.huddle.here())))(app.huddle.now())
+  const members = (): readonly RoomMember[] => ((huddle) => (huddle === undefined ? [] : roomMembersOf(huddle, app.huddle.others(), app.huddle.here())))(app.huddle.now())
   const exchangeFee = (): Decimal => exchangeFeeReckoned(app.huddle.chosen.exchangeFee())
   const total = (): RoomTotal | undefined => {
     const huddle = app.huddle.now()
     const found = drafts()
     if (huddle === undefined) return undefined
-    return roomTotalOf(playsOfChosen(roomPlaysOf(huddle, found?.ok === true ? found.value : [], app.huddle.counted(), app.huddle.idle()), app.huddle.chosen.totalled()), exchangeFee())
+    return roomTotalOf(playsOfChosen(roomPlaysOf(huddle, found?.ok === true ? found.value : [], app.huddle.others(), app.huddle.idle()), app.huddle.chosen.totalled()), exchangeFee())
   }
   const ownOnly = (): readonly string[] => ((huddle) => (huddle === undefined ? [] : [huddle.member]))(app.huddle.now())
   const isOwnOnly = (): boolean => ((chosen) => chosen !== undefined && chosen.length === 1 && chosen[0] === ownOnly()[0])(app.huddle.chosen.totalled())

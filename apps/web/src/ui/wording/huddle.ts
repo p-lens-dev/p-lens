@@ -73,9 +73,6 @@ export const HUDDLE_IDLE = "動きなし"
 export const HUDDLE_DEPARTED = "離脱"
 
 /** Letting one of the others' plays go from this device's list: what its cross is called, what is asked, and what is said of it. */
-export const HUDDLE_DISMISS = "一覧から消す"
-export const HUDDLE_DISMISS_ASK = "この稼働を一覧から消しますか？"
-export const HUDDLE_DISMISS_SAYS = "この端末の一覧から消すだけで、仲間の記録はそのまま残ります。元には戻せません。"
 
 /** What giving up one's own play says in a huddle: the others let it go too. */
 export const HUDDLE_GIVEN_UP = "ノリ打ちの仲間の画面からも消えます。"

@@ -7,12 +7,14 @@
   --text-primary: #f4f3f3;
   --text-secondary: #c0b6b9;
   --text-muted: #a39599;
-  --border: #483e41;
+  --border: #64565a;
   --seam: var(--surface-0);
-  --accent: #bc5b78;
-  --accent-hover: #a14c65;
+  --accent: #c74a71;
+  --accent-hover: #b73a63;
   --accent-contrast: #ffffff;
-  --amateur: #bc5b78;
-  --amateur-hover: #a14c65;
+  --bonus-chip: #8a4a60;
+  --on-bonus-chip: #ffe6ee;
+  --amateur: #c74a71;
+  --amateur-hover: #b73a63;
   --on-amateur: #ffffff;
 }
