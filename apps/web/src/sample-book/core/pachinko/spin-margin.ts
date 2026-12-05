@@ -15,7 +15,7 @@ interface Band {
   readonly weight: number
 }
 
-/** Spins over the border a stance sits at: a professional mostly at +3 to +6, a machine found the day before, and now and then at −2 to +3, one misread; a semi-professional at −3 to +4, a border player at −2 to +1, a little under the cash border since balls of their own lower it, and fodder mostly at −6 to −2, now and then at −1 to +1. */
+/** Spins over the border a stance sits at: a professional mostly at +3 to +6, a machine found the day before, and now and then at −2 to +3, one misread; a semi-professional at −3 to +4, a border player at −2 to +1, a little under the cash border since balls of their own lower it, one who plays for fun at −5 to −1, never above it, and fodder mostly at −6 to −2, now and then at −1 to +1. */
 const BANDS: Readonly<Record<Stance, readonly Band[]>> = {
   pro: [
     { low: 3, high: 6, weight: 8 },
@@ -23,6 +23,7 @@ const BANDS: Readonly<Record<Stance, readonly Band[]>> = {
   ],
   "semi-pro": [{ low: -3, high: 4, weight: 1 }],
   border: [{ low: -2, high: 1, weight: 1 }],
+  enjoy: [{ low: -5, high: -1, weight: 1 }],
   fodder: [
     { low: -6, high: -2, weight: 9 },
     { low: -1, high: 1, weight: 1 },

@@ -15,7 +15,7 @@ import * as Pachislot from "./pachislot"
 import { cornerRateOn, type Corner, type SampleParlor } from "./parlors"
 import { clockTimeOf, moveOf, NOON, SHORTEST_SITTING, type Minutes } from "./schedule"
 import type { Sitting, SittingTerms, Stretch } from "./sitting"
-import { givingUpYenFor, goesHomeAfter, hoursFor, mostSittingsFor, type Stance } from "./stance"
+import { givingUpYenFor, homewardOf, hoursFor, keepsSavings, mostSittingsFor, playsLastOut, takingsOf, type Stance } from "./stance"
 
 /** The machines a sample book may play, of each game, each from the day it went on sale. */
 export interface Lineup {
@@ -180,7 +180,7 @@ interface DayTerms {
   readonly givingUpAfter: number
 }
 
-/** One sitting after another, until the day is over, every machine on sale has been left, the last a day may sit at was played until it was, or the person went home after seeing through so many in a row. */
+/** One sitting after another, until the day is over, every machine on sale has been left, the last a day may sit at was got up from, or the person went home as their stance does. */
 const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> => {
   const budget = terms.closing - going.clock - going.lunchLeft
   const most = mostSittingsFor(terms.playing.stance)
@@ -195,8 +195,9 @@ const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> =
       tokensPerThousand: terms.corner.terms.rental.tokens,
       tokenValue: rate,
       ownAvailable: going.funds.hand + Math.min(going.funds.stored, going.funds.replayLeft),
-      givingUpAfter: last ? undefined : terms.givingUpAfter,
+      givingUpAfter: last && playsLastOut(terms.playing.stance) ? undefined : terms.givingUpAfter,
       stance: terms.playing.stance,
+      takings: takingsOf(terms.playing.stance, terms.table.gameKind),
       last,
     },
     afterMachine,
@@ -239,23 +240,23 @@ const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> =
     tallies: [...going.tallies, tally],
     theoreticalValue: going.theoreticalValue + theoreticalValue,
   }
-  return sitting.leaving === "closing" || goesHomeAfter(terms.playing.stance, next.seenThroughInARow) ? [next, afterMove] : sittingsOf(terms, next, afterMove)
+  const [homeward, afterHomeward] = homewardOf(terms.playing.stance, sitting.leaving, next.seenThroughInARow, afterMove)
+  return homeward ? [next, afterHomeward] : sittingsOf(terms, next, afterHomeward)
 }
 
-/** What a pool's savings are exchanged for at a day's end, now and then, where they have grown: all but what the next days may replay. */
+/** Tokens exchanged for prizes: special prizes in whole hundreds of yen at the day's rate, the rest left to odd prizes. */
+const exchangedOf = (terms: DayTerms, tokens: number): { readonly tokens: number; readonly specialPrizes: number } => {
+  const worth = numberOf(multiply(whole(tokens), cornerRateOn(terms.corner, terms.date)))
+  return { tokens, specialPrizes: Math.floor(worth / SPECIAL_PRIZE_STEP) * SPECIAL_PRIZE_STEP }
+}
+
+/** What a pool's savings are exchanged for at a day's end: everything, by one who keeps none; else now and then, where they have grown, all but what the next days may replay. */
 const exchangeOf = (terms: DayTerms, stored: number, draws: Draws): Drawn<{ readonly tokens: number; readonly specialPrizes: number } | undefined> => {
+  if (!keepsSavings(terms.playing.stance)) return [stored > 0 ? exchangedOf(terms, stored) : undefined, draws]
   const [exchanges, afterExchanging] = chance(draws, EXCHANGING)
   if (!exchanges || stored < EXCHANGE_FLOORS[terms.table.gameKind]) return [undefined, afterExchanging]
   const [kept, afterKept] = wholeBetween(afterExchanging, 0, terms.corner.replayCap)
-  const tokens = stored - kept
-  const worth = numberOf(multiply(whole(tokens), cornerRateOn(terms.corner, terms.date)))
-  return [
-    {
-      tokens,
-      specialPrizes: Math.floor(worth / SPECIAL_PRIZE_STEP) * SPECIAL_PRIZE_STEP,
-    },
-    afterKept,
-  ]
+  return [exchangedOf(terms, stored - kept), afterKept]
 }
 
 /** The day's result in yen: the tokens it ended with beyond what it drew from savings, at the day's rate, less the cash it spent. */
@@ -264,9 +265,10 @@ const resultOf = (funds: Funds, rate: Decimal): number => numberOf(multiply(whol
 /**
  * A day of a sample book played: at one parlor, its game's newest
  * machines, for the hours its stance plays — from ten until somewhere
- * between six and nine, or a weekday evening — one machine after another;
- * the tokens left at the end put into savings, and those now and then
- * exchanged for prizes. Nothing, where no machine of its game is out yet. Every entry is composed as the app composes one, so the
+ * between six and nine, a weekday evening or a weekend afternoon — one
+ * machine after another; the tokens left at the end put into savings, and
+ * those now and then exchanged for prizes, or that day, by one who keeps
+ * no savings. Nothing, where no machine of its game is out yet. Every entry is composed as the app composes one, so the
  * book is no different from one a person kept.
  */
 export const dayOf = (
@@ -301,7 +303,7 @@ export const dayOf = (
   const funds: Funds = {
     hand: 0,
     stored: savings.get(account) ?? 0,
-    replayLeft: corner.replayCap,
+    replayLeft: keepsSavings(playing.stance) ? corner.replayCap : 0,
     cash: 0,
     rented: 0,
     replayed: 0,

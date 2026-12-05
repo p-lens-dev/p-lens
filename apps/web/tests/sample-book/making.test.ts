@@ -11,7 +11,8 @@ import { settingLevelOf } from "../../src/sample-book/core/pachislot/setting-lev
 import { sampleParlorsOf } from "../../src/sample-book/core/parlors"
 import { daysBetween, daysFrom, playDaysOf, threeYearsTo } from "../../src/sample-book/core/schedule"
 import type { Sitting, SittingTerms } from "../../src/sample-book/core/sitting"
-import { goesHomeAfter, playDaysFor, type Stance } from "../../src/sample-book/core/stance"
+import { homewardOf, keepsSavings, playDaysFor, takingsOf, type Stance } from "../../src/sample-book/core/stance"
+import { sampleTitleOf } from "../../src/sample-book/core/title"
 import { LINEUP, PACHINKO_SEAT, PACHISLOT_SEAT, PARLOR_LIST, playIdOn } from "./fixtures"
 
 const FROM = "2024-01-01" as IsoDate
@@ -42,6 +43,10 @@ const daysOf = (order: SampleOrder): readonly DayPlayed[] => {
 }
 
 const tagOf = (entry: Entry, tag: string): string | undefined => entry.tags.find(([name]) => name === tag)?.[1]
+
+const replayedOf = (entry: Entry): number =>
+  -entry.postings.flatMap((posting) => (posting.kind === "balancing" ? [] : [posting])).filter((posting) => posting.account.startsWith("資産:貯") && posting.amount.quantity.mantissa < 0n).reduce((sum, posting) => sum + Number(posting.amount.quantity.mantissa), 0) -
+  Math.max(0, Number(tagOf(entry, "carried-in") ?? "0") - Number(tagOf(entry, "carried-out") ?? "0"))
 
 const tallies = (days: readonly DayPlayed[]): readonly Entry[] => days.flatMap((day) => day.entries.filter((entry) => tagOf(entry, "play-id") !== undefined))
 
@@ -115,9 +120,6 @@ describe("a sample book's days", () => {
   })
 
   test("replay no more than a day's cap, spend cash, carry tokens from machine to machine, and now and then exchange for prizes", () => {
-    const replayedOf = (entry: Entry): number =>
-      -entry.postings.flatMap((posting) => (posting.kind === "balancing" ? [] : [posting])).filter((posting) => posting.account.startsWith("資産:貯") && posting.amount.quantity.mantissa < 0n).reduce((sum, posting) => sum + Number(posting.amount.quantity.mantissa), 0) -
-      Math.max(0, Number(tagOf(entry, "carried-in") ?? "0") - Number(tagOf(entry, "carried-out") ?? "0"))
     const replays = days.map((day) => day.entries.filter((entry) => tagOf(entry, "play-id") !== undefined).reduce((sum, entry) => sum + replayedOf(entry), 0))
     expect(replays.every((replayed) => replayed >= 0 && replayed <= 2000)).toBe(true)
     expect(replays.some((replayed) => replayed > 0)).toBe(true)
@@ -159,9 +161,47 @@ describe("a professional's days", () => {
 
 describe("a semi-professional's day", () => {
   test("ends after five machines seen through in a row, as no one else's does", () => {
-    expect(goesHomeAfter("semi-pro", 4)).toBe(false)
-    expect(goesHomeAfter("semi-pro", 5)).toBe(true)
-    expect(goesHomeAfter("pro", 5)).toBe(false)
+    const draws = drawsFrom("home")
+    expect(homewardOf("semi-pro", "saw-through", 4, draws)[0]).toBe(false)
+    expect(homewardOf("semi-pro", "saw-through", 5, draws)[0]).toBe(true)
+    expect(homewardOf("pro", "saw-through", 5, draws)[0]).toBe(false)
+  })
+})
+
+describe("one who plays for fun", () => {
+  const isWeekend = (date: IsoDate): boolean => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay())
+
+  test("plays one or two days a week, weekends far more often", () => {
+    const [played] = playDaysFor("enjoy", "2024-01-01" as IsoDate, "2033-12-31" as IsoDate, drawsFrom("enjoy-days"))
+    const perWeek = played.length / (daysBetween("2024-01-01" as IsoDate, "2033-12-31" as IsoDate) / 7)
+    expect(perWeek).toBeGreaterThan(1.3)
+    expect(perWeek).toBeLessThan(1.7)
+    expect(played.filter(isWeekend).length).toBeGreaterThan(played.length / 2)
+  })
+
+  test("goes home after giving up and after winning enough, and keeps no savings", () => {
+    const draws = drawsFrom("home")
+    expect(homewardOf("enjoy", "gave-up", 0, draws)[0]).toBe(true)
+    expect(homewardOf("enjoy", "won-enough", 0, draws)[0]).toBe(true)
+    expect(homewardOf("border", "gave-up", 0, draws)[0]).toBe(false)
+    expect(takingsOf("enjoy", "pachinko").enoughWon).toBe(3000)
+    expect(takingsOf("enjoy", "pachislot").enoughWon).toBe(600)
+    expect(takingsOf("pro", "pachinko")).toEqual({ enoughWon: undefined, mindsHand: false })
+    expect(keepsSavings("enjoy")).toBe(false)
+  })
+
+  const days = daysOf(orderOf("enjoy", "pachinko", "enjoy"))
+
+  test("plays weekday evenings and weekend afternoons, at three machines at most, exchanging every token the day it is won", () => {
+    expect(days.length).toBeGreaterThan(20)
+    days.forEach((day) => {
+      const entries = day.entries.filter((entry) => tagOf(entry, "play-id") !== undefined)
+      const started = tagOf(entries[0] as Entry, "started") ?? ""
+      expect(started >= (isWeekend(day.date) ? "12:00" : "17:00")).toBe(true)
+      expect(entries.length).toBeLessThanOrEqual(3)
+      entries.forEach((entry) => expect(replayedOf(entry) === 0).toBe(true))
+    })
+    expect(days.filter((day) => day.entries.some((entry) => entry.description.endsWith("景品交換"))).length).toBeGreaterThan(days.length / 3)
   })
 })
 
@@ -210,6 +250,8 @@ describe("a pachislot machine's setting level", () => {
     expect([...new Set(drawnOf("semi-pro"))].toSorted()).toEqual([1, 2, 3, 4, 5, 6])
     expect([...new Set(drawnOf("border"))].toSorted()).toEqual([2, 3, 4, 5])
     expect([...new Set(drawnOf("fodder"))].toSorted()).toEqual([1, 2, 3, 4])
+    expect([...new Set(drawnOf("enjoy"))].toSorted()).toEqual([1, 2, 3, 4])
+    expect(drawnOf("enjoy").filter((settingLevel) => settingLevel === 4).length).toBeLessThan(45)
   })
 
   test("is mostly 1 or 2 for fodder, and 3 or 4 now and then", () => {
@@ -236,8 +278,8 @@ describe("a sitting, played out many times", () => {
   const netOf = (sittings: readonly Sitting[]): number => sittings.flatMap((sitting) => sitting.stretches).reduce((sum, stretch) => sum + stretch.won - stretch.shot, 0)
   const worthOf = (sittings: readonly Sitting[]): number => sittings.reduce((sum, sitting) => sum + sitting.valueAtExchange, 0)
 
-  const pachinkoTerms = (stance: Stance): SittingTerms => ({ minutes: 480, tokensPerThousand: 250, tokenValue: 4, ownAvailable: 0, givingUpAfter: 7000, stance, last: false })
-  const pachislotTerms = (stance: Stance): SittingTerms => ({ minutes: 480, tokensPerThousand: 50, tokenValue: 20, ownAvailable: 0, givingUpAfter: undefined, stance, last: false })
+  const pachinkoTerms = (stance: Stance): SittingTerms => ({ minutes: 480, tokensPerThousand: 250, tokenValue: 4, ownAvailable: 0, givingUpAfter: 7000, stance, takings: takingsOf(stance, "pachinko"), last: false })
+  const pachislotTerms = (stance: Stance): SittingTerms => ({ minutes: 480, tokensPerThousand: 50, tokenValue: 20, ownAvailable: 0, givingUpAfter: undefined, stance, takings: takingsOf(stance, "pachislot"), last: false })
 
   test("at pachinko comes to its theoretical value at 等価", () => {
     const sittings = sittingsOf((draws) => Pachinko.sittingOf(PACHINKO_SEAT, pachinkoTerms("semi-pro"), draws), 2000)
@@ -249,6 +291,7 @@ describe("a sitting, played out many times", () => {
     const spinsOf = (stance: Stance): readonly number[] => sittingsOf((draws) => Pachinko.sittingOf(PACHINKO_SEAT, pachinkoTerms(stance), draws), 300).map((sitting) => sitting.spinPerformance ?? 0)
     expect(spinsOf("pro").every((spins) => spins >= 15.9 && spins <= 24.1)).toBe(true)
     expect(spinsOf("border").every((spins) => spins >= 15.9 && spins <= 19.1)).toBe(true)
+    expect(spinsOf("enjoy").every((spins) => spins >= 12.9 && spins <= 17.1)).toBe(true)
     const fodder = spinsOf("fodder")
     expect(fodder.every((spins) => spins >= 11.9 && spins <= 19.1)).toBe(true)
     expect(fodder.filter((spins) => spins > 16.1).length).toBeGreaterThan(10)
@@ -287,5 +330,14 @@ describe("a sitting, played out many times", () => {
     const net = netOf(sittings) * 20
     const worth = worthOf(sittings)
     expect(Math.abs(net - worth)).toBeLessThan(Math.abs(worth) * 0.3)
+  })
+})
+
+describe("a sample book's title", () => {
+  test("is its stance's rank and サンプル帳簿, with no picture before it", () => {
+    expect(sampleTitleOf("pro")).toBe("Sサンプル帳簿")
+    expect(sampleTitleOf("border")).toBe("Bサンプル帳簿")
+    expect(sampleTitleOf("enjoy")).toBe("Dサンプル帳簿")
+    expect(sampleTitleOf("fodder")).toBe("Eサンプル帳簿")
   })
 })

@@ -69,7 +69,6 @@ import { ViewHeader } from "./ViewHeader"
 import { SyncButton } from "./SyncButton"
 import { UpdateNotice } from "./UpdateNotice"
 import { ODD_PRIZE_CALCULATOR_LABEL } from "../../wording/odd-prize-calculator"
-import { bookTitle } from "../../wording/book"
 
 /**
  * Where the panes are shown one at a time: a window below this width, a
@@ -336,7 +335,7 @@ export function PLensScreen(): JSX.Element {
   onMount(() => {
     document.title = app.services.screenTitle
   })
-  const sampleBook = useSampleBook(() => ((listed) => (listed?.ok === true ? listed.value.map(bookTitle) : []))(books()))
+  const sampleBook = useSampleBook()
 
   return (
     <StartFormProvider>

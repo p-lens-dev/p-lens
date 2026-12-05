@@ -1,5 +1,5 @@
 import * as DialogPrimitive from "@kobalte/core/dialog"
-import { createEffect, createSignal, For, Index, Match, on, onCleanup, Show, Switch, type Accessor, type JSX } from "solid-js"
+import { createEffect, createSignal, For, Index, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js"
 import type { RailItem } from "solid-gathering-shell"
 
 import { makeSampleBook, type SampleEnd, type SampleReport } from "../application/make-sample-book"
@@ -38,7 +38,7 @@ import {
   RESULT_LABEL,
   SAMPLE_ABOUT,
   sampleTermsOf,
-  STANCE_LABELS,
+  stanceLabelOf,
   SAMPLE_HEADING,
   SAMPLE_LABEL,
   SAMPLE_LINES,
@@ -254,17 +254,16 @@ function Running(props: { readonly report: SampleReport | undefined; readonly li
  * Making a sample book, laid over whatever screen the person is on: how
  * it is played, chosen at its top right and told below — a professional's,
  * every time it is opened — and a button to make it for each game, its
- * title a picture drawn for it unseen; then
+ * title its stance's rank, as Sサンプル帳簿; then
  * its days racing up as they are played, each day's parlor and machines
  * shown as it goes by, and what the book has come to so far; then what it
  * came to, and the book to open. Stopped before it is written, nothing is
  * left behind.
  */
-function SampleBookDialog(props: { readonly open: boolean; readonly titles: readonly string[]; readonly onClose: () => void }): JSX.Element {
+function SampleBookDialog(props: { readonly open: boolean; readonly onClose: () => void }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
   const [stage, setStage] = createSignal<Stage>({ type: "ready" })
-  const [unnamed, setUnnamed] = createSignal(app.services.unnamedTitle(props.titles))
   const [stance, setStance] = createSignal<Stance>(DEFAULT_STANCE)
   const [lines, setLines] = createSignal<readonly Line[]>([])
   /** The making under way, by what stops it: a making stopped and another begun, the first's end is not this screen's to show. */
@@ -273,7 +272,7 @@ function SampleBookDialog(props: { readonly open: boolean; readonly titles: read
     lately: [],
     staged: 0,
   }
-  const title = (): string => sampleTitleOf(unnamed())
+  const title = (): string => sampleTitleOf(stance())
   const preparing = (): boolean => ((current) => current.type === "running" && current.report?.type !== "making" && current.report?.type !== "writing")(stage())
   /** The lines of the long wait it stands in, where it stands in one. */
   const staged = (): readonly string[] | undefined => ((current) => (current.type === "running" && current.report !== undefined ? STAGED[current.report.type] : undefined))(stage())
@@ -376,7 +375,6 @@ function SampleBookDialog(props: { readonly open: boolean; readonly titles: read
       })
     const end = made.value.value
     if (end.type === "cancelled") return void setStage(props.open ? { type: "stopped" } : { type: "ready" })
-    setUnnamed(app.services.unnamedTitle([...props.titles, title()]))
     toast({ title: MADE_TOAST, description: title() })
     app.wrote()
     setStage({ type: "made", end })
@@ -400,7 +398,7 @@ function SampleBookDialog(props: { readonly open: boolean; readonly titles: read
             <div class="flex min-h-8 items-center justify-between gap-2">
               <DialogPrimitive.Title class="text-base font-semibold text-text-primary">{SAMPLE_HEADING}</DialogPrimitive.Title>
               <Show when={stage().type === "ready" || stage().type === "stopped" || stage().type === "failed"}>
-                <MenuButton label={STANCE_LABELS[stance()]} choices={STANCES.map((choice) => ({ label: STANCE_LABELS[choice], onPress: () => setStance(choice) }))} />
+                <MenuButton label={stanceLabelOf(stance())} choices={STANCES.map((choice) => ({ label: stanceLabelOf(choice), onPress: () => setStance(choice) }))} />
               </Show>
             </div>
             <Switch>
@@ -489,9 +487,8 @@ function SampleLetters(): JSX.Element {
  * Making a sample book: its place on the rail, a space of its own above
  * settings that opens it, what it opens, to be set on the screen, and a
  * way to open it from elsewhere — the welcome leads to it.
- * The books there are what a new one's picture is kept apart from.
  */
-export const useSampleBook = (titles: Accessor<readonly string[]>): { readonly item: () => RailItem; readonly view: () => JSX.Element; readonly open: () => void } => {
+export const useSampleBook = (): { readonly item: () => RailItem; readonly view: () => JSX.Element; readonly open: () => void } => {
   const [open, setOpen] = createSignal(false)
   return {
     item: () => ({
@@ -501,7 +498,7 @@ export const useSampleBook = (titles: Accessor<readonly string[]>): { readonly i
       selected: open(),
       onSelect: () => setOpen(true),
     }),
-    view: () => <SampleBookDialog open={open()} titles={titles()} onClose={() => setOpen(false)} />,
+    view: () => <SampleBookDialog open={open()} onClose={() => setOpen(false)} />,
     open: () => setOpen(true),
   }
 }

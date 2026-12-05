@@ -1,4 +1,4 @@
-import type { Stance } from "./stance"
+import type { Stance, Takings } from "./stance"
 
 /**
  * A stretch of play at one machine: the tokens it took from the person's
@@ -13,9 +13,10 @@ export interface Stretch {
 /**
  * Why a person got up from a machine: the day was over, they gave up on
  * it after so much shot with no win, they had shot enough into it to tell
- * it was poor, or a run they had won ended and they went to try another.
+ * it was poor, a run they had won ended and they went to try another,
+ * they won enough to take home, or the hand of tokens they had ran out.
  */
-export type Leaving = "closing" | "gave-up" | "saw-through" | "run-over"
+export type Leaving = "closing" | "gave-up" | "saw-through" | "run-over" | "won-enough" | "hand-gone"
 
 /** A sitting at one machine as its game plays it out: what went in and came out, how long it took and what it was worth. */
 export interface Sitting {
@@ -45,6 +46,8 @@ export interface SittingTerms {
   /** Tokens shot with no win after which the person gives up on the machine; none on the last machine of a day, played until it is over. */
   readonly givingUpAfter: number | undefined
   readonly stance: Stance
+  /** How the person plays out what the machine pays them. */
+  readonly takings: Takings
   /** Whether it is the last machine a day sits at, never got up from as a run ends. */
   readonly last: boolean
 }
@@ -65,3 +68,13 @@ const rentalPremiumOf = (terms: SittingTerms): number => 1000 / terms.tokensPerT
  */
 export const worthPerHourOf = (terms: SittingTerms, valueAtExchangePerHour: number, shotPerHour: number): number =>
   valueAtExchangePerHour - Math.max(0, shotPerHour - terms.ownAvailable) * rentalPremiumOf(terms)
+
+/** A reason to get up a sitting will come to after so many spins or games, unless a win comes first. */
+export interface Limit {
+  readonly count: number
+  readonly leaving: Leaving
+}
+
+/** The reason to get up that comes first, the earlier given before a later one as soon. */
+export const firstLimitOf = (limits: readonly Limit[]): Limit =>
+  limits.reduce((first, limit) => (limit.count < first.count ? limit : first), { count: Number.POSITIVE_INFINITY, leaving: "closing" })

@@ -104,7 +104,7 @@ export const yearOf = (today: IsoDate): DateRange => ({ from: `${today.slice(0, 
 
 /**
  * What 集計 opens on, alone and consolidated, when it is opened rather than
- * gone to with a period: the business day itself, 本日. Its month and its
- * year are a shortcut away.
+ * gone to with a period: the business day's year, 今年. The day itself and
+ * its month are a shortcut away.
  */
-export const openingQueryOn = (today: IsoDate): string => queryOf({ from: today, to: today })
+export const openingQueryOn = (today: IsoDate): string => queryOf(yearOf(today))

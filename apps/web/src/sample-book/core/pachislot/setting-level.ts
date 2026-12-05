@@ -2,7 +2,7 @@ import type { SettingLevelFigures } from "../../../core/pachislot/figures"
 import { weighted, type Draws, type Drawn } from "../draws"
 import type { Stance } from "../stance"
 
-/** How likely each setting level is sat at, by stance: a professional mostly 5 or 6, a machine found the day before, and now and then 1 to 4, one misread; a semi-professional 1 to 6, a border player 2 to 5, each as likely; fodder mostly 1 and 2, now and then 3 or 4. */
+/** How likely each setting level is sat at, by stance: a professional mostly 5 or 6, a machine found the day before, and now and then 1 to 4, one misread; a semi-professional 1 to 6, a border player 2 to 5, each as likely; one who plays for fun mostly 1 to 3 and 4 hardly ever, 3 as far above 1 and 2 as a pachinko machine at −1 is above −5; fodder mostly 1 and 2, now and then 3 or 4. */
 const WEIGHTS: Readonly<Record<Stance, ReadonlyMap<number, number>>> = {
   pro: new Map([
     [1, 5],
@@ -14,6 +14,12 @@ const WEIGHTS: Readonly<Record<Stance, ReadonlyMap<number, number>>> = {
   ]),
   "semi-pro": new Map([1, 2, 3, 4, 5, 6].map((level) => [level, 1])),
   border: new Map([2, 3, 4, 5].map((level) => [level, 1])),
+  enjoy: new Map([
+    [1, 35],
+    [2, 40],
+    [3, 23],
+    [4, 2],
+  ]),
   fodder: new Map([
     [1, 45],
     [2, 45],

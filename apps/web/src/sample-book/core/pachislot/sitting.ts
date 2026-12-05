@@ -1,7 +1,7 @@
 import type { SettingLevelFigures } from "../../../core/pachislot/figures"
 import { chance, exponential, triesToWin, type Draws, type Drawn } from "../draws"
-import { tokensFor, worthPerHourOf, type Leaving, type Sitting, type SittingTerms, type Stretch } from "../sitting"
-import { judgementOf } from "../stance"
+import { firstLimitOf, tokensFor, worthPerHourOf, type Leaving, type Sitting, type SittingTerms, type Stretch } from "../sitting"
+import { judgementOf, playsOnAsHandGoes } from "../stance"
 import { settingLevelOf } from "./setting-level"
 
 /** What a pachislot machine's sittings are drawn from: its formula's figures at each setting level. */
@@ -28,6 +28,8 @@ interface Going {
   readonly minutesLeft: number
   readonly shot: number
   readonly shotSinceWin: number
+  /** Tokens of the person's own still in hand: those carried in and those won, less those shot since. */
+  readonly ownLeft: number
   readonly games: number
   readonly stretches: readonly Stretch[]
 }
@@ -38,14 +40,6 @@ interface Gone extends Going {
 
 const withStretch = (stretches: readonly Stretch[], stretch: Stretch): readonly Stretch[] => (stretch.shot === 0 && stretch.won === 0 ? stretches : [...stretches, stretch])
 
-/** Games that may still be played before each reason to get up, and the one that comes first: the day's end before giving up, giving up before seeing through. */
-const gamesLeftOf = (byTime: number, byGivingUp: number, bySeeing: number): { readonly games: number; readonly leaving: Leaving } =>
-  byTime <= byGivingUp && byTime <= bySeeing
-    ? { games: byTime, leaving: "closing" }
-    : byGivingUp <= bySeeing
-      ? { games: byGivingUp, leaving: "gave-up" }
-      : { games: bySeeing, leaving: "saw-through" }
-
 /**
  * A sitting at a pachislot machine, game after game to each bonus: at a
  * setting level the person's stance sits at, each bonus one in its 合算 and
@@ -55,7 +49,8 @@ const gamesLeftOf = (byTime: number, byGivingUp: number, bySeeing: number): { re
  * what its 機械割 says. The person gets up when the day is over, when they
  * have lost so much since a win, when they have lost enough to tell a
  * machine their stance leaves — at once at setting level 1, which its
- * zones give away — or now and then as a run ends.
+ * zones give away — now and then as a run ends, as a win is enough to
+ * take home, or as their hand runs out, where they mind it.
  */
 export const sittingOf = (seat: Seat, terms: SittingTerms, draws: Draws): Drawn<Sitting> => {
   const [level, afterLevel] = settingLevelOf(terms.stance, seat.levels, draws)
@@ -70,26 +65,28 @@ export const sittingOf = (seat: Seat, terms: SittingTerms, draws: Draws): Drawn<
   const gamesPerMinute = GAMES_PER_HOUR / 60
   const playOn = (going: Going, run: Draws): Drawn<Gone> => {
     const [tries, afterTries] = triesToWin(run, combinedOneIn)
-    const left = gamesLeftOf(
-      Math.max(0, Math.floor(going.minutesLeft * gamesPerMinute)),
-      terms.givingUpAfter === undefined ? Number.POSITIVE_INFINITY : Math.max(0, Math.floor((terms.givingUpAfter - going.shotSinceWin) / drain)),
-      seeingAfter === undefined ? Number.POSITIVE_INFINITY : Math.max(0, Math.ceil((seeingAfter - going.shot) / drain)),
-    )
-    if (!Number.isFinite(tries) || tries > left.games)
-      return [
-        {
-          minutesLeft: going.minutesLeft - left.games / gamesPerMinute,
-          shot: going.shot + left.games * drain,
-          shotSinceWin: going.shotSinceWin + left.games * drain,
-          games: going.games + left.games,
-          stretches: withStretch(going.stretches, {
-            shot: Math.round(left.games * drain),
-            won: 0,
-          }),
-          leaving: left.leaving,
-        },
-        afterTries,
-      ]
+    const left = firstLimitOf([
+      { count: Math.max(0, Math.floor(going.minutesLeft * gamesPerMinute)), leaving: "closing" },
+      { count: terms.givingUpAfter === undefined ? Number.POSITIVE_INFINITY : Math.max(0, Math.floor((terms.givingUpAfter - going.shotSinceWin) / drain)), leaving: "gave-up" },
+      { count: seeingAfter === undefined ? Number.POSITIVE_INFINITY : Math.max(0, Math.ceil((seeingAfter - going.shot) / drain)), leaving: "saw-through" },
+      { count: terms.takings.mindsHand && going.ownLeft > 0 ? Math.ceil(going.ownLeft / drain) : Number.POSITIVE_INFINITY, leaving: "hand-gone" },
+    ])
+    if (!Number.isFinite(tries) || tries > left.count) {
+      const played: Going = {
+        minutesLeft: going.minutesLeft - left.count / gamesPerMinute,
+        shot: going.shot + left.count * drain,
+        shotSinceWin: going.shotSinceWin + left.count * drain,
+        ownLeft: Math.max(0, going.ownLeft - left.count * drain),
+        games: going.games + left.count,
+        stretches: withStretch(going.stretches, {
+          shot: Math.round(left.count * drain),
+          won: 0,
+        }),
+      }
+      if (left.leaving !== "hand-gone") return [{ ...played, leaving: left.leaving }, afterTries]
+      const [playsOn, afterHand] = playsOnAsHandGoes(afterTries)
+      return playsOn ? playOn(played, afterHand) : [{ ...played, leaving: left.leaving }, afterHand]
+    }
     const [first, afterFirst] = exponential(afterTries, gain / 2)
     const [second, afterSecond] = exponential(afterFirst, gain / 2)
     const won = Math.round(first + second)
@@ -97,6 +94,7 @@ export const sittingOf = (seat: Seat, terms: SittingTerms, draws: Draws): Drawn<
       minutesLeft: going.minutesLeft - tries / gamesPerMinute - won / MEDALS_GAINED_PER_MINUTE,
       shot: going.shot + tries * drain,
       shotSinceWin: 0,
+      ownLeft: Math.max(0, going.ownLeft - tries * drain) + won,
       games: going.games + tries,
       stretches: withStretch(going.stretches, {
         shot: Math.round(tries * drain),
@@ -105,9 +103,10 @@ export const sittingOf = (seat: Seat, terms: SittingTerms, draws: Draws): Drawn<
     }
     const [leaves, afterLeaving] = chance(afterSecond, judgement.leavingAfterRun)
     if (next.minutesLeft <= 0) return [{ ...next, leaving: "closing" }, afterLeaving]
+    if (terms.takings.enoughWon !== undefined && won >= terms.takings.enoughWon) return [{ ...next, leaving: "won-enough" }, afterLeaving]
     return leaves ? [{ ...next, leaving: "run-over" }, afterLeaving] : playOn(next, afterLeaving)
   }
-  const [gone, after] = playOn({ minutesLeft: terms.minutes, shot: 0, shotSinceWin: 0, games: 0, stretches: [] }, drawing)
+  const [gone, after] = playOn({ minutesLeft: terms.minutes, shot: 0, shotSinceWin: 0, ownLeft: terms.ownAvailable, games: 0, stretches: [] }, drawing)
   return [
     {
       stretches: gone.stretches,

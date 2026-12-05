@@ -96,7 +96,7 @@ describe("a sample book made", () => {
     const made = await makeSampleBook(
       ports,
       {
-        title: "🍀サンプル帳簿",
+        title: "Sサンプル帳簿",
         gameKind: "pachislot",
         stance: "pro",
         fresh: firstBook("sample" as BookId, ME, "マイ帳簿"),
@@ -114,7 +114,7 @@ describe("a sample book made", () => {
     const transactions = transactionsOf(stored?.files)
     expect(transactions.split("\n").filter((line) => line.includes("play-id:")).length).toBeGreaterThan(500)
     expect(transactions).toContain("景品交換")
-    expect(stored?.files[BOOK_FILES.main]).toContain("🍀サンプル帳簿")
+    expect(stored?.files[BOOK_FILES.main]).toContain("Sサンプル帳簿")
     expect(stored?.files[BOOK_FILES.prices]).toContain("P 2022-07-01")
     expect(reports.filter((report) => report.type === "writing").map((report) => report.done)).toEqual([0, 1, 2, 3])
     expect(reports.some((report) => report.type === "gathering")).toBe(true)
@@ -129,7 +129,7 @@ describe("a sample book made", () => {
     const days: number[] = []
     const made = await makeSampleBook(
       ports,
-      { title: "🍀サンプル帳簿", gameKind: "pachinko", stance: "fodder", fresh: firstBook("halfway" as BookId, ME, "マイ帳簿"), through: "2025-06-30" as IsoDate, seed: "halfway" },
+      { title: "Sサンプル帳簿", gameKind: "pachinko", stance: "fodder", fresh: firstBook("halfway" as BookId, ME, "マイ帳簿"), through: "2025-06-30" as IsoDate, seed: "halfway" },
       {
         onReport: (report) => {
           if (report.type !== "making") return
@@ -150,7 +150,7 @@ describe("a sample book made", () => {
     const made = await makeSampleBook(
       ports,
       {
-        title: "🍀サンプル帳簿",
+        title: "Sサンプル帳簿",
         gameKind: "pachinko",
         stance: "pro",
         fresh: firstBook("stopped" as BookId, ME, "マイ帳簿"),
