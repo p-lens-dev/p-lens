@@ -10,9 +10,9 @@ import { machineMatches } from "../../../../core/catalog/description"
 import { autoSelect, selectById, type Selection } from "../../../../core/formula/standing"
 import type { MachineChange, PachislotDraft } from "../../../../core/live-play/draft"
 import type { Formula } from "../../../../core/pachislot/formula"
-import { selectPrior } from "../../../../core/pachislot/prior"
+import { selectPrior, type Prior } from "../../../../core/pachislot/prior"
 import { snapshotOf } from "../../../../core/pachislot/snapshot"
-import { readableBy } from "../../../../core/pachislot/weighing"
+import { readableBy, settingLevelsOf, type Weighing } from "../../../../core/pachislot/weighing"
 import { parsePlayLog } from "../../../../core/play-log/checkpoint"
 import { isWritableText } from "../../../../core/tally/validate"
 import { useApp } from "../../../context"
@@ -30,14 +30,18 @@ import { InlineNumberInput } from "../../../primitives/inline-number-input"
 import { modelNamesText } from "../../../wording/catalog"
 import { describeError } from "../../../wording/errors"
 import { UNWRITABLE_TEXT } from "../../../wording/fields"
-import { formulaChoiceAmong } from "../../../wording/pachislot/formula"
+import { diagnosisText, formulaChoiceAmong, UNDIAGNOSED } from "../../../wording/pachislot/formula"
 import { useBookFavorites } from "../../live/book-favorites"
-import { useStartForm, type CabinetChoice } from "../../live/start-form"
+import { useStartForm, type CabinetChoice, type PachislotCabinetChoice } from "../../live/start-form"
 import { ViewHeader } from "../../shell/ViewHeader"
 import { ChoiceReason } from "../start/ChoiceFields"
 import { cabinetFieldMasked } from "../../../wording/cabinet"
 import { seal } from "../../../../mummer"
 import { distributionMeasureOf, measureOf } from "../../../../core/pachislot/measure"
+import { chosenPriorOf, priorOptions, priorValue, samePrior } from "../prior-choice"
+
+/** What the 設定の自己診断 list holds while no setting level is said: no setting level's number. */
+const UNDIAGNOSED_VALUE = "none"
 
 /** Where saying a play's cabinet anew is: being typed, being kept, or failed to be kept. */
 type Saving = { readonly type: "typing" } | { readonly type: "keeping" } | { readonly type: "failed"; readonly error: ApplicationError }
@@ -48,7 +52,11 @@ type Saving = { readonly type: "typing" } | { readonly type: "keeping" } | { rea
  * the wrong model of a machine — its figures unlike what the cabinet
  * feels like — is put on the right one here and not begun again. Nothing
  * of the seat as it was found is asked. The 設定配分 the play was begun
- * with stays while the machine does; another machine brings its own. What
+ * with stays while the machine does, until another is chosen here, as one
+ * typed wrong at the start is put right; another machine brings its own.
+ * A setting level the player has diagnosed the cabinet at (設定の自己診断)
+ * is said here too: its setting level is still inferred, and its
+ * theoretical value worked out at that level; another machine lets it go. What
  * the play has counted stands where the formula it is now weighed by names
  * it, and is let go of where that formula does not. It is laid out as the
  * start screen's machine is — the machine, its formula beside it with the
@@ -68,6 +76,8 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
     return kept?.playId === props.draft.id ? kept : { playId: props.draft.id, cabinetNumber: props.draft.cabinetNumber ?? "", machineId: props.draft.pachislot?.formula.machineId, formulaId: props.draft.pachislot?.formula.id }
   }
   const choose = (change: Partial<CabinetChoice>): void => start.update({ cabinet: { ...chosen(), ...change } })
+  const weighingChoice = (): PachislotCabinetChoice => chosen().pachislot ?? { prior: undefined, diagnosedSettingLevel: props.draft.pachislot?.diagnosedSettingLevel }
+  const chooseWeighing = (change: Partial<PachislotCabinetChoice>): void => choose({ pachislot: { ...weighingChoice(), ...change } })
   const machineId = createMemo(() => chosen().machineId)
   const formulaId = createMemo(() => chosen().formulaId)
   const cabinetNumber = createMemo(() => chosen().cabinetNumber)
@@ -93,19 +103,46 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
     const found = detail()
     return found?.ok === true && found.value.machine.id === machineId() ? found.value.formulas.map((listing) => listing.formula) : []
   }
+  /** The 設定配分 the play is to be weighed by: the one chosen here by hand; else, on the machine it is on, the one it was begun with; on another, a book's favourite or the ordinary day's. */
+  const prior = createMemo(
+    (): Prior | undefined => {
+      const found = detail()
+      if (found?.ok !== true || found.value.machine.id !== machineId()) return undefined
+      const byHand = weighingChoice().prior
+      const before = props.draft.pachislot
+      if (byHand === undefined && before !== undefined && before.formula.machineId === found.value.machine.id) return before.prior
+      const kept = favorites.keptAmong(found.value.distributions.map((listing) => listing.formula.id))
+      return kept === undefined ? undefined : selectPrior(found.value.distributions, distributionMeasureOf(found.value.machine.releasedOn, app.services.now()), byHand, kept).prior
+    },
+    undefined,
+    { equals: samePrior },
+  )
+  const priorChoices = () => ((found) => (found?.ok === true && found.value.machine.id === machineId() ? priorOptions(found.value.distributions, distributionMeasureOf(found.value.machine.releasedOn, app.services.now())) : []))(detail())
+  /** The setting levels of the formula chosen, which a diagnosis may name. */
+  const settingLevels = (): readonly number[] => ((formula) => (formula === undefined ? [] : settingLevelsOf(snapshotOf(formula))))(selection()?.listing.formula)
+  /** The setting level diagnosed, where the formula chosen has it. */
+  const diagnosed = (): number | undefined => ((level) => (level !== undefined && settingLevels().includes(level) ? level : undefined))(weighingChoice().diagnosedSettingLevel)
+  const formulaChanged = (): boolean => ((formula) => formula !== undefined && formula.id !== props.draft.pachislot?.formula.id)(selection()?.listing.formula)
   const chosenMachineLabel = (): string | undefined => machines().find((machine) => machine.id === machineId())?.name
   const machineTypedOnly = (): boolean => holdsTypedOnly(machineTyped(), chosenMachineLabel())
   const unwritable = (): boolean => !isWritableText(cabinetNumber())
-  /** The machine the play is put on, where it is another than it is on, or the same one weighed by another formula; none where nothing of it changed. */
+  /**
+   * The machine the play is put on, where it is another than it is on, or
+   * the same one weighed by another formula, another 設定配分 or another
+   * diagnosis; none where nothing of it changed. Its readings are read
+   * again only for another formula.
+   */
   const machineChange = (): MachineChange | undefined => {
     const found = detail()
     const formula = selection()?.listing.formula
+    const weighed = prior()
     const before = props.draft.pachislot
-    if (found?.ok !== true || formula === undefined || formula.id === before?.formula.id) return undefined
-    const kept = favorites.keptAmong(found.value.distributions.map((listing) => listing.formula.id))
-    const prior = before !== undefined && before.formula.machineId === found.value.machine.id ? before.prior : kept === undefined ? undefined : selectPrior(found.value.distributions, distributionMeasureOf(found.value.machine.releasedOn, app.services.now()), undefined, kept).prior
+    if (found?.ok !== true || formula === undefined || weighed === undefined) return undefined
+    const level = diagnosed()
+    const weighing: Weighing = { formula: before !== undefined && !formulaChanged() ? before.formula : snapshotOf(formula), prior: weighed, ...(level === undefined ? {} : { diagnosedSettingLevel: level }) }
+    if (before !== undefined && !formulaChanged() && samePrior(before.prior, weighed) && before.diagnosedSettingLevel === level) return undefined
     const read = parsePlayLog(props.draft.log)
-    return prior === undefined ? undefined : { type: "pachislot", name: bookNameOf(found.value.machine), weighing: { formula: snapshotOf(formula), prior }, readings: read.ok ? readableBy(snapshotOf(formula), read.value) : undefined }
+    return { type: "pachislot", name: bookNameOf(found.value.machine), weighing, readings: formulaChanged() && read.ok ? readableBy(weighing.formula, read.value) : undefined }
   }
   /** A machine chosen whose formula is not yet known: its formulas are still being read, or it has none to weigh a play by. */
   const waitingOnFormula = (): boolean => machineId() !== undefined && selection() === undefined
@@ -159,7 +196,7 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
               options={machines().map((machine) => ({ value: machine.id, label: machine.name, ...(machine.modelName === undefined ? {} : { note: modelNamesText(machine) }) }))}
               value={machineId()}
               onChange={(id) => {
-                if (id !== undefined && id !== machineId()) choose({ machineId: id, formulaId: undefined })
+                if (id !== undefined && id !== machineId()) choose({ machineId: id, formulaId: undefined, pachislot: { prior: undefined, diagnosedSettingLevel: undefined } })
               }}
               matches={(id, typed) => ((machine) => machine !== undefined && machineMatches(machine, typed))(machines().find((candidate) => candidate.id === id))}
               invalid={nudge.red() && machineTypedOnly()}
@@ -192,10 +229,34 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
                 <p class="text-xs text-text-muted">この機種には算出条件がありません。</p>
               </Show>
             </div>
+            <Select
+              label="設定配分"
+              placeholder={machineId() === undefined ? "先に機種を選んでください" : "設定配分を選ぶ"}
+              options={priorChoices()}
+              value={((weighed) => (weighed === undefined ? undefined : priorValue(weighed)))(prior())}
+              onChange={(value) => chooseWeighing({ prior: chosenPriorOf(value) })}
+            />
+          </div>
+          <hr class="border-border" />
+          <div class="flex flex-col gap-1">
+            <div class="w-48">
+              <Select
+                label="設定の自己診断"
+                placeholder={UNDIAGNOSED}
+                options={[{ value: UNDIAGNOSED_VALUE, label: UNDIAGNOSED }, ...settingLevels().map((level) => ({ value: String(level), label: diagnosisText(level) }))]}
+                value={((level) => (level === undefined ? UNDIAGNOSED_VALUE : String(level)))(diagnosed())}
+                onChange={(value) => chooseWeighing({ diagnosedSettingLevel: value === UNDIAGNOSED_VALUE ? undefined : Number(value) })}
+              />
+            </div>
+            <p class="text-xs leading-5 text-text-muted">設定を確定にすると、設定の推測は続けつつ、期待値は自己診断の設定をもとに算出します。</p>
           </div>
         </section>
         <Show when={machineChange() !== undefined}>
-          <p class="text-xs leading-5 text-text-muted">機種や算出条件を変えると、設定の推測と期待値をその内容で計算し直します。数えた小役やボーナスは、変更後の算出条件にある項目だけが残ります。</p>
+          <p class="text-xs leading-5 text-text-muted">
+            {formulaChanged()
+              ? "機種や算出条件を変えると、設定の推測と期待値をその内容で計算し直します。数えた小役やボーナスは、変更後の算出条件にある項目だけが残ります。"
+              : "設定配分や設定の自己診断を変えると、設定の推測と期待値をその内容で計算し直します。"}
+          </p>
         </Show>
         <Show when={((current) => (current.type === "failed" ? current.error : undefined))(saving())} keyed>
           {(error) => (

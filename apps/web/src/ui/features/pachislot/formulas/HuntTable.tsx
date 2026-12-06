@@ -3,7 +3,7 @@ import { createMemo, createResource, createSignal, For, Show, type JSX } from "s
 import { firstGainingRow, huntTable } from "../../../../application/pachislot/hunt"
 import type { Basis } from "../../../../core/pachislot/formula"
 import { atEndingsOf, atModesOf, deepestMisses, huntSeatsOf, resetMatters } from "../../../../core/pachislot/path"
-import { DEFAULT_PRIOR } from "../../../../core/pachislot/prior"
+import type { ChosenPrior, Prior } from "../../../../core/pachislot/prior"
 import { useApp } from "../../../context"
 import { bringIntoView } from "../../../primitives/bring-into-view"
 import { Loaded } from "../../../primitives/states"
@@ -17,6 +17,8 @@ import { readTerms } from "../../live/start-terms"
 import { useStartForm } from "../../live/start-form"
 import { seatCountOf } from "../start/seat-form"
 import { seal } from "../../../../mummer"
+import { chosenPriorOf, priorValue, samePrior } from "../prior-choice"
+import type { SelectOption } from "../../../primitives/select"
 
 /** The toggle's value for a last AT however it ended. */
 const ANY_ENDING = "any"
@@ -42,12 +44,21 @@ const typedSince = (text: string): number | undefined => (text.trim() === "" ? u
  * AT that ended a given way, or however it ended (指定なし); and where
  * the machine has a side bonus, so many games since the last of it, or not
  * knowing how many; and where it has modes, in one known (a shortened
- * ceiling after a ceiling CZ, a 天国 told on screen), or not said. Weighed under the stock spread a play starts with, on the pachislot terms the
- * start screen holds. `brought` is a place asking for the table: its
+ * ceiling after a ceiling CZ, a 天国 told on screen), or not said. Weighed
+ * by `prior`, which the screen holds and another of `priors` is chosen
+ * for; on the pachislot terms the start screen holds. `brought` is a place asking for the table: its
  * first row that gains is brought to the middle of the view once it is
  * reckoned, or the table where none does.
  */
-export function HuntTable(props: { readonly basis: Basis; readonly brought: boolean }): JSX.Element {
+export function HuntTable(props: {
+  readonly basis: Basis
+  /** The prior the table is weighed by; none until it is known, and the table waits on it. */
+  readonly prior: Prior | undefined
+  /** The priors that may be chosen in its place, as `priorOptions` lists them. */
+  readonly priors: readonly SelectOption[]
+  readonly onChoosePrior: (prior: ChosenPrior) => void
+  readonly brought: boolean
+}): JSX.Element {
   const app = useApp()
   const start = useStartForm()
   const [afterReset, setAfterReset] = createSignal(false)
@@ -55,6 +66,7 @@ export function HuntTable(props: { readonly basis: Basis; readonly brought: bool
   const [ending, setEnding] = createSignal<string | undefined>(undefined)
   const [sinceSide, setSinceSide] = createSignal("")
   const [mode, setMode] = createSignal<string | undefined>(undefined)
+  const prior = createMemo(() => props.prior, undefined, { equals: samePrior })
   const modes = createMemo(() => atModesOf(props.basis.normalized, props.basis.spec.components.label ?? {}))
   const modeLabel = (): string | undefined => ((id) => (id === undefined ? undefined : modes().find((each) => each.id === id)?.label))(mode())
   const side = (): string | undefined => ((rules) => (rules?.sideBonus === undefined ? undefined : props.basis.spec.components.label?.[rules.sideBonus.id] || "別枠ボーナス"))(props.basis.normalized.atRules)
@@ -65,8 +77,8 @@ export function HuntTable(props: { readonly basis: Basis; readonly brought: bool
   const terms = createMemo(() => ((read) => (read.ok ? read.value : undefined))(readTerms(start.form().terms.pachislot, "pachislot")))
   const seats = createMemo(() => huntSeatsOf(props.basis.normalized, afterReset(), misses(), ending(), typedSince(sinceSide()), mode()))
   const [rows] = createResource(
-    () => ((found) => (found === undefined ? undefined : { terms: found, seats: seats() }))(terms()),
-    (asked) => huntTable(app.services.pachislot, props.basis, asked.terms, asked.seats),
+    () => ((found, weighed) => (found === undefined || weighed === undefined ? undefined : { terms: found, prior: weighed, seats: seats() }))(terms(), prior()),
+    (asked) => huntTable(app.services.pachislot, props.basis, asked.prior, asked.terms, asked.seats),
   )
   const line = (): number | undefined => ((found) => (found?.ok === true ? firstGainingRow(found.value)?.seat.sinceAt : undefined))(rows.latest)
   const bring = bringIntoView(
@@ -92,17 +104,28 @@ export function HuntTable(props: { readonly basis: Basis; readonly brought: bool
             </ToggleGroup>
           </div>
         </Show>
-        <Show when={modes().length > 0}>
-          <div class="w-44">
+        <div class="flex w-full gap-3 @roomy:w-auto">
+          <Show when={modes().length > 0}>
+            <div class="min-w-0 flex-1 @roomy:w-44 @roomy:flex-none">
+              <Select
+                label="モード"
+                placeholder="指定なし"
+                options={[{ value: ANY_MODE, label: "指定なし" }, ...modes().map((each) => ({ value: each.id, label: each.label }))]}
+                value={mode() ?? ANY_MODE}
+                onChange={(value) => setMode(value === ANY_MODE ? undefined : value)}
+              />
+            </div>
+          </Show>
+          <div class="min-w-0 max-w-56 flex-[2] @roomy:w-56 @roomy:flex-none">
             <Select
-              label="モード"
-              placeholder="指定なし"
-              options={[{ value: ANY_MODE, label: "指定なし" }, ...modes().map((each) => ({ value: each.id, label: each.label }))]}
-              value={mode() ?? ANY_MODE}
-              onChange={(value) => setMode(value === ANY_MODE ? undefined : value)}
+              label="設定配分"
+              placeholder="--"
+              options={props.priors}
+              value={((weighed) => (weighed === undefined ? undefined : priorValue(weighed)))(prior())}
+              onChange={(value) => props.onChoosePrior(chosenPriorOf(value))}
             />
           </div>
-        </Show>
+        </div>
         <Show when={side()}>
           {(label) => (
             <div class="w-40">
@@ -153,7 +176,7 @@ export function HuntTable(props: { readonly basis: Basis; readonly brought: bool
         </Loaded>
       </Show>
       <p class="text-xs text-text-muted">
-        設定配分「{priorName(DEFAULT_PRIOR)}」のもとで、通常時は現金で打ち、次のATが終わるまでの平均です。
+        設定配分「{((weighed) => (weighed === undefined ? "--" : priorName(weighed)))(prior())}」のもとで、通常時は現金で打ち、次のATが終わるまでの平均です。
         {misses() > 0 ? ((trigger) => `${trigger.name}スルーは、${trigger.missed}の直後として出しています。`)(triggerWordsOf(props.basis.normalized)) : ""}
         {((label) => (label === undefined ? "" : `前のATが${label}だった場合の値です。`))(endingLabel())}
         {((label) => (label === undefined ? "" : `モードが「${label}」と分かっている場合の値です。`))(modeLabel())}

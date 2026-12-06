@@ -126,7 +126,7 @@ export function ValueSheet(props: {
             </For>
           </tbody>
         </table>
-        <p class="text-xs text-text-muted">配分は「{props.prior === undefined ? "--" : priorName(props.prior)}」で重み付けした値です。</p>
+        <p class="text-xs text-text-muted">配分は「<span class="font-bold text-text-primary">{props.prior === undefined ? "--" : priorName(props.prior)}</span>」で重み付けした値です。</p>
         <p class="text-xs text-text-muted">持ちメダル比率は、持ちメダルで打つゲームの割合です。差枚は、出たメダルから打ったメダルを引いた数です。</p>
         <div class="flex justify-end">
           <Button

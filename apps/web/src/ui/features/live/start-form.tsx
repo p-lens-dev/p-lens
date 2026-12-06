@@ -132,14 +132,22 @@ export const EMPTY_PACHISLOT_START: PachislotStart = {
 /**
  * A play in progress being said anew to be at another cabinet or on
  * another machine, as chosen so far: the number typed, the machine and —
- * chosen by hand — its formula. Kept here so that a look at a formula's
- * grounds and back does not lose it, and let go of once it is saved.
+ * chosen by hand — its formula; and for a pachislot play, the 設定配分 chosen
+ * by hand and the setting level diagnosed. Kept here so that a look at a
+ * formula's grounds and back does not lose it, and let go of once it is saved.
  */
 export interface CabinetChoice {
   readonly playId: PlayId
   readonly cabinetNumber: string
   readonly machineId: string | undefined
   readonly formulaId: string | undefined
+  readonly pachislot?: PachislotCabinetChoice
+}
+
+/** What a pachislot play is weighed by, as said anew: a 設定配分 chosen by hand, none keeping the play's own, and the setting level diagnosed, none where none is said. */
+export interface PachislotCabinetChoice {
+  readonly prior: Pachislot.ChosenPrior | undefined
+  readonly diagnosedSettingLevel: number | undefined
 }
 
 /**

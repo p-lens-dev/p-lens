@@ -3,7 +3,7 @@ import { Show, type JSX } from "solid-js"
 
 import type { PlayOutlook } from "../../../../application/pachislot/weighing"
 import { theoreticalFigureText } from "../../../wording/numbers"
-import { aboutText, medalsPerGameText, payoutRateText, shareText, signedMedalsText, UNSEEN } from "../../../wording/pachislot/formula"
+import { aboutText, diagnosisText, medalsPerGameText, payoutRateText, shareText, signedMedalsText, UNSEEN } from "../../../wording/pachislot/formula"
 import { SettingLevelOdds } from "./SettingLevelOdds"
 import { seal } from "../../../../mummer"
 
@@ -46,26 +46,37 @@ function Hunt(props: { readonly hunt: HuntDto; readonly priced: boolean; readonl
  * level, then the theoretical value of a game, an hour and the games played
  * so far under them, and at an AT machine what playing on to the next AT
  * is worth. Yen is shown only where the play has terms to price it by. A
- * cabinet whose figures rest on nothing has dashes for all of them.
+ * cabinet whose figures rest on nothing has dashes for all of them. Where
+ * the player has diagnosed the cabinet's setting level, the odds are still
+ * inferred and shown, and the figures after them are that level's, which
+ * is said in bold above them.
  */
 export function OutlookPanel(props: { readonly outlook: PlayOutlook; readonly prior: string }): JSX.Element {
+  const valued = (): boolean => props.outlook.grounded || props.outlook.diagnosedSettingLevel !== undefined
   return (
     <div class="flex flex-col gap-3">
       <SettingLevelOdds settingLevels={props.outlook.settingLevels} prior={props.prior} grounded={props.outlook.grounded} />
+      <Show when={props.outlook.diagnosedSettingLevel} keyed>
+        {(level) => (
+          <p class="rounded-md border border-border px-3 py-2 text-xs text-text-secondary">
+            期待値は、設定の自己診断「<span class="font-bold text-text-primary">{diagnosisText(level)}</span>」で計算しています。
+          </p>
+        )}
+      </Show>
       <dl class="grid grid-cols-2 gap-2 @roomy:grid-cols-4">
-        <Tile label="期待機械割" value={props.outlook.grounded ? payoutRateText(props.outlook.payoutRate) : UNSEEN.payoutRate} />
+        <Tile label="期待機械割" value={valued() ? payoutRateText(props.outlook.payoutRate) : UNSEEN.payoutRate} />
         <Show when={props.outlook.netPerGame !== undefined}>
-          <Tile label="1Gあたり" value={props.outlook.grounded ? medalsPerGameText(props.outlook.netPerGame ?? 0) : UNSEEN.medalsPerGame} />
+          <Tile label="1Gあたり" value={valued() ? medalsPerGameText(props.outlook.netPerGame ?? 0) : UNSEEN.medalsPerGame} />
         </Show>
         <Show when={props.outlook.theoreticalValuePerHour !== undefined}>
-          <Tile label="期待値（時給）" value={props.outlook.grounded ? theoreticalFigureText(seal.play(props.outlook.theoreticalValuePerHour ?? 0)) : UNSEEN.yen} />
+          <Tile label="期待値（時給）" value={valued() ? theoreticalFigureText(seal.play(props.outlook.theoreticalValuePerHour ?? 0)) : UNSEEN.yen} />
         </Show>
         <Show when={props.outlook.theoreticalValue !== undefined}>
-          <Tile label="期待値（ここまで）" value={props.outlook.grounded ? theoreticalFigureText(seal.play(props.outlook.theoreticalValue ?? 0)) : UNSEEN.yen} />
+          <Tile label="期待値（ここまで）" value={valued() ? theoreticalFigureText(seal.play(props.outlook.theoreticalValue ?? 0)) : UNSEEN.yen} />
         </Show>
       </dl>
       <Show when={props.outlook.hunt} keyed>
-        {(hunt) => <Hunt hunt={hunt} priced={props.outlook.priced} grounded={props.outlook.grounded} />}
+        {(hunt) => <Hunt hunt={hunt} priced={props.outlook.priced} grounded={valued()} />}
       </Show>
       <Show when={!props.outlook.priced}>
         <p class="text-xs text-text-muted">貸枚のレートと交換率を入れると、期待値が円で出ます。</p>

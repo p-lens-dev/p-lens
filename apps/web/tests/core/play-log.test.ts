@@ -48,7 +48,7 @@ describe("play log", () => {
   })
 
   test("reads a recorded play's log past its head, which says it is one, and takes a line that only looks like one further down for a fault", () => {
-    const head = { playId: "p1" as PlayId, gameKind: "pachinko" as const, date: "2026-10-04" as never, startedAt: "2026-10-04T12:00:00.000Z", parlor: undefined, terms: undefined, machine: "流星", cabinetNumber: undefined, formulaId: "f1", prior: undefined }
+    const head = { playId: "p1" as PlayId, gameKind: "pachinko" as const, date: "2026-10-04" as never, startedAt: "2026-10-04T12:00:00.000Z", parlor: undefined, terms: undefined, machine: "流星", cabinetNumber: undefined, formulaId: "f1", prior: undefined, diagnosedSettingLevel: undefined }
     const headed = withHead(LOG, head)
     expect(JSON.parse(headed.split("\n")[0] ?? "")).toMatchObject({ header: true, v: 1, playId: "p1", machine: "流星", formulaId: "f1" })
     expect(parsePlayLog(headed)).toEqual(parsePlayLog(LOG))
@@ -57,7 +57,7 @@ describe("play log", () => {
 
   test("gives back the corner's terms its head states, and none where it has no head or the head states none that read", () => {
     const terms = { rental: { yen: 1000, tokens: 250 }, exchange: { yen: 1000, tokens: 280 }, replay: { paidOut: 125, deducted: 133 } }
-    const head = { playId: "p1" as PlayId, gameKind: "pachinko" as const, date: "2026-10-04" as never, startedAt: "2026-10-04T12:00:00.000Z", parlor: undefined, terms, machine: "流星", cabinetNumber: undefined, formulaId: undefined, prior: undefined }
+    const head = { playId: "p1" as PlayId, gameKind: "pachinko" as const, date: "2026-10-04" as never, startedAt: "2026-10-04T12:00:00.000Z", parlor: undefined, terms, machine: "流星", cabinetNumber: undefined, formulaId: undefined, prior: undefined, diagnosedSettingLevel: undefined }
     expect(termsInHead(withHead(LOG, head))).toEqual({ type: "stated", terms })
     expect(termsInHead(withHead(LOG, { ...head, terms: undefined }))).toEqual({ type: "none" })
     expect(termsInHead(LOG)).toEqual({ type: "none" })

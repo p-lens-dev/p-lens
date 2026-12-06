@@ -17,6 +17,7 @@ const headOf = (gameKind: PlayGameKind, id: string, date: string, machine: strin
   cabinetNumber: "123",
   formulaId: undefined,
   prior: undefined,
+  diagnosedSettingLevel: undefined,
 })
 
 const logOf = (head: PlayLogHead, readings: readonly Checkpoint[]): string => withHead(readings.reduce(appendCheckpoint, ""), head)

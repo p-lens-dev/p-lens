@@ -34,7 +34,7 @@ const READINGS: readonly Checkpoint[] = [{ spins: 0, outlay: 0 }, { spins: 40, o
 /** The fixture's first tally with a log beside it, its head saying the terms given. */
 const loadedWithLog = async (terms: PlayTerms | undefined) => {
   const id = "made-up-0905" as PlayId
-  const head: PlayLogHead = { playId: id, gameKind: "pachinko", date: "2026-09-05" as IsoDate, startedAt: "2026-09-05T10:00:00+09:00", parlor: undefined, terms, machine: "流星", cabinetNumber: "123", formulaId: undefined, prior: undefined }
+  const head: PlayLogHead = { playId: id, gameKind: "pachinko", date: "2026-09-05" as IsoDate, startedAt: "2026-09-05T10:00:00+09:00", parlor: undefined, terms, machine: "流星", cabinetNumber: "123", formulaId: undefined, prior: undefined, diagnosedSettingLevel: undefined }
   const log = withHead(READINGS.reduce(appendCheckpoint, ""), head)
   const found = await loadTally(await opened({ [playLogPath("pachinko", id)]: log }), BOOK, id)
   if (!found.ok) throw new Error("the tally should load")

@@ -15,7 +15,7 @@ import {
   seatCheckpoint,
   totalNowOf,
 } from "../../../src/core/pachislot/reading"
-import { counterBonusesOf, counterBonusOf, countablesOf, countedOutOf, GAMES_PER_HOUR, huntPlayOf, playOf, settingLevelsOf } from "../../../src/core/pachislot/weighing"
+import { counterBonusesOf, counterBonusOf, countablesOf, countedOutOf, diagnosedWeightsOf, GAMES_PER_HOUR, huntPlayOf, playOf, settingLevelsOf } from "../../../src/core/pachislot/weighing"
 import { tokenValueOf, type PlayTerms } from "../../../src/core/parlor/terms"
 import type { Checkpoint } from "../../../src/core/play-log/checkpoint"
 import type { IsoDate } from "../../../src/core/calendar/calendar"
@@ -87,6 +87,21 @@ describe("a pachislot prior", () => {
       },
     })
     expect(priorFor(weekday, [7, 8])).toEqual({ ok: false, error: { type: "prior-rules-out-every-setting-level", prior: weekday } })
+  })
+})
+
+describe("the weights a play's theoretical value is worked out by", () => {
+  const harsh: Prior = { type: "stock", key: "collecting", shares: stockSharesOf("collecting") }
+
+  test("are wholly the setting level diagnosed, whatever the prior", () => {
+    const wholly = [{ settingLevel: 1, probability: 0 }, { settingLevel: 6, probability: 1 }]
+    expect(diagnosedWeightsOf({ formula, prior: harsh, diagnosedSettingLevel: 6 })).toEqual(wholly)
+    expect(diagnosedWeightsOf({ formula, prior: { type: "even" }, diagnosedSettingLevel: 6 })).toEqual(wholly)
+  })
+
+  test("are none, leaving the odds inferred, where none is diagnosed or the formula lacks the level", () => {
+    expect(diagnosedWeightsOf({ formula, prior: harsh })).toBeUndefined()
+    expect(diagnosedWeightsOf({ formula, prior: harsh, diagnosedSettingLevel: 4 })).toBeUndefined()
   })
 })
 

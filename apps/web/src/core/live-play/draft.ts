@@ -124,6 +124,7 @@ export const headOf = (draft: PlayDraft, entry: TallyHead & { readonly parlor: P
   cabinetNumber: entry.cabinetNumber,
   formulaId: draft.gameKind === "pachinko" ? draft.pachinko?.id : draft.pachislot?.formula.id,
   prior: draft.gameKind === "pachislot" && draft.pachislot !== undefined ? priorSaid(draft.pachislot.prior) : undefined,
+  diagnosedSettingLevel: draft.gameKind === "pachislot" ? draft.pachislot?.diagnosedSettingLevel : undefined,
 })
 
 /** The parlor a play is at, if it is at one. */

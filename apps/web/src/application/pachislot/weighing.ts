@@ -11,7 +11,7 @@ import type {
 import { countedSegmentsOf, mirroredCountsOf, segmentsOf } from "../../core/pachislot/observation"
 import { pathOf, standingOf } from "../../core/pachislot/path"
 import { priorFor } from "../../core/pachislot/prior"
-import { counterBonusOf, GAMES_PER_HOUR, huntPlayOf, playOf, settingLevelsOf, type Weighing } from "../../core/pachislot/weighing"
+import { counterBonusOf, diagnosedWeightsOf, GAMES_PER_HOUR, huntPlayOf, playOf, settingLevelsOf, type Weighing } from "../../core/pachislot/weighing"
 import type { PlayTerms } from "../../core/parlor/terms"
 import type { Checkpoint } from "../../core/play-log/checkpoint"
 import { Err, Ok, mapOk } from "../../core/result/result"
@@ -33,6 +33,8 @@ export interface PlayOutlook {
    */
   readonly grounded: boolean
   readonly settingLevels: readonly WeightDto[]
+  /** The setting level the player diagnosed the cabinet at, which the figures below are worked out at in place of the odds above; none where none was said. */
+  readonly diagnosedSettingLevel: number | undefined
   readonly payoutRate: number
   /** Theoretical medals a game; none on an AT machine before a game is played, its games being worth what their count makes them. */
   readonly netPerGame: number | undefined
@@ -118,7 +120,7 @@ const valuedOf = async (engine: EngineClient, weighing: Weighing, ordered: reado
   if (!posterior.ok) return posterior
   const weigh = async (play: PlayDto) =>
     fromPachislotEngine(
-      await engine.call("theoreticalValue", { source, conditions: weighing.formula.conditions, weights: posterior.value.settingLevels, play, played: observed.value.played }),
+      await engine.call("theoreticalValue", { source, conditions: weighing.formula.conditions, weights: diagnosedWeightsOf(weighing) ?? posterior.value.settingLevels, play, played: observed.value.played }),
     )
   const unpriced = await weigh(UNPRICED)
   if (!unpriced.ok) return unpriced
@@ -165,7 +167,7 @@ export const weighPlay = async (
           fromPachislotEngine(
             await engine.call("hunt", {
               source,
-              weights: settingLevels,
+              weights: diagnosedWeightsOf(weighing) ?? settingLevels,
               play: terms === undefined ? UNPRICED : huntPlayOf(terms, rules, weighing.formula.normalized.bet),
               seats: [standingOf(observed.path, weighing.formula.normalized)],
             }),
@@ -176,6 +178,7 @@ export const weighPlay = async (
   return Ok({
     grounded: observed.seen || weighing.prior.type !== "even",
     settingLevels,
+    diagnosedSettingLevel: diagnosedWeightsOf(weighing) === undefined ? undefined : weighing.diagnosedSettingLevel,
     payoutRate: value.payoutRate,
     netPerGame: rules !== undefined && played === 0 ? undefined : value.netPerGame,
     theoreticalValuePerHour: play === undefined ? undefined : value.yenPerHour,

@@ -1,4 +1,4 @@
-import type { AtRulesDto, NormalizedSpecDto, PlayDto, WatchDto } from "@p-lens/contracts/pachislot"
+import type { AtRulesDto, NormalizedSpecDto, PlayDto, WatchDto, WeightDto } from "@p-lens/contracts/pachislot"
 
 import { tokenValueOf, type PlayTerms } from "../parlor/terms"
 import type { Checkpoint, Counts } from "../play-log/checkpoint"
@@ -7,11 +7,15 @@ import type { Prior } from "./prior"
 
 /**
  * What a pachislot play is weighed by, carried in its draft from the moment
- * it began: the formula and the prior, as they were then.
+ * it began: the formula and the prior, as they were then, either of them
+ * said anew while it is played; and the setting level the player has
+ * diagnosed the cabinet at, where they have.
  */
 export interface Weighing {
   readonly formula: FormulaSnapshot
   readonly prior: Prior
+  /** The setting level the player diagnosed the cabinet at (設定の自己診断), which the play's theoretical value is then worked out at, its setting level still inferred as ever; none where none was said. */
+  readonly diagnosedSettingLevel?: number
 }
 
 /** Something a player can count at the cabinet: a small win, a replay, a bonus or a part of one, a moment, a sign, or a cue watched for, by its id and label. */
@@ -112,6 +116,17 @@ export const counterBonusesOf = (formula: FormulaSnapshot): readonly Countable[]
 
 /** The setting levels a formula has, as the tables the engine solves give them. */
 export const settingLevelsOf = (formula: FormulaSnapshot): readonly number[] => formula.normalized.tables.map((table) => table.settingLevel)
+
+/**
+ * The weights a play's theoretical value is worked out by: wholly the
+ * setting level the player diagnosed, where the formula has it; else none,
+ * and the odds inferred stand.
+ */
+export const diagnosedWeightsOf = (weighing: Weighing): readonly WeightDto[] | undefined =>
+  ((levels, diagnosed) => (diagnosed !== undefined && levels.includes(diagnosed) ? levels.map((settingLevel) => ({ settingLevel, probability: settingLevel === diagnosed ? 1 : 0 })) : undefined))(
+    settingLevelsOf(weighing.formula),
+    weighing.diagnosedSettingLevel,
+  )
 
 /**
  * The play's terms as the engine weighs them: what a medal exchanges for,

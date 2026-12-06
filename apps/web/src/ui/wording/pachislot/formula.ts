@@ -161,6 +161,12 @@ export const priorName = (prior: Prior): string => {
   return prior.type === "stock" ? STOCK_SPREAD_NAMES[prior.key] : EVEN_PRIOR_NAME
 }
 
+/** What the 設定の自己診断 list offers where no setting level is said. */
+export const UNDIAGNOSED = "指定なし"
+
+/** A setting level the player diagnosed a cabinet at. */
+export const diagnosisText = (settingLevel: number): string => `設定${String(settingLevel)}で確定`
+
 /** Theoretical medals a game gains or loses, to three places: `+0.108枚`. */
 export const medalsPerGameText = (medals: number): string => `${medals < 0 ? "-" : "+"}${Math.abs(medals).toFixed(3)}枚`
 

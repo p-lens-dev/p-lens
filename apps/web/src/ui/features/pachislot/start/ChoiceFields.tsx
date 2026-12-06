@@ -1,18 +1,19 @@
 import { Show, type JSX } from "solid-js"
 
-import { ranked, type Selection } from "../../../../core/formula/standing"
-import type { Formula, FormulaId, SettingDistributionId } from "../../../../core/pachislot/formula"
-import { STOCK_SPREADS, type ChosenPrior, type PriorSelection, type StockSpreadKey } from "../../../../core/pachislot/prior"
+import type { Selection } from "../../../../core/formula/standing"
+import type { Formula, FormulaId } from "../../../../core/pachislot/formula"
+import type { ChosenPrior, PriorSelection } from "../../../../core/pachislot/prior"
 import type { PachislotMachineDetail } from "../../../../core/catalog/catalog"
 import { HeartIcon, MedalIcon, PointerIcon, QuestionIcon } from "../../../primitives/icons"
 import { createNudge, redRing } from "../../../primitives/nudge"
 import { HintedIconButton } from "../../../primitives/popover"
 import { Select, type SelectOption } from "../../../primitives/select"
 import { useMoves } from "../../../navigation/moves"
-import { EVEN_PRIOR_NAME, formulaChoiceAmong, STOCK_SPREAD_NAMES } from "../../../wording/pachislot/formula"
+import { formulaChoiceAmong } from "../../../wording/pachislot/formula"
 import { KindMark } from "../formulas/KindMark"
 import { distributionMeasureOf } from "../../../../core/pachislot/measure"
 import { useApp } from "../../../context"
+import { chosenPriorOf, priorOptions, priorValue } from "../prior-choice"
 
 type Reason = Selection<Formula>["by"] | PriorSelection["by"]
 
@@ -115,13 +116,6 @@ export function FormulaPicker(props: {
   )
 }
 
-const EVEN = "even"
-
-/** What a stock spread's value in the list begins with, so that it is told from a 設定配分's id. */
-const STOCK = "stock:"
-
-const stockValue = (key: StockSpreadKey): string => `${STOCK}${key}`
-
 /**
  * The prior a pachislot play's setting level is inferred from: an ordinary
  * day's stock spread unless a 設定配分 is kept as the favourite or one is chosen
@@ -138,23 +132,9 @@ export function PriorPicker(props: {
   const app = useApp()
   const options = (): readonly SelectOption[] => {
     const detail = props.detail
-    if (detail === undefined || props.selection === undefined) return []
-    return [
-      ...STOCK_SPREADS.map((key) => ({ value: stockValue(key), label: STOCK_SPREAD_NAMES[key] })),
-      { value: EVEN, label: EVEN_PRIOR_NAME },
-      ...ranked(detail.distributions, distributionMeasureOf(detail.machine.releasedOn, app.services.now())).map((listing) => ({ value: listing.formula.id, label: listing.formula.label })),
-    ]
+    return detail === undefined || props.selection === undefined ? [] : priorOptions(detail.distributions, distributionMeasureOf(detail.machine.releasedOn, app.services.now()))
   }
-  const chosen = (): string | undefined => {
-    const prior = props.selection?.prior
-    if (prior === undefined) return undefined
-    if (prior.type === "distribution") return prior.id
-    return prior.type === "stock" ? stockValue(prior.key) : EVEN
-  }
-  const choose = (value: string): ChosenPrior => {
-    if (value === EVEN) return { type: "even" }
-    return value.startsWith(STOCK) ? { type: "stock", key: value.slice(STOCK.length) } : { type: "distribution", id: value as SettingDistributionId }
-  }
+  const chosen = (): string | undefined => ((selection) => (selection === undefined ? undefined : priorValue(selection.prior)))(props.selection)
   return (
     <div class="flex items-end gap-1">
       <div class="min-w-0 flex-1">
@@ -163,7 +143,7 @@ export function PriorPicker(props: {
           placeholder="先に機種を選んでください"
           options={options()}
           value={chosen()}
-          onChange={(value) => props.onChoose(choose(value))}
+          onChange={(value) => props.onChoose(chosenPriorOf(value))}
           onEmptyPress={props.onWaitingOnMachine}
           labelMark={() => (
             <Show when={props.selection} keyed>

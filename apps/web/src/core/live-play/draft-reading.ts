@@ -84,7 +84,8 @@ const isPachislotSnapshot = (value: unknown): boolean =>
   isLabels(value["labels"])
 
 /** What a pachislot play is weighed by, as far as the app reads it itself: the engine that weighs by it says the rest. */
-const isWeighing = (value: unknown): value is Pachislot.Weighing => isFields(value) && isPachislotSnapshot(value["formula"]) && isPrior(value["prior"])
+const isWeighing = (value: unknown): value is Pachislot.Weighing =>
+  isFields(value) && isPachislotSnapshot(value["formula"]) && isPrior(value["prior"]) && isOptional(value["diagnosedSettingLevel"], isSettingLevel)
 
 const isLog = (value: unknown): value is string => isText(value) && parsePlayLog(value).ok
 

@@ -1,7 +1,7 @@
 import type { HuntDto, PathStartDto, WeightDto } from "@p-lens/contracts/pachislot"
 
 import type { Basis, Formula } from "../../core/pachislot/formula"
-import { DEFAULT_PRIOR, priorFor } from "../../core/pachislot/prior"
+import { priorFor, type Prior } from "../../core/pachislot/prior"
 import { huntPlayOf } from "../../core/pachislot/weighing"
 import type { PlayTerms } from "../../core/parlor/terms"
 import { Err, Ok, mapOk } from "../../core/result/result"
@@ -22,16 +22,15 @@ export const huntable = (formula: Formula): boolean => formula.basis.normalized.
 export const firstGainingRow = (rows: readonly HuntRow[]): HuntRow | undefined => rows.find((row) => row.hunt.yen > 0)
 
 /**
- * 天井狙い at each seat of a formula, as a table: under the stock spread a
- * play starts with where nobody has said another, every regular game until
- * the AT rented for cash on the corner's terms. None at a machine of
- * bonuses.
+ * 天井狙い at each seat of a formula, as a table: under the prior given,
+ * every regular game until the AT rented for cash on the corner's terms.
+ * None at a machine of bonuses.
  */
-export const huntTable = async (engine: EngineClient, basis: Basis, terms: PlayTerms, seats: readonly PathStartDto[]): Promise<Outcome<readonly HuntRow[]>> => {
+export const huntTable = async (engine: EngineClient, basis: Basis, chosen: Prior, terms: PlayTerms, seats: readonly PathStartDto[]): Promise<Outcome<readonly HuntRow[]>> => {
   const rules = basis.normalized.atRules
   if (rules === undefined || seats.length === 0) return Ok([])
   const levels = basis.normalized.tables.map((table) => table.settingLevel)
-  const prior = priorFor(DEFAULT_PRIOR, levels)
+  const prior = priorFor(chosen, levels)
   if (!prior.ok) return Err({ type: "pachislot-play", problem: prior.error })
   const weights: readonly WeightDto[] = prior.value?.shares.map((share) => ({ settingLevel: share.settingLevel, probability: share.value / 10_000 })) ?? levels.map((settingLevel) => ({ settingLevel, probability: 1 / levels.length }))
   const rows = fromPachislotEngine(

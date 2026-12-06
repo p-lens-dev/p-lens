@@ -7,7 +7,7 @@ import { huntable } from "../../../../application/pachislot/hunt"
 import { bookNameOf } from "../../../../core/catalog/catalog"
 import { usesWeighTheirMost, type Mark } from "../../../../core/formula/standing"
 import type { Formula, Sampling } from "../../../../core/pachislot/formula"
-import { selectPrior, type Prior } from "../../../../core/pachislot/prior"
+import { selectPrior, type ChosenPrior, type Prior } from "../../../../core/pachislot/prior"
 import type { PachislotFormulaDetail } from "../../../../core/catalog/catalog"
 import { useApp } from "../../../context"
 import { Button, NerdproLink } from "../../../primitives/button"
@@ -33,6 +33,7 @@ import { ValueSheet } from "./ValueSheet"
 import { isMine, OWN_LINES, paintOf } from "./vote-fill"
 import { missingUndelivered } from "../../catalog/undelivered"
 import { distributionMeasureOf } from "../../../../core/pachislot/measure"
+import { priorOptions } from "../prior-choice"
 
 const samplingOf = (formula: Formula): Sampling | undefined => (formula.kind === "sampled" ? formula.sampling : undefined)
 
@@ -67,11 +68,13 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
     return found?.ok === true ? trailTo(moves, "formula", found.value.machine, found.value.listing.formula) : undefined
   }
   const valuePlace = (): Place => ({ kind: "pachislot-formula-value", machineId: props.machineId, formulaId: props.formulaId })
-  /** The prior the start form would weigh a play of this machine by: the one chosen there for it by hand, else a book's favourite, else the ordinary day's. */
+  /** A prior chosen on this screen, by its 天井狙い table, which stays on the screen alone. */
+  const [chosenHere, setChosenHere] = createSignal<ChosenPrior | undefined>(undefined)
+  /** The prior the formula's figures are weighed by, its 天井狙い and its 期待値算出 alike: one chosen on this screen; else the one the start form would weigh a play of this machine by — chosen there for it by hand, else a book's favourite, else the ordinary day's. */
   const priorOf = (found: PachislotFormulaDetail): Prior | undefined => {
     const kept = favorites.keptAmong(found.distributions.map((listing) => listing.formula.id))
     const chosen = start.form().pachislot
-    const byHand = chosen.machine.type === "catalog" && chosen.machine.machineId === found.machine.id ? chosen.prior : undefined
+    const byHand = chosenHere() ?? (chosen.machine.type === "catalog" && chosen.machine.machineId === found.machine.id ? chosen.prior : undefined)
     return kept === undefined ? undefined : selectPrior(found.distributions, distributionMeasureOf(found.machine.releasedOn, app.services.now()), byHand, kept).prior
   }
   return (
@@ -86,7 +89,7 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
                 <FiguresTable figures={formula().figures} sampling={samplingOf(formula())} />
                 <CounterList formula={formula()} />
                 <Show when={huntable(formula())}>
-                  <HuntTable basis={formula().basis} brought={props.huntShown} />
+                  <HuntTable basis={formula().basis} prior={priorOf(found)} priors={priorOptions(found.distributions, distributionMeasureOf(found.machine.releasedOn, app.services.now()))} onChoosePrior={setChosenHere} brought={props.huntShown} />
                 </Show>
                 <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                   <div class="flex gap-2"><dt class="text-text-muted">種類</dt><dd class="text-text-primary">{kindName(formula().kind)}</dd></div>

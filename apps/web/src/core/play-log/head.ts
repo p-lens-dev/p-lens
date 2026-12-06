@@ -30,6 +30,8 @@ export interface PlayLogHead {
   readonly formulaId: string | undefined
   /** The 設定配分 a pachislot play was weighed with, by its id, a stock spread by its key, or an even spread; none for a pachinko play. */
   readonly prior: { readonly type: "even" } | { readonly type: "distribution"; readonly id: string } | { readonly type: "stock"; readonly key: string } | undefined
+  /** The setting level a pachislot play was diagnosed at by the player, its theoretical value worked out at it; none where none was said, and for a pachinko play. */
+  readonly diagnosedSettingLevel: number | undefined
 }
 
 const ABOUT = "P-Lens play log. This first line is its header and says what the play was; every line after it is one reading of the play. The format is described at https://github.com/p-lens-dev/p-lens."
@@ -59,6 +61,7 @@ const headLine = (head: PlayLogHead): string =>
     cabinetNumber: head.cabinetNumber,
     formulaId: head.formulaId,
     prior: head.prior,
+    diagnosedSettingLevel: head.diagnosedSettingLevel,
   })
 
 /** A play's readings with its head before them, as a book keeps the log. */

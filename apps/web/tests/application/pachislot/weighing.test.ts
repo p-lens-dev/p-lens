@@ -66,6 +66,18 @@ describe("weighing a pachislot play", () => {
     expect(outlook.value.grounded).toBe(true)
   })
 
+  test("a setting level diagnosed leaves the odds inferred as ever, and the theoretical value is worked out at that level", async () => {
+    const played = [...seated, { spins: 1000, outlay: 10_000, at, counter: { total: 1000, bonuses: { big: 5, reg: 4 } } }]
+    const inferred = await weighPlay(inProcessEngine, even, played, terms)
+    const diagnosed = await weighPlay(inProcessEngine, { ...even, diagnosedSettingLevel: 6 }, played, terms)
+    if (!inferred.ok || !diagnosed.ok) throw new Error("weighed")
+    expect(diagnosed.value.settingLevels).toEqual(inferred.value.settingLevels)
+    expect(diagnosed.value.diagnosedSettingLevel).toBe(6)
+    expect(inferred.value.diagnosedSettingLevel).toBeUndefined()
+    expect(diagnosed.value.payoutRate).toBeCloseTo(high?.payoutRate ?? Number.NaN, 12)
+    expect(diagnosed.value.theoreticalValue).toBeCloseTo(1000 * (diagnosed.value.netPerGame ?? Number.NaN) * 20, 6)
+  })
+
   test("the games played are weighed at what was seen, the rental spread charged on the share played from cash", async () => {
     const played = [...seated, { spins: 1000, outlay: 10_000, at, counter: { total: 1000, bonuses: { big: 5, reg: 4 } } }]
     const outlook = await weighPlay(inProcessEngine, even, played, terms)

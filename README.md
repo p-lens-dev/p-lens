@@ -333,6 +333,7 @@ columns.
 | `cabinetNumber` | The cabinet number; the field is absent where there is none |
 | `formulaId` | The id of the formula the theoretical value was worked out by; absent where none was used |
 | `prior` | Pachislot only: the setting-level distribution, `{"type":"even"}`, `{"type":"distribution","id":"…"}` for one of the catalog's, or `{"type":"stock","key":"…"}` for one of the app's own |
+| `diagnosedSettingLevel` | Pachislot only: the setting level the player judged the cabinet to be at (設定の自己診断): the theoretical value was worked out at it, while the setting level was still inferred as ever; absent where none was said |
 
 A book keeps only the name of a savings account (`4円` and the like) and the
 day's exchange rate, so the header is the one place the rental, the exchange
