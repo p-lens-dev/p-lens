@@ -49,9 +49,9 @@ export function BookDownload(props: { readonly bookId: BookId }): JSX.Element {
               <MenuButton
                 label={BOOK_DOWNLOAD}
                 choices={[
-                  { label: "zip（まとめて）", onPress: () => void writing.write((watch) => makeTogether(app.services.export, [props.bookId], watch)) },
-                  { label: "パチンコ稼働 CSV", onPress: () => void writing.write((watch) => makePlayTable("pachinko")(app.services.export, props.bookId, watch)) },
-                  { label: "パチスロ稼働 CSV", onPress: () => void writing.write((watch) => makePlayTable("pachislot")(app.services.export, props.bookId, watch)) },
+                  { label: "zip（まとめて出力）", onPress: () => void writing.write((watch) => makeTogether(app.services.export, [props.bookId], watch)) },
+                  { label: "パチンコ稼働CSV", onPress: () => void writing.write((watch) => makePlayTable("pachinko")(app.services.export, props.bookId, watch)) },
+                  { label: "スロット稼働CSV", onPress: () => void writing.write((watch) => makePlayTable("pachislot")(app.services.export, props.bookId, watch)) },
                 ]}
               />
             }
