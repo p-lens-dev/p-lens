@@ -18,7 +18,7 @@ export function SpinValueNote(props: { readonly yenPerSpin: number | undefined; 
         <br />
         時速が1時間{formatCount(props.spinsPerHour)}回転だと、
         <br />
-        期待時給<span class="ml-1 text-base tabular-nums">{theoreticalFigureText(seal.play(props.yenPerSpin === undefined ? undefined : props.yenPerSpin * props.spinsPerHour))}</span>
+        期待時給{theoreticalFigureText(seal.play(props.yenPerSpin === undefined ? undefined : props.yenPerSpin * props.spinsPerHour))}
       </p>
     </InfoNote>
   )

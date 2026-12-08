@@ -30,7 +30,7 @@ function WorkLines(props: {
       <br />
       {PLAYED_UNTIL_HOUR}:00まで打つと、
       <br />
-      期待値は<span class="mx-1 text-base tabular-nums">{theoreticalFigureText(seal.play(work()?.value))}</span>
+      期待値は{theoreticalFigureText(seal.play(work()?.value))}
       <br />
       <span class="text-xs text-text-muted tabular-nums">
         （{work()?.range?.coveragePercent ?? "--"}%の確率で{theoreticalFigureText(seal.play(work()?.range?.low))}〜{theoreticalFigureText(seal.play(work()?.range?.high))}の範囲内）
