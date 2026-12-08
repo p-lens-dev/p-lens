@@ -12,6 +12,7 @@ const TOKENS_IN_HAND = "p-lens.tokens-in-hand"
 const HUDDLE = "p-lens.huddle"
 const CONSOLIDATION_SHOWN = "p-lens.consolidation-shown"
 const STAGE_STEP = "p-lens.stage-step"
+const TALLY_GAME = "p-lens.tally-game"
 const BOX_SIZES = "p-lens.box-sizes"
 const BOOK_ORDER = "p-lens.book-order"
 const PRESSES = "p-lens.presses"
@@ -19,6 +20,9 @@ const RECENTLY_PLAYED: Readonly<Record<PlayGameKind, string>> = { pachinko: "p-l
 const FIGURES_UNFOLDED: Readonly<Record<GameKind, string>> = { pachinko: "p-lens.figures-unfolded.pachinko", pachislot: "p-lens.figures-unfolded.pachislot" }
 const FORMULA_DRAFT: Readonly<Record<GameKind, string>> = { pachinko: "p-lens.formula-draft.pachinko", pachislot: "p-lens.formula-draft.pachislot" }
 const weighedUnwrittenKey = (bookId: BookId): string => `p-lens.weighed-unwritten.${bookId}`
+
+/** The game kept for the next tally typed in by hand: pachislot where that is what is kept, pachinko otherwise. */
+const readTallyGame = (kept: string | undefined): PlayGameKind => (kept === "pachislot" ? "pachislot" : "pachinko")
 
 /** What a preference that is on is kept as; anything else, or nothing, is off. */
 const ON = "on"
@@ -64,13 +68,14 @@ const forget = (key: string): void => {
 export const createLocalStoragePreferences = (): Preferences => {
   const weighedUnwritten = new Map<BookId, ReadonlySet<PlayId>>()
   const weighedUnwrittenOf = (bookId: BookId): ReadonlySet<PlayId> => weighedUnwritten.get(bookId) ?? idsIn(stored(weighedUnwrittenKey(bookId)))
-  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
+  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; tallyGame: PlayGameKind; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
     businessDayTurn: readBusinessDayTurn(stored(BUSINESS_DAY_TURN)),
     parlorSetting: stored(PARLOR_SETTING),
     tokensInHand: stored(TOKENS_IN_HAND),
     huddle: stored(HUDDLE),
     consolidationShown: stored(CONSOLIDATION_SHOWN) === ON,
     stageStep: readStageStep(stored(STAGE_STEP)),
+    tallyGame: readTallyGame(stored(TALLY_GAME)),
     boxSizes: stored(BOX_SIZES),
     bookOrder: bookIdsIn(stored(BOOK_ORDER)),
     presses: stored(PRESSES),
@@ -131,6 +136,11 @@ export const createLocalStoragePreferences = (): Preferences => {
     setStageStep: (step) => {
       held.stageStep = step
       keep(STAGE_STEP, String(step))
+    },
+    tallyGame: () => held.tallyGame,
+    setTallyGame: (game) => {
+      held.tallyGame = game
+      keep(TALLY_GAME, game)
     },
     boxSizes: () => held.boxSizes,
     setBoxSizes: (written) => {

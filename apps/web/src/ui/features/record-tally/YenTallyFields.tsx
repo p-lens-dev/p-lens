@@ -132,23 +132,21 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
   )
 }
 
-/** Which game a play was: pachinko or pachislot, whose catalog its machine is chosen from. */
+/** Which game a play was, pachinko or pachislot, whose catalog its machine is chosen from: a small toggle over the machine, with no name over it. */
 export function GameKindField(props: { readonly editing: YenTallyEditing }): JSX.Element {
   const editing = props.editing
   return (
-    <div class="flex flex-col gap-1.5">
-      <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">種別</span>
-      <ToggleGroup
-        value={editing.form().gameKind}
-        onChange={(value: string | null) => {
-          if (isGameKind(value) && value !== editing.form().gameKind) editing.switchGame(value)
-        }}
-        aria-label="種別"
-      >
-        <ToggleGroupItem value="pachinko">パチンコ</ToggleGroupItem>
-        <ToggleGroupItem value="pachislot">スロット</ToggleGroupItem>
-      </ToggleGroup>
-    </div>
+    <ToggleGroup
+      value={editing.form().gameKind}
+      onChange={(value: string | null) => {
+        if (isGameKind(value) && value !== editing.form().gameKind) editing.switchGame(value)
+      }}
+      aria-label="種別"
+      class="p-0.5"
+    >
+      <ToggleGroupItem value="pachinko" class="h-6 px-2 text-xs">パチンコ</ToggleGroupItem>
+      <ToggleGroupItem value="pachislot" class="h-6 px-2 text-xs">スロット</ToggleGroupItem>
+    </ToggleGroup>
   )
 }
 
@@ -208,11 +206,11 @@ export function MachineField(props: { readonly editing: YenTallyEditing }): JSX.
   )
 }
 
-/** The two sides of a tally in yen, the theoretical value a person may type in beside them, and the button that opens its tags and note. */
+/** The two sides of a tally in yen, the button that opens its tags and note, and, small under them, what the two sides come to. */
 export function SidesFields(props: { readonly editing: YenTallyEditing; readonly notes: JSX.Element }): JSX.Element {
   const editing = props.editing
   return (
-    <div class={`grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-start gap-x-3 ${HALF_ON_A_WIDE_SCREEN}`}>
+    <div class={`grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-x-3 ${HALF_ON_A_WIDE_SCREEN}`}>
       <TextField label="投資額" value={editing.form().outlay} onChange={editing.set("outlay")} inputMode="decimal" suffix="円" error={editing.problemOf("outlay")}
         invalid={editing.nudged("outlay") || editing.lacked("outlay")}
         onFocus={() => {
@@ -222,22 +220,35 @@ export function SidesFields(props: { readonly editing: YenTallyEditing; readonly
       <TextField label="回収額" value={editing.form().takings} onChange={editing.set("takings")} inputMode="decimal" suffix="円" error={editing.problemOf("takings")}
         invalid={editing.nudged("takings")}
         onFocus={editing.nudge.settle} />
-      <DetailButton
-        label="期待値"
-        says={editing.form().theoreticalValue.trim() === "" ? "期待値を入力する" : `期待値 ${editing.form().theoreticalValue.trim()}円`}
-        marked={editing.form().theoreticalValue.trim() !== ""}
-        invalid={editing.problemAt("theoretical-value") !== undefined || editing.lacked("theoretical")}
-        tone="semipro"
-        placement="bottom-end"
-        onOpen={editing.weighNudge.settle}
-      >
-        <SignFlip value={editing.form().theoreticalValue} onChange={editing.set("theoreticalValue")} label="期待値の符号を切り替える" />
-        <div class="min-w-0 flex-1">
-          <TextField label="期待値" value={editing.form().theoreticalValue} onChange={editing.set("theoreticalValue")} inputMode="decimal" suffix="円" invalid={editing.problemAt("theoretical-value") !== undefined} onFocus={editing.nudge.settle} compact />
-        </div>
-      </DetailButton>
       {props.notes}
+      <p class="col-span-3 mt-1.5 text-xs text-text-secondary">
+        収支{" "}
+        <output class="font-bold tabular-nums" classList={{ "text-positive": editing.resultTone() === "positive", "text-negative": editing.resultTone() === "negative", "text-text-primary": editing.resultTone() === "neutral", "text-text-muted": editing.resultTone() === undefined }}>
+          {editing.resultText()}
+        </output>
+      </p>
     </div>
+  )
+}
+
+/** The theoretical value a person may type in, beside what an inference of it is read from. */
+function TheoreticalValueButton(props: { readonly editing: YenTallyEditing }): JSX.Element {
+  const editing = props.editing
+  return (
+    <DetailButton
+      label="期待値"
+      says={editing.form().theoreticalValue.trim() === "" ? "期待値を入力する" : `期待値 ${editing.form().theoreticalValue.trim()}円`}
+      marked={editing.form().theoreticalValue.trim() !== ""}
+      invalid={editing.problemAt("theoretical-value") !== undefined || editing.lacked("theoretical")}
+      tone="semipro"
+      placement="bottom-end"
+      onOpen={editing.weighNudge.settle}
+    >
+      <SignFlip value={editing.form().theoreticalValue} onChange={editing.set("theoreticalValue")} label="期待値の符号を切り替える" />
+      <div class="min-w-0 flex-1">
+        <TextField label="期待値" value={editing.form().theoreticalValue} onChange={editing.set("theoreticalValue")} inputMode="decimal" suffix="円" invalid={editing.problemAt("theoretical-value") !== undefined} onFocus={editing.nudge.settle} compact />
+      </div>
+    </DetailButton>
   )
 }
 
@@ -356,18 +367,12 @@ function CounterButton(props: { readonly editing: YenTallyEditing }): JSX.Elemen
   )
 }
 
-/** What the two sides come to, and — for a pachinko play — the press that infers what it was worth, or — for a pachislot play at a bonus machine — the press that reads its setting level by Bayes, each with what it is read from and what it came to. */
-export function ResultAndWeighing(props: { readonly editing: YenTallyEditing }): JSX.Element {
+/** The press that infers what a pachinko play was worth, or the press that reads a pachislot play's setting level by Bayes at a bonus machine, each with what it is read from and what it came to, and the theoretical value a person may type in instead. */
+export function Weighing(props: { readonly editing: YenTallyEditing }): JSX.Element {
   const editing = props.editing
   return (
     <>
-      <div class={`flex items-end gap-2 ${HALF_ON_A_WIDE_SCREEN}`}>
-        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">実収支</span>
-          <output class="flex h-10 items-center text-lg font-bold tabular-nums" classList={{ "text-positive": editing.resultTone() === "positive", "text-negative": editing.resultTone() === "negative", "text-text-primary": editing.resultTone() === "neutral", "text-text-muted": editing.resultTone() === undefined }}>
-            {editing.resultText()}
-          </output>
-        </div>
+      <div class={`flex items-end justify-end gap-2 ${HALF_ON_A_WIDE_SCREEN}`}>
         <Show when={editing.form().gameKind === "pachinko"}>
           <Show
             when={editing.weighing().type !== "weighing"}
@@ -382,6 +387,7 @@ export function ResultAndWeighing(props: { readonly editing: YenTallyEditing }):
             </Button>
           </Show>
           <WeighingTermsButton editing={editing} />
+          <TheoreticalValueButton editing={editing} />
         </Show>
         <Show when={editing.form().gameKind === "pachislot"}>
           <Show
@@ -397,6 +403,7 @@ export function ResultAndWeighing(props: { readonly editing: YenTallyEditing }):
             </Button>
           </Show>
           <CounterButton editing={editing} />
+          <TheoreticalValueButton editing={editing} />
         </Show>
       </div>
       <Show when={editing.form().gameKind === "pachinko" && editing.weighing().type !== "resting"}>

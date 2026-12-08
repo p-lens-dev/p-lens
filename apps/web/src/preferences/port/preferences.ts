@@ -41,6 +41,9 @@ export interface Preferences {
   /** The step the odd-prize calculator's stages go by, as last chosen, either game alike: the calculator's alone. */
   readonly stageStep: () => StageStep
   readonly setStageStep: (step: StageStep) => void
+  /** The game a tally typed in by hand was last switched to, which the next one begins at: pachinko, until one is chosen. */
+  readonly tallyGame: () => PlayGameKind
+  readonly setTallyGame: (game: PlayGameKind) => void
   /** How many tokens one box held at each parlor, as last used to count by the box there, as written, or none yet. */
   readonly boxSizes: () => string | undefined
   readonly setBoxSizes: (written: string) => void

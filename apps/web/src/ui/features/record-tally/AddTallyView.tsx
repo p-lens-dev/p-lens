@@ -11,7 +11,7 @@ import type { ParlorList } from "../../../core/parlor/shared"
 import type { IsoDate } from "../../../core/calendar/calendar"
 import { NOTHING_ASIDE } from "../../../core/tally/aside"
 import type { TallyAside, YenTally } from "../../../core/tally/tally"
-import type { PlayId } from "../../../core/play/play"
+import type { PlayGameKind, PlayId } from "../../../core/play/play"
 import { useApp } from "../../context"
 import { EmptyState, Loaded } from "../../primitives/states"
 import { enterLeavesField } from "../../primitives/enter-leaves"
@@ -24,7 +24,7 @@ import { RECORDING, type SubmitWords } from "./form"
 import { createOffered } from "../parlor-offers/offered"
 import { ParlorListNote } from "../parlor-offers/ParlorListNote"
 import { createYenTallyEditing } from "./yen-tally-editing"
-import { DayAndHours, EntryAndSubmit, GameKindField, MachineField, ParlorField, ResultAndWeighing, SidesFields } from "./YenTallyFields"
+import { DayAndHours, EntryAndSubmit, GameKindField, MachineField, ParlorField, Weighing, SidesFields } from "./YenTallyFields"
 import { emptyYenTallyForm, type YenTallyForm } from "./yen-tally-form"
 
 /**
@@ -48,6 +48,7 @@ export function YenTallyEditor(props: {
   /** Record the tally, with the terms of its game as the form says them, for the book to keep. */
   readonly submit: (tally: YenTally, used: TermsUsed | undefined) => Promise<Outcome<unknown>>
   readonly onRecorded: (tally: YenTally) => void
+  readonly onGameSwitched?: (gameKind: PlayGameKind) => void
 }): JSX.Element {
   const editing = createYenTallyEditing({
     context: props.context,
@@ -60,6 +61,7 @@ export function YenTallyEditor(props: {
     leftFrom: (game) => ({ type: "entry", game, bookId: props.bookId }),
     submit: props.submit,
     onRecorded: props.onRecorded,
+    ...(props.onGameSwitched === undefined ? {} : { onGameSwitched: props.onGameSwitched }),
   })
   /** Whether the tags and note are open: from the first where the tally holds some, so a tally set right shows them. */
   const [notesOpen, setNotesOpen] = createSignal(props.initial.userTags.length > 0 || props.initial.userMemo !== "")
@@ -75,7 +77,7 @@ export function YenTallyEditor(props: {
       <Unfolding open={notesOpen()} gap="-mt-5">
         <NotesRow tags={editing.form().userTags} onTagsChange={editing.set("userTags")} used={props.context.userTags} memo={editing.form().userMemo} onMemoChange={editing.set("userMemo")} memoError={editing.problemOf("user-memo")} />
       </Unfolding>
-      <ResultAndWeighing editing={editing} />
+      <Weighing editing={editing} />
       <EntryAndSubmit editing={editing} words={props.words} />
     </form>
   )
@@ -107,11 +109,12 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
                   list={offered.list()}
                   submissions={offered.submissions()}
                   bookId={props.bookId}
-                  initial={emptyYenTallyForm(app.services.businessDay(), found.inferenceTerms)}
+                  initial={{ ...emptyYenTallyForm(app.services.businessDay(), found.inferenceTerms), gameKind: app.services.preferences.tallyGame() }}
                   playIdOn={(date) => app.services.playIdOn(fresh, date)}
                   aside={NOTHING_ASIDE}
                   words={RECORDING}
                   submit={(tally, used) => writtenKeepingTerms(app.services.session, props.bookId, recordYenTally(app.services.session, props.bookId, tally), used)}
+                  onGameSwitched={app.services.preferences.setTallyGame}
                   onRecorded={(tally) => {
                     app.wrote()
                     moves.go({ kind: "tally", bookId: props.bookId, playId: tally.id })

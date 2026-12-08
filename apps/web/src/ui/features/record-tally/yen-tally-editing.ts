@@ -65,6 +65,8 @@ export interface YenTallyEditingGiven {
   /** Record the tally, with the terms of its game as the form says them where they read, for the book to keep. */
   readonly submit: (tally: YenTally, used: TermsUsed | undefined) => Promise<Outcome<unknown>>
   readonly onRecorded: (tally: YenTally) => void
+  /** Told each game the person switches the tally to, for a form that remembers it. */
+  readonly onGameSwitched?: (gameKind: PlayGameKind) => void
 }
 
 /** A tally being typed in by its totals: the form, what it reads as, what it is weighed to be worth, and its recording — everything the fields of either screen it is typed in on show or change. */
@@ -202,6 +204,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     const begunAgain = form().machine !== "" || machineTyped().trim() !== ""
     setMachineTyped("")
     setForm((current) => (begunAgain ? { ...given.initial, gameKind, machine: "" } : { ...current, gameKind }))
+    given.onGameSwitched?.(gameKind)
   }
   const offeredParlors = createMemo(() => offers().map((offer) => offer.parlor))
   const read = createMemo(() => mapOk(readYenTallyForm(form(), offeredParlors(), given.playIdOn), (tally) => withAside(tally, given.aside())))
