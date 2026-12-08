@@ -39,7 +39,7 @@ describe("a play's theoretical value", () => {
     expect(found && close(found.spinPerformance, 20)).toBe(true)
     expect(found && close(found.theoreticalValue, 118 * 500)).toBe(true)
     expect(found && close(found.border, 1000 / 168)).toBe(true)
-    expect(found && close(found.yenPerHour ?? Number.NaN, 118 * 200)).toBe(true)
+    expect(found && close(found.costPerSpin, 50)).toBe(true)
   })
 
   test("counts the player's own balls, and those drawn from savings, at what they exchange for", () => {

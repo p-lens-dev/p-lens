@@ -42,9 +42,10 @@ export interface PlayTheoreticalValue {
    */
   readonly border: number
   readonly yenPerSpin: number
+  /** What a measured regular spin cost in yen: the balls it took, at what they cost. */
+  readonly costPerSpin: number
   /** The theoretical value of the spins paid for so far: the regular games, and those taken to have been played at the heso. */
   readonly theoreticalValue: number
-  readonly yenPerHour: number | undefined
 }
 
 /**
@@ -102,10 +103,18 @@ export const playTheoreticalValue = (told: Figures, terms: PlayTerms | undefined
     spinPerformance: spinPerformanceOf(measured, terms),
     border: borderAt(figures, terms, cost / measured.balls),
     yenPerSpin: perSpin,
+    costPerSpin: cost / measured.spins,
     theoreticalValue: perSpin * (consumption.regularSpins + consumption.hesoSpins),
-    yenPerHour: figures.spinsPerHour === undefined ? undefined : perSpin * figures.spinsPerHour,
   }
 }
+
+/**
+ * What a spin of a play would be worth were its spin performance another:
+ * the same balls costing the same, so that a spin costs as much less as
+ * more of them come out of them, and wins what it did.
+ */
+export const yenPerSpinAt = (value: PlayTheoreticalValue, spinPerformance: number): number =>
+  value.yenPerSpin + value.costPerSpin * (1 - value.spinPerformance / spinPerformance)
 
 /** The share of the player's own balls a play's mixed border is worked out at: 持玉60%. */
 const MIXED_OWN_SHARE = 0.6
