@@ -21,12 +21,17 @@ const jackpotsText = (summary: LiveSummary): string =>
 
 const rateOf = (perThousand: number | undefined): string => (perThousand === undefined ? "--" : perThousand.toFixed(1))
 
-/** One figure under its name, small enough that three sit side by side on a phone: the figures must leave room for the readings under them. What it is given to note stands at its name's top right, and what it is given to wear after that, its sides kept narrow and its brackets set close (`palt`) so that a name with an i and four marks after it, or 期待値（ここまで） with its i, is not cut short on a 375px phone. */
-function Tile(props: { readonly label: string; readonly value: string; readonly unit?: string; readonly wears?: JSX.Element; readonly note?: JSX.Element }): JSX.Element {
+/** One figure under its name, small enough that three sit side by side on a phone: the figures must leave room for the readings under them. What it is given to note stands at its name's top right, and what it is given to wear after that, its sides kept narrow and its brackets set close (`palt`) so that a name with an i and four marks after it is not cut short on a 375px phone. What qualifies the name is set two sizes smaller, its brackets kept full width (no `palt`), so that 期待値（ここまで） with its i fits too, whatever the phone's font makes of brackets. */
+function Tile(props: { readonly label: string; readonly qualifier?: string; readonly value: string; readonly unit?: string; readonly wears?: JSX.Element; readonly note?: JSX.Element }): JSX.Element {
   return (
     <div class="flex min-w-0 flex-col rounded-md border border-border px-1 py-1.5">
       <dt class="flex min-w-0 items-center gap-0.5 text-[10px] font-bold text-text-muted [font-feature-settings:'palt']">
-        <span class="truncate">{props.label}</span>
+        <span class="truncate">
+          {props.label}
+          <Show when={props.qualifier}>
+            <span class="text-[8px] [font-feature-settings:normal]">{props.qualifier}</span>
+          </Show>
+        </span>
         {props.note}
         <span class="shrink-0">{props.wears}</span>
       </dt>
@@ -130,12 +135,14 @@ export function LiveFigures(props: {
             </div>
             <dl class="grid grid-cols-3 gap-1.5">
               <Tile
-                label="期待値（ここまで）"
+                label="期待値"
+                qualifier="（ここまで）"
                 value={theoreticalFigureText(seal.play(theoretical()?.theoreticalValue))}
                 note={<WorkNote value={theoretical()} spinsPerHour={paceOf(formula.figures)} measured={props.consumption?.measured} terms={props.terms} />}
               />
               <Tile
-                label="期待値（1回転）"
+                label="期待値"
+                qualifier="（1回転）"
                 value={theoreticalFractionText(seal.play(theoretical()?.yenPerSpin), 3)}
                 note={<SpinValueNote yenPerSpin={theoretical()?.yenPerSpin} spinsPerHour={paceOf(formula.figures)} />}
               />
