@@ -1,10 +1,8 @@
-import { bookNameOf, type MachineSummary } from "../../../core/catalog/catalog"
 import type { TokenKind } from "../../../core/commodity/commodity"
 import { ZERO, isNegative, negate, parseDecimal, type Decimal } from "../../../core/decimal/decimal"
 import type { NumericField } from "../../../core/tally/tally"
 import { Err, Ok, type Result } from "../../../core/result/result"
 import { tidyTyped } from "../../../core/text/tidy"
-import type { ComboboxOption } from "../../primitives/combobox"
 
 /** A field of a form a play followed live is recorded with. */
 export type FormField = "date" | "parlor" | "user-memo" | NumericField
@@ -78,15 +76,11 @@ export const RECORDING: SubmitWords = { idle: "記録する", busy: "記録中�
 /** A play of the day whose tally the book already has, recorded again from its readings as they now are. */
 export const RECORDING_AGAIN: SubmitWords = { idle: "記帳し直す", busy: "記帳中…", done: "記帳し直しました" }
 
+/** What stands for the machine of a play followed on none. */
+export const NO_MACHINE = "--"
+
+/** What is said under the machine where a tally at a parlor must name one and the play names none. */
+export const MACHINE_UNCHOSEN = "店舗での記帳には機種が必要です。稼働の画面で台番号を押し、台・機種の変更から選んでください。"
+
 /** What leads from a play just recorded to its tally in the book, offered for a moment and gone. */
 export const SEE_IN_BOOK = "帳簿で見る"
-
-/**
- * The machines the play may name, each by the name the halls call it: the
- * catalog's of its game, and — where the catalog lacks it — the one it was
- * followed on. Never one typed.
- */
-export const machineChoicesOf = (machines: readonly MachineSummary[], held: string): readonly ComboboxOption[] => {
-  const listed = machines.map((machine) => ({ value: bookNameOf(machine), label: machine.name, ...(machine.hitChance === undefined ? {} : { note: machine.hitChance }) }))
-  return held.trim() === "" || listed.some((option) => option.value === held) ? listed : [{ value: held, label: held }, ...listed]
-}

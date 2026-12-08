@@ -1,10 +1,7 @@
-import { createMemo, createResource, createSignal, Show, type Accessor, type JSX } from "solid-js"
+import { createMemo, createSignal, Show, type Accessor, type JSX } from "solid-js"
 
 import type { ApplicationError, Outcome } from "../../../application/errors"
 import type { RecordingContext } from "../../../application/record-tally"
-import { findMachines } from "../../../application/catalog"
-import { bookNameOf, type MachineSummary } from "../../../core/catalog/catalog"
-import { machineMatches } from "../../../core/catalog/description"
 import { renderEntry } from "../../../core/journal/entry"
 import { composeTokenTallyEntry } from "../../../core/tally/compose"
 import { tokenTallyResultOf } from "../../../core/tally/result"
@@ -12,14 +9,12 @@ import { withAside } from "../../../core/tally/aside"
 import type { TallyAside, TokenTally } from "../../../core/tally/tally"
 import { tokenKindOf, type PlayId } from "../../../core/play/play"
 import { mapOk } from "../../../core/result/result"
-import { useApp } from "../../context"
-import { holdsTypedOnly } from "../../primitives/combobox"
 import { createNudge } from "../../primitives/nudge"
 import { settleTyping } from "../../primitives/text-field"
 import { describeTallyError } from "../../wording/errors"
 import { FIELD_PROBLEM_TEXT } from "../../wording/fields"
 import { formatSignedYen, formatTokens, toneOf, tokenUnit, UNSEEN_ACTUAL } from "../../wording/numbers"
-import { machineChoicesOf, type FieldProblem, type FormField, type SubmitWords } from "./finish-tally-reading"
+import { type FieldProblem, type FormField, type SubmitWords } from "./finish-tally-reading"
 import { FinishTallyForm, type FinishTallyEditing } from "./FinishTallyForm"
 import { pricesPlayedOn, readFinishTokenTallyForm, type FinishTokenTallyForm, type PlayedOnTerms } from "./finish-token-tally-form"
 import { createFollowedWorth, heldTyped, type WorthAt } from "./followed-worth"
@@ -56,7 +51,6 @@ export function FinishTokenTallyEditor(props: {
   readonly submit: (tally: TokenTally) => Promise<Outcome<unknown>>
   readonly onRecorded: (tally: TokenTally) => void
 }): JSX.Element {
-  const app = useApp()
   const [form, setForm] = createSignal<FinishTokenTallyForm>(props.initial)
   const [submission, setSubmission] = createSignal<Submission>({ type: "editing" })
   const fill =
@@ -109,19 +103,6 @@ export function FinishTokenTallyEditor(props: {
   /** Red for a while after a press that a problem here stopped. */
   const nudged = (field: FormField): boolean => nudge.red() && problemAt(field) !== undefined
   const machineMissing = (): boolean => form().machine.trim() === ""
-  /** The catalog's machines of the tally's game: all it may name, beside the one it names already. */
-  const [catalogued] = createResource(
-    () => props.at.gameKind,
-    (gameKind) => findMachines(app.services.catalog, "", gameKind),
-  )
-  const machines = (): readonly MachineSummary[] => {
-    const found = catalogued()
-    return found?.ok === true && found.value.type === "found" ? found.value.machines : []
-  }
-  const machineChoices = createMemo(() => machineChoicesOf(machines(), props.initial.machine))
-  /** What the machine field holds, chosen or only typed: a name typed that chose no machine stops the tally being recorded. */
-  const [machineTyped, setMachineTyped] = createSignal("")
-  const machineTypedOnly = (): boolean => holdsTypedOnly(machineTyped(), machineChoices().find((option) => option.value === form().machine)?.label)
   const failure = (): ApplicationError | undefined => {
     const current = submission()
     return current.type === "failed" ? current.error : undefined
@@ -133,7 +114,7 @@ export function FinishTokenTallyEditor(props: {
     event.preventDefault()
     settleTyping()
     if (submission().type === "saving") return
-    if (!read().ok || preview()?.ok !== true || machineMissing() || machineTypedOnly()) {
+    if (!read().ok || preview()?.ok !== true || machineMissing()) {
       nudge.nudge()
       return
     }
@@ -167,12 +148,7 @@ export function FinishTokenTallyEditor(props: {
     problemOf,
     nudge,
     nudged,
-    machineChoices,
-    machineMatches: (name, typed) => ((machine) => (machine === undefined ? name.includes(typed.trim()) : machineMatches(machine, typed)))(machines().find((machine) => bookNameOf(machine) === name)),
-    setMachineTyped,
-    machineTypedOnly,
     machineLacked: () => nudge.red() && machineMissing(),
-    machineRequired: true,
     resultText: () => ((yen) => (yen === undefined ? UNSEEN_ACTUAL : formatSignedYen(seal.play(yen))))(result()),
     resultTone,
     previewText,

@@ -15,9 +15,9 @@ import { tokenKindOf, type PlayGameKind } from "../../../core/play/play"
 import { boxSizeAt, readBoxSizes, withBoxSize, writtenBoxSizes } from "../../../core/live-play/box-count"
 import type { ParlorIdentity } from "../../../core/parlor/parlor"
 import { useApp } from "../../context"
+import { shownNameOf } from "../../../core/catalog/catalog"
 import { BoxCount } from "./BoxCount"
 import { Button } from "../../primitives/button"
-import { Combobox, type ComboboxOption } from "../../primitives/combobox"
 import { DetailButton } from "../../primitives/detail-button"
 import { SignFlip } from "../../primitives/sign-flip"
 import { enterLeavesField } from "../../primitives/enter-leaves"
@@ -25,12 +25,11 @@ import { redText, type Nudge } from "../../primitives/nudge"
 import { TextField } from "../../primitives/text-field"
 import { describeError } from "../../wording/errors"
 import { formatTokens, tokenUnit, type toneOf } from "../../wording/numbers"
-import { typedMachineRefused } from "../../wording/parlor"
 import { HandedField } from "./HandedField"
-import { HELD_LIKELY, IN_HAND_LABELS, type FieldProblem, type FormField, type Handing, type SubmitWords } from "./finish-tally-reading"
+import { HELD_LIKELY, IN_HAND_LABELS, MACHINE_UNCHOSEN, NO_MACHINE, type FieldProblem, type FormField, type Handing, type SubmitWords } from "./finish-tally-reading"
 import { seal } from "../../../mummer"
 import { Unhatched } from "../../../unhatched-egg"
-import { cabinetFieldMasked } from "../../wording/cabinet"
+import { cabinetText } from "../../wording/cabinet"
 import { JournalText } from "../mummer/JournalText"
 
 /** What the tokens drawn from savings are called, for each kind of token. */
@@ -53,16 +52,8 @@ export interface FinishTallyEditing {
   readonly problemOf: (field: FormField) => string | undefined
   readonly nudge: Nudge
   readonly nudged: (field: FormField) => boolean
-  readonly machineChoices: () => readonly ComboboxOption[]
-  /** Whether a machine, by its book name, is one a person typing this means. */
-  readonly machineMatches: (name: string, typed: string) => boolean
-  readonly setMachineTyped: (typed: string) => void
-  /** Whether the machine field holds a name that was typed and chose no machine. */
-  readonly machineTypedOnly: () => boolean
-  /** Whether the machine field is red for anything else: none chosen where one must be. */
+  /** Whether the machine is red: none chosen where the tally must name one, which only 台・機種の変更 can choose. */
   readonly machineLacked: () => boolean
-  /** Whether the play must name a machine. */
-  readonly machineRequired: boolean
   readonly resultText: () => string
   readonly resultTone: () => ReturnType<typeof toneOf> | undefined
   /** The words the tally is tagged with, and putting them on or taking them off. */
@@ -100,9 +91,42 @@ function EntryPreview(props: { readonly editing: FinishTallyEditing }): JSX.Elem
 }
 
 /**
+ * The machine and cabinet the play was followed on, said and not asked:
+ * they are said anew at 台・機種の変更 while the play is followed, so that
+ * the play and its tally never name different ones.
+ */
+function MachineAndCabinet(props: { readonly editing: FinishTallyEditing }): JSX.Element {
+  const app = useApp()
+  const editing = props.editing
+  const machine = (): string => editing.value("machine").trim()
+  const cabinet = (): string => editing.value("cabinetNumber").trim()
+  return (
+    <div class={`flex flex-col gap-1.5 ${ROW_ON_A_WIDE_SCREEN}`}>
+      <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-x-3">
+        <div class="flex min-w-0 flex-col gap-1">
+          <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">機種</span>
+          <span class="truncate text-sm" classList={{ "text-negative": editing.machineLacked(), "text-text-primary": !editing.machineLacked() }}>
+            {machine() === "" ? NO_MACHINE : shownNameOf(app.machineNames(), machine())}
+          </span>
+        </div>
+        <div class="flex flex-col gap-1">
+          <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">台番号</span>
+          <span class="text-sm tabular-nums text-text-primary">{cabinetText(cabinet() === "" ? undefined : seal.cabinet(cabinet()))}</span>
+        </div>
+      </div>
+      <Show when={editing.machineLacked()}>
+        <p role="alert" class="text-xs text-negative">
+          {MACHINE_UNCHOSEN}
+        </p>
+      </Show>
+    </div>
+  )
+}
+
+/**
  * The form a play followed live is recorded with, laid out alike wherever
  * it was played — on its own day, which is not asked: where, then its
- * machine and cabinet side by side, then the cash
+ * machine and cabinet side by side, said and not asked, then the cash
  * it spent and the tokens it was begun with, handed and had left, then — always a row
  * of its own — what it all comes to with its theoretical value put away beside it, and the entry it
  * writes. What only a play at a parlor or only one at none is asked stands
@@ -130,36 +154,12 @@ export function FinishTallyForm(props: {
   /** Whether the tags and note are open: closed as a play is recorded, until the person opens them. */
   const [notesOpen, setNotesOpen] = createSignal(false)
   const editing = props.editing
-  const [machineSearching, setMachineSearching] = createSignal(false)
-  /** A typed name is refused once the field is left with it, and not while it is still a search. */
-  const machineRefused = (): boolean => editing.machineTypedOnly() && !machineSearching()
   const unit = (): string => tokenUnit(tokenKindOf(props.gameKind))
   const theoretical = (): string => editing.value("theoreticalValue").trim()
   return (
     <form autocomplete="off" class="flex flex-col gap-5 p-4" noValidate onSubmit={(event) => void editing.submit(event)} onKeyDown={enterLeavesField}>
       {props.place}
-      <div class={`grid grid-cols-[minmax(0,1fr)_6rem] gap-x-3 ${ROW_ON_A_WIDE_SCREEN}`}>
-        <div class="min-w-0">
-          <Combobox
-            label="機種"
-            placeholder={editing.machineRequired ? "機種を選ぶ" : "指定しない"}
-            options={editing.machineChoices()}
-            value={editing.value("machine") === "" ? undefined : editing.value("machine")}
-            onChange={(name) => editing.set("machine")(name ?? "")}
-            matches={editing.machineMatches}
-            invalid={machineRefused() || editing.machineLacked()}
-            onFocus={editing.nudge.settle}
-            onTyped={editing.setMachineTyped}
-            onSearching={setMachineSearching}
-          />
-          <Show when={machineRefused()}>
-            <p role="alert" class="mt-1.5 text-xs text-negative">
-              {typedMachineRefused("recording")}
-            </p>
-          </Show>
-        </div>
-        <TextField label="台番号" value={editing.value("cabinetNumber")} masked={cabinetFieldMasked(seal.cabinet(editing.value("cabinetNumber")))} onChange={editing.set("cabinetNumber")} inputMode="numeric" />
-      </div>
+      <MachineAndCabinet editing={editing} />
       <div class={`grid grid-cols-2 gap-x-3 gap-y-4 @roomy:grid-cols-4 ${ROW_ON_A_WIDE_SCREEN}`}>
         <div class="flex flex-col gap-1">
           <TextField label="投資額" value={editing.value("outlay")} onChange={editing.set("outlay")} inputMode="numeric" suffix="円" error={editing.problemOf("outlay")} invalid={editing.nudged("outlay")} onFocus={editing.nudge.settle} />

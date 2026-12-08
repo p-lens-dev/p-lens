@@ -1,9 +1,6 @@
-import { createMemo, createResource, createSignal, type Accessor } from "solid-js"
+import { createMemo, createSignal, type Accessor } from "solid-js"
 
 import type { ApplicationError, Outcome } from "../../../application/errors"
-import { findMachines } from "../../../application/catalog"
-import { bookNameOf, type MachineSummary } from "../../../core/catalog/catalog"
-import { machineMatches } from "../../../core/catalog/description"
 import type { Decimal } from "../../../core/decimal/decimal"
 import { renderEntry, type Entry } from "../../../core/journal/entry"
 import type { PlayTerms } from "../../../core/parlor/terms"
@@ -12,14 +9,12 @@ import type { TallyAside, TallyError, YenTally } from "../../../core/tally/tally
 import type { PlayId } from "../../../core/play/play"
 import { mapOk, type Result } from "../../../core/result/result"
 import { withAside } from "../../../core/tally/aside"
-import { useApp } from "../../context"
 import { createNudge } from "../../primitives/nudge"
-import { holdsTypedOnly } from "../../primitives/combobox"
 import { settleTyping } from "../../primitives/text-field"
 import { describeTallyError } from "../../wording/errors"
 import { FIELD_PROBLEM_TEXT } from "../../wording/fields"
 import { formatSignedYen, toneOf, UNSEEN_ACTUAL } from "../../wording/numbers"
-import { machineChoicesOf, type FieldProblem, type FormField } from "./finish-tally-reading"
+import { type FieldProblem, type FormField } from "./finish-tally-reading"
 import { exchangedFrom, heldIn, offBookDeductedOf, oddPrizesOf, offTheRate, readFinishYenTallyForm, rentedOf, resultOfFinishYenTally, type FinishYenTallyForm } from "./finish-yen-tally-form"
 import { createFollowedWorth, type WorthAt } from "./followed-worth"
 import type { FinishTallyEditing } from "./FinishTallyForm"
@@ -82,7 +77,6 @@ interface FinishYenTallyEditing {
  * measured, and nothing is inferred here.
  */
 export const createFinishYenTallyEditing = (given: FinishYenTallyEditingGiven): FinishYenTallyEditing => {
-  const app = useApp()
   const [form, setForm] = createSignal<FinishYenTallyForm>(given.initial)
   const [submission, setSubmission] = createSignal<Submission>({ type: "editing" })
   const fill =
@@ -99,19 +93,6 @@ export const createFinishYenTallyEditing = (given: FinishYenTallyEditingGiven): 
       if (key === "theoreticalValue") worth.typedByPerson()
       fill(key)(value)
     }
-  /** The catalog's machines of the play's game: all it may name. */
-  const [catalogued] = createResource(
-    () => form().gameKind,
-    (gameKind) => findMachines(app.services.catalog, "", gameKind),
-  )
-  const machines = (): readonly MachineSummary[] => {
-    const found = catalogued()
-    return found?.ok === true && found.value.type === "found" ? found.value.machines : []
-  }
-  const machineChoices = createMemo(() => machineChoicesOf(machines(), given.initial.machine))
-  /** What the machine field holds, chosen or only typed: a name typed that chose no machine stops the tally being recorded. */
-  const [machineTyped, setMachineTyped] = createSignal("")
-  const machineTypedOnly = (): boolean => holdsTypedOnly(machineTyped(), machineChoices().find((option) => option.value === form().machine)?.label)
   const read = createMemo(() => mapOk(readFinishYenTallyForm(form(), given.terms, given.parlor.chosen(), given.playId), (tally) => withAside(tally, given.aside())))
   const problemAt = (field: FormField): FieldProblem | undefined => {
     const found = read()
@@ -132,7 +113,7 @@ export const createFinishYenTallyEditing = (given: FinishYenTallyEditingGiven): 
     event.preventDefault()
     settleTyping()
     if (submission().type === "saving") return
-    if (!read().ok || preview()?.ok !== true || given.parlor.typedOnly() || machineTypedOnly()) {
+    if (!read().ok || preview()?.ok !== true || given.parlor.typedOnly()) {
       nudge.nudge()
       return
     }
@@ -167,12 +148,7 @@ export const createFinishYenTallyEditing = (given: FinishYenTallyEditingGiven): 
       problemOf,
       nudge,
       nudged: (field) => nudge.red() && problemAt(field) !== undefined,
-      machineChoices,
-      machineMatches: (name, typed) => ((machine) => (machine === undefined ? name.includes(typed.trim()) : machineMatches(machine, typed)))(machines().find((machine) => bookNameOf(machine) === name)),
-      setMachineTyped,
-      machineTypedOnly,
       machineLacked: () => false,
-      machineRequired: false,
       resultText: () => ((yen) => (yen === undefined ? UNSEEN_ACTUAL : formatSignedYen(seal.play(yen))))(result()),
       resultTone: () => ((yen) => (yen === undefined ? undefined : toneOf(seal.play(yen))))(result()),
       previewText: () => ((entry) => (entry?.ok === true ? renderEntry(entry.value) : undefined))(preview()),

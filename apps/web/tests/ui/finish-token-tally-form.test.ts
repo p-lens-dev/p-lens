@@ -7,11 +7,7 @@ import type { PlayId } from "../../src/core/play/play"
 import { mapOk } from "../../src/core/result/result"
 import { tokenTallyResultOf } from "../../src/core/tally/result"
 import { formatSignedYen } from "../../src/ui/wording/numbers"
-import { machineChoicesOf } from "../../src/ui/features/live/finish-tally-reading"
 import { playedOnTerms, pricesPlayedOn, readFinishTokenTallyForm, type FinishTokenTallyForm, type PlayedOnTerms } from "../../src/ui/features/live/finish-token-tally-form"
-import type { MachineSummary } from "../../src/core/catalog/catalog"
-import type { MachineId } from "../../src/core/machine/machine"
-import type { IsoDate } from "../../src/core/calendar/calendar"
 import { PRICES, MALEHAN, dec } from "../support/values"
 import { seal } from "../../src/mummer"
 
@@ -103,14 +99,5 @@ describe("the form a play followed live at a parlor is recorded with", () => {
     expect(result({ outlay: "12,000", replayPaidOut: "1000", payout: "4000" })).toBe("-¥1,643")
     expect(result({ outlay: "5000" })).toBe("-¥5,000")
     expect(result({})).toBe("¥0")
-  })
-})
-
-describe("the machines a play followed live may name", () => {
-  const STEINS: MachineSummary = { id: "m1" as MachineId, gameKind: "pachinko", name: "Pシュタインズ・ゲート・ゼロ まゆしぃば~じょん", modelName: "PA STEINS;GATE0", otherModelNames: [], keywords: [], hitChance: "1/99.9", formulaHitChances: [], releasedOn: "2025-01-01" as IsoDate, formulaCount: 1 , formulaUpdatedAt: undefined, discrimination: undefined}
-
-  test("are the catalog's, and keep the one it was followed on where the catalog lacks it", () => {
-    expect(machineChoicesOf([STEINS], "海物語").map((option) => option.value)).toEqual(["海物語", "PA STEINS；GATE0"])
-    expect(machineChoicesOf([STEINS], "").map((option) => option.value)).toEqual(["PA STEINS；GATE0"])
   })
 })
