@@ -4,8 +4,8 @@ import { TALLY_TAGS } from "./tally"
 /** A note a person wrote of a tally, as an entry can hold it: on one line, what would end a tag given way to, nothing on either side. */
 export const userMemoOf = (text: string): string => writableText(text).replaceAll(":", "：")
 
-/** The most characters a note may run to: a word or two of what to remember, kept to a few lines beside the tags on a phone. */
-export const USER_MEMO_MOST = 40
+/** The most characters a note may run to: what to remember of a play, a few sentences at most, kept on the one line its entry's tags are written on. */
+export const USER_MEMO_MOST = 200
 
 /** How many characters a note runs to as an entry would hold it, each character one however it is encoded. */
 export const userMemoLength = (text: string): number => [...userMemoOf(text)].length

@@ -45,11 +45,11 @@ describe("the form a play followed live at a parlor is recorded with", () => {
     expect(readFinishTokenTallyForm({ ...FORM, handed: "多め" }, AT, ID)).toMatchObject({ ok: false, error: [{ field: "handed", reason: "not-a-number" }] })
   })
 
-  test("takes a note of forty characters as kept, and none longer", () => {
-    const forty = `${"角".repeat(38)}🎰！`
-    const read = readFinishTokenTallyForm({ ...FORM, outlay: "1000", userMemo: ` ${forty} ` }, AT, ID)
-    expect(read.ok && read.value.userMemo).toBe(forty)
-    expect(readFinishTokenTallyForm({ ...FORM, outlay: "1000", userMemo: `${forty}x` }, AT, ID)).toMatchObject({ ok: false, error: [{ field: "user-memo", reason: "too-long" }] })
+  test("takes a note of two hundred characters as kept, and none longer", () => {
+    const most = `${"角".repeat(198)}🎰！`
+    const read = readFinishTokenTallyForm({ ...FORM, outlay: "1000", userMemo: ` ${most} ` }, AT, ID)
+    expect(read.ok && read.value.userMemo).toBe(most)
+    expect(readFinishTokenTallyForm({ ...FORM, outlay: "1000", userMemo: `${most}x` }, AT, ID)).toMatchObject({ ok: false, error: [{ field: "user-memo", reason: "too-long" }] })
     const blank = readFinishTokenTallyForm({ ...FORM, outlay: "1000", userMemo: "  " }, AT, ID)
     expect(blank.ok && "userMemo" in blank.value).toBe(false)
     expect(blank.ok).toBe(true)
