@@ -41,25 +41,34 @@ const RESTED_RUNS: readonly Run[] = [
   { days: 4, weight: 1 },
 ]
 
+/** How long runs of played days and of rested days come, each against the other lengths. */
+export interface Runs {
+  readonly played: readonly Run[]
+  readonly rested: readonly Run[]
+}
+
+/** Runs as a person who plays like work plays them. */
+export const WORKING_RUNS: Runs = { played: WORKED_RUNS, rested: RESTED_RUNS }
+
 /** Runs of played and rested days, one after the other, until they cover so many days: true where a day is played. */
-const runsOver = (days: number, working: boolean, rested: readonly Run[], draws: Draws): Drawn<readonly boolean[]> => {
+const runsOver = (days: number, working: boolean, runs: Runs, draws: Draws): Drawn<readonly boolean[]> => {
   if (days <= 0) return [[], draws]
-  const [run, next] = weighted(draws, working ? WORKED_RUNS : rested, (choice) => choice.weight)
+  const [run, next] = weighted(draws, working ? runs.played : runs.rested, (choice) => choice.weight)
   const length = Math.min(days, run?.days ?? 1)
-  const [rest, after] = runsOver(days - length, !working, rested, next)
+  const [rest, after] = runsOver(days - length, !working, runs, next)
   return [[...Array.from({ length }, () => working), ...rest], after]
 }
 
 /**
  * The days played between two days: runs of three to five days played and
- * two to four rested, or as many as given, one after the other — about four or five days a week,
+ * two to four rested, or of the lengths given, one after the other — about four or five days a week,
  * on no weekday more than another, since the days parlors make much of
  * fall at weekends as often as not.
  */
-export const playDaysOf = (from: IsoDate, through: IsoDate, draws: Draws, rested: readonly Run[] = RESTED_RUNS): Drawn<readonly IsoDate[]> => {
+export const playDaysOf = (from: IsoDate, through: IsoDate, draws: Draws, runs: Runs = WORKING_RUNS): Drawn<readonly IsoDate[]> => {
   const days = daysFrom(from, through)
   const [startsWorking, next] = chance(draws, 0.5)
-  const [played, after] = runsOver(days.length, startsWorking, rested, next)
+  const [played, after] = runsOver(days.length, startsWorking, runs, next)
   return [days.filter((_, index) => played[index] === true), after]
 }
 

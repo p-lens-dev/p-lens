@@ -1,7 +1,7 @@
 import type { IsoDate } from "../../core/calendar/calendar"
 import type { PlayGameKind } from "../../core/play/play"
 import { between, chance, wholeBetween, type Draws, type Drawn } from "./draws"
-import { closingOf, daysFrom, lunchOf, OPENING, playDaysOf, type Minutes, type Run } from "./schedule"
+import { closingOf, daysFrom, lunchOf, OPENING, playDaysOf, WORKING_RUNS, type Minutes, type Runs } from "./schedule"
 import type { Leaving } from "./sitting"
 
 /**
@@ -210,16 +210,19 @@ const daysByChanceOf = (from: IsoDate, through: IsoDate, draws: Draws, goingOn: 
  * three as likely — about 252 days out a year — and how likely a day out is to find nothing worth playing and end
  * with none: a day that leaves nothing in the book.
  */
-const PRO_RESTED_RUNS: readonly Run[] = [
-  { days: 1, weight: 1 },
-  { days: 2, weight: 1 },
-  { days: 3, weight: 1 },
-]
+const PRO_RUNS: Runs = {
+  ...WORKING_RUNS,
+  rested: [
+    { days: 1, weight: 1 },
+    { days: 2, weight: 1 },
+    { days: 3, weight: 1 },
+  ],
+}
 
 const PRO_EMPTY_HANDED = 0.1
 
 const proDaysOf = (from: IsoDate, through: IsoDate, draws: Draws): Drawn<readonly IsoDate[]> => {
-  const [out, afterOut] = playDaysOf(from, through, draws, PRO_RESTED_RUNS)
+  const [out, afterOut] = playDaysOf(from, through, draws, PRO_RUNS)
   return out.reduce<Drawn<readonly IsoDate[]>>(
     ([played, run], date) => {
       const [emptyHanded, next] = chance(run, PRO_EMPTY_HANDED)
@@ -229,10 +232,27 @@ const proDaysOf = (from: IsoDate, through: IsoDate, draws: Draws): Drawn<readonl
   )
 }
 
-/** The days a person of a stance plays between two days: fodder by the weekday and the date, one who plays for fun by the weekday, a professional now and then coming home with nothing played, everyone else as one who plays like work. */
+/**
+ * How many days in a row a semi-professional plays and rests, two or three
+ * played and three or four rested, each as likely: about three days a
+ * week, around the work they do besides.
+ */
+const SEMI_PRO_RUNS: Runs = {
+  played: [
+    { days: 2, weight: 1 },
+    { days: 3, weight: 1 },
+  ],
+  rested: [
+    { days: 3, weight: 1 },
+    { days: 4, weight: 1 },
+  ],
+}
+
+/** The days a person of a stance plays between two days: fodder by the weekday and the date, one who plays for fun by the weekday, a professional now and then coming home with nothing played, a semi-professional about three days a week, and a border player as one who plays like work. */
 export const playDaysFor = (stance: Stance, from: IsoDate, through: IsoDate, draws: Draws): Drawn<readonly IsoDate[]> => {
   if (stance === "fodder") return daysByChanceOf(from, through, draws, fodderGoingOn)
   if (stance === "enjoy") return daysByChanceOf(from, through, draws, enjoyGoingOn)
+  if (stance === "semi-pro") return playDaysOf(from, through, draws, SEMI_PRO_RUNS)
   return stance === "pro" ? proDaysOf(from, through, draws) : playDaysOf(from, through, draws)
 }
 

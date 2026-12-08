@@ -167,6 +167,16 @@ describe("a professional's days", () => {
   })
 })
 
+describe("a semi-professional's days", () => {
+  test("come about three a week: two or three played and three or four rested", () => {
+    const [days] = playDaysFor("semi-pro", "2024-01-01" as IsoDate, "2053-12-31" as IsoDate, drawsFrom("semi-pro-days"))
+    const gaps = days.slice(1).map((day, index) => daysBetween(days[index] as IsoDate, day))
+    expect(gaps.every((gap) => gap === 1 || gap === 4 || gap === 5)).toBe(true)
+    expect(days.length / 30).toBeGreaterThan(152 - 6)
+    expect(days.length / 30).toBeLessThan(152 + 6)
+  })
+})
+
 describe("a semi-professional's day", () => {
   test("ends after five machines seen through in a row, as no one else's does", () => {
     const draws = drawsFrom("home")
@@ -252,11 +262,11 @@ describe("a pachislot machine's setting level", () => {
       [[], drawsFrom(`levels:${stance}`)],
     )[0]
 
-  test("is one of those the stance sits at: a professional 1 to 6, a semi-professional 1 to 6, a border player 2 to 5, fodder 1 to 4", () => {
+  test("is one of those the stance sits at: a professional 1 to 6, a semi-professional 1 to 6, a border player 1 to 4, fodder 1 to 4", () => {
     expect([...new Set(drawnOf("pro"))].toSorted()).toEqual([1, 2, 3, 4, 5, 6])
     expect(drawnOf("pro").filter((settingLevel) => settingLevel >= 5).length).toBeGreaterThan(720)
     expect([...new Set(drawnOf("semi-pro"))].toSorted()).toEqual([1, 2, 3, 4, 5, 6])
-    expect([...new Set(drawnOf("border"))].toSorted()).toEqual([2, 3, 4, 5])
+    expect([...new Set(drawnOf("border"))].toSorted()).toEqual([1, 2, 3, 4])
     expect([...new Set(drawnOf("fodder"))].toSorted()).toEqual([1, 2, 3, 4])
     expect([...new Set(drawnOf("enjoy"))].toSorted()).toEqual([1, 2, 3, 4])
     expect(drawnOf("enjoy").filter((settingLevel) => settingLevel === 4).length).toBeLessThan(45)
@@ -269,7 +279,7 @@ describe("a pachislot machine's setting level", () => {
   })
 
   test("is the nearest the stance centres on where the machine has none it sits at", () => {
-    expect(settingLevelOf("border", [1, 6].map(level), drawsFrom("none"))[0]?.settingLevel).toBe(6)
+    expect(settingLevelOf("border", [1, 6].map(level), drawsFrom("none"))[0]?.settingLevel).toBe(1)
     expect(settingLevelOf("fodder", [5, 6].map(level), drawsFrom("none"))[0]?.settingLevel).toBe(5)
   })
 })

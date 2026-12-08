@@ -20,6 +20,8 @@ const WORKING_DAYS = "3〜5日打って2〜4日休むのを繰り返します（
 
 const WHOLE_DAYS = "10時から18〜21時まで"
 
+const SEMI_PRO_DAYS = "2〜3日打って3〜4日休むのを繰り返します（週に3日ほど。曜日は関係ありません）"
+
 const PRO_DAYS = "3〜5日続けて店に行き、1〜3日休むのを繰り返します（曜日は関係ありません）。行った日の1割ほどは、期待値のある台がなく、打たずに帰ります（帳簿には残りません）"
 
 const guideOf = (stance: Stance, days: string, hours: string, machines: string, leaving: string): GuideStance => ({
@@ -44,12 +46,12 @@ export const GUIDE_STANCES: readonly GuideStance[] = [
   ),
   guideOf(
     "semi-pro",
-    WORKING_DAYS,
+    SEMI_PRO_DAYS,
     WHOLE_DAYS,
     "パチンコは8割がボーダー＋1〜＋4回、2割が−3〜＋1回。スロットは設定6が35%、5が30%、4が20%、3が8%、2が4%、1が3%",
     "プロと同じく座った台は打ち切り、連チャンが終わっても移りません。見切りはプロより900円甘く、パチンコは期待値が時給600円に届かない台、スロットは時給−900円に届かない台と設定1の台を、5,000円〜1万円打ってから見切ります。見切りが5台続いた日は、そこで帰ります。当たらないまま4万〜8万円使った台はやめます",
   ),
-  guideOf("border", WORKING_DAYS, WHOLE_DAYS, "パチンコはボーダー−2〜＋1回、スロットは設定2〜5", "見切りません。当たらないまま1万5,000〜4万円使った台はやめます"),
+  guideOf("border", WORKING_DAYS, WHOLE_DAYS, "パチンコはボーダー−2〜＋1回、スロットは設定4が55%、1〜3が15%ずつ", "見切りません。当たらないまま1万5,000〜4万円使った台はやめます"),
   guideOf(
     "enjoy",
     "平日は12%、土日は45%の確率で打ちに行きます（週に1〜2日ほど）。祝日は平日として扱います",
