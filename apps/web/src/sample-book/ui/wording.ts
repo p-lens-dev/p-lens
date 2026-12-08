@@ -1,4 +1,5 @@
 import type { SampleProblem } from "../application/make-sample-book"
+import type { Area, TravelRegion } from "../core/parlors"
 import type { PlayGameKind } from "../../core/play/play"
 import { rankOf, type Stance } from "../core/stance"
 import { describeTitleProblem } from "../../ui/wording/book"
@@ -57,7 +58,7 @@ const STANCE_TERMS: Readonly<Record<Stance, StanceTerms>> = {
   "semi-pro": {
     hours: WHOLE_DAYS,
     pachinko: "パチンコは、ボーダー18回の台なら主に19〜22回まわる台に座ります",
-    pachislot: "スロットは主に設定4〜6の台に座ります",
+    pachislot: "スロットは主に設定4、ときどき設定5・6の台に座ります",
     judging: "週に3日ほど打ち、座った台は打ち切ります。期待値がかなり低い台だけ、5,000円〜1万円打ってから見切ります",
     savings: SAVINGS_KEPT,
     leaning: "抽選で作った架空の収支で、理論上勝ちやすい条件です",
@@ -113,7 +114,21 @@ export const LOCATING_LINES = ["現在地を確かめています…", "地図�
 
 export const UNLOCATED_LINE = "位置情報が取れないため、全国からランダムにホールを選びます…"
 
-export const placedLine = (prefecture: string | undefined, parlors: number): string => `${prefecture ?? "全国"}のホールを${formatCount(parlors)}軒選びました`
+/** A region as it is said: 北海道 and 沖縄 as they are, the rest as a 地方. */
+const regionText = (region: TravelRegion): string => (region === "北海道" || region === "沖縄" ? region : `${region}地方`)
+
+const areaText = (area: Area): string => {
+  switch (area.type) {
+    case "prefecture":
+      return area.prefecture ?? "全国"
+    case "region":
+      return area.region === undefined ? "全国" : regionText(area.region)
+    case "nearby":
+      return "近く"
+  }
+}
+
+export const placedLine = (area: Area, parlors: number): string => `${areaText(area)}のホールを${formatCount(parlors)}軒選びました`
 
 /**
  * What is said while a sample book gets ready, between what it is really

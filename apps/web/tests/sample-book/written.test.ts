@@ -118,7 +118,7 @@ describe("a sample book made", () => {
     expect(stored?.files[BOOK_FILES.prices]).toContain("P 2022-07-01")
     expect(reports.filter((report) => report.type === "writing").map((report) => report.done)).toEqual([0, 1, 2, 3])
     expect(reports.some((report) => report.type === "gathering")).toBe(true)
-    expect(reports.slice(0, 2)).toEqual([{ type: "locating" }, { type: "placed", located: true, prefecture: "東京都", parlors: expect.any(Number) }])
+    expect(reports.slice(0, 2)).toEqual([{ type: "locating" }, { type: "placed", located: true, area: { type: "region", region: "関東" }, parlors: expect.any(Number) }])
     expect(reports.filter((report) => report.type === "making").at(-1)).toMatchObject({ type: "making" })
     expect((await session.books()).ok).toBe(true)
   }, 120_000)

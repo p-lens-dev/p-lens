@@ -157,7 +157,7 @@ const linesOf = (report: SampleReport): readonly Line[] => {
     case "locating":
       return [{ kind: "said", text: LOCATING_LINES[0] }]
     case "placed":
-      return [...(report.located ? [] : [{ kind: "said", text: UNLOCATED_LINE } as const]), { kind: "said", text: placedLine(report.prefecture, report.parlors) }]
+      return [...(report.located ? [] : [{ kind: "said", text: UNLOCATED_LINE } as const]), { kind: "said", text: placedLine(report.area, report.parlors) }]
     case "gathering":
       return [{ kind: "gathering", text: gatheringText(report.done, report.of) }]
     case "starting":

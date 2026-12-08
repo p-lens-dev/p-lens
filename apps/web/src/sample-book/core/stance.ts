@@ -1,7 +1,8 @@
 import type { IsoDate } from "../../core/calendar/calendar"
 import type { PlayGameKind } from "../../core/play/play"
 import { between, chance, wholeBetween, type Draws, type Drawn } from "./draws"
-import { closingOf, daysFrom, lunchOf, OPENING, playDaysOf, WORKING_RUNS, type Minutes, type Runs } from "./schedule"
+import type { Reach } from "./parlors"
+import { breaksOf, closingOf, daysFrom, OPENING, playDaysOf, WORKING_RUNS, type Break, type Minutes, type Runs } from "./schedule"
 import type { Leaving } from "./sitting"
 
 /**
@@ -18,7 +19,7 @@ export type Stance = "pro" | "semi-pro" | "border" | "enjoy" | "fodder"
 
 export const STANCES: readonly Stance[] = ["pro", "semi-pro", "border", "enjoy", "fodder"]
 
-export const DEFAULT_STANCE: Stance = "pro"
+export const DEFAULT_STANCE: Stance = "border"
 
 /**
  * A stance's rank, as a book made in it is named and the menu offers it:
@@ -47,6 +48,12 @@ const MOST_SITTINGS: Readonly<Record<Stance, number>> = {
 }
 
 export const mostSittingsFor = (stance: Stance): number => MOST_SITTINGS[stance]
+
+/** How far a stance goes to play: a professional about the region, to wherever the machine looked into is; a semi-professional only to the nearest parlors; everyone else about their own prefecture. */
+export const reachOf = (stance: Stance): Reach => {
+  if (stance === "pro") return "region"
+  return stance === "semi-pro" ? "nearby" : "prefecture"
+}
 
 /** How many machines seen through in a row send a semi-professional home for the day: seldom, since a machine worth a little is still played, its theoretical value only piling up by playing. */
 const SEEN_THROUGH_HOME = 5
@@ -256,11 +263,11 @@ export const playDaysFor = (stance: Stance, from: IsoDate, through: IsoDate, dra
   return stance === "pro" ? proDaysOf(from, through, draws) : playDaysOf(from, through, draws)
 }
 
-/** When a day's play begins and ends, and lunch, where it is taken. */
+/** When a day's play begins and ends, and the breaks it takes, if any. */
 export interface Hours {
   readonly opening: Minutes
   readonly closing: Minutes
-  readonly lunch: Minutes
+  readonly breaks: readonly Break[]
 }
 
 /** A weekday after work: two to five hours for fodder and two to four for one who plays for fun, a quarter at a time, begun at five or later and over by a quarter to eleven, when parlors close. */
@@ -279,13 +286,13 @@ const eveningOf = (draws: Draws, lengths: { readonly low: number; readonly high:
   const length = quarters * QUARTER
   const [late, afterStart] = wholeBetween(afterLength, 0, Math.floor((PARLOR_CLOSING - AFTER_WORK - length) / QUARTER))
   const opening = AFTER_WORK + late * QUARTER
-  return [{ opening, closing: opening + length, lunch: 0 }, afterStart]
+  return [{ opening, closing: opening + length, breaks: [] }, afterStart]
 }
 
 const wholeDayOf = (draws: Draws): Drawn<Hours> => {
   const [closing, afterClosing] = closingOf(draws)
-  const [lunch, afterLunch] = lunchOf(afterClosing)
-  return [{ opening: OPENING, closing, lunch }, afterLunch]
+  const [breaks, afterBreaks] = breaksOf(afterClosing)
+  return [{ opening: OPENING, closing, breaks }, afterBreaks]
 }
 
 /** A weekend afternoon for one who plays for fun: begun between noon and two and over between five and seven, a quarter at a time, lunch had before. */
@@ -296,7 +303,7 @@ const AFTERNOON_CLOSING_QUARTERS = { from: 17 * 60, quarters: 8 } as const
 const afternoonOf = (draws: Draws): Drawn<Hours> => {
   const [opening, afterOpening] = wholeBetween(draws, 0, AFTERNOON_OPENING_QUARTERS.quarters)
   const [closing, afterClosing] = wholeBetween(afterOpening, 0, AFTERNOON_CLOSING_QUARTERS.quarters)
-  return [{ opening: AFTERNOON_OPENING_QUARTERS.from + opening * QUARTER, closing: AFTERNOON_CLOSING_QUARTERS.from + closing * QUARTER, lunch: 0 }, afterClosing]
+  return [{ opening: AFTERNOON_OPENING_QUARTERS.from + opening * QUARTER, closing: AFTERNOON_CLOSING_QUARTERS.from + closing * QUARTER, breaks: [] }, afterClosing]
 }
 
 /** A day's hours: from opening to the evening, but fodder's weekdays, played after work, and one who plays for fun's, after work or a weekend afternoon. */

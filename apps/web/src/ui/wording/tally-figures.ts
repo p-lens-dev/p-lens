@@ -2,8 +2,11 @@ import { toPlainString, type Decimal } from "../../core/decimal/decimal"
 import { playTimeText } from "./breakdown"
 import { formatCount } from "./numbers"
 
-/** The heading a tally's own figures stand under: what the person's own playing came to, never what a counter showed. */
+/** The heading a tally's own figures stand under, where its play was followed live: what the person's own playing came to, never what a counter showed. */
 export const TALLY_FIGURES_HEADING = "計測結果"
+
+/** The heading the same stand under where the tally was typed in by hand, and only what its entry says without a log is shown. */
+export const TOLD_FIGURES_HEADING = "稼働結果"
 
 /** A count with its unit, or dashes in its shape where the tally says none: `12回`, `--回`. */
 export const countText = (count: number | undefined, unit: string): string => `${count === undefined ? "--" : formatCount(count)}${unit}`

@@ -9,9 +9,9 @@ import * as Pachinko from "../../src/sample-book/core/pachinko"
 import * as Pachislot from "../../src/sample-book/core/pachislot"
 import { settingLevelOf } from "../../src/sample-book/core/pachislot/setting-level"
 import { sampleParlorsOf } from "../../src/sample-book/core/parlors"
-import { daysBetween, daysFrom, playDaysOf, threeYearsTo } from "../../src/sample-book/core/schedule"
+import { breaksOf, daysBetween, daysFrom, playDaysOf, threeYearsTo } from "../../src/sample-book/core/schedule"
 import type { Sitting, SittingTerms } from "../../src/sample-book/core/sitting"
-import { homewardOf, keepsSavings, playDaysFor, takingsOf, type Stance } from "../../src/sample-book/core/stance"
+import { homewardOf, keepsSavings, playDaysFor, reachOf, takingsOf, type Stance } from "../../src/sample-book/core/stance"
 import { sampleTitleOf } from "../../src/sample-book/core/title"
 import { LINEUP, PACHINKO_SEAT, PACHISLOT_SEAT, PARLOR_LIST, playIdOn } from "./fixtures"
 
@@ -26,7 +26,7 @@ const orderOf = (seed: string, gameKind: SampleOrder["gameKind"] = "pachinko", s
   through: THROUGH,
   gameKind,
   stance,
-  parlors: sampleParlorsOf(PARLOR_LIST, TOKYO, FROM, THROUGH, drawsFrom(seed))[0].parlors,
+  parlors: sampleParlorsOf(PARLOR_LIST, TOKYO, reachOf(stance), FROM, THROUGH, drawsFrom(seed))[0].parlors,
   lineup: LINEUP,
   seed,
   playIdOn,
@@ -61,6 +61,15 @@ describe("the days a sample book is played on", () => {
     expect(new Set(days.map((day) => new Date(`${day}T00:00:00Z`).getUTCDay())).size).toBe(7)
   })
 
+  test("take lunch at noon for half an hour to three quarters, and a quarter of an hour's rest at three, on a whole day", () => {
+    Array.from({ length: 50 }, (_, index) => breaksOf(drawsFrom(`breaks-${String(index)}`))[0]).forEach(([lunch, rest]) => {
+      expect(lunch?.at).toBe(12 * 60)
+      expect(lunch?.minutes).toBeGreaterThanOrEqual(30)
+      expect(lunch?.minutes).toBeLessThanOrEqual(45)
+      expect(rest).toEqual({ at: 15 * 60, minutes: 15 })
+    })
+  })
+
   test("are three years to the day", () => {
     expect(threeYearsTo("2026-10-17" as IsoDate)).toBe("2023-10-18" as IsoDate)
     expect(threeYearsTo("2028-02-29" as IsoDate)).toBe("2025-03-01" as IsoDate)
@@ -69,8 +78,8 @@ describe("the days a sample book is played on", () => {
 
 describe("the parlors a sample book plays at", () => {
   test("are eight or nine of the prefecture the device is in, nearest first", () => {
-    const [{ prefecture, parlors }] = sampleParlorsOf(PARLOR_LIST, TOKYO, FROM, THROUGH, drawsFrom("parlors"))
-    expect(prefecture).toBe("東京都")
+    const [{ area, parlors }] = sampleParlorsOf(PARLOR_LIST, TOKYO, "prefecture", FROM, THROUGH, drawsFrom("parlors"))
+    expect(area).toEqual({ type: "prefecture", prefecture: "東京都" })
     expect(parlors.length).toBeGreaterThanOrEqual(8)
     expect(parlors.length).toBeLessThanOrEqual(9)
     expect(parlors.every((sample) => sample.parlor.name.startsWith("東京都"))).toBe(true)
@@ -78,16 +87,38 @@ describe("the parlors a sample book plays at", () => {
     expect(parlors.map((sample) => sample.pull).slice(0, 4)).toEqual([5, 3, 2, 1])
   })
 
+  test("are, for one who travels, the four nearest and eight more about the region, 北海道 and 沖縄 each alone", () => {
+    const [{ area, parlors }] = sampleParlorsOf(PARLOR_LIST, TOKYO, "region", FROM, THROUGH, drawsFrom("region"))
+    expect(area).toEqual({ type: "region", region: "関東" })
+    expect(parlors.length).toBe(12)
+    expect(parlors.slice(0, 4).map((sample) => sample.parlor.name)).toEqual(["東京都ホール0", "東京都ホール1", "東京都ホール2", "東京都ホール3"])
+    expect(parlors.map((sample) => sample.pull)).toEqual([5, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+    const across = Array.from({ length: 10 }, (_, index) => sampleParlorsOf(PARLOR_LIST, TOKYO, "region", FROM, THROUGH, drawsFrom(`region-${String(index)}`))[0].parlors).flat()
+    expect(across.some((sample) => sample.parlor.name.startsWith("神奈川県"))).toBe(true)
+    const northern = (prefecture: "北海道" | "青森県", index: number, latitude: number): (typeof PARLOR_LIST)[number] => ({ ...PARLOR_LIST[0], id: `${prefecture}-${String(index)}`, name: `${prefecture}ホール${String(index)}`, prefecture, location: { latitude, longitude: 141.3 } }) as (typeof PARLOR_LIST)[number]
+    const sapporo = [...Array.from({ length: 14 }, (_, index) => northern("北海道", index, 43 + index * 0.01)), ...Array.from({ length: 5 }, (_, index) => northern("青森県", index, 40.8))]
+    expect(sampleParlorsOf(sapporo, { latitude: 43, longitude: 141.3 }, "region", FROM, THROUGH, drawsFrom("north"))[0].parlors.every((sample) => sample.parlor.name.startsWith("北海道"))).toBe(true)
+  })
+
+  test("are, for one who stays near home, the five or six nearest, wherever the prefecture's border runs", () => {
+    const [{ area, parlors }] = sampleParlorsOf(PARLOR_LIST, { latitude: 35.31, longitude: 139.7 }, "nearby", FROM, THROUGH, drawsFrom("nearby"))
+    expect(area).toEqual({ type: "nearby" })
+    expect(parlors.length).toBeGreaterThanOrEqual(5)
+    expect(parlors.length).toBeLessThanOrEqual(6)
+    expect(parlors.slice(0, 3).every((sample) => sample.parlor.name.startsWith("神奈川県"))).toBe(true)
+    expect(parlors.slice(3).every((sample) => sample.parlor.name.startsWith("東京都"))).toBe(true)
+  })
+
   test("are chosen from every parlor in the country in a moment, a name two parlors share kept once", () => {
     const many = Array.from({ length: 8000 }, (_, index) => ({ ...PARLOR_LIST[index % PARLOR_LIST.length], id: `many-${String(index)}`, name: `ホール${String(index % 7000)}`, prefecture: index % 2 === 0 ? "東京都" : "大阪府" }) as (typeof PARLOR_LIST)[number])
     const started = performance.now()
-    const [{ parlors }] = sampleParlorsOf(many, TOKYO, FROM, THROUGH, drawsFrom("many"))
+    const [{ parlors }] = sampleParlorsOf(many, TOKYO, "region", FROM, THROUGH, drawsFrom("many"))
     expect(performance.now() - started).toBeLessThan(500)
     expect(new Set(parlors.map((sample) => sample.parlor.name)).size).toBe(parlors.length)
   })
 
   test("exchange at 25 to 33 balls for ¥100, their pachislot corner at the same step in medals, 等価 and 28 the most in 関東", () => {
-    const parlors = Array.from({ length: 40 }, (_, index) => sampleParlorsOf(PARLOR_LIST, TOKYO, FROM, THROUGH, drawsFrom(`exchange-${String(index)}`))[0].parlors).flat()
+    const parlors = Array.from({ length: 40 }, (_, index) => sampleParlorsOf(PARLOR_LIST, TOKYO, "prefecture", FROM, THROUGH, drawsFrom(`exchange-${String(index)}`))[0].parlors).flat()
     const balls = parlors.map((sample) => sample.corners.pachinko.terms.exchange.tokens)
     expect(balls.every((tokens) => [250, 275, 280, 300, 330].includes(tokens))).toBe(true)
     expect(parlors.every((sample) => sample.corners.pachislot.terms.exchange.tokens === sample.corners.pachinko.terms.exchange.tokens * 2)).toBe(true)
@@ -95,7 +126,7 @@ describe("the parlors a sample book plays at", () => {
   })
 
   test("are of a prefecture with enough of them where the device does not know where it is", () => {
-    const [{ parlors }] = sampleParlorsOf(PARLOR_LIST, undefined, FROM, THROUGH, drawsFrom("anywhere"))
+    const [{ parlors }] = sampleParlorsOf(PARLOR_LIST, undefined, "prefecture", FROM, THROUGH, drawsFrom("anywhere"))
     expect(parlors.every((sample) => sample.parlor.name.startsWith("東京都"))).toBe(true)
   })
 })
@@ -109,7 +140,7 @@ describe("a sample book's days", () => {
     expect(daysOf(orderOf("other")).flatMap((day) => day.entries.map(renderEntry))).not.toEqual(days.flatMap((day) => day.entries.map(renderEntry)))
   })
 
-  test("begin at ten, end between six and nine, and sit at one to five machines, none before it was out", () => {
+  test("begin at ten, end between six and nine, and sit at one machine mostly, now and then more, none before it was out", () => {
     expect(days.length).toBeGreaterThan(80)
     days.forEach((day) => {
       const entries = day.entries.filter((entry) => tagOf(entry, "play-id") !== undefined)
@@ -123,8 +154,8 @@ describe("a sample book's days", () => {
         expect(((LINEUP.pachinko.find((machine) => machine.name === name) ?? LINEUP.pachislot.find((machine) => machine.name === name))?.releasedOn ?? "9999") <= day.date).toBe(true),
       )
     })
-    expect(days.some((day) => day.machines.length >= 3)).toBe(true)
-    expect(days.filter((day) => day.machines.length === 1).length).toBeGreaterThan(days.length / 4)
+    expect(days.some((day) => day.machines.length >= 2)).toBe(true)
+    expect(days.filter((day) => day.machines.length === 1).length).toBeGreaterThan(days.length / 2)
   })
 
   test("replay no more than a day's cap, spend cash, carry tokens from machine to machine, and now and then exchange for prizes", () => {

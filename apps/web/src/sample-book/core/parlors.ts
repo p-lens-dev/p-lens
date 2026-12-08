@@ -28,12 +28,23 @@ export interface SampleParlor {
   readonly pull: number
 }
 
-/** How many parlors a sample book goes to: eight or nine, of a prefecture. */
-const FEWEST_PARLORS = 8
+/**
+ * How far the person a sample book is made for goes to play: about a
+ * region, its far parlors beside the near ones; only the nearest parlors,
+ * wherever the prefecture's border runs; or the nearest of their own
+ * prefecture.
+ */
+export type Reach = "region" | "nearby" | "prefecture"
 
-const MOST_PARLORS = 9
+/** How many parlors of a prefecture, or of the nearest, a sample book goes to. */
+const PREFECTURE_PARLORS = { fewest: 8, most: 9 } as const
 
-/** How often the nearest parlors are gone to against the rest: three a person goes to most. */
+const NEARBY_PARLORS = { fewest: 5, most: 6 } as const
+
+/** How many parlors near home and how many elsewhere in the region one who travels goes to. */
+const REGION_PARLORS = { near: 4, far: 8 } as const
+
+/** How often the nearest parlors are gone to against the rest: three a person goes to most, and every other once. */
 const PULLS = [5, 3, 2] as const
 
 /**
@@ -55,6 +66,24 @@ const REGIONS = {
 } as const satisfies Readonly<Record<string, readonly Prefecture[]>>
 
 type Region = keyof typeof REGIONS
+
+/** The nine regions one who travels to play goes about, 北海道 and 沖縄 each alone. */
+const TRAVEL_REGIONS = {
+  北海道: ["北海道"],
+  東北: ["青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県"],
+  関東: REGIONS.関東,
+  中部: REGIONS.中部,
+  近畿: REGIONS.近畿,
+  中国: REGIONS.中国,
+  四国: REGIONS.四国,
+  九州: ["福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県"],
+  沖縄: ["沖縄県"],
+} as const satisfies Readonly<Record<string, readonly Prefecture[]>>
+
+export type TravelRegion = keyof typeof TRAVEL_REGIONS
+
+const travelRegionOf = (prefecture: Prefecture | undefined): TravelRegion | undefined =>
+  (Object.keys(TRAVEL_REGIONS) as TravelRegion[]).find((region) => (TRAVEL_REGIONS[region] as readonly (Prefecture | undefined)[]).includes(prefecture))
 
 type Mix = readonly (readonly [ExchangeStep, number])[]
 
@@ -183,45 +212,108 @@ const writable = (parlors: readonly SharedParlor[]): readonly SharedParlor[] => 
 }
 
 /**
- * The prefecture a sample book is played in: the nearest parlor's, where
+ * The prefecture a sample book is played from: the nearest parlor's, where
  * the device knows where it is, and any with enough parlors where it does not.
  */
 const prefectureOf = (parlors: readonly SharedParlor[], here: Coordinates | undefined, draws: Draws): Drawn<Prefecture | undefined> => {
   const nearest = here === undefined ? undefined : nearestFirst(parlors, here)[0]
   if (nearest?.metres !== undefined) return [nearest.parlor.prefecture, draws]
   const prefectures = [...new Set(parlors.map((parlor) => parlor.prefecture))]
-  const roomy = prefectures.filter((prefecture) => parlors.filter((parlor) => parlor.prefecture === prefecture).length >= FEWEST_PARLORS)
+  const roomy = prefectures.filter((prefecture) => parlors.filter((parlor) => parlor.prefecture === prefecture).length >= PREFECTURE_PARLORS.fewest)
   return pick(draws, roomy.length > 0 ? roomy : prefectures)
 }
 
-/** Where a sample book is played: the prefecture, and the parlors of it. */
+/** Where a sample book is played: a prefecture, a region about one, or only near where the device is. */
+export type Area = { readonly type: "prefecture"; readonly prefecture: Prefecture | undefined } | { readonly type: "region"; readonly region: TravelRegion | undefined } | { readonly type: "nearby" }
+
+/** Where a sample book is played, and the parlors it plays at. */
 export interface Placing {
-  readonly prefecture: Prefecture | undefined
+  readonly area: Area
   readonly parlors: readonly SampleParlor[]
 }
 
+/** Parlors nearest first, where the device knows where it is, and in any order where it does not. */
+const orderedOf = (parlors: readonly SharedParlor[], here: Coordinates | undefined, draws: Draws): Drawn<readonly SharedParlor[]> =>
+  here === undefined ? shuffled(draws, parlors) : [nearestFirst(parlors, here).map((near) => near.parlor), draws]
+
+const firstOf = (parlors: readonly SharedParlor[], counts: { readonly fewest: number; readonly most: number }, draws: Draws): Drawn<readonly SharedParlor[]> => {
+  const [count, next] = wholeBetween(draws, counts.fewest, counts.most)
+  return [parlors.slice(0, count), next]
+}
+
+interface Chosen {
+  readonly area: Area
+  readonly parlors: readonly SharedParlor[]
+}
+
+const ofPrefecture = (parlors: readonly SharedParlor[], here: Coordinates | undefined, prefecture: Prefecture | undefined, counts: { readonly fewest: number; readonly most: number }, draws: Draws): Drawn<Chosen> => {
+  const [ordered, afterOrder] = orderedOf(
+    parlors.filter((parlor) => parlor.prefecture === prefecture),
+    here,
+    draws,
+  )
+  const [chosen, after] = firstOf(ordered, counts, afterOrder)
+  return [{ area: { type: "prefecture", prefecture }, parlors: chosen }, after]
+}
+
+const nearby = (parlors: readonly SharedParlor[], here: Coordinates | undefined, prefecture: Prefecture | undefined, draws: Draws): Drawn<Chosen> => {
+  if (here === undefined) return ofPrefecture(parlors, here, prefecture, NEARBY_PARLORS, draws)
+  const [chosen, after] = firstOf(
+    nearestFirst(parlors, here).map((near) => near.parlor),
+    NEARBY_PARLORS,
+    draws,
+  )
+  return [{ area: { type: "nearby" }, parlors: chosen }, after]
+}
+
+const aboutRegion = (parlors: readonly SharedParlor[], here: Coordinates | undefined, prefecture: Prefecture | undefined, draws: Draws): Drawn<Chosen> => {
+  const region = travelRegionOf(prefecture)
+  const [ordered, afterOrder] = orderedOf(
+    parlors.filter((parlor) => parlor.prefecture === prefecture),
+    here,
+    draws,
+  )
+  const near = ordered.slice(0, REGION_PARLORS.near)
+  const inRegion = region === undefined ? ordered : parlors.filter((parlor) => (TRAVEL_REGIONS[region] as readonly (Prefecture | undefined)[]).includes(parlor.prefecture))
+  const [far, after] = shuffled(
+    afterOrder,
+    inRegion.filter((parlor) => !near.includes(parlor)),
+  )
+  return [{ area: { type: "region", region }, parlors: [...near, ...far.slice(0, REGION_PARLORS.far)] }, after]
+}
+
+const chosenOf = (reach: Reach, parlors: readonly SharedParlor[], here: Coordinates | undefined, prefecture: Prefecture | undefined, draws: Draws): Drawn<Chosen> => {
+  switch (reach) {
+    case "region":
+      return aboutRegion(parlors, here, prefecture, draws)
+    case "nearby":
+      return nearby(parlors, here, prefecture, draws)
+    case "prefecture":
+      return ofPrefecture(parlors, here, prefecture, PREFECTURE_PARLORS, draws)
+  }
+}
+
 /**
- * The parlors a sample book plays at, from the parlor list: eight or nine
- * of one prefecture — the nearest, where the device knows where it is, and
- * any where it does not — the first three gone to most, each with its
- * exchange drawn from its region's mix, since the list says nothing of a
- * parlor's rates.
+ * The parlors a sample book plays at, from the parlor list, as far as the
+ * person goes: eight or nine of their prefecture; five or six of the
+ * nearest; or four near home and eight more about the region — near where
+ * the device is, and anywhere where it does not know — the first three
+ * gone to most, each with its exchange drawn from its region's mix, since
+ * the list says nothing of a parlor's rates.
  */
-export const sampleParlorsOf = (listed: readonly SharedParlor[], here: Coordinates | undefined, from: IsoDate, through: IsoDate, draws: Draws): Drawn<Placing> => {
+export const sampleParlorsOf = (listed: readonly SharedParlor[], here: Coordinates | undefined, reach: Reach, from: IsoDate, through: IsoDate, draws: Draws): Drawn<Placing> => {
   const parlors = writable(listed)
   const [prefecture, afterPrefecture] = prefectureOf(parlors, here, draws)
-  const inPrefecture = parlors.filter((parlor) => parlor.prefecture === prefecture)
-  const [ordered, afterOrder] = here === undefined ? shuffled(afterPrefecture, inPrefecture) : [nearestFirst(inPrefecture, here).map((near) => near.parlor), afterPrefecture]
-  const [count, afterCount] = wholeBetween(afterOrder, FEWEST_PARLORS, MOST_PARLORS)
+  const [{ area, parlors: chosen }, afterChoosing] = chosenOf(reach, parlors, here, prefecture, afterPrefecture)
   const days = daysFrom(from, through)
-  const [chosen, after] = ordered.slice(0, count).reduce<Drawn<readonly SampleParlor[]>>(
-    ([made, run], shared, index) => {
+  const [made, after] = chosen.reduce<Drawn<readonly SampleParlor[]>>(
+    ([sampled, run], shared, index) => {
       const [parlor, next] = sampleParlorOf(shared, PULLS[index] ?? 1, days, run)
-      return [[...made, parlor], next]
+      return [[...sampled, parlor], next]
     },
-    [[], afterCount],
+    [[], afterChoosing],
   )
-  return [{ prefecture, parlors: chosen }, after]
+  return [{ area, parlors: made }, after]
 }
 
 /** A corner's exchange rate on a day: the last set on or before it. */

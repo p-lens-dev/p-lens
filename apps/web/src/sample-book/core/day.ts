@@ -13,7 +13,7 @@ import { machineOn, onSaleOn, type OnSale } from "./lineup"
 import * as Pachinko from "./pachinko"
 import * as Pachislot from "./pachislot"
 import { cornerRateOn, type Corner, type SampleParlor } from "./parlors"
-import { clockTimeOf, moveOf, NOON, SHORTEST_SITTING, type Minutes } from "./schedule"
+import { clockTimeOf, moveOf, SHORTEST_SITTING, type Break, type Minutes } from "./schedule"
 import type { Sitting, SittingTerms, Stretch } from "./sitting"
 import { givingUpYenFor, homewardOf, hoursFor, keepsSavings, mostSittingsFor, playsLastOut, takingsOf, type Stance } from "./stance"
 
@@ -159,10 +159,10 @@ const tenths = (value: number): Decimal => decimal(BigInt(Math.round(value * 10)
 
 const numberOf = (value: Decimal): number => Number(toPlainString(value))
 
-/** A day as far as it has gone: the clock, lunch still to be taken, the tokens and funds, the machines left and how many of the last were seen through in a row, and its tallies. */
+/** A day as far as it has gone: the clock, the breaks still to be taken, the tokens and funds, the machines left and how many of the last were seen through in a row, and its tallies. */
 interface Going {
   readonly clock: Minutes
-  readonly lunchLeft: Minutes
+  readonly breaksLeft: readonly Break[]
   readonly seenThroughInARow: number
   readonly funds: Funds
   readonly left: readonly string[]
@@ -180,9 +180,11 @@ interface DayTerms {
   readonly givingUpAfter: number
 }
 
+const minutesOf = (breaks: readonly Break[]): Minutes => breaks.reduce((sum, pause) => sum + pause.minutes, 0)
+
 /** One sitting after another, until the day is over, every machine on sale has been left, the last a day may sit at was got up from, or the person went home as their stance does. */
 const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> => {
-  const budget = terms.closing - going.clock - going.lunchLeft
+  const budget = terms.closing - going.clock - minutesOf(going.breaksLeft)
   const most = mostSittingsFor(terms.playing.stance)
   if (going.tallies.length >= most || budget < SHORTEST_SITTING) return [going, draws]
   const [machine, afterMachine] = terms.table.machineOn(terms.date, going.left, draws)
@@ -204,8 +206,8 @@ const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> =
   )
   const [cabinet, afterCabinet] = wholeBetween(afterSitting, CABINETS.low, CABINETS.high)
   const [move, afterMove] = moveOf(afterCabinet)
-  const lunched = going.lunchLeft > 0 && going.clock + sitting.minutes >= NOON
-  const finish = going.clock + sitting.minutes + (lunched ? going.lunchLeft : 0)
+  const taken = going.breaksLeft.filter((pause) => going.clock + sitting.minutes >= pause.at)
+  const finish = going.clock + sitting.minutes + minutesOf(taken)
   const start: Funds = { ...going.funds, cash: 0, rented: 0, replayed: 0 }
   const funds = sitting.stretches.reduce(funded(terms.corner), start)
   const theoreticalValue = theoreticalValueOf(sitting, terms.corner, rate, funds.rented)
@@ -228,7 +230,7 @@ const sittingsOf = (terms: DayTerms, going: Going, draws: Draws): Drawn<Going> =
   }
   const next: Going = {
     clock: finish + move,
-    lunchLeft: lunched ? 0 : going.lunchLeft,
+    breaksLeft: going.breaksLeft.filter((pause) => !taken.includes(pause)),
     seenThroughInARow: sitting.leaving === "saw-through" ? going.seenThroughInARow + 1 : 0,
     funds: {
       ...funds,
@@ -312,7 +314,7 @@ export const dayOf = (
     terms,
     {
       clock: hours.opening,
-      lunchLeft: hours.lunch,
+      breaksLeft: hours.breaks,
       seenThroughInARow: 0,
       funds,
       left: [],

@@ -7,7 +7,7 @@ import type { NetCounts } from "../../../core/tally/tally"
 import { seal } from "../../../mummer"
 import { formatTokens, formatYen, theoreticalFractionText } from "../../wording/numbers"
 import { cashlessShareText } from "../../wording/pachinko/play"
-import { countText, lastedText, perThousandText, TALLY_FIGURES_HEADING } from "../../wording/tally-figures"
+import { countText, lastedText, perThousandText, TALLY_FIGURES_HEADING, TOLD_FIGURES_HEADING } from "../../wording/tally-figures"
 
 type Line = readonly [label: string, value: string]
 
@@ -54,6 +54,14 @@ const pachislotLines = (figures: TallyFigures): readonly Line[] => [
   ["稼働時間", lastedText(figures.playSeconds)],
 ]
 
+/** What a tally typed in by hand says of itself without a log, at either game: how long it lasted. Not its cash: a tally in yen moves cash by its loss alone, and its outlay and takings stand above it already. */
+const toldLines = (figures: TallyFigures): readonly Line[] => [["稼働時間", lastedText(figures.playSeconds)]]
+
+const linesOf = (gameKind: PlayGameKind | undefined, figures: TallyFigures, cashlessShare: number | undefined, measured: boolean): readonly Line[] => {
+  if (!measured) return toldLines(figures)
+  return gameKind === "pachislot" ? pachislotLines(figures) : pachinkoLines(figures, cashlessShare)
+}
+
 /**
  * A tally's own figures in a card, a line to each and a rule between, as
  * a trial balance lists them: what the person's own playing came to as
@@ -62,13 +70,16 @@ const pachislotLines = (figures: TallyFigures): readonly Line[] => [
  * balls that cost no cash — by its log, which the book keeps beside it —
  * spin performance, border and what a spin was worth; a pachislot tally's cash and medals,
  * games, what they won and what a game was worth; and how long either
- * lasted. Dashes stand where the tally does not say.
+ * lasted. Dashes stand where the tally does not say. A tally typed in by
+ * hand, with no log, has its 稼働結果 in the same place instead: only what
+ * its entry says without one.
  */
-export function TallyFiguresCard(props: { readonly gameKind: PlayGameKind | undefined; readonly figures: TallyFigures; readonly cashlessShare: number | undefined }): JSX.Element {
-  const lines = (): readonly Line[] => (props.gameKind === "pachislot" ? pachislotLines(props.figures) : pachinkoLines(props.figures, props.cashlessShare))
+export function TallyFiguresCard(props: { readonly gameKind: PlayGameKind | undefined; readonly figures: TallyFigures; readonly cashlessShare: number | undefined; readonly measured: boolean }): JSX.Element {
+  const lines = (): readonly Line[] => linesOf(props.gameKind, props.figures, props.cashlessShare, props.measured)
+  const heading = (): string => (props.measured ? TALLY_FIGURES_HEADING : TOLD_FIGURES_HEADING)
   return (
-    <section data-image-part="figures" aria-label={TALLY_FIGURES_HEADING} class="flex flex-col gap-2">
-      <h3 class="text-xs font-bold uppercase tracking-wide text-text-muted">{TALLY_FIGURES_HEADING}</h3>
+    <section data-image-part="figures" aria-label={heading()} class="flex flex-col gap-2">
+      <h3 class="text-xs font-bold uppercase tracking-wide text-text-muted">{heading()}</h3>
       <dl class="rounded-md bg-surface-1 px-3">
         <For each={lines()}>
           {([label, value]) => (

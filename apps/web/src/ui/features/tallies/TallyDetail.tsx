@@ -153,7 +153,7 @@ type Moving = { readonly type: "idle" } | { readonly type: "choosing"; readonly 
  * when, where and at which cabinet its play was played, what went into it
  * and came out of it, what it came to,
  * its play's readings as they were taken where the play was followed live,
- * its own figures as the book keeps them where its play was followed live, its entry, and the ways to set it right, to move it whole into another
+ * its own figures as the book keeps them (計測結果 where its play was followed live, 稼働結果 where it was typed in by hand), its entry, and the ways to set it right, to move it whole into another
  * of the person's books — 移動 always there, saying for a moment why where there is none to go to — or to take it out of the book, the last two only after being asked again.
  */
 export function TallyDetail(props: { readonly place: Place; readonly bookId: BookId; readonly playId: PlayId; readonly query: string }): JSX.Element {
@@ -284,9 +284,7 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
               </section>
             </Show>
             <Notes tags={userTagsIn(found.transaction.ttags)} memo={userMemoIn(found.transaction.ttags)} />
-            <Show when={found.log.type !== "none"}>
-              <TallyFiguresCard gameKind={found.summary.gameKind} figures={found.figures} cashlessShare={found.cashlessShare} />
-            </Show>
+            <TallyFiguresCard gameKind={found.summary.gameKind} figures={found.figures} cashlessShare={found.cashlessShare} measured={found.log.type !== "none"} />
             <Unhatched>
               <section class="flex flex-col gap-2">
                 <h3 class="text-xs font-bold uppercase tracking-wide text-text-muted">仕訳</h3>

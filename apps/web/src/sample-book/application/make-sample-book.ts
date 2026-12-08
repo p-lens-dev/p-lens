@@ -15,9 +15,9 @@ import { drawsFrom } from "../core/draws"
 import type { OnSale } from "../core/lineup"
 import * as Pachinko from "../core/pachinko"
 import type * as Pachislot from "../core/pachislot"
-import { sampleParlorsOf } from "../core/parlors"
+import { sampleParlorsOf, type Area } from "../core/parlors"
 import { daysBetween, threeYearsTo } from "../core/schedule"
-import type { Stance } from "../core/stance"
+import { reachOf, type Stance } from "../core/stance"
 import type { Locator } from "../../location/port/locator"
 import type { ParlorDirectory } from "../../parlors/port/parlor-directory"
 import type { DaySeen, SampleMaker } from "../port/sample-maker"
@@ -53,7 +53,7 @@ export interface SampleRequest {
 /** How far making a sample book has got: finding where the device is, the parlors chosen and whether that was by where it is, machines read from the catalog, the days about to be played, days played, years written. */
 export type SampleReport =
   | { readonly type: "locating" }
-  | { readonly type: "placed"; readonly located: boolean; readonly prefecture: string | undefined; readonly parlors: number }
+  | { readonly type: "placed"; readonly located: boolean; readonly area: Area; readonly parlors: number }
   | { readonly type: "gathering"; readonly done: number; readonly of: number }
   /** The days about to be played: the wait before the first is told of. */
   | { readonly type: "starting" }
@@ -195,7 +195,7 @@ const writeYears = async (ports: SamplePorts, bookId: BookId, order: SampleWork,
 
 /**
  * Make a sample book: three years of plays at one game, as a stance plays
- * it, at eight or nine parlors near where the device is, at the machines
+ * it, at parlors near where the device is, as far as the stance goes, at the machines
  * of the game out on each day, newest likeliest,
  * written as a book of the person's own beside the others — so a person
  * who has kept nothing yet sees what keeping comes to. The days are played
@@ -212,9 +212,9 @@ export const makeSampleBook = async (ports: SamplePorts, request: SampleRequest,
   const here = await hereOf(ports.locate)
   const listed = fromDirectory(await ports.parlors.list())
   if (!listed.ok) return listed
-  const [{ prefecture, parlors }] = sampleParlorsOf(listed.value.parlors, here, from, request.through, drawsFrom(`${request.seed}:parlors`))
+  const [{ area, parlors }] = sampleParlorsOf(listed.value.parlors, here, reachOf(request.stance), from, request.through, drawsFrom(`${request.seed}:parlors`))
   if (parlors.length === 0) return Ok(Err({ type: "no-parlors" }))
-  watch.onReport({ type: "placed", located: here !== undefined, prefecture, parlors: parlors.length })
+  watch.onReport({ type: "placed", located: here !== undefined, area, parlors: parlors.length })
   await watch.pause()
   if (watch.stopped.aborted) return CANCELLED
   const summaries = await summariesOf(ports.catalog, request.gameKind, from, request.through)

@@ -108,7 +108,7 @@ window.__made = { state: "running", started: performance.now(), progress: 0 };
     const made = []
     for (let index = 1; index <= BOOKS; index += 1) {
       const id = `shape${BOOKS}x${PEOPLE}-${String(index).padStart(2, "0")}`
-      const parlors = P.sampleParlorsOf(F.PARLOR_LIST, undefined, FROM, THROUGH, D.drawsFrom(`${id}:parlors`))[0].parlors
+      const parlors = P.sampleParlorsOf(F.PARLOR_LIST, undefined, "prefecture", FROM, THROUGH, D.drawsFrom(`${id}:parlors`))[0].parlors
       const plays = Array.from({ length: PEOPLE }, (_, person) => playsOf(`${id}-p${person + 1}`, parlors))
       const entries = plays.flatMap((each) => each.entries).toSorted((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0))
       const fresh = FB.firstBook(id, "local", `${PEOPLE}人${String(index).padStart(2, "0")}`)

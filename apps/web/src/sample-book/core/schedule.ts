@@ -89,15 +89,22 @@ export const closingOf = (draws: Draws): Drawn<Minutes> => {
   return [closing?.at ?? 20 * 60, next]
 }
 
-/** How long lunch is taken for, on a day it is: on some days, half an hour to three quarters. */
-export const lunchOf = (draws: Draws): Drawn<Minutes> => {
-  const [taken, next] = chance(draws, 0.4)
-  if (!taken) return [0, next]
-  return wholeBetween(next, 30, 45)
+/** A pause in a day's play, taken as the play running at its time gets to it, the machine kept meanwhile: lunch, or a short rest. */
+export interface Break {
+  readonly at: Minutes
+  readonly minutes: Minutes
 }
 
-/** When lunch is taken, where it is: the play running at noon pauses for it. */
-export const NOON: Minutes = 12 * 60
+/** Lunch at noon for half an hour to three quarters, and a quarter of an hour's rest at three. */
+const LUNCH = { at: 12 * 60, shortest: 30, longest: 45 } as const
+
+const AFTERNOON_REST: Break = { at: 15 * 60, minutes: 15 }
+
+/** The breaks a whole day of play takes: lunch, and a rest in the afternoon. */
+export const breaksOf = (draws: Draws): Drawn<readonly Break[]> => {
+  const [lunch, next] = wholeBetween(draws, LUNCH.shortest, LUNCH.longest)
+  return [[{ at: LUNCH.at, minutes: lunch }, AFTERNOON_REST], next]
+}
 
 /** How long moving from one machine to the next takes, and choosing it. */
 export const moveOf = (draws: Draws): Drawn<Minutes> => wholeBetween(draws, 5, 15)

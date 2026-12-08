@@ -44,7 +44,7 @@ const playedEntries = (order: SampleOrder): readonly Entry[] => {
 
 /** A sample book of both games: a professional's pachinko and fodder's pachislot, written into one book. */
 const sampleBook = () => {
-  const [placing] = sampleParlorsOf(PARLOR_LIST, undefined, FROM, THROUGH, drawsFrom("lines:parlors"))
+  const [placing] = sampleParlorsOf(PARLOR_LIST, undefined, "prefecture", FROM, THROUGH, drawsFrom("lines:parlors"))
   const counter = { next: 0 }
   const orderOf = (gameKind: SampleOrder["gameKind"], stance: SampleOrder["stance"]): SampleOrder => ({
     from: FROM,
