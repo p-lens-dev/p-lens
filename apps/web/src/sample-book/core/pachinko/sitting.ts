@@ -52,7 +52,7 @@ export const sittingOf = (seat: Seat, terms: SittingTerms, draws: Draws): Drawn<
   const valuePerSpin = (ballsPerSpin(seat.figures) - shotPerSpin) * terms.tokenValue
   const spinsPerHour = seat.figures.spinsPerHour ?? SPINS_PER_HOUR_UNSTATED
   const yenPerHour = worthPerHourOf(terms, valuePerSpin * spinsPerHour, shotPerSpin * spinsPerHour)
-  const [judgement, drawing] = judgementOf(terms.stance, { yenPerHour, givenAway: false }, terms.last, afterMargin)
+  const [judgement, drawing] = judgementOf(terms.stance, "pachinko", { yenPerHour, givenAway: false }, terms.last, afterMargin)
   const seeingAfter = judgement.leavingAfterYen === undefined ? undefined : tokensFor(judgement.leavingAfterYen, terms)
   const spinsPerMinute = spinsPerHour / 60
   const jackpotOneIn = seat.figures.totalChanceOneIn ?? seat.figures.roundChanceOneIn

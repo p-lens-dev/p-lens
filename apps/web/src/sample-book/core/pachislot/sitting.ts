@@ -60,7 +60,7 @@ export const sittingOf = (seat: Seat, terms: SittingTerms, draws: Draws): Drawn<
   const gain = level?.at?.gain ?? Math.max(0, (MEDALS_A_GAME * payoutRate - RETURN_BETWEEN_BONUSES) * combinedOneIn)
   const drain = Math.max(LEAST_DRAIN, MEDALS_A_GAME - (MEDALS_A_GAME * payoutRate - gain / combinedOneIn))
   const yenPerHour = worthPerHourOf(terms, valuePerGame * GAMES_PER_HOUR, drain * GAMES_PER_HOUR)
-  const [judgement, drawing] = judgementOf(terms.stance, { yenPerHour, givenAway: level?.settingLevel === 1 }, terms.last, afterLevel)
+  const [judgement, drawing] = judgementOf(terms.stance, "pachislot", { yenPerHour, givenAway: level?.settingLevel === 1 }, terms.last, afterLevel)
   const seeingAfter = judgement.leavingAfterYen === undefined ? undefined : tokensFor(judgement.leavingAfterYen, terms)
   const gamesPerMinute = GAMES_PER_HOUR / 60
   const playOn = (going: Going, run: Draws): Drawn<Gone> => {

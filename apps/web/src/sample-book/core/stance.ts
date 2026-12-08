@@ -6,9 +6,9 @@ import type { Leaving } from "./sitting"
 
 /**
  * How the person a sample book is made for plays: a professional, who
- * reads every machine by what an hour of it is worth and leaves a poor one
- * as soon as it shows; a semi-professional, who stays above the border and
- * roams from what barely clears it; a border player, who sits near the
+ * plays out the machine won in the morning's draw and leaves it only once
+ * it shows itself poor; a semi-professional, who sits mostly above the
+ * border and plays out what is worth less too; a border player, who sits near the
  * border and never judges; one who plays for fun (エンジョイ), now and then
  * after work or at a weekend, under the border, who takes a run home and
  * never saves; and fodder (養分), who plays after work and at weekends at
@@ -37,10 +37,10 @@ const RANKS: Readonly<Record<Stance, string>> = {
 
 export const rankOf = (stance: Stance): string => RANKS[stance]
 
-/** Machines played on a day at most: a professional goes to the machine found the day before and seldom needs a third, a semi-professional roams through many. */
+/** Machines played on a day at most: a professional goes to the machine won in the morning's draw and seldom needs a third, a semi-professional a few more. */
 const MOST_SITTINGS: Readonly<Record<Stance, number>> = {
   pro: 3,
-  "semi-pro": 10,
+  "semi-pro": 5,
   border: 5,
   enjoy: 3,
   fodder: 5,
@@ -115,57 +115,60 @@ export interface Judgement {
 }
 
 /**
- * How a stance reads a machine, by an hour of it in yen: under `poorBelow`
- * it is left after ¥5,000 — a spin performance under its border shows no
- * sooner — under `seenThroughBelow` after ¥5,000 to ¥10,000, and under
- * `roamsBelow` it is played but often left as a run ends. None, for one
- * who never judges.
+ * How a stance reads a machine: one worth under `seenThroughBelow` an hour
+ * in yen, or one its game gives away at once, is left once ¥5,000 to
+ * ¥10,000 has gone into it — a spin performance or a setting level shows
+ * no sooner — and any other is played out, never got up from as a run
+ * ends. None, for one who never judges.
  */
 interface Eye {
-  readonly poorBelow: number
-  readonly seenThroughBelow: number | undefined
-  readonly roamsBelow: number | undefined
+  readonly seenThroughBelow: number
 }
-
-const EYES: Readonly<Record<Stance, Eye | undefined>> = {
-  pro: { poorBelow: 0, seenThroughBelow: 1500, roamsBelow: undefined },
-  "semi-pro": { poorBelow: 300, seenThroughBelow: undefined, roamsBelow: 1500 },
-  border: undefined,
-  enjoy: undefined,
-  fodder: undefined,
-}
-
-/** Yen into a machine its game gives away at once before it is left. */
-const GIVEN_AWAY_YEN = { low: 1000, high: 3000 } as const
-
-const POOR_YEN = 5000
 
 const SEEN_THROUGH_YEN = { low: 5000, high: 10000 } as const
 
-/** How likely a person is to get up once a run ends, settled at a machine and roaming from one. */
-const SETTLED_LEAVING = 0.05
+/**
+ * A professional sits at a machine won in the morning's draw out of the
+ * ten or so looked into beforehand, and plays it out, getting up only from
+ * one that shows itself poor, about once a week. A pachislot hour is read
+ * lower than a pachinko one, since a setting level 5 or 6 bought with cash
+ * where medals exchange under their rental is still the machine they came
+ * for. A semi-professional reads an hour less keenly, by `SEMI_PRO_LENIENCE`
+ * at either game, bearing a pachinko machine worth ¥600 to ¥1,200.
+ */
+const PRO_EYES: Readonly<Record<PlayGameKind, Eye>> = {
+  pachinko: { seenThroughBelow: 1500 },
+  pachislot: { seenThroughBelow: 0 },
+}
 
-const ROAMING_LEAVING = 0.5
+const SEMI_PRO_LENIENCE = 900
+
+const lenientOf = (eye: Eye): Eye => ({ seenThroughBelow: eye.seenThroughBelow - SEMI_PRO_LENIENCE })
+
+const EYES: Readonly<Record<"pro" | "semi-pro", Readonly<Record<PlayGameKind, Eye>>>> = {
+  pro: PRO_EYES,
+  "semi-pro": { pachinko: lenientOf(PRO_EYES.pachinko), pachislot: lenientOf(PRO_EYES.pachislot) },
+}
+
+const eyeOf = (stance: Stance, gameKind: PlayGameKind): Eye | undefined => (stance === "pro" || stance === "semi-pro" ? EYES[stance][gameKind] : undefined)
+
+/** How likely one who never judges a machine is to get up once a run ends. */
+const SETTLED_LEAVING = 0.05
 
 const SETTLED: Judgement = { leavingAfterYen: undefined, leavingAfterRun: SETTLED_LEAVING }
 
-const leavingAfter = (draws: Draws, yen: { readonly low: number; readonly high: number }): Drawn<Judgement> => {
-  const [drawn, next] = between(draws, yen.low, yen.high)
-  return [{ leavingAfterYen: drawn, leavingAfterRun: SETTLED_LEAVING }, next]
-}
+const PLAYED_OUT: Judgement = { leavingAfterYen: undefined, leavingAfterRun: 0 }
 
 const judgedBy = (eye: Eye | undefined, worth: Worth, draws: Draws): Drawn<Judgement> => {
   if (eye === undefined) return [SETTLED, draws]
-  if (worth.givenAway) return leavingAfter(draws, GIVEN_AWAY_YEN)
-  if (worth.yenPerHour < eye.poorBelow) return [{ leavingAfterYen: POOR_YEN, leavingAfterRun: SETTLED_LEAVING }, draws]
-  if (eye.seenThroughBelow !== undefined && worth.yenPerHour < eye.seenThroughBelow) return leavingAfter(draws, SEEN_THROUGH_YEN)
-  if (eye.roamsBelow !== undefined && worth.yenPerHour < eye.roamsBelow) return [{ leavingAfterYen: undefined, leavingAfterRun: ROAMING_LEAVING }, draws]
-  return [SETTLED, draws]
+  if (!worth.givenAway && worth.yenPerHour >= eye.seenThroughBelow) return [PLAYED_OUT, draws]
+  const [yen, next] = between(draws, SEEN_THROUGH_YEN.low, SEEN_THROUGH_YEN.high)
+  return [{ leavingAfterYen: yen, leavingAfterRun: 0 }, next]
 }
 
-/** How a person of a stance goes on at a machine of this worth: on the day's last machine they never get up as a run ends, though a poor one is left all the same; nor does one who plays for fun, whose takings decide it. */
-export const judgementOf = (stance: Stance, worth: Worth, last: boolean, draws: Draws): Drawn<Judgement> => {
-  const [judgement, next] = judgedBy(EYES[stance], worth, draws)
+/** How a person of a stance goes on at a machine of this worth, at a game: on the day's last machine they never get up as a run ends, though a poor one is left all the same; nor does one who plays for fun, whose takings decide it. */
+export const judgementOf = (stance: Stance, gameKind: PlayGameKind, worth: Worth, last: boolean, draws: Draws): Drawn<Judgement> => {
+  const [judgement, next] = judgedBy(eyeOf(stance, gameKind), worth, draws)
   return [last || stance === "enjoy" ? { ...judgement, leavingAfterRun: 0 } : judgement, next]
 }
 

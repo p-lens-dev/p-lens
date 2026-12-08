@@ -297,7 +297,7 @@ describe("a sitting, played out many times", () => {
 
   test("at pachinko spins as far from the border as the stance sits", () => {
     const spinsOf = (stance: Stance): readonly number[] => sittingsOf((draws) => Pachinko.sittingOf(PACHINKO_SEAT, pachinkoTerms(stance), draws), 300).map((sitting) => sitting.spinPerformance ?? 0)
-    expect(spinsOf("pro").every((spins) => spins >= 15.9 && spins <= 24.1)).toBe(true)
+    expect(spinsOf("pro").every((spins) => spins >= 14.9 && spins <= 24.1)).toBe(true)
     expect(spinsOf("border").every((spins) => spins >= 15.9 && spins <= 19.1)).toBe(true)
     expect(spinsOf("enjoy").every((spins) => spins >= 12.9 && spins <= 17.1)).toBe(true)
     const fodder = spinsOf("fodder")
@@ -306,15 +306,16 @@ describe("a sitting, played out many times", () => {
     expect(fodder.filter((spins) => spins > 16.1).length).toBeLessThan(60)
   })
 
-  test("at pachinko a professional leaves a machine under its border once ¥5,000 has gone into it, and fodder never sees through one", () => {
+  test("at pachinko a professional leaves a machine under its border once ¥5,000 to ¥10,000 has gone into it, gets up from no other, and fodder never sees through one", () => {
     const pro = sittingsOf((draws) => Pachinko.sittingOf(PACHINKO_SEAT, pachinkoTerms("pro"), draws), 500)
     const poor = pro.filter((sitting) => (sitting.spinPerformance ?? 0) < 18)
     expect(poor.length).toBeGreaterThan(15)
     poor.forEach((sitting) => {
-      expect(sitting.leaving === "saw-through" || sitting.leaving === "run-over").toBe(true)
-      expect(sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)).toBeLessThanOrEqual(1250 + 20)
+      expect(sitting.leaving).toBe("saw-through")
+      expect(sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)).toBeGreaterThanOrEqual(1250 - 20)
+      expect(sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)).toBeLessThanOrEqual(2500 + 20)
     })
-    expect(pro.filter((sitting) => (sitting.spinPerformance ?? 0) >= 23).every((sitting) => sitting.leaving !== "saw-through")).toBe(true)
+    expect(pro.filter((sitting) => (sitting.spinPerformance ?? 0) >= 23).every((sitting) => sitting.leaving === "closing")).toBe(true)
     const fodder = sittingsOf((draws) => Pachinko.sittingOf(PACHINKO_SEAT, pachinkoTerms("fodder"), draws), 500)
     expect(fodder.some((sitting) => sitting.leaving === "saw-through")).toBe(false)
   })
@@ -322,15 +323,30 @@ describe("a sitting, played out many times", () => {
   test("at pachinko reads a machine more kindly with a hand of balls, whose border is lower where renting costs more than exchanging pays", () => {
     const cornered = (ownAvailable: number): SittingTerms => ({ ...pachinkoTerms("semi-pro"), tokenValue: 1000 / 280, ownAvailable })
     const poorOf = (ownAvailable: number): number =>
-      sittingsOf((draws) => Pachinko.sittingOf(PACHINKO_SEAT, cornered(ownAvailable), draws), 500).filter((sitting) => sitting.leaving === "saw-through" && sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0) <= 1260).length
+      sittingsOf((draws) => Pachinko.sittingOf(PACHINKO_SEAT, cornered(ownAvailable), draws), 500).filter((sitting) => sitting.leaving === "saw-through" && sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0) <= 2520).length
     expect(poorOf(0)).toBeGreaterThan(poorOf(10000) + 30)
   })
 
-  test("at pachislot a semi-professional leaves setting level 1 within ¥3,000, which its zones give away", () => {
+  test("at pachislot a semi-professional plays setting level 1, which its zones give away, for ¥5,000 to ¥10,000 before leaving it", () => {
     const sittings = sittingsOf((draws) => Pachislot.sittingOf(PACHISLOT_SEAT, pachislotTerms("semi-pro"), draws), 500)
-    const lowest = sittings.filter((sitting) => sitting.valueAtExchange < 0)
-    expect(lowest.length).toBeGreaterThan(100)
-    lowest.forEach((sitting) => expect(sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)).toBeLessThanOrEqual(150 + 5))
+    const lowest = sittings.filter((sitting) => sitting.valueAtExchange < 0 && sitting.leaving === "saw-through")
+    expect(lowest.length).toBeGreaterThan(10)
+    lowest.forEach((sitting) => {
+      expect(sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)).toBeGreaterThanOrEqual(250 - 5)
+      expect(sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)).toBeLessThanOrEqual(500 + 5)
+    })
+    expect(sittings.some((sitting) => sitting.leaving === "run-over")).toBe(false)
+  })
+
+  test("at pachislot a professional plays setting level 1 for ¥5,000 to ¥10,000 before leaving it, and gets up from setting level 6 only as the day ends", () => {
+    const sittings = sittingsOf((draws) => Pachislot.sittingOf(PACHISLOT_SEAT, pachislotTerms("pro"), draws), 1000)
+    const lowest = sittings.filter((sitting) => sitting.valueAtExchange < 0 && sitting.leaving === "saw-through")
+    expect(lowest.length).toBeGreaterThan(5)
+    lowest.forEach((sitting) => {
+      expect(sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)).toBeGreaterThanOrEqual(250 - 5)
+      expect(sitting.stretches.reduce((sum, stretch) => sum + stretch.shot, 0)).toBeLessThanOrEqual(500 + 5)
+    })
+    expect(sittings.some((sitting) => sitting.leaving === "run-over")).toBe(false)
   })
 
   test("at pachislot comes to its theoretical value", () => {
