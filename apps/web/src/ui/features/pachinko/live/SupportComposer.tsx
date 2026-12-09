@@ -3,7 +3,7 @@ import { createMemo, createSignal, Show, type JSX } from "solid-js"
 import type { ApplicationError } from "../../../../application/errors"
 import { addCheckpoints, reviseCheckpoints } from "../../../../application/live-play"
 import { jackpotCountingOf, type PachinkoDraft } from "../../../../core/live-play/draft"
-import { checkpointsForRapid, checkpointsForReading, type Reading, type ReadingRefusal, type SupportPhase } from "../../../../core/pachinko/reading"
+import { checkpointsForRapid, checkpointsForReading, type Reading, type ReadingRefusal, type RegularTurn, type SupportPhase } from "../../../../core/pachinko/reading"
 import { standingBefore, takenOf, withReadingRemoved } from "../../../../core/pachinko/revision"
 import type { Checkpoint } from "../../../../core/play-log/checkpoint"
 import type { Result } from "../../../../core/result/result"
@@ -20,7 +20,7 @@ import { feelTap } from "../../../primitives/vibration"
 import { describeError, describeReadingRefusal } from "../../../wording/errors"
 import { FIELD_PROBLEM_TEXT } from "../../../wording/fields"
 import { fieldAmountText } from "../../../wording/numbers"
-import { BACK_TO_REGULAR, BEYOND_HAND, RELIEF_DRIVE_SLIP, RELIEF_DRIVE_NAME, SUPPORT_END_ASKS, SUPPORT_NAMES, switchToText } from "../../../wording/pachinko/play"
+import { BACK_TO_REGULAR, BEYOND_HAND, REGULAR_TURN_NAMES, REGULAR_TURN_SLIPS, SUPPORT_END_ASKS, SUPPORT_NAMES, switchToText } from "../../../wording/pachinko/play"
 import { jackpotOptions, useBonuses, usualOverOf } from "./bonus-choice"
 import { ReadingDetail } from "./ReadingDetail"
 import { OverButton } from "./OverButton"
@@ -55,15 +55,16 @@ const OTHER_PHASE: Readonly<Record<SupportPhase, SupportPhase>> = { special: "ra
  * huddle see it; switching back takes that line away again, since a run
  * goes back to 確変 only by a jackpot — so a run has one turn however
  * often the bar is pressed, and none while one is being kept. The 遊タイム
- * is 時短 reached from regular games, and is never switched; it says, in
- * the warning's colour, how one pressed by a slip is taken away again.
+ * and a c時短 are 時短 reached from regular games, and are never switched;
+ * each says, in the warning's colour, how one pressed by a slip is taken
+ * away again.
  */
 export function SupportComposer(props: {
   readonly draft: PachinkoDraft
   readonly ordered: readonly Checkpoint[]
   readonly phase: SupportPhase
-  /** Whether the 時短 is the 遊タイム, with no jackpot since: it is then named so, is never switched, and ended leaves the 遊 counter at nought. */
-  readonly reliefDrive: boolean
+  /** How the 時短 was reached from regular games, with no jackpot since — the 遊タイム or a c時短 — where it was: it is then named so and never switched, and the 遊タイム ended leaves the 遊 counter at nought. */
+  readonly turn: RegularTurn | undefined
 }): JSX.Element {
   const app = useApp()
   const bonuses = useBonuses(() => props.draft)
@@ -78,7 +79,7 @@ export function SupportComposer(props: {
     setSending({ type: "typing" })
   }
   const read = (): Result<Omit<Reading, "at">, readonly ReadingProblem[]> =>
-    step().type === "ending" ? readSupportEnd(form(), before(), phase(), props.reliefDrive) : readRunJackpot(form(), bonuses(), before(), phase())
+    step().type === "ending" ? readSupportEnd(form(), before(), phase(), props.turn === "relief-drive") : readRunJackpot(form(), bonuses(), before(), phase())
   const nudged = (field: ReadingField): boolean => {
     const found = read()
     return nudge.red() && !found.ok && found.error.some((problem) => problem.field === field)
@@ -182,9 +183,9 @@ export function SupportComposer(props: {
           class="text-4xl font-black tracking-[0.15em]"
           classList={{ "[text-shadow:0_0_0.75rem_var(--special-bar-glow)]": phase() === "special", "[text-shadow:0_0_0.75rem_var(--rapid-bar-glow)]": phase() === "rapid" }}
         >
-          {props.reliefDrive ? RELIEF_DRIVE_NAME : SUPPORT_NAMES[phase()]}
+          {props.turn === undefined ? SUPPORT_NAMES[phase()] : REGULAR_TURN_NAMES[props.turn]}
         </span>
-        <Show when={step().type === "running" && !props.reliefDrive}>
+        <Show when={step().type === "running" && props.turn === undefined}>
           <button
             type="button"
             class="shrink-0 rounded-md border-2 px-3 py-2 text-sm font-bold shadow-md active:translate-y-px active:shadow-sm focus-visible:outline-2 focus-visible:outline-focus-ring"
@@ -198,12 +199,14 @@ export function SupportComposer(props: {
           </button>
         </Show>
       </div>
-      <Show when={props.reliefDrive && step().type === "running"}>
-        <p class="text-xs text-warning [&_svg]:inline [&_svg]:size-3.5 [&_svg]:align-[-0.15em]">
-          {RELIEF_DRIVE_SLIP.before}
-          <TrashIcon />
-          {RELIEF_DRIVE_SLIP.after}
-        </p>
+      <Show when={step().type === "running" ? props.turn : undefined} keyed>
+        {(turn) => (
+          <p class="text-xs text-warning [&_svg]:inline [&_svg]:size-3.5 [&_svg]:align-[-0.15em]">
+            {REGULAR_TURN_SLIPS[turn].before}
+            <TrashIcon />
+            {REGULAR_TURN_SLIPS[turn].after}
+          </p>
+        )}
       </Show>
       <Show
         when={step().type === "ending"}

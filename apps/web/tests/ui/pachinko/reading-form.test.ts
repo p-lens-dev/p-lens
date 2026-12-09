@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test"
 
 import { consumptionOf } from "../../../src/core/pachinko/consumption"
 import { withReadingsMerged } from "../../../src/core/pachinko/merging"
-import { checkpointsForRapid, checkpointsForReading, inReliefDrive, supportPhaseOf, type Reading } from "../../../src/core/pachinko/reading"
+import { checkpointsForRapid, checkpointsForReading, inReliefDrive, regularTurnOf, supportPhaseOf, type Reading } from "../../../src/core/pachinko/reading"
 import { gaugeNowOf, heldAsToldOf, reliefDriveCounter, standingBefore, takenOf, withReadingRevised } from "../../../src/core/pachinko/revision"
 import { mergeableSpan } from "../../../src/core/pachinko/merging"
 import type { PlayTerms } from "../../../src/core/parlor/terms"
 import type { Checkpoint } from "../../../src/core/play-log/checkpoint"
-import { bonusKey, formOfReading, readingFrom, readReadingForm, readReliefDrive, readRunJackpot, readSupportEnd, saysNothingNew } from "../../../src/ui/features/pachinko/live/reading-form"
+import { bonusKey, formOfReading, readEarlyEnd, readingFrom, readReadingForm, readReliefDrive, readRunJackpot, readSupportEnd, saysNothingNew } from "../../../src/ui/features/pachinko/live/reading-form"
 import { EVERY_JACKPOT } from "../../../src/core/play-log/live"
 
 const TEN_ROUNDS = { name: "10R確変", payout: 1500, spent: 100 }
@@ -183,7 +183,7 @@ describe("the 遊タイム reached in pachinko regular games", () => {
 
   test("is read at the counter where it comes, where the counter was left as it stood, and at the counter typed otherwise", () => {
     const left = readReliefDrive(form, [], before, reliefDriveCounter(500, before))
-    expect(left.ok && [left.value.counterSpins, left.value.phase, left.value.rapidBegan]).toEqual([500, "regular", true])
+    expect(left.ok && [left.value.counterSpins, left.value.phase, left.value.rapidBegan]).toEqual([500, "regular", "turned"])
     const typed = readReliefDrive({ ...form, counter: "480" }, [], before, reliefDriveCounter(500, before))
     expect(typed.ok && typed.value.counterSpins).toBe(480)
   })
@@ -199,6 +199,44 @@ describe("the 遊タイム reached in pachinko regular games", () => {
     const after = ended?.ok ? [...entered, ...ended.value] : entered
     expect(after.at(-1)).toMatchObject({ spins: 480, phase: "rapid", counter: { spins: 600, gauge: 0 } })
     expect([supportPhaseOf(after), gaugeNowOf(after, EVERY_JACKPOT)]).toEqual([undefined, 0])
+  })
+})
+
+describe("a c時短 come in pachinko regular games", () => {
+  const regular = LOG.slice(0, 2)
+  const before = standingBefore(regular, takenOf(regular).length, EVERY_JACKPOT)
+  const at = "2026-12-09T12:00:00+09:00"
+
+  test("turns the cabinet to 時短 at the counter typed, told apart from the 遊タイム, and is set right as it was", () => {
+    const read = readEarlyEnd({ ...readingFrom("regular", before), counter: "260" }, [], before)
+    expect(read.ok && [read.value.counterSpins, read.value.phase, read.value.jackpot, read.value.rapidBegan]).toEqual([260, "regular", { type: "none" }, "early-end"])
+    const came = read.ok ? checkpointsForReading(regular, { ...read.value, at }, false, EVERY_JACKPOT) : undefined
+    const entered = came?.ok ? [...regular, ...came.value] : regular
+    expect(entered.at(-1)).toMatchObject({ spins: 140, phase: "regular", event: { kind: "rapid-began", earlyEnd: true } })
+    expect([supportPhaseOf(entered), regularTurnOf(entered), inReliefDrive(entered)]).toEqual(["rapid", "early-end", false])
+    const last = takenOf(entered).length - 1
+    const shown = takenOf(entered).at(last)
+    expect(shown && formOfReading(shown.reading, standingBefore(entered, last, EVERY_JACKPOT)).rapidBegan).toBe("early-end")
+  })
+
+  test("run out leaves the 遊 counter counting on, as the data counter does", () => {
+    const read = readEarlyEnd({ ...readingFrom("regular", before), counter: "260" }, [], before)
+    const came = read.ok ? checkpointsForReading(regular, { ...read.value, at }, false, EVERY_JACKPOT) : undefined
+    const entered = came?.ok ? [...regular, ...came.value] : regular
+    const standing = standingBefore(entered, takenOf(entered).length, EVERY_JACKPOT)
+    const end = readSupportEnd({ ...readingFrom("rapid", standing), counter: "360" }, standing, "rapid", regularTurnOf(entered) === "relief-drive")
+    const ended = end.ok ? checkpointsForReading(entered, { ...end.value, at }, false, EVERY_JACKPOT) : undefined
+    const after = ended?.ok ? [...entered, ...ended.value] : entered
+    expect(after.at(-1)).toMatchObject({ spins: 240, phase: "rapid", counter: { spins: 360 } })
+    expect([supportPhaseOf(after), gaugeNowOf(after, EVERY_JACKPOT)]).toEqual([undefined, 360])
+  })
+
+  test("is not the 遊タイム, whose turn says nothing of a c時短", () => {
+    const read = readReliefDrive(readingFrom("regular", before), [], before, 500)
+    const reached = read.ok ? checkpointsForReading(regular, { ...read.value, at }, false, EVERY_JACKPOT) : undefined
+    const entered = reached?.ok ? [...regular, ...reached.value] : regular
+    expect(regularTurnOf(entered)).toBe("relief-drive")
+    expect(entered.at(-1)?.event).toEqual({ kind: "rapid-began" })
   })
 })
 

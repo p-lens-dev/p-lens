@@ -26,11 +26,20 @@ export interface Reading {
   readonly handsBefore?: readonly ReadingHand[]
   /** The cabinet's own 遊タイム counter as it showed with the data counter, where it was said: from here to the next jackpot, the spins toward the 遊タイム are the data counter's less the difference between them. */
   readonly gauge?: number
-  /** Whether the reading says the cabinet turned to 時短 there: from 確変, a line with nothing else on it, or from regular games, the 遊タイム reached; never a jackpot's. */
-  readonly rapidBegan?: true
+  /** How the reading says the cabinet turned to 時短 there, where it does: never on a jackpot's. */
+  readonly rapidBegan?: RapidBegan
   /** Whether the person counted the 電サポ's drift at this reading, though it may have come to none: then the line says it, and the play is measured by what was counted rather than by the formula's 電サポ中の増減. */
   readonly driftCounted?: true
 }
+
+/**
+ * How a cabinet turned to 時短 with no jackpot: `turned` from 確変, a
+ * line with nothing else on it, or from regular games the 遊タイム
+ * reached, as the state the reading was in says; `early-end` a c時短
+ * from regular games, a spin that was no jackpot, the 遊 counter
+ * counting on through it.
+ */
+export type RapidBegan = "turned" | "early-end"
 
 /**
  * The balls in hand at a point inside a reading folded from several: the
@@ -55,10 +64,12 @@ export interface ReadingHand {
  */
 export type Jackpot = { readonly type: "none" } | { readonly type: "untold" } | { readonly type: "bonus"; readonly bonus: BonusWon }
 
-const eventOf = (jackpot: Jackpot, rapidBegan: boolean): Pick<Checkpoint, "event"> => {
+const turnOf = (rapidBegan: RapidBegan): Pick<Checkpoint, "event"> => (rapidBegan === "early-end" ? { event: { kind: "rapid-began", earlyEnd: true } } : { event: { kind: "rapid-began" } })
+
+const eventOf = (jackpot: Jackpot, rapidBegan: RapidBegan | undefined): Pick<Checkpoint, "event"> => {
   switch (jackpot.type) {
     case "none":
-      return rapidBegan ? { event: { kind: "rapid-began" } } : {}
+      return rapidBegan === undefined ? {} : turnOf(rapidBegan)
     case "untold":
       return { event: { kind: "jackpot" } }
     case "bonus":
@@ -83,14 +94,23 @@ export const supportPhaseOf = (ordered: readonly Checkpoint[]): SupportPhase | u
 }
 
 /**
- * Whether the 時短 the cabinet is in is its 遊タイム, with no jackpot since:
- * the turn to it was made straight from regular games. Ended without one,
- * the cabinet's 遊 counter starts over where the data counter does not.
+ * How the 時短 the cabinet is in was reached straight from regular games,
+ * with no jackpot since: the 遊タイム, or a c時短. Either is never
+ * switched to 確変; the 遊タイム ended without a jackpot starts the
+ * cabinet's 遊 counter over where the data counter does not, and a c時短
+ * leaves it counting on. None where the 時短 came from 確変, or the
+ * cabinet is in no 時短.
  */
-export const inReliefDrive = (ordered: readonly Checkpoint[]): boolean => {
+export type RegularTurn = "relief-drive" | "early-end"
+
+export const regularTurnOf = (ordered: readonly Checkpoint[]): RegularTurn | undefined => {
   const last = ordered.at(-1)
-  return last?.event?.kind === "rapid-began" && (last.phase ?? "regular") === "regular"
+  if (last?.event?.kind !== "rapid-began" || (last.phase ?? "regular") !== "regular") return undefined
+  return last.event.earlyEnd === true ? "early-end" : "relief-drive"
 }
+
+/** Whether the 時短 the cabinet is in is its 遊タイム, with no jackpot since. */
+export const inReliefDrive = (ordered: readonly Checkpoint[]): boolean => regularTurnOf(ordered) === "relief-drive"
 
 /** Why a reading cannot be added as it stands: the counter shows less than it must by now, so it started over unseen. */
 export type ReadingRefusal = { readonly type: "counter-went-back"; readonly expectedAtLeast: number }
@@ -108,7 +128,7 @@ const readingFields = (ordered: readonly Checkpoint[], reading: Reading): Omit<C
     outlay: lastKnown(ordered, (checkpoint) => checkpoint.outlay) + reading.rented,
     at: reading.at,
     counter: reading.gauge === undefined ? { spins: reading.counterSpins } : { spins: reading.counterSpins, gauge: reading.gauge },
-    ...eventOf(reading.jackpot, reading.rapidBegan === true),
+    ...eventOf(reading.jackpot, reading.rapidBegan),
     phase: reading.phase,
     ...(replay === 0 ? {} : { replay }),
     ...(reading.driftCounted === true || reading.supported !== 0 ? { support } : {}),
@@ -168,7 +188,7 @@ export interface RapidRefusal {
  */
 export const checkpointsForRapid = (ordered: readonly Checkpoint[], at: string, counting: JackpotCounting): Result<readonly Checkpoint[], RapidRefusal> => {
   if (supportPhaseOf(ordered) !== "special") return Err({ type: "not-in-special" })
-  const reading: Reading = { counterSpins: counterNowOf(ordered, counting), phase: "special", rented: 0, replayed: 0, supported: 0, handed: 0, held: undefined, jackpot: { type: "none" }, at, rapidBegan: true }
+  const reading: Reading = { counterSpins: counterNowOf(ordered, counting), phase: "special", rented: 0, replayed: 0, supported: 0, handed: 0, held: undefined, jackpot: { type: "none" }, at, rapidBegan: "turned" }
   const made = checkpointsForReading(ordered, reading, false, counting)
   return made.ok ? made : Err({ type: "not-in-special" })
 }

@@ -8,7 +8,8 @@ import { jackpotCountingOf, tokenValueOfDraft, type PachinkoDraft, type PlayDraf
 import { consumptionOf, spinPerformanceOf } from "../../../../core/pachinko/consumption"
 import { withReadingsMerged, type Span } from "../../../../core/pachinko/merging"
 import { basisOf, type Basis } from "../../../../core/pachinko/formula"
-import { inReliefDrive, supportPhaseOf } from "../../../../core/pachinko/reading"
+import { regularTurnOf, supportPhaseOf } from "../../../../core/pachinko/reading"
+import { regularOf } from "../../../../core/pachinko/world"
 import { gaugeNowOf, standingBefore, takenOf } from "../../../../core/pachinko/revision"
 import { parsePlayLog, type Checkpoint, type PlayLogError } from "../../../../core/play-log/checkpoint"
 import { liveSummary, minutesPlayedOf } from "../../../../core/play-log/live"
@@ -68,11 +69,20 @@ export function LivePlay(props: {
     () => (props.draft.pachinko === undefined ? undefined : { machineId: props.draft.pachinko.machineId, formulaId: props.draft.pachinko.id }),
     (source) => loadFormula(app.services.catalog, source.machineId, source.formulaId),
   )
-  /** The basis of the play's formula, read from the catalog since a play carries only its figures, where its machine has a 遊タイム. */
-  const huntBasis = createMemo((): Basis | undefined => {
+  /** The basis of the play's formula, read from the catalog since a play carries only its figures. */
+  const basis = createMemo((): Basis | undefined => {
     const loaded = found()
-    const basis = loaded?.ok === true ? basisOf(loaded.value.listing.formula) : undefined
-    return basis !== undefined && reliefDriveOf(basis) !== undefined ? basis : undefined
+    return loaded?.ok === true ? basisOf(loaded.value.listing.formula) : undefined
+  })
+  /** The basis of the play's formula where its machine has a 遊タイム. */
+  const huntBasis = createMemo((): Basis | undefined => {
+    const solved = basis()
+    return solved !== undefined && reliefDriveOf(solved) !== undefined ? solved : undefined
+  })
+  /** Whether the play's machine has a c時短 in its regular games. */
+  const earlyEnd = createMemo((): boolean => {
+    const solved = basis()
+    return solved !== undefined && regularOf(solved.spec)?.earlyEnd !== undefined
   })
   const reliefDrive = (): number | undefined => {
     const basis = huntBasis()
@@ -247,8 +257,8 @@ export function LivePlay(props: {
                             when={work()}
                             keyed
                             fallback={
-                              <Show when={supportPhaseOf(checkpoints)} keyed fallback={<ReadingComposer draft={props.draft} ordered={checkpoints} revising={undefined} inserting={undefined} onRevised={done} onInsertBefore={insertBefore} reliefDrive={reliefDrive()} />}>
-                                {(phase) => <SupportComposer draft={props.draft} ordered={checkpoints} phase={phase} reliefDrive={inReliefDrive(checkpoints)} />}
+                              <Show when={supportPhaseOf(checkpoints)} keyed fallback={<ReadingComposer draft={props.draft} ordered={checkpoints} revising={undefined} inserting={undefined} onRevised={done} onInsertBefore={insertBefore} reliefDrive={reliefDrive()} earlyEnd={earlyEnd()} />}>
+                                {(phase) => <SupportComposer draft={props.draft} ordered={checkpoints} phase={phase} turn={regularTurnOf(checkpoints)} />}
                               </Show>
                             }
                           >
@@ -267,6 +277,7 @@ export function LivePlay(props: {
                                   onRevised={done}
                                   onInsertBefore={insertBefore}
                                   reliefDrive={undefined}
+                                  earlyEnd={false}
                                 />
                               )
                             }}

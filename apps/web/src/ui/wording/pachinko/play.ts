@@ -1,6 +1,6 @@
 import type { BorderGrade, BorderMark, BorderStanding } from "../../../core/pachinko/border-standing"
 import type { StretchRate } from "../../../core/pachinko/consumption"
-import type { SupportPhase } from "../../../core/pachinko/reading"
+import type { RegularTurn, SupportPhase } from "../../../core/pachinko/reading"
 import type { RevisionRefusal } from "../../../core/pachinko/revision"
 import type { Phase } from "../../../core/play-log/checkpoint"
 import { seal } from "../../../mummer"
@@ -12,14 +12,24 @@ export const PHASE_NAMES: Readonly<Record<Phase, string>> = { regular: "通常",
 /** The 電サポ's states as its bar shows them while they last. */
 export const SUPPORT_NAMES: Readonly<Record<SupportPhase, string>> = { special: "確変中", rapid: "時短中" }
 
-/** The bar's name while the 時短 is the 遊タイム, with no jackpot since. */
-export const RELIEF_DRIVE_NAME = "遊タイム中"
+/** The bar's name while the 時短 was reached from regular games, with no jackpot since: the 遊タイム, or a c時短. */
+export const REGULAR_TURN_NAMES: Readonly<Record<RegularTurn, string>> = { "relief-drive": "遊タイム中", "early-end": "時短中" }
 
-/** How a 遊タイム entered by a slip of the finger is left, on either side of the trash icon it names. */
-export const RELIEF_DRIVE_SLIP = { before: "遊タイムを押し間違えたときは、上の履歴の末尾をタップして、", after: "で削除してください。" } as const
+/** How a 遊タイム or a c時短 entered by a slip of the finger is left, on either side of the trash icon it names. */
+export const REGULAR_TURN_SLIPS: Readonly<Record<RegularTurn, { readonly before: string; readonly after: string }>> = {
+  "relief-drive": { before: "遊タイムを押し間違えたときは、上の履歴の末尾をタップして、", after: "で削除してください。" },
+  "early-end": { before: "c時短を押し間違えたときは、上の履歴の末尾をタップして、", after: "で削除してください。" },
+}
 
-/** The button beside 記録 that says the 遊タイム was reached at the counter typed. */
-export const RELIEF_DRIVE_REACHED = "遊タイム"
+/**
+ * The buttons beside 記録 that say the 遊タイム was reached, or a c時短
+ * came, at the counter typed: in full where the machine has one of them,
+ * and shortened where it has both, so that the two fit beside 記録.
+ */
+export const REGULAR_TURN_BUTTONS: Readonly<Record<"one" | "both", Readonly<Record<RegularTurn, string>>>> = {
+  one: { "relief-drive": "遊タイム", "early-end": "c時短" },
+  both: { "relief-drive": "遊", "early-end": "c時短" },
+}
 
 /** The button on the bar that says the 電サポ is in the other state. */
 export const switchToText = (phase: SupportPhase): string => `${PHASE_NAMES[phase]}に切替`

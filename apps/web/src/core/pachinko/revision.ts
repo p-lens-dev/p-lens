@@ -68,7 +68,7 @@ export const takenOf = (ordered: readonly Checkpoint[]): readonly Taken[] =>
         held: checkpoint.held,
         jackpot: jackpotOf(checkpoint),
         at: checkpoint.at ?? "",
-        ...(checkpoint.event?.kind === "rapid-began" ? { rapidBegan: true as const } : {}),
+        ...(checkpoint.event?.kind === "rapid-began" ? { rapidBegan: checkpoint.event.earlyEnd === true ? ("early-end" as const) : ("turned" as const) } : {}),
         ...(checkpoint.support === undefined ? {} : { driftCounted: true as const }),
         ...(checkpoint.counter?.gauge === undefined ? {} : { gauge: checkpoint.counter.gauge }),
         ...(checkpoint.handsBefore === undefined

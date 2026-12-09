@@ -24,10 +24,18 @@ describe("the tally form", () => {
         cabinetNumber: undefined,
         outlay: dec("12000"),
         takings: dec("3000"),
-        settlement: undefined,
+        settlement: { type: "cash-and-prizes" },
         theoreticalValue: dec("8000"), told: undefined,
       },
     })
+  })
+
+  test("reads a tally typed by hand as settled in cash and prizes, and one set right as it was settled", () => {
+    const typed = { ...emptyYenTallyForm("2026-10-04", {}), parlorKey: "listed:malehan-tokyokoukoku", outlay: "1500" }
+    const kept = { ...typed, parlorKey: "", settlement: { type: "off-book-savings" as const, cash: dec("1000") } }
+    const settled = (form: typeof typed): unknown => ((read) => (read.ok ? read.value.settlement : undefined))(readYenTallyForm(form, [MALEHAN], () => ID))
+    expect(settled(typed)).toEqual({ type: "cash-and-prizes" })
+    expect(settled(kept)).toEqual({ type: "off-book-savings", cash: dec("1000") })
   })
 
   test("leaves the theoretical value out when empty, takes nothing back where no takings are typed, and names the parlor chosen", () => {

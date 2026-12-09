@@ -70,7 +70,7 @@ const eventText = (event: PlayEvent | undefined, gameKind: PlayGameKind): string
     case "at-ended":
       return "AT終了"
     case "rapid-began":
-      return "時短突入"
+      return event.earlyEnd === true ? "c時短突入" : "時短突入"
     case "finished":
       return "終了"
   }

@@ -173,8 +173,9 @@ export interface Counter {
  * `rapid-began` is a pachinko cabinet turning to 時短: a run of 電サポ
  * turning from 確変, said as the person switches its bar — on the spins
  * the line before it was, since nobody reads the counter there, the spins
- * before it having been in 確変 — or the 遊タイム reached in regular games,
- * on a reading of them.
+ * before it having been in 確変 — or, on a reading of regular games, the
+ * 遊タイム reached there, or a c時短 (`earlyEnd`): a spin that was no
+ * jackpot turning the cabinet to 時短, its 遊 counter counting on.
  * `finished` is the play's last line, written as the play is recorded: its
  * `at` is when the play finished, as the person gave it, and it adds nothing
  * to the totals.
@@ -184,7 +185,7 @@ export type PlayEvent =
   | { readonly kind: "cz-missed" }
   | { readonly kind: "bonus-missed" }
   | { readonly kind: "at-ended"; readonly completed?: boolean; readonly sets?: number; readonly medals?: number; readonly ending?: string }
-  | { readonly kind: "rapid-began" }
+  | { readonly kind: "rapid-began"; readonly earlyEnd?: true }
   | { readonly kind: "finished" }
 
 /** Counts by name: bonuses on a counter, or small wins a player counted. */
@@ -278,7 +279,7 @@ const isEvent = (value: unknown): value is PlayEvent =>
   ((value["kind"] === "jackpot" && (value["approximate"] === undefined || value["approximate"] === true) && (value["bonus"] === undefined || isBonusWon(value["bonus"]))) ||
     (value["kind"] === "cz-missed" && value["approximate"] === undefined) ||
     (value["kind"] === "bonus-missed" && value["approximate"] === undefined) ||
-    value["kind"] === "rapid-began" ||
+    (value["kind"] === "rapid-began" && (value["earlyEnd"] === undefined || value["earlyEnd"] === true)) ||
     value["kind"] === "finished" ||
     isAtEnded(value))
 

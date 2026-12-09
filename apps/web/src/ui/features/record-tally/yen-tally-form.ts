@@ -44,7 +44,7 @@ export interface YenTallyForm {
   readonly userTags: readonly string[]
   /** The note the tally is written down with, as typed. */
   readonly userMemo: string
-  /** How a recorded tally's two sides were settled, carried as it was through setting it right: no field asks it. */
+  /** How a recorded tally's two sides were settled, carried as it was through setting it right: no field asks it, and one that says none is read as cash and prizes (`settlementTyped`). */
   readonly settlement: Settlement | undefined
   /** What a recorded tally of a play at no parlor said was handed between players, in yen, carried as it was through setting it right: no field asks it. */
   readonly handed?: Decimal
@@ -251,6 +251,16 @@ const readTold = (form: YenTallyForm): Read<TallyTold | undefined> => {
 const problemOf = (read: Read<unknown>): readonly FieldProblem[] => (read.ok ? [] : [read.error])
 
 /**
+ * How a tally typed by hand was settled: as its recorded tally said, and
+ * otherwise in cash and prizes, the form asking for the cash put in and
+ * the special prizes taken home. Both sides are then written as they are,
+ * so a tally's cash and prizes are counted whole, not only what lies
+ * between them; a tally recorded with that alone is written so once set
+ * right.
+ */
+const settlementTyped = (form: Pick<YenTallyForm, "settlement">): Settlement => form.settlement ?? { type: "cash-and-prizes" }
+
+/**
  * The form read into a tally in yen, or every field that could not be
  * read. Whether the tally can be written is the core's to say afterwards.
  * The tally's id is asked for once its date is read: a tally added by hand
@@ -276,7 +286,7 @@ export const readYenTallyForm = (form: YenTallyForm, parlors: readonly Parlor[],
     cabinetNumber: form.cabinetNumber.trim() === "" ? undefined : form.cabinetNumber,
     outlay: outlay.value,
     takings: takings.value,
-    settlement: form.settlement,
+    settlement: settlementTyped(form),
     theoreticalValue: theoreticalValue.value,
     told: told.value,
     ...(form.handed === undefined ? {} : { handed: form.handed }),

@@ -1,5 +1,5 @@
 import type { MachineBonus } from "../../../../core/catalog/catalog"
-import type { Jackpot, Reading, ReadingHand, SupportPhase } from "../../../../core/pachinko/reading"
+import type { Jackpot, RapidBegan, Reading, ReadingHand, SupportPhase } from "../../../../core/pachinko/reading"
 import { handsBeyondHand, type Before } from "../../../../core/pachinko/revision"
 import type { Phase } from "../../../../core/play-log/checkpoint"
 import { Err, Ok, type Result } from "../../../../core/result/result"
@@ -44,8 +44,8 @@ export interface ReadingForm {
   readonly over: string
   readonly gauge: number | undefined
   readonly handsBefore: readonly ReadingHand[]
-  /** Whether a reading set right is the 電サポ turning to 時短, kept as it was: said on the bar, never typed here. */
-  readonly rapidBegan: boolean
+  /** How a reading set right says the cabinet turned to 時短, kept as it was: said on the bar or by the button beside 記録, never typed here. */
+  readonly rapidBegan: RapidBegan | undefined
 }
 
 export type ReadingField = "counter" | "held" | "rented" | "replayed" | "supported" | "handed" | "over"
@@ -74,7 +74,7 @@ export const readingFrom = (phase: Phase, before: Before): ReadingForm => ({
   over: "",
   gauge: undefined,
   handsBefore: [],
-  rapidBegan: false,
+  rapidBegan: undefined,
 })
 
 const COUNT = /^\d+$/
@@ -149,7 +149,7 @@ export const formOfReading = (reading: Reading, before: Before): ReadingForm => 
   over: reading.jackpot.type === "bonus" && reading.jackpot.bonus.over !== undefined ? String(reading.jackpot.bonus.over) : "",
   gauge: reading.gauge,
   handsBefore: reading.handsBefore ?? [],
-  rapidBegan: reading.rapidBegan === true,
+  rapidBegan: reading.rapidBegan,
 })
 
 /** The choice in the bonus list as a list keys it: a listed bonus by its name, which its machine has once. */
@@ -189,7 +189,7 @@ export const readReadingForm = (form: ReadingForm, bonuses: readonly MachineBonu
     held: told,
     jackpot: jackpotOf(form.jackpot, bonuses, over.value),
     ...(form.gauge === undefined ? {} : { gauge: form.gauge }),
-    ...(form.rapidBegan ? { rapidBegan: true as const } : {}),
+    ...(form.rapidBegan === undefined ? {} : { rapidBegan: form.rapidBegan }),
     ...((hands) => (hands.length === 0 ? {} : { handsBefore: hands }))(handsWithin(form.handsBefore, counter.value, rented.value, replayed.value)),
   })
 }
@@ -210,7 +210,11 @@ export const readSupportEnd = (form: ReadingForm, before: Before, phase: Support
 
 /** A reading of regular games as the 遊タイム is reached: the form as typed, its counter where the 遊タイム comes where it was left where it stood. */
 export const readReliefDrive = (form: ReadingForm, bonuses: readonly MachineBonus[], before: Before, reliefDriveAt: number): Result<Omit<Reading, "at">, readonly ReadingProblem[]> =>
-  readReadingForm({ ...form, phase: "regular", jackpot: NO_JACKPOT, rapidBegan: true, ...(readCount(form.counter) === before.counter && reliefDriveAt > before.counter ? { counter: String(reliefDriveAt) } : {}) }, bonuses, before)
+  readReadingForm({ ...form, phase: "regular", jackpot: NO_JACKPOT, rapidBegan: "turned", ...(readCount(form.counter) === before.counter && reliefDriveAt > before.counter ? { counter: String(reliefDriveAt) } : {}) }, bonuses, before)
+
+/** A reading of regular games as a c時短 comes: the form as typed, at the counter typed — a c時短 comes on any spin, so none is supposed — and no jackpot. */
+export const readEarlyEnd = (form: ReadingForm, bonuses: readonly MachineBonus[], before: Before): Result<Omit<Reading, "at">, readonly ReadingProblem[]> =>
+  readReadingForm({ ...form, phase: "regular", jackpot: NO_JACKPOT, rapidBegan: "early-end" }, bonuses, before)
 
 /** The hands a reading made of several knew inside it that still stand inside it as it is set right: none further on than its counter, nor having rented or drawn more than it did. */
 const handsWithin = (hands: readonly ReadingHand[], counterSpins: number, rented: number, replayed: number): readonly ReadingHand[] =>

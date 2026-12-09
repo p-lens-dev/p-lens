@@ -3,7 +3,7 @@ import { createMemo, createSignal, For, Show, type JSX } from "solid-js"
 import type { ApplicationError } from "../../../../application/errors"
 import { addCheckpoints, reviseCheckpoints } from "../../../../application/live-play"
 import { jackpotCountingOf, type PachinkoDraft, type PlayDraft } from "../../../../core/live-play/draft"
-import { checkpointsForReading, type ReadingRefusal } from "../../../../core/pachinko/reading"
+import { checkpointsForReading, type ReadingRefusal, type RegularTurn } from "../../../../core/pachinko/reading"
 import { handDriftOf, RECOUNT_AFTER, type HandDrift } from "../../../../core/pachinko/consumption"
 import { rentalPressOf } from "../../../../core/pachinko/rental-press"
 import { reliefDriveCounter, standingBefore, takenOf, withReadingInserted, withReadingRemoved, withReadingRevised, type Before, type RevisionRefusal, type Taken } from "../../../../core/pachinko/revision"
@@ -23,19 +23,19 @@ import { feelTap } from "../../../primitives/vibration"
 import { describeError, describeReadingRefusal } from "../../../wording/errors"
 import { FIELD_PROBLEM_TEXT } from "../../../wording/fields"
 import { amountText } from "../../../wording/numbers"
-import { BEYOND_HAND, CHANGED_SINCE_REMOVED, describeRevisionRefusal, PHASE_NAMES, recountText, READING_REMOVED, REMOVAL_TAKEN_BACK, REMOVE_READING, RELIEF_DRIVE_REACHED, TAKE_BACK, TAKE_BACK_FAILED, JACKPOT_HELD_NOTE } from "../../../wording/pachinko/play"
+import { BEYOND_HAND, CHANGED_SINCE_REMOVED, describeRevisionRefusal, PHASE_NAMES, recountText, READING_REMOVED, REMOVAL_TAKEN_BACK, REMOVE_READING, REGULAR_TURN_BUTTONS, TAKE_BACK, TAKE_BACK_FAILED, JACKPOT_HELD_NOTE } from "../../../wording/pachinko/play"
 import { jackpotOptions, useBonuses, usualOverOf } from "./bonus-choice"
 import { ReadingDetail } from "./ReadingDetail"
 import { PressButton } from "./PressButton"
 import { OverButton } from "./OverButton"
-import { formOfReading, readingFrom, readReadingForm, readReliefDrive, saysNothingNew, withMore, type ReadingField, type ReadingForm } from "./reading-form"
+import { formOfReading, readEarlyEnd, readingFrom, readReadingForm, readReliefDrive, saysNothingNew, withMore, type ReadingField, type ReadingForm } from "./reading-form"
 import { seal } from "../../../../mummer"
 
 /** Where an entry of a reading is: being typed, being kept, refused, or failed to be kept. */
 type Sending =
   | { readonly type: "typing" }
   | { readonly type: "keeping" }
-  | { readonly type: "refused"; readonly refusal: ReadingRefusal; readonly toReliefDrive: boolean }
+  | { readonly type: "refused"; readonly refusal: ReadingRefusal; readonly turn: RegularTurn | undefined }
   | { readonly type: "unrevisable"; readonly refusal: RevisionRefusal }
   | { readonly type: "failed"; readonly error: ApplicationError }
 
@@ -77,6 +77,8 @@ export function ReadingComposer(props: {
   readonly onInsertBefore: (index: number) => void
   /** The spins the machine's 遊タイム comes at, for a machine with one: a new reading may then say it was reached. */
   readonly reliefDrive: number | undefined
+  /** Whether the machine's regular games have a c時短: a new reading may then say one came. */
+  readonly earlyEnd: boolean
 }): JSX.Element {
   const app = useApp()
   const bonuses = useBonuses(() => props.draft)
@@ -144,21 +146,26 @@ export function ReadingComposer(props: {
     return current.type === "failed" ? current.error : undefined
   }
 
-  /** The reading as typed, or — as the 遊タイム is reached — the same turning the cabinet to 時短, its counter where the 遊タイム comes where it was left. */
-  const readFor = (toReliefDrive: boolean): ReturnType<typeof read> =>
-    toReliefDrive && props.reliefDrive !== undefined ? readReliefDrive(form(), bonuses(), before(), reliefDriveCounter(props.reliefDrive, before())) : read()
+  /** The reading as typed, or the same turning the cabinet to 時短: as the 遊タイム is reached, its counter where the 遊タイム comes where it was left; as a c時短 comes, at the counter typed. */
+  const readFor = (turn: RegularTurn | undefined): ReturnType<typeof read> => {
+    if (turn === "early-end") return readEarlyEnd(form(), bonuses(), before())
+    return turn === "relief-drive" && props.reliefDrive !== undefined ? readReliefDrive(form(), bonuses(), before(), reliefDriveCounter(props.reliefDrive, before())) : read()
+  }
+  /** The buttons beside 記録 for the turns to 時短 the machine's regular games have, worded to fit beside each other. */
+  const turns = (): readonly RegularTurn[] => [...(props.reliefDrive === undefined ? [] : (["relief-drive"] as const)), ...(props.earlyEnd ? (["early-end"] as const) : [])]
+  const turnLabel = (turn: RegularTurn): string => REGULAR_TURN_BUTTONS[turns().length > 1 ? "both" : "one"][turn]
 
-  const send = async (missedJackpot: boolean, toReliefDrive: boolean): Promise<void> => {
+  const send = async (missedJackpot: boolean, turn: RegularTurn | undefined): Promise<void> => {
     settleTyping()
-    const reading = readFor(toReliefDrive)
+    const reading = readFor(turn)
     if (sending().type === "keeping") return
-    if (!reading.ok || (!toReliefDrive && saysNothingNew(reading.value, before()))) {
+    if (!reading.ok || (turn === undefined && saysNothingNew(reading.value, before()))) {
       nudge.nudge()
       return
     }
     const checkpoints = checkpointsForReading(props.ordered, { ...reading.value, at: app.services.now() }, missedJackpot, jackpotCountingOf(props.draft))
     if (!checkpoints.ok) {
-      setSending({ type: "refused", refusal: checkpoints.error, toReliefDrive })
+      setSending({ type: "refused", refusal: checkpoints.error, turn })
       return
     }
     setSending({ type: "keeping" })
@@ -241,14 +248,14 @@ export function ReadingComposer(props: {
         event.preventDefault()
         if (props.revising !== undefined) void saveRevision(props.revising)
         else if (props.inserting !== undefined) void saveInsertion(props.inserting)
-        else void send(false, false)
+        else void send(false, undefined)
       }}
     >
       <Show when={refusal()} keyed>
         {(refused) => (
           <div role="alert" class="flex flex-wrap items-center gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm text-text-primary">
             <span class="flex-1">{describeReadingRefusal(refused.refusal)}</span>
-            <Button size="small" variant="secondary" onClick={() => void send(true, refused.toReliefDrive)}>
+            <Button size="small" variant="secondary" onClick={() => void send(true, refused.turn)}>
               記録漏れの大当りを足して記録
             </Button>
           </div>
@@ -362,18 +369,20 @@ export function ReadingComposer(props: {
                     <Button type="submit" class="h-10 shrink-0 px-5" onClick={feelTap}>
                       記録
                     </Button>
-                    <Show when={props.reliefDrive !== undefined}>
-                      <Button
-                        variant="secondary"
-                        class="ml-auto h-10 shrink-0 px-2"
-                        onClick={() => {
-                          feelTap()
-                          void send(false, true)
-                        }}
-                      >
-                        {RELIEF_DRIVE_REACHED}
-                      </Button>
-                    </Show>
+                    <For each={turns()}>
+                      {(turn, index) => (
+                        <Button
+                          variant="secondary"
+                          class={index() === 0 ? "ml-auto h-10 shrink-0 px-2" : "h-10 shrink-0 px-2"}
+                          onClick={() => {
+                            feelTap()
+                            void send(false, turn)
+                          }}
+                        >
+                          {turnLabel(turn)}
+                        </Button>
+                      )}
+                    </For>
                   </>
                 }
               >

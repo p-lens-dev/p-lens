@@ -105,6 +105,18 @@ describe("a recorded tally, read back from its entry", () => {
     expect(["gain", "even"].map(madeBy)).toEqual(["3000", "0"])
   })
 
+  test("counts a tally settled in cash and prizes whole, a win or a loss, at a parlor and beside savings, and is that tally once read back", async () => {
+    const { session } = await setUp()
+    const settled = { type: "cash-and-prizes" } as const
+    const won: YenTally = { ...TALLIED, id: "won-in-cash" as PlayId, date: "2026-11-01" as IsoDate, outlay: dec("3000"), takings: dec("5000"), settlement: settled }
+    const lost: YenTally = { ...won, id: "lost-in-cash" as PlayId, outlay: dec("3000"), takings: dec("1000") }
+    const saved: YenTally = { ...won, id: "saved-in-cash" as PlayId, gameKind: "pachinko", takings: dec("2000"), theoreticalValue: undefined, savings: { drawn: dec("500"), deposited: dec("0"), redeemed: dec("0"), tokenRental: dec("4"), tokenExchange: dec("28"), pool: { kind: "ball", tier: "4円" } } }
+    for (const tally of [won, lost, saved]) expect(await recordYenTally(session, BOOK, tally)).toMatchObject({ ok: true })
+    for (const tally of [won, lost, saved]) expect(await recordedOf(session, tally.id)).toEqual({ ok: true, value: { type: "yen", tally } })
+    const overall = await loadOverall(session, BOOK, "date:2026-11-01")
+    expect(overall.ok && [overall.value.cash, overall.value.specialPrizes].map(toPlainString)).toEqual(["9000", "8000"])
+  })
+
   test("is at a parlor of the list the book did not keep, its savings untouched, once recorded or set right there", async () => {
     const { session, storage } = await setUp()
     const fresh: Parlor = { name: "マレハン聖域十二宮支店", identity: { type: "listed", id: "sanctuary" as ParlorId }, pools: [] }
