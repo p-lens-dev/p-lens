@@ -82,6 +82,9 @@ export const noteText = (note: Note): string => {
   }
 }
 
+/** What the top bar's backup button is named: its note, where there is one, or where it leads. */
+export const backupButtonText = (note: Note | undefined): string => (note === undefined ? "バックアップ" : noteText(note))
+
 /** Where a book stands against its backups, in a few words. */
 export const standingText = (standing: Standing): string => {
   switch (standing.type) {
