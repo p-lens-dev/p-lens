@@ -2,7 +2,12 @@ import { createEffect, createMemo, createResource, createSignal, type Accessor }
 
 import type { ApplicationError, Outcome } from "../../../application/errors"
 import type { TermsUsed } from "../../../application/inference-terms"
-import type { RecordingContext } from "../../../application/record-tally"
+import { loadSavingsLeftOn, type RecordingContext, type SavingsDay } from "../../../application/record-tally"
+import type { BookId } from "../../../core/book/book"
+import { parseIsoDate } from "../../../core/calendar/calendar"
+import type { Decimal } from "../../../core/decimal/decimal"
+import { identityKey } from "../../../core/parlor/parlor"
+import { tokenKindOf } from "../../../core/play/play"
 import { findMachines } from "../../../application/catalog"
 import type { Weighing, WeighingAsked } from "../../../application/pachinko/inference"
 import { loadInferable, type Inferable, type SettingInference } from "../../../application/pachislot/setting-inference"
@@ -34,7 +39,7 @@ import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import { offersByKey, parlorOffers, type ParlorOffer } from "../parlor-offers/parlor-offers"
 import type { FieldProblem, FormField } from "./form"
-import { atToldOf, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, readYenTallyForm, resultOfYenTally, termsTypedOf, toldFiguresOf, weighingTermsFormOf, withInferred, withReportedRates, type YenTallyForm } from "./yen-tally-form"
+import { atToldOf, cameOfNothing, savingsLeftOver, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, readYenTallyForm, resultOfYenTally, termsTypedOf, toldFiguresOf, weighingTermsFormOf, withInferred, withReportedRates, type YenTallyForm } from "./yen-tally-form"
 import { seal } from "../../../mummer"
 import { chosenParlorText } from "../../wording/parlor"
 import type { LocateError } from "../../../location/port/locator"
@@ -53,6 +58,8 @@ export type Lacking = Readonly<Record<"hours" | "machine" | "outlay" | "theoreti
 /** What a tally typed in by its totals is given by the screen it is typed in on: what it starts filled with, what a name typed stops, where the survey brings the person back to, and what recording means. */
 export interface YenTallyEditingGiven {
   readonly context: RecordingContext
+  /** The book the tally is typed into, whose tallies of the same day are asked what they left in savings. */
+  readonly bookId: BookId
   /** The parlor list and this device's submissions: with the book's own parlors, all a tally may be said to be at. */
   readonly list: ParlorList
   readonly submissions: readonly KeptSubmission[]
@@ -116,6 +123,12 @@ export interface YenTallyEditing {
   readonly counterBonuses: () => readonly Pachislot.Countable[]
   /** Whether anything is set of what a pachislot setting level is read from beside the form's own fields: the counter, or terms other than the usual. */
   readonly counterSet: () => boolean
+  /** What the day's other tallies left in savings that this one has not taken back, in tokens: none where there is none. */
+  readonly savingsLeftOver: () => Decimal | undefined
+  /** Whether the tally says something came back of nothing. */
+  readonly cameOfNothing: () => boolean
+  /** Whether the tally is at a parlor, whose savings the day's tallies moved; at none they moved savings the book does not keep. */
+  readonly atParlor: () => boolean
   readonly resultText: () => string
   readonly resultTone: () => ReturnType<typeof toneOf> | undefined
   readonly previewText: () => string | undefined
@@ -209,6 +222,18 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   }
   const offeredParlors = createMemo(() => offers().map((offer) => offer.parlor))
   const read = createMemo(() => mapOk(readYenTallyForm(form(), offeredParlors(), given.playIdOn), (tally) => withAside(tally, given.aside())))
+  /** The day, kind and parlor whose savings the day's other tallies are asked about, the tally being typed left out: none while the day or the parlor does not read, and asked again only when one of them changes. */
+  const savingsDay = createMemo(
+    (): SavingsDay | undefined => {
+      const date = parseIsoDate(form().date)
+      const key = form().parlorKey
+      const parlor = key === "" ? undefined : offeredParlors().find((offered) => identityKey(offered.identity) === key)
+      return !date.ok || (key !== "" && parlor === undefined) ? undefined : { date: date.value, kind: tokenKindOf(form().gameKind), parlorName: parlor?.name, excluding: given.playIdOn(date.value) }
+    },
+    undefined,
+    { equals: (before, after) => before?.date === after?.date && before?.kind === after?.kind && before?.parlorName === after?.parlorName && before?.excluding === after?.excluding },
+  )
+  const [savingsLeft] = createResource(savingsDay, async (day) => ((left) => (left.ok ? left.value : undefined))(await loadSavingsLeftOn(app.services.session, given.bookId, day)))
   const problemAt = (field: FormField): FieldProblem | undefined => {
     const found = read()
     return found.ok ? undefined : found.error.find((candidate) => candidate.field === field)
@@ -397,6 +422,9 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     atMachine,
     missesWouldSharpen,
     counterSet,
+    savingsLeftOver: () => ((left) => (left === undefined ? undefined : savingsLeftOver(form(), left, savingsDay()?.parlorName !== undefined)))(savingsLeft()),
+    cameOfNothing: () => cameOfNothing(form()),
+    atParlor: () => form().parlorKey !== "",
     resultText,
     resultTone,
     previewText,

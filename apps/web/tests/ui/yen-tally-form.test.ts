@@ -5,7 +5,7 @@ import type { PlayId } from "../../src/core/play/play"
 import * as Pachinko from "../../src/core/pachinko"
 import * as Pachislot from "../../src/core/pachislot"
 import type { YenTally } from "../../src/core/tally/tally"
-import { atToldOf, emptyYenTallyForm, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, termsTypedOf, withInferred, yenTallyFormOf, HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, readYenTallyForm, resultOfYenTally } from "../../src/ui/features/record-tally/yen-tally-form"
+import { atToldOf, emptyYenTallyForm, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, termsTypedOf, withInferred, yenTallyFormOf, HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, readYenTallyForm, resultOfYenTally, savingsLeftOver, cameOfNothing } from "../../src/ui/features/record-tally/yen-tally-form"
 import { MALEHAN, dec } from "../support/values"
 
 const ID = "new" as PlayId
@@ -51,6 +51,23 @@ describe("the tally form", () => {
     expect(resultOfYenTally({ ...empty, outlay: "10000", takings: "8000", savingsDrawn: "500", savingsChange: "-1000" })).toEqual(dec("-7357.1435"))
     expect(resultOfYenTally({ ...empty, outlay: "10000", savingsDrawn: "1.5" })).toBeUndefined()
     expect(resultOfYenTally({ ...empty, outlay: "10000", savingsDrawn: "500", weighingTerms: { rentedPerThousand: "250", exchangedPerHundred: "" } })).toBeUndefined()
+  })
+
+  test("tells of savings the day's other tallies left that the tally typed has not taken back, and of something come back of nothing", () => {
+    const empty = { ...emptyYenTallyForm("2026-10-04", {}), weighingTerms: { rentedPerThousand: "250", exchangedPerHundred: "28" } }
+    expect(savingsLeftOver(empty, dec("3400"), true)).toEqual(dec("3400"))
+    expect(savingsLeftOver({ ...empty, savingsChange: "-1000" }, dec("3400"), true)).toEqual(dec("3400"))
+    expect(savingsLeftOver({ ...empty, savingsChange: "-3400" }, dec("3400"), true)).toBeUndefined()
+    expect(savingsLeftOver({ ...empty, savingsDrawn: "3400" }, dec("3400"), true)).toBeUndefined()
+    expect(savingsLeftOver(empty, dec("0"), true)).toBeUndefined()
+    expect(savingsLeftOver(empty, dec("10000.0012"), false)).toEqual(dec("2800"))
+    expect(savingsLeftOver({ ...empty, savingsChange: "-2800" }, dec("10000.0012"), false)).toBeUndefined()
+    expect(savingsLeftOver({ ...empty, weighingTerms: { rentedPerThousand: "250", exchangedPerHundred: "" } }, dec("10000"), false)).toBeUndefined()
+    expect(cameOfNothing({ ...empty, outlay: "0", takings: "15000" })).toBe(true)
+    expect(cameOfNothing({ ...empty, outlay: "0", takings: "15000", savingsChange: "-3000" })).toBe(false)
+    expect(cameOfNothing({ ...empty, outlay: "0", takings: "15000", savingsDrawn: "3000" })).toBe(false)
+    expect(cameOfNothing({ ...empty, outlay: "1000", takings: "15000" })).toBe(false)
+    expect(cameOfNothing({ ...empty, outlay: "", takings: "15000" })).toBe(false)
   })
 
   test("reads savings at a parlor as its pool on the terms typed, and at no parlor as none of a parlor's", () => {

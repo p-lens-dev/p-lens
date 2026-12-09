@@ -52,6 +52,7 @@ export function YenTallyEditor(props: {
 }): JSX.Element {
   const editing = createYenTallyEditing({
     context: props.context,
+    bookId: props.bookId,
     list: props.list,
     submissions: props.submissions,
     initial: props.initial,

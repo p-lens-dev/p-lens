@@ -1,5 +1,5 @@
 import { parseIsoDate, type IsoDate } from "../../../core/calendar/calendar"
-import { ZERO, add, decimal, isZero, parseDecimal, subtract, toPlainString, type Decimal } from "../../../core/decimal/decimal"
+import { ZERO, add, decimal, isNegative, isZero, multiply, parseDecimal, quotient, rounded, subtract, toPlainString, type Decimal } from "../../../core/decimal/decimal"
 import type { InferenceTerms, KeptInferenceTerms } from "../../../core/book/settings"
 import { identityKey, type Parlor } from "../../../core/parlor/parlor"
 import { rentalOfCorner, reportedRateAt, REPORTED_TIER, type ReportedRate, type ReportedRates } from "../../../core/parlor/reported-rates"
@@ -184,6 +184,32 @@ export const yenSidesOf = (form: Pick<YenTallyForm, "outlay" | "takings"> & Savi
   const savings = savingsYenTyped(form)
   return outlay.ok && takings.ok && savings !== undefined ? { outlay: outlay.value, drawn: savings.drawn, takings: takings.value, deposited: savings.deposited, redeemed: savings.redeemed } : undefined
 }
+
+const isPositive = (value: Decimal): boolean => !isNegative(value) && !isZero(value)
+
+/**
+ * What a day's other tallies left in savings that the tally typed has not
+ * taken back, as a person typing one machine after another, tokens carried
+ * on between them, is told it: none where they left none, or the tally
+ * typed takes it all back, or more. `left` is what they left: at a parlor
+ * in tokens, at none in yen, savings the book does not keep, counted back
+ * to tokens at the exchange the form's terms say — and none while those do
+ * not read.
+ */
+export const savingsLeftOver = (form: SavingsTyped, left: Decimal, atParlor: boolean): Decimal | undefined => {
+  const savings = readSavings(form, undefined)
+  if (!savings.ok || !isPositive(left)) return undefined
+  const moved = savings.value === undefined ? ZERO : subtract(subtract(savings.value.deposited, savings.value.redeemed), savings.value.drawn)
+  if (atParlor) return isPositive(add(left, moved)) ? left : undefined
+  const typed = termsTypedOf(form)
+  const terms = typed === undefined ? undefined : savingsTermsOf(typed)
+  if (terms === undefined || !savingsTermsRead(terms) || !isPositive(add(left, savingsYenOf(moved, terms)))) return undefined
+  return rounded(quotient(multiply(left, terms.tokenExchange), decimal(100n, 0), RATE_PLACES), 0)
+}
+
+/** Whether a tally typed says something came back of nothing — no cash put in, no savings drawn on or redeemed, and takings all the same — as tokens carried in from the machine before would, typed nowhere. */
+export const cameOfNothing = (form: Pick<YenTallyForm, "outlay" | "takings"> & SavingsTyped): boolean =>
+  ((sides) => sides !== undefined && isZero(sides.outlay) && isZero(sides.drawn) && isZero(sides.redeemed) && isPositive(sides.takings))(yenSidesOf(form))
 
 /** What came back of a tally typed, in yen: the takings, with the savings put in added and those redeemed, which the takings hold already, taken off. */
 export const returnedOf = (sides: YenSides): Decimal => subtract(add(sides.takings, sides.deposited), sides.redeemed)

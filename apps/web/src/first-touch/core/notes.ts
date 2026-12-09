@@ -20,6 +20,7 @@ export type FirstTouchNote =
   | "left-to-savings"
   | "drawn-from-savings"
   | "box-count"
+  | "outlay"
   | "takings"
   | "theoretical-typed"
   | "paid-out"
@@ -43,6 +44,7 @@ export const FIRST_TOUCH_NOTES: readonly FirstTouchNote[] = [
   "left-to-savings",
   "drawn-from-savings",
   "box-count",
+  "outlay",
   "takings",
   "theoretical-typed",
   "paid-out",
@@ -101,6 +103,7 @@ const RULES: readonly Rule[] = [
   { screens: ["live-record"], name: /^持ち(玉|メダル)$/, atParlor: true, note: "left-to-savings" },
   { screens: ["live-record"], name: /^貯(玉|メダル)引出$/, atParlor: true, note: "drawn-from-savings" },
   { screens: ["live-record"], name: "箱で数える", note: "box-count" },
+  { screens: ["tally"], name: "投資額", note: "outlay" },
   { screens: ["tally"], name: "回収額", note: "takings" },
   { screens: ["tally"], name: "期待値を入力する", note: "theoretical-typed" },
   { screens: ["elsewhere"], name: "払出数", note: "paid-out" },

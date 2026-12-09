@@ -4,7 +4,7 @@ import { loadActivity } from "../../src/application/activity"
 import { createBookSession } from "../../src/application/book-session"
 import { loadOverall } from "../../src/application/overall"
 import { loadTally, loadTallies } from "../../src/application/tallies"
-import { recordTokenTally, recordYenTally } from "../../src/application/record-tally"
+import { loadSavingsLeftOn, recordTokenTally, recordYenTally, type SavingsDay } from "../../src/application/record-tally"
 import { loadRecordedTally, moveTokenTally, removeTally, reviseTokenTally, reviseYenTally } from "../../src/application/revise-tally"
 import { loadBreakdown } from "../../src/application/breakdown"
 import type { BookId } from "../../src/core/book/book"
@@ -171,6 +171,21 @@ describe("a recorded tally, read back from its entry", () => {
     expect(["redeemed-at-parlor", "redeemed-off-book"].map(madeBy)).toEqual(["-7357.1435", "-7357.1435"])
     const found = await loadTally(session, BOOK, "redeemed-at-parlor" as PlayId)
     expect(found.ok && toPlainString(found.value.figures.savingsDrawn)).toBe("500")
+  })
+
+  test("says what a day's other tallies left in savings, at a parlor in tokens and at none in yen, the tally being typed left out", async () => {
+    const { session } = await setUp()
+    const terms = { tokenRental: dec("4"), tokenExchange: dec("28") }
+    const base: YenTally = { ...TALLIED, gameKind: "pachinko", outlay: dec("10000"), takings: dec("0"), theoreticalValue: undefined }
+    const first: YenTally = { ...base, id: "carried-first" as PlayId, savings: { drawn: dec("0"), deposited: dec("3400"), redeemed: dec("0"), ...terms, pool: { kind: "ball", tier: "4円" } } }
+    const offBook: YenTally = { ...base, id: "carried-off-book" as PlayId, parlor: undefined, savings: { drawn: dec("0"), deposited: dec("2800"), redeemed: dec("0"), ...terms, pool: undefined } }
+    for (const tally of [first, offBook]) expect(await recordYenTally(session, BOOK, tally)).toMatchObject({ ok: true })
+    const day: SavingsDay = { date: first.date, kind: "ball", parlorName: MALEHAN.name, excluding: "carried-next" as PlayId }
+    const leftOf = async (asked: SavingsDay): Promise<string | undefined> => ((left) => (left.ok ? toPlainString(left.value) : undefined))(await loadSavingsLeftOn(session, BOOK, asked))
+    expect(await leftOf(day)).toBe("3400")
+    expect(await leftOf({ ...day, excluding: first.id })).toBe("0")
+    expect(await leftOf({ ...day, kind: "medal" })).toBe("0")
+    expect(await leftOf({ ...day, parlorName: undefined })).toBe("10000.0012")
   })
 
   test("keeps when its play began and finished by the clock, a time written as a book writes one, and the spin performance its log measured", async () => {

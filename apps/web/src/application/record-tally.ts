@@ -17,7 +17,14 @@ import { withPrizesDeclaredFor } from "../core/savings/prize-exchange"
 import { withPlayTimeDeclaredFor } from "../core/tally/play-time"
 import { withInferredDeclaredFor } from "../core/theoretical/theoretical"
 import { renderPricePoint, type PricePoint } from "../core/valuation/valuation"
-import { accountsRequest, pricesRequest } from "../hledger/query/requests"
+import { accountsRequest, pricesRequest, savingsQuantityRequest } from "../hledger/query/requests"
+import { accountTerm, combine, parlorKindSavingsTerm, rangeTerm, talliesAmongTerm, talliesTerm } from "../hledger/query/terms"
+import type { IsoDate } from "../core/calendar/calendar"
+import type { TokenKind } from "../core/commodity/commodity"
+import { sum, type Decimal } from "../core/decimal/decimal"
+import { offBookSavingsAccount } from "../core/journal/accounts"
+import type { PlayId } from "../core/play/play"
+import { decimalOfQuantity } from "../core/report/figures"
 import type { CommitId } from "../history/port/history-port"
 import type { BookSession, ProposedChange } from "./book-session"
 import type { Outcome } from "./errors"
@@ -130,3 +137,25 @@ export const recordYenTally = async (session: BookSession, bookId: BookId, tally
   const ready = await withSavingsPoolOpened(session, bookId, tally)
   return ready.ok ? writeTally(session, bookId, ready.value, composedInYen(ready.value), log) : ready
 }
+
+/** The savings a day's tallies are asked about: the day, the kind of tokens, the parlor whose savings they are — none for savings the book does not keep — and the tally left out, the one being typed. */
+export interface SavingsDay {
+  readonly date: IsoDate
+  readonly kind: TokenKind
+  readonly parlorName: string | undefined
+  readonly excluding: PlayId
+}
+
+/**
+ * What a day's tallies left in savings, less what they drew and redeemed
+ * from them, the tally being typed left out: at a parlor, its savings of
+ * the kind, every pool summed, in tokens; at none, savings the book does
+ * not keep, in yen. What tells a person typing one machine of a day after
+ * another that tokens carried on to this one are in savings still.
+ */
+export const loadSavingsLeftOn = (session: BookSession, bookId: BookId, day: SavingsDay): Promise<Outcome<Decimal>> =>
+  session.read(bookId, async (journal) => {
+    const accounts = day.parlorName === undefined ? accountTerm(offBookSavingsAccount(day.kind)) : parlorKindSavingsTerm(day.kind, day.parlorName)
+    const query = combine(talliesTerm, rangeTerm(day.date, day.date), `not:${talliesAmongTerm([day.excluding])}`)
+    return mapOk(fromHledger(await journal.ask(savingsQuantityRequest(query, accounts))), (report) => sum(report.prTotals.prrTotal.map((amount) => decimalOfQuantity(amount.aquantity))))
+  })

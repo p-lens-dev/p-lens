@@ -66,6 +66,9 @@ export const drawnTerm = "amt:<0"
 /** Every savings account of every kind of token, at every parlor. */
 export const savingsTerm = `^(${escapeRegex(savingsRoot("ball"))}|${escapeRegex(savingsRoot("medal"))}):`
 
+/** Every pool of one kind of savings at one parlor. */
+export const parlorKindSavingsTerm = (kind: TokenKind, parlorName: string): string => quoted(`^${escapeRegex(savingsRoot(kind))}:${escapeRegex(parlorName)}:`)
+
 /** Every pool of savings at one parlor, balls and medals alike. */
 export const parlorSavingsTerm = (parlorName: string): string => quoted(`^(${escapeRegex(savingsRoot("ball"))}|${escapeRegex(savingsRoot("medal"))}):${escapeRegex(parlorName)}:`)
 

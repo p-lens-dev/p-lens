@@ -28,8 +28,9 @@ import { triggerWordsOf } from "../../wording/pachislot/trigger"
 import type { SubmitWords } from "./form"
 import type { YenTallyEditing } from "./yen-tally-editing"
 import { HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, NEW_AT_WON, returnedOf, savingsTypedAny, yenSidesOf, type AtHistoryForm, type AtWonForm, type YenSides } from "./yen-tally-form"
-import { isNegative, isZero } from "../../../core/decimal/decimal"
-import { formatYen } from "../../wording/numbers"
+import { isNegative, isZero, toPlainString, type Decimal } from "../../../core/decimal/decimal"
+import { amountText, formatYen } from "../../wording/numbers"
+import { useApp } from "../../context"
 import { seal } from "../../../mummer"
 import { Unhatched } from "../../../unhatched-egg"
 import { cabinetFieldMasked } from "../../wording/cabinet"
@@ -218,19 +219,25 @@ export function MachineField(props: { readonly editing: YenTallyEditing }): JSX.
  * does not read is marked red, with no words under it to push the row
  * apart, as the other narrow fields of signed figures are. Its
  * name is drawn on one line over all three, never wrapped into the narrow
- * field alone.
+ * field alone. What the cross empties is held while the screen is open, and
+ * あり brings it back: a cross brushed by mistake loses nothing.
  */
 function SavingsCell(props: { readonly label: string; readonly unit: string; readonly value: string | undefined; readonly onChange: (value: string | undefined) => void; readonly invalid: boolean; readonly signed?: boolean }): JSX.Element {
+  const [setAside, setSetAside] = createSignal("")
+  const clear = (): void => {
+    setSetAside(props.value ?? "")
+    props.onChange(undefined)
+  }
   return (
     <Show
       when={props.value !== undefined}
       fallback={
         <div class="flex flex-col gap-1.5">
-          <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">{props.label}</span>
+          <span class="whitespace-nowrap text-xs font-bold uppercase tracking-wide text-text-secondary">{props.label}</span>
           <ToggleGroup
             value="none"
             onChange={(value: string | null) => {
-              if (value === "some") props.onChange("")
+              if (value === "some") props.onChange(setAside())
             }}
             aria-label={props.label}
           >
@@ -249,7 +256,7 @@ function SavingsCell(props: { readonly label: string; readonly unit: string; rea
           <div class="min-w-0 flex-1">
             <TextField label={props.label} value={props.value ?? ""} onChange={props.onChange} inputMode="numeric" suffix={props.unit} invalid={props.invalid} compact labelHidden />
           </div>
-          <button type="button" onClick={() => props.onChange(undefined)} class="flex h-10 w-5 items-center justify-center self-start rounded-[3px] text-text-secondary hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4">
+          <button type="button" onClick={clear} class="flex h-10 w-5 items-center justify-center self-start rounded-[3px] text-text-secondary hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4">
             <CloseIcon label={`${props.label}をなしにする`} />
           </button>
         </div>
@@ -346,6 +353,29 @@ const partsText = (sides: YenSides): string =>
   ].join(" ")
 
 /**
+ * What is said above the two sides to a person typing one machine of a day
+ * after another, tokens carried on between them: that the day's other
+ * tallies left savings this one has not taken back, or that something came
+ * back of nothing. Either way the difference goes in the savings change.
+ * Nothing is filled in for them: only they know what went where.
+ */
+function CarriedTokensNote(props: { readonly editing: YenTallyEditing }): JSX.Element {
+  const app = useApp()
+  const editing = props.editing
+  const pachislot = (): boolean => editing.form().gameKind === "pachislot"
+  const savings = (): string => (pachislot() ? "貯メダル" : "貯玉")
+  const hand = (): string => (pachislot() ? "持ちメダル" : "持玉")
+  const unit = (): string => (pachislot() ? "枚" : "玉")
+  const day = (): string => `${editing.form().date === app.services.businessDay() ? "本日" : "この日"}${editing.atParlor() ? "この店で" : ""}`
+  const leftText = (left: Decimal): string => `${day()}、${savings()}の増加が ${amountText(seal.savings(Number(toPlainString(left))))}${unit()} あります。${hand()}を移したなら、${savings()}の増減は差で入れてください。`
+  return (
+    <Show when={editing.savingsLeftOver()} fallback={<Show when={editing.cameOfNothing()}><p class="col-span-3 text-xs text-warning">投資がないのに回収があります。前の台から{hand()}を移したなら、移した数を引いた差だけを{savings()}の増減に入れてください。</p></Show>}>
+      {(left) => <p class="col-span-3 text-xs text-warning">{leftText(left())}</p>}
+    </Show>
+  )
+}
+
+/**
  * The two sides of a tally in yen with the savings beside them — the cash
  * put in beside the savings drawn on to play, and the special prizes taken
  * home beside how far the savings rose or fell, a fall being savings
@@ -364,6 +394,7 @@ export function SidesFields(props: { readonly editing: YenTallyEditing; readonly
   const returnedShort = (): boolean => ((sides) => sides !== undefined && isNegative(returnedOf(sides)))(yenSidesOf(editing.form()))
   return (
     <div class={`grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3 ${HALF_ON_A_WIDE_SCREEN}`}>
+      <CarriedTokensNote editing={editing} />
       <TextField
         label="投資額"
         value={editing.form().outlay}

@@ -45,8 +45,10 @@ export const noteText = (note: FirstTouchNote, tokens: Tokens | undefined): stri
       return `この店の${token(tokens, "貯玉", "貯メダル", "貯玉")}から引かれます`
     case "box-count":
       return "箱の数から玉数を出せます。1箱の数は店ごとに覚えます"
+    case "outlay":
+      return `使った現金だけを入れるのがおすすめです。${token(tokens, "貯玉や前の台からの持玉", "貯メダルや前の台からの持ちメダル", "貯玉・貯メダルや前の台からの持ち分")}は投資に数えません。投資と回収だけで付けてもかまいません`
     case "takings":
-      return `持ち帰った特殊景品の額です。前からの${token(tokens, "貯玉", "貯メダル", "貯玉・貯メダル")}を一緒に替えた分も入れます`
+      return "持ち帰った特殊景品の額です"
     case "theoretical-typed":
       return "わかれば入れます。条件を入れると推定もできます"
     case "paid-out":
