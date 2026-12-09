@@ -18,7 +18,7 @@ import type { Outcome } from "./errors"
 import { fromHledger, fromTally } from "./lift"
 import { keptInferenceTermsOf } from "./inference-terms"
 import { openPool } from "./parlors"
-import { composedInYen, composedOnBookRates, withAccountsFor, withPrice, withSavingsPoolOpened, type ComposedTally, type Composer, type RecordingContext } from "./record-tally"
+import { composedInYen, composedOnBookRates, withAccountsFor, withPrice, withParlorDeclaredFor, withSavingsPoolOpened, type ComposedTally, type Composer, type RecordingContext } from "./record-tally"
 import { askUserTags } from "./user-tags"
 
 /** A recorded tally as it is set right: what the book knows before anything is typed, and the tally read back from its entry. */
@@ -65,9 +65,14 @@ const revised = (files: ProposedChange["files"], head: TallyHead, parlor: Parlor
 }
 
 const revise = (session: BookSession, bookId: BookId, head: TallyHead, parlor: Parlor | undefined, compose: Composer, log: string | undefined): Promise<Outcome<CommitId>> =>
-  session.write(bookId, async (journal, stored) =>
-    andThen(fromHledger(await journal.ask(pricesRequest(""))), (directives) => andThen(fromTally(compose(pricePointsOf(directives))), (composed) => revised(stored.files, head, parlor, composed, log))),
-  )
+  session.write(bookId, async (journal, stored) => {
+    const [accounts, prices] = await Promise.all([journal.ask(accountsRequest), journal.ask(pricesRequest(""))])
+    return andThen(fromHledger(accounts), (declared) =>
+      andThen(fromHledger(prices), (directives) =>
+        andThen(fromTally(compose(pricePointsOf(directives))), (composed) => revised(withParlorDeclaredFor(stored.files, parlorsFromDeclarations(declared), head, parlor), head, parlor, composed, log)),
+      ),
+    )
+  })
 
 /**
  * Set a recorded tally right: its entry written anew where it stands, as

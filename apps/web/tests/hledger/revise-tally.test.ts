@@ -105,6 +105,19 @@ describe("a recorded tally, read back from its entry", () => {
     expect(["gain", "even"].map(madeBy)).toEqual(["3000", "0"])
   })
 
+  test("is at a parlor of the list the book did not keep, its savings untouched, once recorded or set right there", async () => {
+    const { session, storage } = await setUp()
+    const fresh: Parlor = { name: "マレハン聖域十二宮支店", identity: { type: "listed", id: "sanctuary" as ParlorId }, pools: [] }
+    const later: Parlor = { name: "マレハン聖域教皇の間支店", identity: { type: "listed", id: "pope" as ParlorId }, pools: [] }
+    const cash: YenTally = { ...TALLIED, id: "cash-only" as PlayId, parlor: fresh, gameKind: "pachinko", machine: "", cabinetNumber: undefined, outlay: dec("1500"), takings: dec("0"), theoreticalValue: undefined }
+    expect((await recordYenTally(session, BOOK, cash)).ok).toBe(true)
+    expect(await recordedOf(session, "cash-only")).toEqual({ ok: true, value: { type: "yen", tally: cash } })
+    expect((await reviseYenTally(session, BOOK, { ...cash, parlor: later })).ok).toBe(true)
+    expect(await recordedOf(session, "cash-only")).toEqual({ ok: true, value: { type: "yen", tally: { ...cash, parlor: later } } })
+    expect(storage.peek(BOOK)?.files[BOOK_FILES.accounts]).toContain("account 資産:貯玉:マレハン聖域十二宮支店  ; parlor-id: sanctuary")
+    expect(storage.peek(BOOK)?.files[BOOK_FILES.accounts]).toContain("account 資産:貯玉:マレハン聖域教皇の間支店  ; parlor-id: pope")
+  })
+
   test("keeps how a play at no parlor was settled, against savings the book does not keep or in cash and prizes, in a book hledger checks strictly", async () => {
     const { session, storage } = await setUp()
     const carried: YenTally = { ...TALLIED, id: "carried" as PlayId, parlor: undefined, outlay: dec("1000"), takings: dec("4000"), settlement: { type: "off-book-savings", cash: dec("1000") } }
