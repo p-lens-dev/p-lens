@@ -64,6 +64,7 @@ import { BookSpaceSide } from "./BookSpaceSide"
 import { SettingsSide } from "./SettingsSide"
 import { StoppedNotice } from "../consolidated/StoppedNotice"
 import { SpacesRail } from "./SpacesRail"
+import { OutsideTap } from "../../primitives/outside-tap"
 import { ToastRegion } from "../../primitives/toast"
 import { ViewHeader } from "./ViewHeader"
 import { SyncButton } from "./SyncButton"
@@ -370,6 +371,7 @@ export function PLensScreen(): JSX.Element {
         {sampleBook.view()}
       </WelcomeProvider>
       <ToastRegion />
+      <OutsideTap />
       <StoppedNotice />
       <Show when={app.crossing} keyed>
         {(crossing) => (

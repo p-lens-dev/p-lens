@@ -3,6 +3,7 @@ import { createEffect, createSignal, onCleanup, onMount, Show, type JSX } from "
 import { Portal } from "solid-js/web"
 
 import { useApp } from "../../ui/context"
+import { STANDS_ABOVE } from "../../ui/primitives/outside-tap"
 import { noteFor, type Noted } from "../core/notes"
 import { touchOf } from "./touched"
 import { noteText, UNDERSTOOD } from "./wording"
@@ -151,6 +152,7 @@ export function FirstTouch(): JSX.Element {
               own.bubble = element
             }}
             role="status"
+            {...{ [STANDS_ABOVE]: "" }}
             class="first-touch-bubble"
             data-side={drawn()?.side ?? "above"}
             style={{ left: `${drawn()?.left ?? 0}px`, top: `${drawn()?.top ?? 0}px`, width: `${drawn()?.width ?? WIDEST}px`, visibility: drawn() === undefined ? "hidden" : "visible" }}

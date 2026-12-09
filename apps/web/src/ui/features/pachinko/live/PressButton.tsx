@@ -67,6 +67,7 @@ export function PressButton(props: {
             own.button = element
           }}
           aria-label={`${props.of}に${props.amount}${props.unit}足す（長押しで変更）`}
+          aria-expanded={open()}
           class="h-10 shrink-0 select-none rounded-[3px] bg-surface-3 px-2 text-xs font-medium tabular-nums text-text-primary hover:bg-surface-0"
           onPointerDown={hold.onPointerDown}
           onPointerMove={hold.onPointerMove}
