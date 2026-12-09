@@ -8,7 +8,7 @@ import { playSecondsOf, playTimePosting } from "./play-time"
 import { rateOn, rateReachingBack, type PricePoint } from "../valuation/valuation"
 import { identityTags, type Parlor } from "../parlor/parlor"
 import { tokenKindOf } from "../play/play"
-import { TALLY_TAGS, type TallyError, type TallyHead, type TokenTally, type TallyTold, type Rental, type Replay, type YenTally } from "./tally"
+import { REDEEMED_POSTING_TAG, TALLY_TAGS, type TallyError, type TallyHead, type TokenTally, type TallyTold, type Rental, type Replay, type YenTally } from "./tally"
 import { asideTags } from "./aside"
 import { sidePostings, sidePostingsInCashAndPrizes, sidePostingsOffBook, sidePostingsOffBookExchanged } from "./sides"
 import { validateTokenTally, validateYenTally } from "./validate"
@@ -227,9 +227,12 @@ const yenHandedPostings = (tally: YenTally): readonly Posting[] => {
 }
 
 /**
- * The savings a tally in yen drew on and put in, beside its two sides:
- * what was drawn leaves savings and is the play's expense, and what was
- * put in is the play's revenue and goes into savings — at a parlor, its
+ * The savings a tally in yen drew on, put in and redeemed, beside its two
+ * sides: what was drawn leaves savings and is the play's expense, what was
+ * put in is the play's revenue and goes into savings, and what was
+ * redeemed leaves savings and comes off the play's revenue, its prizes
+ * being among the takings already — tagged, to be told from what was
+ * drawn (`REDEEMED_POSTING_TAG`). At a parlor, its
  * savings of the pool, in tokens; at no parlor, savings the book does not
  * keep, in yen at the exchange the tally's terms say, as a play at no
  * parlor followed live writes them. Cash is not touched.
@@ -245,16 +248,18 @@ const yenSavingsPostings = (tally: YenTally): readonly Posting[] => {
   return [
     ...unlessZero(savings.drawn, [real(account, negate(quantityOf(savings.drawn)), commodity), real(ACCOUNTS.playExpense, quantityOf(savings.drawn), commodity)]),
     ...unlessZero(savings.deposited, [real(account, quantityOf(savings.deposited), commodity), real(ACCOUNTS.playRevenue, negate(quantityOf(savings.deposited)), commodity)]),
+    ...unlessZero(savings.redeemed, [{ ...real(account, negate(quantityOf(savings.redeemed)), commodity), tags: [REDEEMED_POSTING_TAG] }, real(ACCOUNTS.playRevenue, quantityOf(savings.redeemed), commodity)]),
   ]
 }
 
-/** What an entry says of the savings its tally in yen drew on and put in: the tokens each way, and the terms they were weighed by, so that a tally set right reads them back as typed. */
+/** What an entry says of the savings its tally in yen drew on, put in and redeemed: the tokens each way, and the terms they were weighed by, so that a tally set right reads them back as typed. */
 const savingsTags = (tally: YenTally): Entry["tags"] =>
   tally.savings === undefined
     ? []
     : [
         [TALLY_TAGS.savingsDrawn, toPlainString(tally.savings.drawn)],
         [TALLY_TAGS.savingsDeposited, toPlainString(tally.savings.deposited)],
+        [TALLY_TAGS.savingsRedeemed, toPlainString(tally.savings.redeemed)],
         [TALLY_TAGS.savingsRental, toPlainString(tally.savings.tokenRental)],
         [TALLY_TAGS.savingsExchange, toPlainString(tally.savings.tokenExchange)],
       ]

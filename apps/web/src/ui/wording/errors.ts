@@ -36,7 +36,8 @@ const NUMERIC_FIELDS: Readonly<Record<NumericField, string>> = {
   "theoretical-value": "期待値",
   jackpots: "大当り回数",
   "savings-drawn": "貯玉・貯メダル利用",
-  "savings-deposited": "貯玉・貯メダル預入",
+  "savings-deposited": "貯玉・貯メダルの増減",
+  "savings-redeemed": "貯玉・貯メダルの増減",
 }
 
 const TEXT_FIELDS: Readonly<Record<TextField, string>> = { machine: "機種", "cabinet-number": "台番号" }
@@ -66,7 +67,7 @@ export const describeTallyError = (error: TallyError): string => {
     case "savings-pool-unsaid":
       return "貯玉・貯メダルを使う店舗の区分がわかりません。レートを確かめてください。"
     case "savings-beside-settlement":
-      return "簿外貯玉で精算したこの収支には、貯玉利用・貯玉預入を足せません。"
+      return "簿外貯玉で精算したこの収支には、貯玉利用・貯玉の増減を足せません。"
     case "savings-terms-unreadable":
       return "貯玉・貯メダルの計算に使うレート（貸玉と交換）を入力してください。"
     case "pool-not-kept":

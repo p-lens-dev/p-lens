@@ -46,7 +46,7 @@ export const noteText = (note: FirstTouchNote, tokens: Tokens | undefined): stri
     case "box-count":
       return "箱の数から玉数を出せます。1箱の数は店ごとに覚えます"
     case "takings":
-      return "景品に替えて持ち帰った額です。貯玉の残高は動きません"
+      return `持ち帰った特殊景品の額です。前からの${token(tokens, "貯玉", "貯メダル", "貯玉・貯メダル")}を一緒に替えた分も入れます`
     case "theoretical-typed":
       return "わかれば入れます。条件を入れると推定もできます"
     case "paid-out":

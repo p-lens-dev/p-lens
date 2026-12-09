@@ -27,8 +27,8 @@ import * as PachislotWording from "../../wording/pachislot/inference"
 import { triggerWordsOf } from "../../wording/pachislot/trigger"
 import type { SubmitWords } from "./form"
 import type { YenTallyEditing } from "./yen-tally-editing"
-import { HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, NEW_AT_WON, savingsTypedAny, yenSidesOf, type AtHistoryForm, type AtWonForm, type YenSides } from "./yen-tally-form"
-import { isZero } from "../../../core/decimal/decimal"
+import { HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, NEW_AT_WON, returnedOf, savingsTypedAny, yenSidesOf, type AtHistoryForm, type AtWonForm, type YenSides } from "./yen-tally-form"
+import { isNegative, isZero } from "../../../core/decimal/decimal"
 import { formatYen } from "../../wording/numbers"
 import { seal } from "../../../mummer"
 import { Unhatched } from "../../../unhatched-egg"
@@ -211,8 +211,16 @@ export function MachineField(props: { readonly editing: YenTallyEditing }): JSX.
   )
 }
 
-/** Savings drawn on or put in, none (なし) until said: a toggle, and once said, the count with a cross that says none again and empties it. */
-function SavingsCell(props: { readonly label: string; readonly unit: string; readonly value: string | undefined; readonly onChange: (value: string | undefined) => void; readonly error: string | undefined }): JSX.Element {
+/**
+ * Savings drawn on, or how far they rose or fell, none (なし) until said: a
+ * toggle, and once said, the count — with a sign before it where it may
+ * fall (`signed`) — and a cross that says none again and empties it. What
+ * does not read is marked red, with no words under it to push the row
+ * apart, as the other narrow fields of signed figures are. Its
+ * name is drawn on one line over all three, never wrapped into the narrow
+ * field alone.
+ */
+function SavingsCell(props: { readonly label: string; readonly unit: string; readonly value: string | undefined; readonly onChange: (value: string | undefined) => void; readonly invalid: boolean; readonly signed?: boolean }): JSX.Element {
   return (
     <Show
       when={props.value !== undefined}
@@ -232,11 +240,19 @@ function SavingsCell(props: { readonly label: string; readonly unit: string; rea
         </div>
       }
     >
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-1">
-        <TextField label={props.label} value={props.value ?? ""} onChange={props.onChange} inputMode="numeric" suffix={props.unit} error={props.error} />
-        <button type="button" onClick={() => props.onChange(undefined)} class="flex h-10 w-5 items-center justify-center self-start rounded-[3px] text-text-secondary hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4 mt-[1.375rem]">
-          <CloseIcon label={`${props.label}をなしにする`} />
-        </button>
+      <div class="flex flex-col gap-1.5">
+        <span aria-hidden="true" class="whitespace-nowrap text-xs font-bold uppercase tracking-wide text-text-secondary">{props.label}</span>
+        <div class="flex items-start gap-x-0.5">
+          <Show when={props.signed === true}>
+            <SignFlip value={props.value ?? ""} onChange={props.onChange} label={`${props.label}の符号を切り替える`} />
+          </Show>
+          <div class="min-w-0 flex-1">
+            <TextField label={props.label} value={props.value ?? ""} onChange={props.onChange} inputMode="numeric" suffix={props.unit} invalid={props.invalid} compact labelHidden />
+          </div>
+          <button type="button" onClick={() => props.onChange(undefined)} class="flex h-10 w-5 items-center justify-center self-start rounded-[3px] text-text-secondary hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4">
+            <CloseIcon label={`${props.label}をなしにする`} />
+          </button>
+        </div>
       </div>
     </Show>
   )
@@ -319,23 +335,33 @@ function RateButton(props: { readonly editing: YenTallyEditing }): JSX.Element {
   )
 }
 
-/** What a tally typed comes to with its savings, part by part in the order they are typed, each in yen: what went in and the savings drawn on taken off, what came back and the savings put in added. */
+/** What a tally typed comes to with its savings, part by part in the order they are typed, each in yen: what went in and the savings drawn on taken off, what came back added, and the savings put in added or those redeemed taken off. */
 const partsText = (sides: YenSides): string =>
-  [`−${formatYen(seal.tally(sides.outlay))}`, ...(isZero(sides.drawn) ? [] : [`− ${formatYen(seal.tally(sides.drawn))}`]), `+ ${formatYen(seal.tally(sides.takings))}`, ...(isZero(sides.deposited) ? [] : [`+ ${formatYen(seal.tally(sides.deposited))}`])].join(" ")
+  [
+    `−${formatYen(seal.tally(sides.outlay))}`,
+    ...(isZero(sides.drawn) ? [] : [`− ${formatYen(seal.tally(sides.drawn))}`]),
+    `+ ${formatYen(seal.tally(sides.takings))}`,
+    ...(isZero(sides.deposited) ? [] : [`+ ${formatYen(seal.tally(sides.deposited))}`]),
+    ...(isZero(sides.redeemed) ? [] : [`− ${formatYen(seal.tally(sides.redeemed))}`]),
+  ].join(" ")
 
 /**
- * The two sides of a tally in yen with the savings drawn on and put in
- * beside them — the cash put in beside the savings drawn on, and what came
- * back beside the savings put in — the rate the savings are weighed at and
- * the note's button at the ends, and what it all comes to under them: its
- * parts in yen, where savings are typed.
+ * The two sides of a tally in yen with the savings beside them — the cash
+ * put in beside the savings drawn on to play, and the special prizes taken
+ * home beside how far the savings rose or fell, a fall being savings
+ * redeemed among those prizes — the rate the savings are weighed at and the
+ * note's button at the ends, and what it all comes to under them: its parts
+ * in yen, where savings are typed, and a word where what came back falls
+ * below nothing.
  */
 export function SidesFields(props: { readonly editing: YenTallyEditing; readonly notes: JSX.Element }): JSX.Element {
   const editing = props.editing
   const pachislot = (): boolean => editing.form().gameKind === "pachislot"
   const unit = (): string => (pachislot() ? "枚" : "玉")
   const savings = (): string => (pachislot() ? "貯メダル" : "貯玉")
-  const parts = (): string | undefined => ((sides) => (sides === undefined || (isZero(sides.drawn) && isZero(sides.deposited)) ? undefined : partsText(sides)))(yenSidesOf(editing.form()))
+  const parts = (): string | undefined => ((sides) => (sides === undefined || (isZero(sides.drawn) && isZero(sides.deposited) && isZero(sides.redeemed)) ? undefined : partsText(sides)))(yenSidesOf(editing.form()))
+  /** Whether what came back falls below nothing: savings said to be redeemed that the takings do not hold. */
+  const returnedShort = (): boolean => ((sides) => sides !== undefined && isNegative(returnedOf(sides)))(yenSidesOf(editing.form()))
   return (
     <div class={`grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3 ${HALF_ON_A_WIDE_SCREEN}`}>
       <TextField
@@ -352,10 +378,10 @@ export function SidesFields(props: { readonly editing: YenTallyEditing; readonly
         }}
         required
       />
-      <SavingsCell label={`${savings()}利用`} unit={unit()} value={editing.form().savingsDrawn} onChange={editing.set("savingsDrawn")} error={editing.problemOf("savings-drawn")} />
+      <SavingsCell label={`${savings()}利用`} unit={unit()} value={editing.form().savingsDrawn} onChange={editing.set("savingsDrawn")} invalid={editing.problemAt("savings-drawn") !== undefined} />
       <RateButton editing={editing} />
-      <TextField label="回収額" value={editing.form().takings} onChange={editing.set("takings")} inputMode="decimal" suffix="円" error={editing.problemOf("takings")} invalid={editing.nudged("takings")} onFocus={editing.nudge.settle} />
-      <SavingsCell label={`${savings()}預入`} unit={unit()} value={editing.form().savingsDeposited} onChange={editing.set("savingsDeposited")} error={editing.problemOf("savings-deposited")} />
+      <TextField label="回収額" aside="（特殊景品額）" value={editing.form().takings} onChange={editing.set("takings")} inputMode="decimal" suffix="円" error={editing.problemOf("takings")} invalid={editing.nudged("takings")} onFocus={editing.nudge.settle} />
+      <SavingsCell label={`${savings()}の増減`} unit={unit()} value={editing.form().savingsChange} onChange={editing.set("savingsChange")} invalid={editing.problemAt("savings-deposited") !== undefined} signed />
       {props.notes}
       <p class="col-span-3 -mt-1.5 text-xs text-text-secondary">
         収支{" "}
@@ -364,6 +390,9 @@ export function SidesFields(props: { readonly editing: YenTallyEditing; readonly
         </output>
         <Show when={parts()}>{(text) => <span class="tabular-nums"> ＝ {text()}</span>}</Show>
       </p>
+      <Show when={returnedShort()}>
+        <p class="col-span-3 -mt-2 text-xs text-warning">回収額が、替えた{savings()}より少なくなっています。前からの{savings()}を替えた分も回収額に入れてください。</p>
+      </Show>
     </div>
   )
 }

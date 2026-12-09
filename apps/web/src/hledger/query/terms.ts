@@ -3,7 +3,7 @@ import { tokenCommodityPrefix, type TokenKind } from "../../core/commodity/commo
 import type { SavingsPool } from "../../core/parlor/parlor"
 import { ACCOUNTS, rentalSpreadAccount, savingsAccount, savingsRoot } from "../../core/journal/accounts"
 import type { PlayId } from "../../core/play/play"
-import { TALLY_TAGS } from "../../core/tally/tally"
+import { REDEEMED_POSTING_TAG, TALLY_TAGS } from "../../core/tally/tally"
 import { SAVINGS_TAG } from "../../core/savings/balance"
 import { UNSENT } from "../../core/report/senders"
 
@@ -79,6 +79,9 @@ export const theoreticalValueTerm = `^${escapeRegex(ACCOUNTS.theoreticalValue)}(
 export const inferredValueTerm = `^${escapeRegex(ACCOUNTS.inferredTheoreticalValue)}$`
 
 export const talliesTerm = `tag:${TALLY_TAGS.playId}`
+
+/** Every posting but one taking savings a hand-typed tally redeemed for prizes, which it drew on no more than a prize exchange does. */
+export const notRedeemedTerm = `not:tag:^${REDEEMED_POSTING_TAG}$`
 
 /** Every posting but a forfeiture's: 失効損 is a line of その他損益, never part of 収支. */
 export const notForfeitureTerm = `not:${accountTerm(ACCOUNTS.forfeiture)}`

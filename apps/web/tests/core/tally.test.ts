@@ -286,8 +286,8 @@ describe("composeYenTallyEntry", () => {
   test("puts savings drawn on and put in beside the two sides: at a parlor its pool's, in tokens, at no parlor savings the book does not keep, in yen at the exchange, cash untouched", () => {
     const terms = { tokenRental: dec("4"), tokenExchange: dec("28") }
     const tally = { ...TALLIED, outlay: dec("10000"), takings: dec("3000"), theoreticalValue: undefined }
-    const tags = "savings-drawn: 500, savings-deposited: 1200, savings-rental: 4, savings-exchange: 28"
-    expect(mapOk(composeYenTallyEntry({ ...tally, parlor: MALEHAN, savings: { drawn: dec("500"), deposited: dec("1200"), ...terms, pool: { kind: "ball", tier: "4円" } } }), renderEntry)).toEqual({
+    const tags = "savings-drawn: 500, savings-deposited: 1200, savings-redeemed: 0, savings-rental: 4, savings-exchange: 28"
+    expect(mapOk(composeYenTallyEntry({ ...tally, parlor: MALEHAN, savings: { drawn: dec("500"), deposited: dec("1200"), redeemed: dec("0"), ...terms, pool: { kind: "ball", tier: "4円" } } }), renderEntry)).toEqual({
       ok: true,
       value: [
         `2026-10-04 マレハン東京皇国第8支店 | e風の剣豪  ; play-id: tally-1004, parlor-id: malehan-tokyokoukoku, game-kind: pachinko, machine: e風の剣豪, ${tags}`,
@@ -301,10 +301,10 @@ describe("composeYenTallyEntry", () => {
         "",
       ].join("\n"),
     })
-    expect(mapOk(composeYenTallyEntry({ ...tally, savings: { drawn: dec("500"), deposited: dec("0"), ...terms, pool: undefined } }), renderEntry)).toEqual({
+    expect(mapOk(composeYenTallyEntry({ ...tally, savings: { drawn: dec("500"), deposited: dec("0"), redeemed: dec("0"), ...terms, pool: undefined } }), renderEntry)).toEqual({
       ok: true,
       value: [
-        `2026-10-04 | e風の剣豪  ; play-id: tally-1004, game-kind: pachinko, machine: e風の剣豪, savings-drawn: 500, savings-deposited: 0, savings-rental: 4, savings-exchange: 28`,
+        `2026-10-04 | e風の剣豪  ; play-id: tally-1004, game-kind: pachinko, machine: e風の剣豪, savings-drawn: 500, savings-deposited: 0, savings-redeemed: 0, savings-rental: 4, savings-exchange: 28`,
         "    費用:遊技                           10000 JPY",
         "    収益:遊技                           -3000 JPY",
         "    資産:現金                           -7000 JPY",
@@ -315,8 +315,17 @@ describe("composeYenTallyEntry", () => {
     })
   })
 
+  test("takes savings redeemed out of savings on a posting of its own, tagged, and off the play's revenue", () => {
+    const tally = { ...TALLIED, parlor: MALEHAN, outlay: dec("10000"), takings: dec("8000"), theoreticalValue: undefined }
+    const written = mapOk(composeYenTallyEntry({ ...tally, savings: { drawn: dec("0"), deposited: dec("0"), redeemed: dec("1000"), tokenRental: dec("4"), tokenExchange: dec("28"), pool: { kind: "ball", tier: "4円" } } }), renderEntry)
+    expect(written.ok && written.value.split("\n").slice(4, 6)).toEqual([
+      '    資産:貯玉:マレハン東京皇国第8支店:4円  -1000 "玉(4円・マレハン東京皇国第8支店)"  ; redeemed:',
+      '    収益:遊技                           1000 "玉(4円・マレハン東京皇国第8支店)"',
+    ])
+  })
+
   test("refuses savings that are not whole tokens, say no rate, name no pool at a parlor or one at none, a pool the parlor does not keep, or sit beside savings the book does not keep", () => {
-    const savings = { drawn: dec("500"), deposited: dec("0"), tokenRental: dec("4"), tokenExchange: dec("28"), pool: undefined }
+    const savings = { drawn: dec("500"), deposited: dec("0"), redeemed: dec("0"), tokenRental: dec("4"), tokenExchange: dec("28"), pool: undefined }
     const pool = { kind: "ball" as const, tier: "4円" }
     expect(composeYenTallyEntry({ ...TALLIED, savings: { ...savings, drawn: dec("0.5") } })).toEqual({ ok: false, error: { type: "fractional-tokens", field: "savings-drawn" } })
     expect(composeYenTallyEntry({ ...TALLIED, savings: { ...savings, deposited: dec("-1") } })).toEqual({ ok: false, error: { type: "negative-amount", field: "savings-deposited" } })

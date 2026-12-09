@@ -77,6 +77,8 @@ export function TextField(props: {
   readonly labelHidden?: boolean
   /** Its label drawn in the colour of whom the field is for — the nerdpro colour, for those who set a machine's own figures by their hand — or in the label's usual colour where left out. */
   readonly tone?: "nerdpro"
+  /** A few words after its name, smaller, saying what its name means here: drawn beside the name and no part of it. */
+  readonly aside?: string
   /** What to put in it, where its name does not say enough: kept behind a small i beside the name, said when the i is pressed. */
   readonly note?: string
   /** Takes the focus as it appears, the caret after what it holds: the one field a screen is opened to type in. */
@@ -148,6 +150,7 @@ export function TextField(props: {
     >
       <div class="flex items-center gap-0.5" classList={{ "sr-only": props.labelHidden === true }}>
         <TextFieldPrimitive.Label as="span" class="text-xs font-bold uppercase tracking-wide" classList={{ "text-text-secondary": props.tone === undefined, "text-nerdpro-ink": props.tone === "nerdpro" }}>{props.label}</TextFieldPrimitive.Label>
+        <Show when={props.aside}>{(aside) => <span class="text-[10px] font-medium text-text-muted">{aside()}</span>}</Show>
         <Show when={props.note} keyed>
           {(note) => <InfoNote label={`${props.label}について`}>{note}</InfoNote>}
         </Show>

@@ -157,19 +157,23 @@ export interface YenTally extends TallyHead {
 }
 
 /**
- * The savings a tally in yen drew on (貯玉利用) and put in (貯玉預入),
- * counted in tokens, with the terms they were weighed by: what a token
- * rented for and the tokens ¥100 of prizes took. At a parlor they are its
- * savings of the pool those terms name, which lose what was drawn and gain
- * what was put in, in tokens, and what that comes to in yen is hledger's
- * to say at the parlor's rate. At no parlor they are savings the book does
- * not keep (簿外貯玉), as a play at no parlor followed live writes them:
- * in yen, at the exchange the terms say. Either way they are the play's
- * expense and revenue beside its two sides, so its result counts them.
+ * The savings a tally in yen drew on to play (貯玉利用), put in (貯玉の増減
+ * risen) and redeemed for prizes taken home with the rest (貯玉の増減
+ * fallen), counted in tokens, with the terms they were weighed by: what a
+ * token rented for and the tokens ¥100 of prizes took. At a parlor they are
+ * its savings of the pool those terms name, which lose what was drawn and
+ * redeemed and gain what was put in, in tokens, and what that comes to in
+ * yen is hledger's to say at the parlor's rate. At no parlor they are
+ * savings the book does not keep (簿外貯玉), as a play at no parlor followed
+ * live writes them: in yen, at the exchange the terms say. What was drawn
+ * is the play's expense; what was put in is its revenue; what was redeemed
+ * comes off its revenue, the prizes it became being among the takings
+ * already and no gain of the day's. So its result counts them all.
  */
 export interface TallySavings {
   readonly drawn: Decimal
   readonly deposited: Decimal
+  readonly redeemed: Decimal
   /** Yen a token rented for. */
   readonly tokenRental: Decimal
   /** Tokens ¥100 of prizes took. */
@@ -233,6 +237,15 @@ export interface InferredWorth {
   readonly spinPerformance: Decimal | undefined
 }
 
+/**
+ * The tag on the one posting of a tally's entry that takes savings redeemed
+ * out of their account, so that what a tally drew on to play is asked of
+ * hledger apart from it (`notRedeemedTerm`): both take from the same
+ * account. A posting's own, never an entry's, which every posting of it
+ * would carry.
+ */
+export const REDEEMED_POSTING_TAG = "redeemed"
+
 /** The tags a tally's entry carries, by what each says: the names are data already written, `play-id` among them. */
 export const TALLY_TAGS = {
   playId: "play-id",
@@ -262,6 +275,7 @@ export const TALLY_TAGS = {
   sender: "sender",
   savingsDrawn: "savings-drawn",
   savingsDeposited: "savings-deposited",
+  savingsRedeemed: "savings-redeemed",
   savingsRental: "savings-rental",
   savingsExchange: "savings-exchange",
 } as const
@@ -283,6 +297,7 @@ export type NumericField =
   | "jackpots"
   | "savings-drawn"
   | "savings-deposited"
+  | "savings-redeemed"
 
 /** The parts of a tally a person fills in with words. */
 export type TextField = "machine" | "cabinet-number"

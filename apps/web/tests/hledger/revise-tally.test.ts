@@ -140,9 +140,9 @@ describe("a recorded tally, read back from its entry", () => {
     const { session, storage } = await setUp()
     const terms = { tokenRental: dec("4"), tokenExchange: dec("28") }
     const unsaved: YenTally = { ...TALLIED, id: "saved-at-parlor" as PlayId, gameKind: "pachinko", outlay: dec("10000"), takings: dec("3000"), theoreticalValue: undefined }
-    const atParlor: YenTally = { ...unsaved, savings: { drawn: dec("500"), deposited: dec("1200"), ...terms, pool: { kind: "ball", tier: "4円" } } }
-    const atNewPool: YenTally = { ...atParlor, id: "saved-at-new-pool" as PlayId, savings: { drawn: dec("0"), deposited: dec("4000"), tokenRental: dec("1"), tokenExchange: dec("110"), pool: { kind: "ball", tier: "1円" } } }
-    const offBook: YenTally = { ...atParlor, id: "saved-off-book" as PlayId, parlor: undefined, savings: { drawn: dec("500"), deposited: dec("1200"), ...terms, pool: undefined } }
+    const atParlor: YenTally = { ...unsaved, savings: { drawn: dec("500"), deposited: dec("1200"), redeemed: dec("0"), ...terms, pool: { kind: "ball", tier: "4円" } } }
+    const atNewPool: YenTally = { ...atParlor, id: "saved-at-new-pool" as PlayId, savings: { drawn: dec("0"), deposited: dec("4000"), redeemed: dec("0"), tokenRental: dec("1"), tokenExchange: dec("110"), pool: { kind: "ball", tier: "1円" } } }
+    const offBook: YenTally = { ...atParlor, id: "saved-off-book" as PlayId, parlor: undefined, savings: { drawn: dec("500"), deposited: dec("1200"), redeemed: dec("0"), ...terms, pool: undefined } }
     for (const tally of [atParlor, atNewPool, offBook]) expect(await recordYenTally(session, BOOK, tally)).toMatchObject({ ok: true })
     const opened = { ...MALEHAN, pools: [...MALEHAN.pools, { kind: "ball" as const, tier: "1円" }] }
     expect(await recordedOf(session, "saved-at-parlor")).toEqual({ ok: true, value: { type: "yen", tally: { ...atParlor, parlor: opened } } })
@@ -155,6 +155,22 @@ describe("a recorded tally, read back from its entry", () => {
     expect(storage.peek(BOOK)?.files[BOOK_FILES.accounts]).toContain("account 純資産:簿外貯玉")
     expect((await reviseYenTally(session, BOOK, { ...unsaved, parlor: opened })).ok).toBe(true)
     expect(await recordedOf(session, "saved-at-parlor")).toEqual({ ok: true, value: { type: "yen", tally: { ...unsaved, parlor: opened } } })
+  })
+
+  test("keeps savings a tally kept in yen redeemed for the prizes it took home apart from those it drew on, taking them off what came back and out of what it drew", async () => {
+    const { session } = await setUp()
+    const terms = { tokenRental: dec("4"), tokenExchange: dec("28") }
+    const base: YenTally = { ...TALLIED, gameKind: "pachinko", outlay: dec("10000"), takings: dec("8000"), theoreticalValue: undefined }
+    const atParlor: YenTally = { ...base, id: "redeemed-at-parlor" as PlayId, savings: { drawn: dec("500"), deposited: dec("0"), redeemed: dec("1000"), ...terms, pool: { kind: "ball", tier: "4円" } } }
+    const offBook: YenTally = { ...base, id: "redeemed-off-book" as PlayId, parlor: undefined, savings: { drawn: dec("500"), deposited: dec("0"), redeemed: dec("1000"), ...terms, pool: undefined } }
+    for (const tally of [atParlor, offBook]) expect(await recordYenTally(session, BOOK, tally)).toMatchObject({ ok: true })
+    expect(await recordedOf(session, "redeemed-at-parlor")).toEqual({ ok: true, value: { type: "yen", tally: atParlor } })
+    expect(await recordedOf(session, "redeemed-off-book")).toEqual({ ok: true, value: { type: "yen", tally: offBook } })
+    const tallies = await loadTallies(session, BOOK, "", 0)
+    const madeBy = (id: string): string | undefined => ((actual) => (actual === undefined ? undefined : toPlainString(actual)))((tallies.ok ? tallies.value.tallies : []).find((tally) => tally.id === id)?.actual)
+    expect(["redeemed-at-parlor", "redeemed-off-book"].map(madeBy)).toEqual(["-7357.1435", "-7357.1435"])
+    const found = await loadTally(session, BOOK, "redeemed-at-parlor" as PlayId)
+    expect(found.ok && toPlainString(found.value.figures.savingsDrawn)).toBe("500")
   })
 
   test("keeps when its play began and finished by the clock, a time written as a book writes one, and the spin performance its log measured", async () => {

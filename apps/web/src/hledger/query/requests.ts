@@ -5,7 +5,7 @@ import { TALLY_TAGS } from "../../core/tally/tally"
 import type { PlayId } from "../../core/play/play"
 import type { Valuation } from "../../core/valuation/valuation"
 import type { Cut, Request, ValuationRequest } from "../protocol/wire"
-import { accountTerm, branchTerm, parlorSavingsTerm, cashTerm, combine, notForfeitureTerm, playTimeTerm, rentalSpreadTerm, drawnTerm, inferredValueTerm, openingBalanceTerm, talliesAmongTerm, talliesTerm, savingsTerm, sentTalliesTerm, theoreticalValueTerm, rangeTerm } from "./terms"
+import { accountTerm, branchTerm, parlorSavingsTerm, cashTerm, combine, notForfeitureTerm, notRedeemedTerm, playTimeTerm, rentalSpreadTerm, drawnTerm, inferredValueTerm, openingBalanceTerm, talliesAmongTerm, talliesTerm, savingsTerm, sentTalliesTerm, theoreticalValueTerm, rangeTerm } from "./terms"
 
 type RequestOf<K extends Request["kind"]> = Extract<Request, { kind: K }>
 
@@ -91,7 +91,7 @@ export const periodTotalsRequest = (query: string): RequestOf<"balance"> => ({
 /** The cash the tallies in a query spent and the tokens they drew from savings, summed by hledger as written: yen and tokens, kept apart by commodity, both below nothing. */
 export const spentAndDrawnRequest = (query: string): RequestOf<"balance"> => ({
   kind: "balance",
-  query: combine(cashTerm, savingsTerm, drawnTerm, query),
+  query: combine(cashTerm, savingsTerm, drawnTerm, notRedeemedTerm, query),
 })
 
 /** What one account of a query came to, as hledger sums it: the cash spent, or the prizes taken home. */
@@ -100,7 +100,7 @@ export const accountRequest = (account: string, query: string): RequestOf<"balan
 /** The savings the tallies of a query drew on, in yen at the rate of the day each was drawn: what was taken out of savings, not what was put back. */
 export const savingsDrawnRequest = (query: string): RequestOf<"balance"> => ({
   kind: "balance",
-  query: combine(talliesTerm, savingsTerm, drawnTerm, query),
+  query: combine(talliesTerm, savingsTerm, drawnTerm, notRedeemedTerm, query),
   valuation: inYen({ at: "posting-date" }),
 })
 

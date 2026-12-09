@@ -29,6 +29,8 @@ export interface StatedPosting {
   readonly amount: Amount
   readonly cost?: UnitCost
   readonly kind: "real" | "virtual"
+  /** Tags of the posting alone, by name, written with no value in its comment. */
+  readonly tags?: readonly string[]
 }
 
 /**
@@ -84,11 +86,14 @@ const AMOUNT_COLUMN = 36
 const visualWidth = (text: string): number =>
   [...text].reduce((width, character) => width + (character.charCodeAt(0) > 0x2e7f ? 2 : 1), 0)
 
+/** A posting's own tags, in the comment after its amount. */
+const renderPostingTags = (tags: readonly string[]): string => (tags.length === 0 ? "" : `  ; ${tags.map((tag) => `${tag}:`).join(", ")}`)
+
 const renderPosting = (posting: Posting): string => {
   if (posting.kind === "balancing") return `    ${posting.account}`
   const account = renderAccount(posting)
   const gap = " ".repeat(Math.max(2, AMOUNT_COLUMN - visualWidth(account)))
-  return `    ${account}${gap}${renderAmount(posting.amount)}${renderCost(posting.cost)}`
+  return `    ${account}${gap}${renderAmount(posting.amount)}${renderCost(posting.cost)}${renderPostingTags(posting.tags ?? [])}`
 }
 
 /**
