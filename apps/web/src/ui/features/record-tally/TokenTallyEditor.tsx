@@ -19,6 +19,7 @@ import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { Combobox, holdsTypedOnly } from "../../primitives/combobox"
 import { DetailButton } from "../../primitives/detail-button"
+import { minusShownOf, retypedKeepingSign, unsignedOf } from "../../primitives/flipped-sign"
 import { SignFlip } from "../../primitives/sign-flip"
 import { createNudge, redText } from "../../primitives/nudge"
 import { settleTyping, TextField } from "../../primitives/text-field"
@@ -264,7 +265,7 @@ export function TokenTallyEditor(props: {
             >
               <SignFlip value={form().theoreticalValue} onChange={set("theoreticalValue")} label="期待値の符号を切り替える" />
               <div class="min-w-0 flex-1">
-                <TextField label="期待値" value={form().theoreticalValue} onChange={set("theoreticalValue")} inputMode="decimal" suffix="円" invalid={problemAt("theoretical-value") !== undefined} onFocus={nudge.settle} compact />
+                <TextField label="期待値" value={unsignedOf(form().theoreticalValue)} onChange={(typed) => set("theoreticalValue")(retypedKeepingSign(form().theoreticalValue, typed))} {...minusShownOf(form().theoreticalValue)} inputMode="decimal" suffix="円" invalid={problemAt("theoretical-value") !== undefined} onFocus={nudge.settle} compact />
               </div>
             </DetailButton>
             <NotesButton tags={form().userTags} memo={form().userMemo} invalid={problemAt("user-memo") !== undefined} open={notesOpen()} onToggle={() => setNotesOpen((open) => !open)} />

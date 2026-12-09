@@ -18,6 +18,7 @@ import { shownNameOf } from "../../../core/catalog/catalog"
 import { BoxCount } from "./BoxCount"
 import { Button } from "../../primitives/button"
 import { DetailButton } from "../../primitives/detail-button"
+import { minusShownOf, retypedKeepingSign, unsignedOf } from "../../primitives/flipped-sign"
 import { SignFlip } from "../../primitives/sign-flip"
 import { enterLeavesField } from "../../primitives/enter-leaves"
 import { redText, type Nudge } from "../../primitives/nudge"
@@ -231,7 +232,7 @@ export function FinishTallyForm(props: {
           >
             <SignFlip value={editing.value("theoreticalValue")} onChange={editing.set("theoreticalValue")} label="期待値の符号を切り替える" />
             <div class="min-w-0 flex-1">
-              <TextField label="期待値" value={editing.value("theoreticalValue")} onChange={editing.set("theoreticalValue")} inputMode="decimal" suffix="円" invalid={editing.problemAt("theoretical-value") !== undefined} onFocus={editing.nudge.settle} compact />
+              <TextField label="期待値" value={unsignedOf(editing.value("theoreticalValue"))} onChange={(typed) => editing.set("theoreticalValue")(retypedKeepingSign(editing.value("theoreticalValue"), typed))} {...minusShownOf(editing.value("theoreticalValue"))} inputMode="decimal" suffix="円" invalid={editing.problemAt("theoretical-value") !== undefined} onFocus={editing.nudge.settle} compact />
             </div>
           </DetailButton>
           <FoldButton label={NOTES_LABEL} says={notesSays(notesOpen(), editing.userTags().length, editing.userMemo())} marked={editing.userTags().length > 0 || editing.userMemo().trim() !== ""} invalid={editing.problemAt("user-memo") !== undefined} open={notesOpen()} onToggle={() => setNotesOpen((open) => !open)} face={<NotepadIcon />} />

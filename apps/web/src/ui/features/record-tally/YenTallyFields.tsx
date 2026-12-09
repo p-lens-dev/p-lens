@@ -10,6 +10,7 @@ import { DetailButton } from "../../primitives/detail-button"
 import { ChipButton } from "../../primitives/chip-button"
 import { Unfolding } from "../../primitives/unfolding"
 import { exchangeLessFeeTyped, USUAL_EXCHANGE_FEE } from "../live/start-terms"
+import { minusShownOf, retypedKeepingSign, typedNegative, unsignedOf } from "../../primitives/flipped-sign"
 import { SignFlip } from "../../primitives/sign-flip"
 import { CloseIcon, PlusIcon, ScaleIcon, TrashIcon } from "../../primitives/icons"
 import { createNudge, redText, type Nudge } from "../../primitives/nudge"
@@ -213,12 +214,18 @@ export function MachineField(props: { readonly editing: YenTallyEditing }): JSX.
 }
 
 /** Whether a signed count typed is a rise: some count other than none, with no minus before it. */
-const risen = (typed: string | undefined): boolean => ((plain) => plain !== "" && !/^[-－−]/.test(plain) && /[1-9１-９]/.test(plain))((typed ?? "").trim())
+const risen = (typed: string | undefined): boolean => ((plain) => plain !== "" && !typedNegative(plain) && /[1-9１-９]/.test(plain))((typed ?? "").trim())
+
+/** The sign drawn before a signed count's field, outside what is typed: a minus once it falls, a plus once it rises. */
+const signShownOf = (typed: string | undefined): { readonly prefix?: string } =>
+  typedNegative(typed ?? "") ? { prefix: "−" } : risen(typed) ? { prefix: "+" } : {}
 
 /**
  * Savings drawn on, or how far they rose or fell, none (なし) until said: a
  * toggle, and once said, the count — with a sign before it where it may
- * fall (`signed`), a rise drawn with a plus before it — and a cross that
+ * fall (`signed`), drawn beside the digits as a plus or a minus and never
+ * among them, so that the field selected whole on a tap and typed over
+ * keeps its sign — and a cross that
  * says none again and empties it. What
  * does not read is marked red, with no words under it to push the row
  * apart, as the other narrow fields of signed figures are. Its
@@ -258,7 +265,22 @@ function SavingsCell(props: { readonly label: string; readonly unit: string; rea
             <SignFlip value={props.value ?? ""} onChange={props.onChange} label={`${props.label}の符号を切り替える`} />
           </Show>
           <div class="min-w-0 flex-1">
-            <TextField label={props.label} value={props.value ?? ""} onChange={props.onChange} inputMode="numeric" suffix={props.unit} {...(props.signed === true && risen(props.value) ? { prefix: "+" } : {})} invalid={props.invalid} compact labelHidden />
+            <Show
+              when={props.signed === true}
+              fallback={<TextField label={props.label} value={props.value ?? ""} onChange={props.onChange} inputMode="numeric" suffix={props.unit} invalid={props.invalid} compact labelHidden />}
+            >
+              <TextField
+                label={props.label}
+                value={unsignedOf(props.value ?? "")}
+                onChange={(typed) => props.onChange(retypedKeepingSign(props.value ?? "", typed))}
+                inputMode="numeric"
+                suffix={props.unit}
+                {...signShownOf(props.value)}
+                invalid={props.invalid}
+                compact
+                labelHidden
+              />
+            </Show>
           </div>
           <button type="button" onClick={clear} class="flex h-10 w-5 items-center justify-center self-start rounded-[3px] text-text-secondary hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4">
             <CloseIcon label={`${props.label}をなしにする`} />
@@ -447,7 +469,7 @@ function TheoreticalValueButton(props: { readonly editing: YenTallyEditing }): J
     >
       <SignFlip value={editing.form().theoreticalValue} onChange={editing.set("theoreticalValue")} label="期待値の符号を切り替える" />
       <div class="min-w-0 flex-1">
-        <TextField label="期待値" value={editing.form().theoreticalValue} onChange={editing.set("theoreticalValue")} inputMode="decimal" suffix="円" invalid={editing.problemAt("theoretical-value") !== undefined} onFocus={editing.nudge.settle} compact />
+        <TextField label="期待値" value={unsignedOf(editing.form().theoreticalValue)} onChange={(typed) => editing.set("theoreticalValue")(retypedKeepingSign(editing.form().theoreticalValue, typed))} {...minusShownOf(editing.form().theoreticalValue)} inputMode="decimal" suffix="円" invalid={editing.problemAt("theoretical-value") !== undefined} onFocus={editing.nudge.settle} compact />
       </div>
     </DetailButton>
   )

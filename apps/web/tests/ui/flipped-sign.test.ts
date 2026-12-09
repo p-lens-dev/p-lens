@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { toPlainString } from "../../src/core/decimal/decimal"
-import { flippedSign } from "../../src/ui/primitives/flipped-sign"
+import { flippedSign, minusShownOf, retypedKeepingSign, unsignedOf } from "../../src/ui/primitives/flipped-sign"
 import { readOptionalYen } from "../../src/ui/features/record-tally/form"
 
 describe("a number's sign turned over by its button", () => {
@@ -14,5 +14,28 @@ describe("a number's sign turned over by its button", () => {
     expect(flippedSign("-")).toBe("")
     const read = readOptionalYen(flippedSign("1,200"), "theoretical-value")
     expect(read.ok && read.value !== undefined ? toPlainString(read.value) : undefined).toBe("-1200")
+  })
+})
+
+describe("a sign kept apart from the digits", () => {
+  test("the digits are shown without the sign", () => {
+    expect(unsignedOf("-1200")).toBe("1200")
+    expect(unsignedOf("－1200")).toBe("1200")
+    expect(unsignedOf("+1200")).toBe("1200")
+    expect(unsignedOf("-")).toBe("")
+  })
+  test("typing over the digits keeps the sign they had", () => {
+    expect(retypedKeepingSign("-1200", "800")).toBe("-800")
+    expect(retypedKeepingSign("-", "800")).toBe("-800")
+    expect(retypedKeepingSign("1200", "800")).toBe("800")
+    expect(retypedKeepingSign("-1200", "")).toBe("-")
+  })
+  test("a minus typed with the digits is taken as typed", () => {
+    expect(retypedKeepingSign("1200", "-800")).toBe("-800")
+    expect(retypedKeepingSign("-1200", "-800")).toBe("-800")
+  })
+  test("a minus is drawn beside the field only where the number has one", () => {
+    expect(minusShownOf("-800")).toEqual({ prefix: "−" })
+    expect(minusShownOf("800")).toEqual({})
   })
 })
