@@ -37,10 +37,30 @@ describe("the tally form", () => {
   })
 
   test("comes to the takings less the outlay, and to nothing said while either does not read", () => {
-    expect(resultOfYenTally({ outlay: "12,000", takings: "3000" })).toEqual(dec("-9000"))
-    expect(resultOfYenTally({ outlay: "5000", takings: "" })).toEqual(dec("-5000"))
-    expect(resultOfYenTally({ outlay: "", takings: "3000" })).toBeUndefined()
-    expect(resultOfYenTally({ outlay: "5000", takings: "x" })).toBeUndefined()
+    const empty = emptyYenTallyForm("2026-10-04", {})
+    expect(resultOfYenTally({ ...empty, outlay: "12,000", takings: "3000" })).toEqual(dec("-9000"))
+    expect(resultOfYenTally({ ...empty, outlay: "5000", takings: "" })).toEqual(dec("-5000"))
+    expect(resultOfYenTally({ ...empty, outlay: "", takings: "3000" })).toBeUndefined()
+    expect(resultOfYenTally({ ...empty, outlay: "5000", takings: "x" })).toBeUndefined()
+  })
+
+  test("counts the savings typed beside the two sides at the exchange the terms say, and nothing while they do not read", () => {
+    const empty = { ...emptyYenTallyForm("2026-10-04", {}), weighingTerms: { rentedPerThousand: "250", exchangedPerHundred: "28" } }
+    expect(resultOfYenTally({ ...empty, outlay: "10000", takings: "3000", savingsDrawn: "500", savingsDeposited: "1,200" })).toEqual(dec("-4499.9997"))
+    expect(resultOfYenTally({ ...empty, outlay: "10000", takings: "3000", savingsDrawn: "", savingsDeposited: undefined })).toEqual(dec("-7000"))
+    expect(resultOfYenTally({ ...empty, outlay: "10000", savingsDrawn: "1.5" })).toBeUndefined()
+    expect(resultOfYenTally({ ...empty, outlay: "10000", savingsDrawn: "500", weighingTerms: { rentedPerThousand: "250", exchangedPerHundred: "" } })).toBeUndefined()
+  })
+
+  test("reads savings at a parlor as its pool on the terms typed, and at no parlor as none of a parlor's", () => {
+    const form = { ...emptyYenTallyForm("2026-10-04", {}), machine: "流星", outlay: "10000", weighingTerms: { rentedPerThousand: "250", exchangedPerHundred: "28" }, savingsDrawn: "500", savingsDeposited: undefined }
+    const at = readYenTallyForm({ ...form, parlorKey: "listed:malehan-tokyokoukoku" }, [MALEHAN], () => ID)
+    expect(at.ok && at.value.savings).toEqual({ drawn: dec("500"), deposited: dec("0"), tokenRental: dec("4"), tokenExchange: dec("28"), pool: { kind: "ball", tier: "4円" } })
+    const none = readYenTallyForm(form, [MALEHAN], () => ID)
+    expect(none.ok && none.value.savings?.pool).toBeUndefined()
+    const nothing = readYenTallyForm({ ...form, savingsDrawn: "0", savingsDeposited: "" }, [MALEHAN], () => ID)
+    expect(nothing.ok && nothing.value.savings).toBeUndefined()
+    expect(readYenTallyForm({ ...form, savingsDrawn: "x" }, [MALEHAN], () => ID)).toEqual({ ok: false, error: [{ field: "savings-drawn", reason: "not-a-number" }] })
   })
 
   test("needs an outlay, and reports every field it could not read", () => {

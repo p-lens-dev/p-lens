@@ -24,7 +24,7 @@ import { RECORDING, type SubmitWords } from "./form"
 import { createOffered } from "../parlor-offers/offered"
 import { ParlorListNote } from "../parlor-offers/ParlorListNote"
 import { createYenTallyEditing } from "./yen-tally-editing"
-import { DayAndHours, EntryAndSubmit, GameKindField, MachineField, ParlorField, Weighing, SidesFields } from "./YenTallyFields"
+import { DayAndHours, EntryAndSubmit, GameKindField, HALF_ON_A_WIDE_SCREEN, MachineField, ParlorField, Weighing, SidesFields } from "./YenTallyFields"
 import { emptyYenTallyForm, type YenTallyForm } from "./yen-tally-form"
 
 /**
@@ -75,7 +75,9 @@ export function YenTallyEditor(props: {
       <MachineField editing={editing} />
       <SidesFields editing={editing} notes={<NotesButton tags={editing.form().userTags} memo={editing.form().userMemo} invalid={editing.problemAt("user-memo") !== undefined} open={notesOpen()} onToggle={() => setNotesOpen((open) => !open)} />} />
       <Unfolding open={notesOpen()} gap="-mt-5">
-        <NotesRow tags={editing.form().userTags} onTagsChange={editing.set("userTags")} used={props.context.userTags} memo={editing.form().userMemo} onMemoChange={editing.set("userMemo")} memoError={editing.problemOf("user-memo")} />
+        <div class={HALF_ON_A_WIDE_SCREEN}>
+          <NotesRow tags={editing.form().userTags} onTagsChange={editing.set("userTags")} used={props.context.userTags} memo={editing.form().userMemo} onMemoChange={editing.set("userMemo")} memoError={editing.problemOf("user-memo")} />
+        </div>
       </Unfolding>
       <Weighing editing={editing} />
       <EntryAndSubmit editing={editing} words={props.words} />

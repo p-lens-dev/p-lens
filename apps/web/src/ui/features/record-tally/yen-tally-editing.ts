@@ -12,6 +12,7 @@ import * as Pachislot from "../../../core/pachislot"
 import type { ParlorList, SharedParlorId } from "../../../core/parlor/shared"
 import { renderEntry } from "../../../core/journal/entry"
 import { composeYenTallyEntry } from "../../../core/tally/compose"
+import { withSavingsPoolKept } from "../../../core/tally/savings"
 import type { IsoDate } from "../../../core/calendar/calendar"
 import type { TallyAside, TallyError, YenTally } from "../../../core/tally/tally"
 import type { PlayGameKind, PlayId } from "../../../core/play/play"
@@ -298,7 +299,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   })
   const preview = createMemo((): Result<Entry, TallyError> | undefined => {
     const tally = weighedRead()
-    return tally.ok ? composeYenTallyEntry(tally.value) : undefined
+    return tally.ok ? composeYenTallyEntry(withSavingsPoolKept(tally.value)) : undefined
   })
   /** Whether the weighing has just asked for the jackpots: it read too little from a play told without them. */
   const jackpotsAsked = createMemo((): boolean => ((now) => now.type === "vague" && !now.jackpotsTold)(weighing()))

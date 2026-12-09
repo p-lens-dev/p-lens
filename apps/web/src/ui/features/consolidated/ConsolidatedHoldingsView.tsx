@@ -5,7 +5,7 @@ import { loadConsolidatedHoldings } from "../../../application/consolidation"
 import type { BookId } from "../../../core/book/book"
 import { parseIsoDate } from "../../../core/calendar/calendar"
 import { latestValuedOn, parlorsAcross, totalAcross, type ParlorAcross } from "../../../core/report/holdings"
-import { untilTerm } from "../../../hledger/query/terms"
+import { untilTerm, valuedThroughTerm } from "../../../hledger/query/terms"
 import { useApp } from "../../context"
 import { EmptyState, Loaded } from "../../primitives/states"
 import { TextField } from "../../primitives/text-field"
@@ -68,7 +68,7 @@ export function ConsolidatedHoldingsView(props: { readonly place: Place; readonl
   const app = useApp()
   const moves = useMoves()
   const [holdings] = createResource(
-    () => ({ bookIds: props.bookIds, query: props.query, revision: app.revision(), outdated: app.consolidationOutdated() }),
+    () => ({ bookIds: props.bookIds, query: valuedThroughTerm(props.query, app.services.businessDay()), revision: app.revision(), outdated: app.consolidationOutdated() }),
     (source) => loadConsolidatedHoldings(app.services.consolidation, source.bookIds, source.query),
   )
   const read = createMemo(() => ((found) => (found?.ok === true ? readOf(found.value) : []))(holdings()))

@@ -1,4 +1,4 @@
-import { createSignal, Show, untrack, type JSX } from "solid-js"
+import { createSignal, Show, type JSX } from "solid-js"
 
 import { REPORTED_TIER } from "../../../../core/parlor/reported-rates"
 import { tierOf, UNKNOWN_TIER } from "../../../../core/parlor/terms"
@@ -11,7 +11,7 @@ import { TextField } from "../../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
 import { stayWhileOffline } from "../../../primitives/leaving"
 import { RATE_REQUEST, SURVEY_OFFLINE } from "../../../wording/parlor"
-import { exchangeLessFeeTyped, readTerms, USUAL_EXCHANGE_FEE, replayFeeOf, replayPaysMoreThanItTakes, type FeeForm, type TermsField, type TermsForm } from "../../live/start-terms"
+import { exchangeLessFeeTyped, readTerms, USUAL_EXCHANGE_FEE, replayFeeOf, replayPaysMoreThanItTakes, type TermsField, type TermsForm } from "../../live/start-terms"
 
 /** How a name over one of the terms is written: a size under the app's small one and never broken, so that six characters stay on one line over a cell a quarter of the narrowest phone wide. */
 const TERM_NAME = "whitespace-nowrap text-[11px] font-bold leading-4 tracking-wide text-text-secondary"
@@ -49,17 +49,18 @@ function TermField(props: {
 }
 
 /**
- * The exchange fee calculator: the exchange a board states and the fee its
- * broker takes, and the exchange they come to, put into the terms on its
- * button. It opens on the exchange the terms hold and the usual fee.
+ * The exchange fee calculator: the fee a broker takes off the exchange the
+ * terms hold, and the exchange they come to, put into the terms by 上書き.
+ * It opens on the usual fee, laid out and worded as a hand-typed tally's
+ * rate allows for one.
  */
 function ExchangeFeeCalculator(props: { readonly exchange: string; readonly onEnter: (exchange: string) => void }): JSX.Element {
   return (
-    <ChipPopover label="交換手数料電卓">
+    <ChipPopover label="交換手数料を加算">
       {(close) => {
-        const [form, setForm] = createSignal<FeeForm>({ exchange: untrack(() => props.exchange), fee: USUAL_EXCHANGE_FEE })
-        const less = (): ReturnType<typeof exchangeLessFeeTyped> => exchangeLessFeeTyped(form(), "pachinko")
-        const [exchangeNudge, feeNudge] = [createNudge(), createNudge()]
+        const [fee, setFee] = createSignal(USUAL_EXCHANGE_FEE)
+        const less = (): ReturnType<typeof exchangeLessFeeTyped> => exchangeLessFeeTyped({ exchange: props.exchange, fee: fee() }, "pachinko")
+        const feeNudge = createNudge()
         const enter = (): void => {
           const found = less()
           if (found.ok) {
@@ -67,19 +68,23 @@ function ExchangeFeeCalculator(props: { readonly exchange: string; readonly onEn
             close()
             return
           }
-          if (found.error.includes("exchange")) exchangeNudge.nudge()
           if (found.error.includes("fee")) feeNudge.nudge()
         }
         return (
-          <div class="flex flex-col gap-3">
-            <div class="grid grid-cols-2 gap-x-1.5">
-              <TextField label="交換(100円)" value={form().exchange} onChange={(exchange) => setForm({ ...form(), exchange })} inputMode="decimal" suffix="玉" invalid={exchangeNudge.red()} onFocus={exchangeNudge.settle} compact />
-              <TextField label="手数料" value={form().fee} onChange={(fee) => setForm({ ...form(), fee })} inputMode="decimal" suffix="%" invalid={feeNudge.red()} onFocus={feeNudge.settle} compact />
+          <div class="flex flex-col gap-2">
+            <div class="flex justify-end">
+              <div class="w-[5.25rem]">
+                <TextField label="手数料" value={fee()} onChange={setFee} inputMode="decimal" suffix="%" invalid={feeNudge.red()} onFocus={feeNudge.settle} compact />
+              </div>
             </div>
-            <div class="flex items-center gap-2">
-              <p class="flex-1 tabular-nums text-text-primary">手数料込み {((found) => (found.ok ? found.value : "--"))(less())}玉</p>
+            <div class="flex items-center justify-end gap-2">
+              <p class="text-sm tabular-nums text-text-primary">
+                <span class="block text-xs text-text-secondary">手数料込み</span>
+                {((found) => (found.ok ? found.value : "--"))(less())}
+                玉
+              </p>
               <Button size="small" onClick={enter}>
-                上書き入力
+                上書き
               </Button>
             </div>
           </div>

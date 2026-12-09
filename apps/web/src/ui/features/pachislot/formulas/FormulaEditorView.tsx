@@ -122,7 +122,7 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachislot-for
     const machine = pachislot().machine
     return machine.type === "catalog" ? shownNameOf(app.machineNames(), machine.name) : undefined
   }
-  const releaseDate = createMemo(() => readReleaseDate(pachislot().newMachineReleasedOn, app.services.today()))
+  const releaseDate = createMemo(() => readReleaseDate(pachislot().newMachineReleasedOn, app.services.businessDay()))
   const releaseDateWording = (): string | undefined => {
     const read = releaseDate()
     return read.ok ? undefined : describeReleaseDateError(read.error)

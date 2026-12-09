@@ -3,7 +3,8 @@ import { SECONDS, YEN, tokenCommodity } from "../commodity/commodity"
 import { ZERO, isNegative, isZero, negate, parseDecimal, subtract, sum, type Decimal } from "../decimal/decimal"
 import { ACCOUNTS, handedAccount, offBookSavingsAccount, rentalSpreadAccount, savingsAccount } from "../journal/accounts"
 import { PARLOR_ID_TAG, PARLOR_SUBMISSION_TAG, identityIn, sameIdentity, type Parlor } from "../parlor/parlor"
-import { TALLY_TAGS, type InferredWorth, type Settlement, type TallyHead, type TokenTally, type TallyTold, type YenTally } from "../tally/tally"
+import { TALLY_TAGS, type InferredWorth, type Settlement, type TallyHead, type TallySavings, type TokenTally, type TallyTold, type YenTally } from "../tally/tally"
+import { savingsTermsRead, savingsYenOf } from "../tally/savings"
 import { readGameKind, tokenKindOf } from "../play/play"
 import { SOURCE_TAGS } from "../tally/source-tags"
 import { asideOf, withAside } from "../tally/aside"
@@ -110,6 +111,49 @@ const yenTallyOf = (head: TallyHead, real: readonly Posted[], parlor: Parlor | "
   return keptTo(real, { [ACCOUNTS.cash]: YEN, [ACCOUNTS.playExpense]: YEN, [ACCOUNTS.playRevenue]: YEN, [ACCOUNTS.specialPrizes]: YEN, [ACCOUNTS.oddPrizes]: YEN, [ACCOUNTS.translationAdjustment]: YEN, [offBook]: YEN, [handedTo]: YEN }) && !isNegative(outlay) && !isNegative(takings)
     ? { type: "yen", tally: { ...head, parlor: parlor === "none" ? undefined : parlor, outlay, takings, settlement: settlementOf(real, offBook, outlay, takings), told, ...(isZero(handed) ? {} : { handed }) } }
     : undefined
+}
+
+/** What an entry's tags say of the savings its tally in yen drew on and put in: `unsaid` where they say none, undefined where they say some and not all, or not as a form writes them. */
+const savingsTaggedOf = (transaction: Transaction): Omit<TallySavings, "pool"> | "unsaid" | undefined => {
+  const names = [TALLY_TAGS.savingsDrawn, TALLY_TAGS.savingsDeposited, TALLY_TAGS.savingsRental, TALLY_TAGS.savingsExchange]
+  if (names.every((name) => tagged(transaction, name) === undefined)) return "unsaid"
+  const [drawn, deposited, tokenRental, tokenExchange] = names.map((name) => amountOf(tagged(transaction, name)))
+  return drawn === undefined || deposited === undefined || tokenRental === undefined || tokenExchange === undefined || !savingsTermsRead({ tokenRental, tokenExchange }) ? undefined : { drawn, deposited, tokenRental, tokenExchange }
+}
+
+/** What one account's postings took out, turned over, and put in, apart: savings drawn on and put in are two postings, never netted. */
+const takenAndPut = (real: readonly Posted[], account: string, commodity: string): readonly [Decimal, Decimal] => {
+  const moved = real.filter((each) => each.account === account && each.commodity === commodity).map((each) => each.quantity)
+  return [negate(sum(moved.filter(isNegative))), sum(moved.filter((quantity) => !isNegative(quantity)))]
+}
+
+/**
+ * A tally in yen with the savings it drew on and put in, read back from
+ * what its entry moved and what its tags say of them: the savings
+ * account's postings must be what the tags say — at a parlor, its savings
+ * of the pool whose tokens they are, in tokens; at no parlor, savings the
+ * book does not keep, in yen at the terms the tags say — and the play's
+ * expense and revenue in them as much again. What is left is the tally's
+ * two sides, read as any tally in yen's are.
+ */
+const yenTallyWithSavingsOf = (head: TallyHead, real: readonly Posted[], parlor: Parlor | "none", told: TallyTold | undefined, tagged: Omit<TallySavings, "pool">, commodity: string | undefined): RecordedTally | undefined => {
+  const kind = tokenKindOf(head.gameKind)
+  const pool = parlor === "none" ? undefined : parlor.pools.find((kept) => kept.kind === kind && tokenCommodity(kept.kind, parlor.name, kept.tier) === commodity)
+  if (parlor !== "none" && pool === undefined) return undefined
+  const [account, held, yenOf] =
+    parlor === "none" || pool === undefined
+      ? [offBookSavingsAccount(kind), YEN, (tokens: Decimal): Decimal => savingsYenOf(tokens, tagged)]
+      : [savingsAccount(pool.kind, parlor.name, pool.tier), commodity ?? YEN, (tokens: Decimal): Decimal => tokens]
+  const [drawn, deposited] = takenAndPut(real, account, held)
+  const [, spent] = takenAndPut(real, ACCOUNTS.playExpense, held)
+  const [won] = takenAndPut(real, ACCOUNTS.playRevenue, held)
+  const inYen = parlor === "none"
+  const sides = inYen
+    ? [...real.filter((each) => each.account !== account), { account: ACCOUNTS.playExpense, commodity: YEN, quantity: negate(drawn) }, { account: ACCOUNTS.playRevenue, commodity: YEN, quantity: deposited }]
+    : real.filter((each) => each.commodity === YEN)
+  const adds = same(drawn, yenOf(tagged.drawn)) && same(deposited, yenOf(tagged.deposited)) && (inYen || (same(spent, drawn) && same(won, deposited)))
+  const read = adds ? yenTallyOf(head, sides, parlor, told) : undefined
+  return read?.type === "yen" ? { type: "yen", tally: { ...read.tally, savings: { ...tagged, pool: pool === undefined ? undefined : { kind: pool.kind, tier: pool.tier } } } } : undefined
 }
 
 /**
@@ -219,6 +263,10 @@ const TAG_READS: Readonly<Record<string, (text: string) => boolean>> = {
   [TALLY_TAGS.inferredSpinPerformance]: isAmount,
   [TALLY_TAGS.senderId]: isSaid,
   [TALLY_TAGS.sender]: () => true,
+  [TALLY_TAGS.savingsDrawn]: isAmount,
+  [TALLY_TAGS.savingsDeposited]: isAmount,
+  [TALLY_TAGS.savingsRental]: isAmount,
+  [TALLY_TAGS.savingsExchange]: isAmount,
   [PARLOR_ID_TAG]: isSaid,
   [PARLOR_SUBMISSION_TAG]: isSaid,
 }
@@ -258,6 +306,9 @@ export const recordedTallyOf = (transaction: Transaction, parlors: readonly Parl
   const parlor = parlorOf(transaction, parlors, commodity)
   if (summary === undefined || summary.gameKind === undefined || parlor === undefined || !statisticsStand(transaction) || isImported(transaction) || !tagsRead(transaction)) return undefined
   const head = withUserMemo(withUserTags(withAside<TallyHead>({ id: summary.id, date: summary.date, gameKind: summary.gameKind, machine: summary.machine ?? "", cabinetNumber: summary.cabinetNumber, theoreticalValue: summary.theoreticalValue }, asideOf((name) => tagged(transaction, name))), userTagsIn(transaction.ttags)), userMemoIn(transaction.ttags))
+  const savings = savingsTaggedOf(transaction)
+  if (savings === undefined || others.length > 0) return undefined
+  if (savings !== "unsaid") return yenTallyWithSavingsOf(head, real, parlor, toldOf(transaction, summary.inferredValue), savings, commodity)
   if (commodity === undefined) return yenTallyOf(head, real, parlor, toldOf(transaction, summary.inferredValue))
   const hand = handOf(transaction)
   return others.length > 0 || parlor === "none" || hand === undefined ? undefined : tokenTallyOf(head, real, commodity, parlor, hand)

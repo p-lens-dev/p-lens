@@ -18,7 +18,7 @@ import type { Outcome } from "./errors"
 import { fromHledger, fromTally } from "./lift"
 import { keptInferenceTermsOf } from "./inference-terms"
 import { openPool } from "./parlors"
-import { composedInYen, composedOnBookRates, withAccountsFor, withPrice, type ComposedTally, type Composer, type RecordingContext } from "./record-tally"
+import { composedInYen, composedOnBookRates, withAccountsFor, withPrice, withSavingsPoolOpened, type ComposedTally, type Composer, type RecordingContext } from "./record-tally"
 import { askUserTags } from "./user-tags"
 
 /** A recorded tally as it is set right: what the book knows before anything is typed, and the tally read back from its entry. */
@@ -92,8 +92,11 @@ export const moveTokenTally = async (session: BookSession, bookId: BookId, tally
   return opened.ok ? reviseTokenTally(session, bookId, { ...tally, parlor: opened.value }) : opened
 }
 
-/** Set right a tally kept in yen alone: its entry written anew where it stands, as one commit, its log replaced where one is given. */
-export const reviseYenTally = (session: BookSession, bookId: BookId, tally: YenTally, log?: string): Promise<Outcome<CommitId>> => revise(session, bookId, tally, tally.parlor, composedInYen(tally), log)
+/** Set right a tally kept in yen: its entry written anew where it stands, as one commit, its log replaced where one is given; the savings it moves at a parlor are opened there first (`withSavingsPoolOpened`). */
+export const reviseYenTally = async (session: BookSession, bookId: BookId, tally: YenTally, log?: string): Promise<Outcome<CommitId>> => {
+  const ready = await withSavingsPoolOpened(session, bookId, tally)
+  return ready.ok ? revise(session, bookId, ready.value, ready.value.parlor, composedInYen(ready.value), log) : ready
+}
 
 /**
  * Take a recorded tally out of a book, as one commit: its entry leaves the

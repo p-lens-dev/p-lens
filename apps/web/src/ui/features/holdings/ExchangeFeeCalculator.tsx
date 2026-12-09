@@ -16,7 +16,7 @@ import { exchangeLessFeeTyped, USUAL_EXCHANGE_FEE, type FeeForm } from "../live/
  */
 export function ExchangeFeeCalculator(props: { readonly game: PlayGameKind; readonly unit: string; readonly exchange: string; readonly onEnter: (exchange: string) => void }): JSX.Element {
   return (
-    <ChipPopover label="交換手数料電卓">
+    <ChipPopover label="交換手数料を加味">
       {(close) => {
         const [form, setForm] = createSignal<FeeForm>({ exchange: untrack(() => props.exchange), fee: USUAL_EXCHANGE_FEE })
         const less = (): ReturnType<typeof exchangeLessFeeTyped> => exchangeLessFeeTyped(form(), props.game)
@@ -33,13 +33,13 @@ export function ExchangeFeeCalculator(props: { readonly game: PlayGameKind; read
         }
         return (
           <div class="flex flex-col gap-3">
-            <div class="grid grid-cols-2 gap-x-1.5">
+            <div class="grid grid-cols-[5.25rem_5.25rem] justify-end gap-x-1.5">
               <TextField label="交換(100円)" value={form().exchange} onChange={(exchange) => setForm({ ...form(), exchange })} inputMode="decimal" suffix={props.unit} invalid={exchangeNudge.red()} onFocus={exchangeNudge.settle} compact />
               <TextField label="手数料" value={form().fee} onChange={(fee) => setForm({ ...form(), fee })} inputMode="decimal" suffix="%" invalid={feeNudge.red()} onFocus={feeNudge.settle} compact />
             </div>
             <div class="flex items-center gap-2">
-              <p class="flex-1 tabular-nums text-text-primary">
-                手数料込み {((found) => (found.ok ? found.value : "--"))(less())}
+              <p class="flex-1 whitespace-nowrap tabular-nums text-text-primary">
+                手数料込み <span class="inline-block min-w-[9ch] text-right">{((found) => (found.ok ? found.value : "--"))(less())}</span>
                 {props.unit}
               </p>
               <Button size="small" onClick={enter}>

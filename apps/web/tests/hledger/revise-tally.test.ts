@@ -136,6 +136,27 @@ describe("a recorded tally, read back from its entry", () => {
     expect(storage.peek(BOOK)?.files[BOOK_FILES.accounts]).toContain("account 純資産:メダルの受け渡し")
   })
 
+  test("keeps the savings a tally kept in yen drew on and put in, at a parlor's pool opened on its terms or as savings the book does not keep, and counts them in its result", async () => {
+    const { session, storage } = await setUp()
+    const terms = { tokenRental: dec("4"), tokenExchange: dec("28") }
+    const unsaved: YenTally = { ...TALLIED, id: "saved-at-parlor" as PlayId, gameKind: "pachinko", outlay: dec("10000"), takings: dec("3000"), theoreticalValue: undefined }
+    const atParlor: YenTally = { ...unsaved, savings: { drawn: dec("500"), deposited: dec("1200"), ...terms, pool: { kind: "ball", tier: "4円" } } }
+    const atNewPool: YenTally = { ...atParlor, id: "saved-at-new-pool" as PlayId, savings: { drawn: dec("0"), deposited: dec("4000"), tokenRental: dec("1"), tokenExchange: dec("110"), pool: { kind: "ball", tier: "1円" } } }
+    const offBook: YenTally = { ...atParlor, id: "saved-off-book" as PlayId, parlor: undefined, savings: { drawn: dec("500"), deposited: dec("1200"), ...terms, pool: undefined } }
+    for (const tally of [atParlor, atNewPool, offBook]) expect(await recordYenTally(session, BOOK, tally)).toMatchObject({ ok: true })
+    const opened = { ...MALEHAN, pools: [...MALEHAN.pools, { kind: "ball" as const, tier: "1円" }] }
+    expect(await recordedOf(session, "saved-at-parlor")).toEqual({ ok: true, value: { type: "yen", tally: { ...atParlor, parlor: opened } } })
+    expect(await recordedOf(session, "saved-at-new-pool")).toEqual({ ok: true, value: { type: "yen", tally: { ...atNewPool, parlor: opened } } })
+    expect(await recordedOf(session, "saved-off-book")).toEqual({ ok: true, value: { type: "yen", tally: offBook } })
+    const tallies = await loadTallies(session, BOOK, "", 0)
+    const madeBy = (id: string): string | undefined => ((actual) => (actual === undefined ? undefined : toPlainString(actual)))((tallies.ok ? tallies.value.tallies : []).find((tally) => tally.id === id)?.actual)
+    expect(["saved-at-parlor", "saved-at-new-pool", "saved-off-book"].map(madeBy)).toEqual(["-4499.9997", "-3363.636", "-4499.9997"])
+    expect(storage.peek(BOOK)?.files[BOOK_FILES.accounts]).toContain("account 資産:貯玉:マレハン東京皇国第8支店:1円")
+    expect(storage.peek(BOOK)?.files[BOOK_FILES.accounts]).toContain("account 純資産:簿外貯玉")
+    expect((await reviseYenTally(session, BOOK, { ...unsaved, parlor: opened })).ok).toBe(true)
+    expect(await recordedOf(session, "saved-at-parlor")).toEqual({ ok: true, value: { type: "yen", tally: { ...unsaved, parlor: opened } } })
+  })
+
   test("keeps when its play began and finished by the clock, a time written as a book writes one, and the spin performance its log measured", async () => {
     const { session } = await setUp()
     const timed: TokenTally = { ...TODAY, id: "timed" as PlayId, clock: { started: { hour: 9, minute: 5 }, finished: { hour: 23, minute: 40 } }, spinPerformance: keptSpinPerformance(18.234) }

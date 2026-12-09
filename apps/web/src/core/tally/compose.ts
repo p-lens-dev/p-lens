@@ -14,6 +14,7 @@ import { sidePostings, sidePostingsInCashAndPrizes, sidePostingsOffBook, sidePos
 import { validateTokenTally, validateYenTally } from "./validate"
 import { userMemoTags } from "./user-memo"
 import { userTagTags } from "./user-tags"
+import { savingsYenOf } from "./savings"
 
 const real = (account: string, quantity: Decimal, commodity: string): StatedPosting => ({
   account,
@@ -225,14 +226,47 @@ const yenHandedPostings = (tally: YenTally): readonly Posting[] => {
   return [real(account, negate(handed), YEN), isNegative(handed) ? real(ACCOUNTS.playRevenue, handed, YEN) : real(ACCOUNTS.playExpense, handed, YEN)]
 }
 
+/**
+ * The savings a tally in yen drew on and put in, beside its two sides:
+ * what was drawn leaves savings and is the play's expense, and what was
+ * put in is the play's revenue and goes into savings — at a parlor, its
+ * savings of the pool, in tokens; at no parlor, savings the book does not
+ * keep, in yen at the exchange the tally's terms say, as a play at no
+ * parlor followed live writes them. Cash is not touched.
+ */
+const yenSavingsPostings = (tally: YenTally): readonly Posting[] => {
+  const savings = tally.savings
+  if (savings === undefined) return []
+  const pool = savings.pool
+  const [account, commodity, quantityOf] =
+    pool !== undefined && tally.parlor !== undefined
+      ? [savingsAccount(pool.kind, tally.parlor.name, pool.tier), tokenCommodity(pool.kind, tally.parlor.name, pool.tier), (tokens: Decimal): Decimal => tokens]
+      : [offBookSavingsAccount(tokenKindOf(tally.gameKind)), YEN, (tokens: Decimal): Decimal => savingsYenOf(tokens, savings)]
+  return [
+    ...unlessZero(savings.drawn, [real(account, negate(quantityOf(savings.drawn)), commodity), real(ACCOUNTS.playExpense, quantityOf(savings.drawn), commodity)]),
+    ...unlessZero(savings.deposited, [real(account, quantityOf(savings.deposited), commodity), real(ACCOUNTS.playRevenue, negate(quantityOf(savings.deposited)), commodity)]),
+  ]
+}
+
+/** What an entry says of the savings its tally in yen drew on and put in: the tokens each way, and the terms they were weighed by, so that a tally set right reads them back as typed. */
+const savingsTags = (tally: YenTally): Entry["tags"] =>
+  tally.savings === undefined
+    ? []
+    : [
+        [TALLY_TAGS.savingsDrawn, toPlainString(tally.savings.drawn)],
+        [TALLY_TAGS.savingsDeposited, toPlainString(tally.savings.deposited)],
+        [TALLY_TAGS.savingsRental, toPlainString(tally.savings.tokenRental)],
+        [TALLY_TAGS.savingsExchange, toPlainString(tally.savings.tokenExchange)],
+      ]
+
 /** What was told of a tally in yen, but the jackpots where its play's log counted them: the log's count is the one written. */
 const toldBeside = (tally: YenTally): TallyTold | undefined => (tally.told === undefined || tally.netCounts === undefined ? tally.told : { ...tally.told, netJackpots: undefined })
 
-/** A tally in yen as one journal entry: its two sides, what was handed between players beside them, and its theoretical value — given, or inferred from what was told of it — together. */
+/** A tally in yen as one journal entry: its two sides, what was handed between players and the savings drawn on and put in beside them, and its theoretical value — given, or inferred from what was told of it — together. */
 export const composeYenTallyEntry = (tally: YenTally): Result<Entry, TallyError> =>
   mapOk(validateYenTally(tally), (valid) => ({
     date: valid.date,
     description: describe(valid, valid.parlor),
-    tags: [...tagsOf(valid, valid.parlor), ...toldTags(toldBeside(valid))],
-    postings: [...yenSidePostings(valid), ...yenHandedPostings(valid), ...statisticPostings(valid, valid.told?.hours), ...inferredPostings(valid)],
+    tags: [...tagsOf(valid, valid.parlor), ...toldTags(toldBeside(valid)), ...savingsTags(valid)],
+    postings: [...yenSidePostings(valid), ...yenHandedPostings(valid), ...yenSavingsPostings(valid), ...statisticPostings(valid, valid.told?.hours), ...inferredPostings(valid)],
   }))

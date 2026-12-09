@@ -1,5 +1,6 @@
 import { compare, isNegative, isZero, type Decimal } from "../decimal/decimal"
-import { samePool } from "../parlor/parlor"
+import { samePool, type SavingsPool } from "../parlor/parlor"
+import { savingsTermsRead } from "./savings"
 import { Err, Ok, andThen, type Result } from "../result/result"
 import type { NumericField, TallyError, TallyHead, TokenTally, YenTally, TextField } from "./tally"
 import { tokenKindOf } from "../play/play"
@@ -75,6 +76,28 @@ const checkSettlement: Check<YenTally> = (tally) => {
   return isNegative(settlement.oddPrizes) ? Err({ type: "negative-amount", field: "odd-prizes" }) : Ok(tally)
 }
 
+/**
+ * Savings beside a tally in yen are whole tokens, none below nothing, on
+ * terms that say a rate; at a parlor they are its savings of a pool it
+ * keeps, of the game's kind, and at no parlor none of a parlor's — and
+ * never beside two sides already settled against savings the book does
+ * not keep, which they would be read back as.
+ */
+const checkSavings: Check<YenTally> = (tally) => {
+  const savings = tally.savings
+  if (savings === undefined) return Ok(tally)
+  if (isNegative(savings.drawn)) return Err({ type: "negative-amount", field: "savings-drawn" })
+  if (isNegative(savings.deposited)) return Err({ type: "negative-amount", field: "savings-deposited" })
+  if (savings.drawn.places > 0) return Err({ type: "fractional-tokens", field: "savings-drawn" })
+  if (savings.deposited.places > 0) return Err({ type: "fractional-tokens", field: "savings-deposited" })
+  if (!savingsTermsRead(savings)) return Err({ type: "savings-terms-unreadable" })
+  if (tally.settlement !== undefined && tally.settlement.type !== "cash-and-prizes") return Err({ type: "savings-beside-settlement" })
+  if ((tally.parlor === undefined) !== (savings.pool === undefined)) return Err({ type: "savings-pool-unsaid" })
+  return tally.parlor === undefined || savings.pool === undefined || (savings.pool.kind === tokenKindOf(tally.gameKind) && tally.parlor.pools.some((pool) => samePool(pool, savings.pool as SavingsPool)))
+    ? Ok(tally)
+    : Err({ type: "pool-not-kept", parlor: tally.parlor, pool: savings.pool })
+}
+
 /** What every tally must say well enough to be written, however its result is kept. */
 const headChecks = <R extends TallyHead>(): readonly Check<R>[] => [
   checkMachine,
@@ -122,6 +145,7 @@ export const validateYenTally = (tally: YenTally): Result<YenTally, TallyError> 
       checkNonNegative<YenTally>("outlay", (tally) => tally.outlay),
       checkNonNegative<YenTally>("takings", (tally) => tally.takings),
       checkSettlement,
+      checkSavings,
     ],
     tally,
   )

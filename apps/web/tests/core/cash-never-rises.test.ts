@@ -37,7 +37,7 @@ const SOURCE: SourceTally = { date: DAY, parlor: { name: "マレハン東京皇�
 
 const made = (entry: { readonly ok: true; readonly value: Entry } | { readonly ok: false }): readonly Entry[] => (entry.ok ? [entry.value] : [])
 
-/** Every entry the app composes, each in the cases where money came back: a play followed live, one typed in by its two sides, one at no parlor settled against savings the book does not keep or in cash and prizes, one taken in from another app, a prize exchange, savings opened or put right, and savings a parlor took back. */
+/** Every entry the app composes, each in the cases where money came back: a play followed live, one typed in by its two sides — with savings drawn on and put in beside them, at a parlor and at none — one at no parlor settled against savings the book does not keep or in cash and prizes, one taken in from another app, a prize exchange, savings opened or put right, and savings a parlor took back. */
 const ENTRIES: readonly Entry[] = [
   ...made(composeTokenTallyEntry(RENTED_PLAY, PRICES)),
   ...made(composeTokenTallyEntry({ ...RENTED_PLAY, payout: dec("48000") }, PRICES)),
@@ -47,6 +47,8 @@ const ENTRIES: readonly Entry[] = [
   ...SIDES.flatMap(([outlay, takings]) => made(composeYenTallyEntry({ ...TALLIED, outlay: dec(outlay), takings: dec(takings), settlement: { type: "off-book-savings", cash: dec("0") } }))),
   ...SIDES.flatMap(([outlay, takings]) => made(composeYenTallyEntry({ ...TALLIED, outlay: dec(outlay), takings: dec(takings), settlement: { type: "cash-and-prizes" } }))),
   ...SIDES.flatMap(([outlay, takings]) => made(composeYenTallyEntry({ ...TALLIED, outlay: dec(outlay), takings: dec(takings), settlement: { type: "off-book-exchanged", cash: dec("0"), specialPrizes: dec(takings).places > 0 ? dec("0") : dec(takings), oddPrizes: dec("0") } }))),
+  ...SIDES.flatMap(([outlay, takings]) => made(composeYenTallyEntry({ ...TALLIED, outlay: dec(outlay), takings: dec(takings), savings: { drawn: dec("500"), deposited: dec("1200"), tokenRental: dec("4"), tokenExchange: dec("28"), pool: undefined } }))),
+  ...SIDES.flatMap(([outlay, takings]) => made(composeYenTallyEntry({ ...TALLIED, parlor: MALEHAN, outlay: dec(outlay), takings: dec(takings), savings: { drawn: dec("500"), deposited: dec("1200"), tokenRental: dec("4"), tokenExchange: dec("28"), pool: POOL } }))),
   ...SIDES.map(([outlay, takings]) => importedTallyEntry({ id: "taken-in" as PlayId, from: "precord", source: { ...SOURCE, outlay: dec(outlay), takings: dec(takings) }, machine: undefined, parlor: undefined, inferred: undefined })),
   ...["-12000", "8500", "0.5"].map((result) => dayResultEntry("typed-in" as PlayId, { date: DAY, result: dec(result) })),
   ...["16500", "16800", "17000", "0"].flatMap((specialPrizes) => made(prizeExchangeEntry({ parlor: MALEHAN, pool: POOL, date: DAY, tokens: dec("4800"), specialPrizes: dec(specialPrizes) }, PRICES))),
@@ -66,7 +68,7 @@ const naming = async (pattern: RegExp): Promise<readonly string[]> => {
 
 describe("cash never rises", () => {
   test("no entry the app composes puts a positive amount to 資産:現金, whatever came back", () => {
-    expect(ENTRIES.length).toBe(50)
+    expect(ENTRIES.length).toBe(62)
     const raised = ENTRIES.flatMap((entry) => entry.postings.flatMap((posting) => (posting.kind === "balancing" ? [] : [posting])).filter((posting) => posting.account === ACCOUNTS.cash && posting.amount.quantity.mantissa > 0n).map((posting) => [entry.description, posting.amount.quantity]))
     expect(raised).toEqual([])
   })

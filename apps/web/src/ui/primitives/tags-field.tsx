@@ -43,7 +43,6 @@ export function TagsField(props: {
   return (
     <>
       <div class={cn("flex min-w-0 flex-col gap-1.5", props.fieldClass)}>
-        <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">{props.label}</span>
         <div class="flex min-h-10 flex-wrap items-center gap-1 rounded-[3px] bg-surface-input px-2 py-1 focus-within:outline-2 focus-within:outline-focus-ring">
           <For each={props.tags}>
             {(tag) => (

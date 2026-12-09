@@ -586,6 +586,15 @@ export const NotepadIcon = () => (
   </Icon>
 )
 
+/** A balance: the rate tokens are weighed against yen at. */
+export const ScaleIcon = () => (
+  <Icon>
+    <path d="M12 3v18M7 21h10M4 7h16" />
+    <path d="M7 7l-3 7a3 3 0 0 0 6 0z" />
+    <path d="M17 7l-3 7a3 3 0 0 0 6 0z" />
+  </Icon>
+)
+
 /** Leaves the app: an arrow out of the corner of a box. */
 export const ExternalLinkIcon = () => (
   <Icon>

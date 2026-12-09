@@ -95,9 +95,9 @@ export interface Services {
   readonly version: string
   /** The name a member of a book is counted under in the shared catalog. */
   readonly voter: VoterOf
-  /** The calendar day it is, where the person is. */
+  /** The calendar day it is, where the person is: for the calendar's own questions alone, such as saying beside the business day which day it is. */
   readonly today: () => IsoDate
-  /** The business day it is: the day a play started now belongs to, and "today" wherever plays are counted. It turns over at the hour the person set. */
+  /** The business day it is: every "today" the app has — the day a play started now belongs to, a form's day, 本日, 今月 and 今年, the day savings are valued on, a file's name. It turns over at the hour the person set. */
   readonly businessDay: () => IsoDate
   /** What the person has set for this device. */
   readonly preferences: Preferences

@@ -168,7 +168,7 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachinko-form
   const setMachineName = (newMachineName: string): void => startForm.updatePachinko({ newMachineName })
   const releasedOn = (): string => startForm.form().pachinko.newMachineReleasedOn
   const setReleasedOn = (newMachineReleasedOn: string): void => startForm.updatePachinko({ newMachineReleasedOn })
-  const releaseDate = createMemo(() => readReleaseDate(releasedOn(), app.services.today()))
+  const releaseDate = createMemo(() => readReleaseDate(releasedOn(), app.services.businessDay()))
   const releaseDateWording = (): string | undefined => {
     const read = releaseDate()
     return read.ok ? undefined : describeReleaseDateError(read.error)

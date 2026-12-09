@@ -15,9 +15,9 @@ const lessMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: re
  * that a folded part leaves no room. Once folded, `onFolded` is told, for
  * whoever takes the part away only then. Where the device asks for less
  * motion, it opens and closes at once, and is folded as soon as it is
- * closed. What it holds is given room on its sides and under it as wide as
- * a focus ring, the part reaching out as far on either side, so that the
- * clipping its height runs by does not cut the ring of a field at its edge.
+ * closed. What it holds is given room all round as wide as a focus ring,
+ * the part reaching out as far on every side, so that the clipping its
+ * height runs by does not cut the ring of a field at its edge.
  */
 export function Unfolding(props: { readonly open: boolean; readonly gap: string; readonly onFolded?: () => void; readonly children: JSX.Element }): JSX.Element {
   const [height, setHeight] = createSignal(0)
@@ -46,8 +46,8 @@ export function Unfolding(props: { readonly open: boolean; readonly gap: string;
         if (event.target === event.currentTarget && event.propertyName === "grid-template-rows" && !props.open) props.onFolded?.()
       }}
     >
-      <div class="-mx-0.5 min-h-0 overflow-hidden">
-        <div ref={measured} class="px-0.5 pb-0.5">
+      <div class="-mx-0.5 -mt-0.5 min-h-0 overflow-hidden">
+        <div ref={measured} class="p-0.5">
           {props.children}
         </div>
       </div>

@@ -510,7 +510,22 @@ came back (回収額, `takings`) from `収益:遊技`, and what lies between: a
 loss out of `資産:現金`, a gain into `純資産:特殊景品` in whole yen, with the
 part of a yen left over in `純資産:換算調整勘定`, a posting with no amount
 for hledger to balance. So the income statement
-counts it like any tally, both sides are kept and no savings move.
+counts it like any tally, and both sides are kept.
+
+Beside its two sides it may say the savings it drew on (貯玉利用) and put
+in (貯玉預入) (`TallySavings`, `core/tally/savings`), each said none
+(なし) on the form until a person says there were some, and counted in
+tokens on the terms behind its balance button — the same terms 条件
+weighs it on. At a parlor they are that parlor's savings of the pool the
+terms name, opened there first as a play recorded at a parlor opens its
+own (`withSavingsPoolOpened`): what was drawn leaves `資産:貯玉:…` for
+`費用:遊技` and what was put in comes from `収益:遊技` into it, in tokens,
+and hledger values them at the parlor's rate. At no parlor they are
+savings the book does not keep, `純資産:簿外貯玉`, in yen at the exchange
+the terms say, as a play at no parlor followed live writes them. Cash is
+not touched; the result counts them; the tokens each way and the terms
+are tags (`savings-drawn`, `savings-deposited`, `savings-rental`,
+`savings-exchange`), so a tally set right reads them back as typed.
 
 **Cash never rises.** Nothing the app writes puts a positive amount to
 `資産:現金`: a parlor gives prizes, never money, so cash is spent and a gain

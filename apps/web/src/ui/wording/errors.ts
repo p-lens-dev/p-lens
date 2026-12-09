@@ -35,6 +35,8 @@ const NUMERIC_FIELDS: Readonly<Record<NumericField, string>> = {
   "exchanged-tokens": "交換数",
   "theoretical-value": "期待値",
   jackpots: "大当り回数",
+  "savings-drawn": "貯玉・貯メダル利用",
+  "savings-deposited": "貯玉・貯メダル預入",
 }
 
 const TEXT_FIELDS: Readonly<Record<TextField, string>> = { machine: "機種", "cabinet-number": "台番号" }
@@ -61,6 +63,12 @@ export const describeTallyError = (error: TallyError): string => {
       return "景品の額は円単位で入力してください。"
     case "off-book-at-parlor":
       return "店舗を指定した収支は、簿外貯玉を使えません。その店舗の貯玉から引き出してください。"
+    case "savings-pool-unsaid":
+      return "貯玉・貯メダルを使う店舗の区分がわかりません。レートを確かめてください。"
+    case "savings-beside-settlement":
+      return "簿外貯玉で精算したこの収支には、貯玉利用・貯玉預入を足せません。"
+    case "savings-terms-unreadable":
+      return "貯玉・貯メダルの計算に使うレート（貸玉と交換）を入力してください。"
     case "pool-not-kept":
       return `${parlorNameText(seal.parlor(error.parlor.name))}には${error.pool.tier}の${tokenUnit(error.pool.kind)}の貯蓄口座がありません。`
     case "no-exchange-rate":

@@ -1,4 +1,4 @@
-import { createSignal, For, Index, Show, untrack, type JSX } from "solid-js"
+import { createSignal, For, Index, Show, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
 import { exchangedWorthOf, stagesLessFee, stagesOf, STAGE_STEPS, stepLessFee, type Stage, type StageStep } from "../../../../core/savings/odd-prize-reckoning"
@@ -6,6 +6,7 @@ import { toPlainString, ZERO, type Decimal } from "../../../../core/decimal/deci
 import { useApp } from "../../../context"
 import { Button } from "../../../primitives/button"
 import { createNudge } from "../../../primitives/nudge"
+import { ChipButton } from "../../../primitives/chip-button"
 import { ChipPopover } from "../../../primitives/popover"
 import { TextField } from "../../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
@@ -49,43 +50,43 @@ function Field(props: {
 }
 
 /**
- * The exchange fee reckoned in or left out: a chip that opens on the fee
- * reckoned in, or the usual one, and reckons in the one typed on its button.
- * Once one is, the chip says which, and it can be left out again.
+ * The exchange fee reckoned in or left out: a chip that opens on the usual
+ * fee and reckons in the one typed on its button. Once one is, the chip
+ * says which, and a press on it leaves it out again, with nothing to open.
  */
 function ExchangeFee(props: { readonly fee: Decimal | undefined; readonly onChange: (fee: Decimal | undefined) => void }): JSX.Element {
-  const label = (): string => (props.fee === undefined ? "交換手数料を加味" : `手数料${toPlainString(props.fee)}%を加味中`)
   return (
-    <ChipPopover label={label()}>
-      {(close) => {
-        const [typed, setTyped] = createSignal(untrack(() => (props.fee === undefined ? USUAL_FEE : toPlainString(props.fee))))
-        const nudge = createNudge()
-        const settle = (fee: Decimal | undefined): void => {
-          props.onChange(fee)
-          close()
-        }
-        const reckonIn = (): void => {
-          const fee = readFee(typed())
-          if (fee === undefined) nudge.nudge()
-          else settle(fee)
-        }
-        return (
-          <div class="flex flex-col gap-3">
-            <TextField label="手数料" value={typed()} onChange={setTyped} inputMode="decimal" suffix="%" invalid={nudge.red()} onFocus={nudge.settle} compact />
-            <div class="flex justify-end gap-2">
-              <Show when={props.fee !== undefined}>
-                <Button variant="secondary" size="small" onClick={() => settle(undefined)}>
-                  加味しない
-                </Button>
-              </Show>
-              <Button size="small" onClick={reckonIn}>
-                加味計算する
-              </Button>
-            </div>
-          </div>
-        )
-      }}
-    </ChipPopover>
+    <Show
+      when={props.fee}
+      fallback={
+        <ChipPopover label="交換手数料を加味">
+          {(close) => {
+            const [typed, setTyped] = createSignal(USUAL_FEE)
+            const nudge = createNudge()
+            const reckonIn = (): void => {
+              const fee = readFee(typed())
+              if (fee === undefined) return nudge.nudge()
+              props.onChange(fee)
+              close()
+            }
+            return (
+              <div class="flex flex-col gap-3">
+                <div class="w-[5.25rem]">
+                  <TextField label="手数料" value={typed()} onChange={setTyped} inputMode="decimal" suffix="%" invalid={nudge.red()} onFocus={nudge.settle} compact />
+                </div>
+                <div class="flex justify-end gap-2">
+                  <Button size="small" onClick={reckonIn}>
+                    加味計算する
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </ChipPopover>
+      }
+    >
+      {(fee) => <ChipButton label={`手数料${toPlainString(fee())}%を加味中`} pressed onPress={() => props.onChange(undefined)} />}
+    </Show>
   )
 }
 

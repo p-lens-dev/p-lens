@@ -1,5 +1,5 @@
 import { parseIsoDate, type IsoDate } from "../../../core/calendar/calendar"
-import { ZERO, parseDecimal, subtract, toPlainString, type Decimal } from "../../../core/decimal/decimal"
+import { ZERO, add, decimal, isZero, parseDecimal, subtract, toPlainString, type Decimal } from "../../../core/decimal/decimal"
 import type { InferenceTerms, KeptInferenceTerms } from "../../../core/book/settings"
 import { identityKey, type Parlor } from "../../../core/parlor/parlor"
 import { rentalOfCorner, reportedRateAt, REPORTED_TIER, type ReportedRate, type ReportedRates } from "../../../core/parlor/reported-rates"
@@ -7,7 +7,8 @@ import type { SharedParlorId } from "../../../core/parlor/shared"
 import { statedExchangeOf } from "../../../core/parlor/terms"
 import * as Pachinko from "../../../core/pachinko"
 import * as Pachislot from "../../../core/pachislot"
-import type { InferredWorth, Settlement, TallyTold, YenTally } from "../../../core/tally/tally"
+import type { InferredWorth, Settlement, TallySavings, TallyTold, YenTally } from "../../../core/tally/tally"
+import { savingsPoolOf, savingsTermsOf, savingsTermsRead, savingsYenOf } from "../../../core/tally/savings"
 import type { PlayGameKind, PlayId } from "../../../core/play/play"
 import { Err, Ok, type Result } from "../../../core/result/result"
 import { tidyTyped } from "../../../core/text/tidy"
@@ -47,6 +48,10 @@ export interface YenTallyForm {
   readonly settlement: Settlement | undefined
   /** What a recorded tally of a play at no parlor said was handed between players, in yen, carried as it was through setting it right: no field asks it. */
   readonly handed?: Decimal
+  /** The savings drawn on, in tokens, as typed: undefined while it is said to be none (なし), so that its field is not there. */
+  readonly savingsDrawn: string | undefined
+  /** The savings put in, in tokens, as typed: undefined while it is said to be none (なし). */
+  readonly savingsDeposited: string | undefined
 }
 
 /** An empty form, on a day, its terms of each game those the book keeps, else the usual ones. */
@@ -69,6 +74,8 @@ export const emptyYenTallyForm = (date: string, kept: KeptInferenceTerms): YenTa
   userTags: [],
   userMemo: "",
   settlement: undefined,
+  savingsDrawn: undefined,
+  savingsDeposited: undefined,
 })
 
 /** The whole hours a play may be said to have lasted — up to a day and a night, some parlors being open the clock round at the turn of the year — and the minutes beside them, five at a time. */
@@ -103,16 +110,72 @@ const readTakings = (text: string): Read<Decimal> => {
   return parsed.ok ? parsed : Err({ field: "takings", reason: "not-a-number" })
 }
 
+/** Savings typed are whole tokens; one said to be none, or left empty, is none. */
+const readSavingsCount = (text: string | undefined, field: "savings-drawn" | "savings-deposited"): Read<Decimal> => {
+  const plain = tidyTyped(text ?? "").replaceAll(",", "")
+  if (plain === "") return Ok(ZERO)
+  return WHOLE.test(plain) ? Ok(decimal(BigInt(plain), 0)) : Err({ field, reason: "not-a-number" })
+}
+
+/** The parts of a form the savings typed beside its two sides are read from. */
+type SavingsTyped = Pick<YenTallyForm, "gameKind" | "weighingTerms" | "medalTerms" | "savingsDrawn" | "savingsDeposited">
+
 /**
- * What the two sides typed come to, the takings less the outlay: the
- * result a person reads beside them and never types. None while either
- * does not read, or while no outlay is said.
+ * The savings typed, as a tally keeps them: none where neither way says
+ * any, weighed on the terms the form says for its game — terms that do not
+ * read say no rate, which the core refuses — of the pool those terms name
+ * at a parlor, and none at no parlor.
  */
-export const resultOfYenTally = (form: Pick<YenTallyForm, "outlay" | "takings">): Decimal | undefined => {
+const readSavings = (form: SavingsTyped, parlor: Parlor | undefined): Read<TallySavings | undefined> => {
+  const drawn = readSavingsCount(form.savingsDrawn, "savings-drawn")
+  if (!drawn.ok) return drawn
+  const deposited = readSavingsCount(form.savingsDeposited, "savings-deposited")
+  if (!deposited.ok) return deposited
+  if (isZero(drawn.value) && isZero(deposited.value)) return Ok(undefined)
+  const typed = termsTypedOf(form)
+  const terms = (typed === undefined ? undefined : savingsTermsOf(typed)) ?? { tokenRental: ZERO, tokenExchange: ZERO }
+  return Ok({ drawn: drawn.value, deposited: deposited.value, ...terms, pool: parlor === undefined || !savingsTermsRead(terms) ? undefined : savingsPoolOf(form.gameKind, terms) })
+}
+
+/** What the savings typed come to in yen, each way, at the exchange the form's terms say: none while either way or the terms do not read, and nothing each way where none is typed. */
+export const savingsYenTyped = (form: SavingsTyped): { readonly drawn: Decimal; readonly deposited: Decimal } | undefined => {
+  const savings = readSavings(form, undefined)
+  if (!savings.ok) return undefined
+  if (savings.value === undefined) return { drawn: ZERO, deposited: ZERO }
+  return savingsTermsRead(savings.value) ? { drawn: savingsYenOf(savings.value.drawn, savings.value), deposited: savingsYenOf(savings.value.deposited, savings.value) } : undefined
+}
+
+/** Whether any savings are typed either way, whatever they come to: what moves a parlor's savings where one is named. */
+export const savingsTypedAny = (form: SavingsTyped): boolean => {
+  const savings = readSavings(form, undefined)
+  return savings.ok && savings.value !== undefined
+}
+
+/** What a tally typed comes to in yen, part by part, in the order they are typed: what went in, the savings drawn on, what came back and the savings put in. */
+export interface YenSides {
+  readonly outlay: Decimal
+  readonly drawn: Decimal
+  readonly takings: Decimal
+  readonly deposited: Decimal
+}
+
+/** The parts typed, in yen, the savings at the exchange the form's terms say: none while anything of them does not read, or while no outlay is said. */
+export const yenSidesOf = (form: Pick<YenTallyForm, "outlay" | "takings"> & SavingsTyped): YenSides | undefined => {
   const outlay = readOutlay(form.outlay)
   const takings = readTakings(form.takings)
-  return outlay.ok && takings.ok ? subtract(takings.value, outlay.value) : undefined
+  const savings = savingsYenTyped(form)
+  return outlay.ok && takings.ok && savings !== undefined ? { outlay: outlay.value, drawn: savings.drawn, takings: takings.value, deposited: savings.deposited } : undefined
 }
+
+/**
+ * What the two sides typed come to with the savings beside them, the
+ * takings and the savings put in less the outlay and the savings drawn on:
+ * the result a person reads beside them and never types, as the book will
+ * count it. None while anything of it does not read, or while no outlay is
+ * said.
+ */
+export const resultOfYenTally = (form: Pick<YenTallyForm, "outlay" | "takings"> & SavingsTyped): Decimal | undefined =>
+  ((sides) => (sides === undefined ? undefined : subtract(add(sides.takings, sides.deposited), add(sides.outlay, sides.drawn))))(yenSidesOf(form))
 
 /** No parlor named is a choice; a parlor named that the book does not keep is not. */
 const readParlor = (key: string, parlors: readonly Parlor[]): Read<Parlor | undefined> => {
@@ -155,7 +218,8 @@ export const readYenTallyForm = (form: YenTallyForm, parlors: readonly Parlor[],
   const theoreticalValue = readOptionalYen(form.theoreticalValue, "theoretical-value")
   const told = readTold(form)
   const userMemo: Read<string> = userMemoLength(form.userMemo) <= USER_MEMO_MOST ? Ok(userMemoOf(form.userMemo)) : Err({ field: "user-memo", reason: "too-long" })
-  if (!dateRead.ok || !parlor.ok || !outlay.ok || !takings.ok || !theoreticalValue.ok || !told.ok || !userMemo.ok) return Err([dateRead, parlor, outlay, takings, theoreticalValue, told, userMemo].flatMap(problemOf))
+  const savings = readSavings(form, parlor.ok ? parlor.value : undefined)
+  if (!dateRead.ok || !parlor.ok || !outlay.ok || !takings.ok || !theoreticalValue.ok || !told.ok || !userMemo.ok || !savings.ok) return Err([dateRead, parlor, outlay, takings, theoreticalValue, told, userMemo, savings].flatMap(problemOf))
   return Ok({
     id: idOn(dateRead.value),
     date: dateRead.value,
@@ -171,6 +235,7 @@ export const readYenTallyForm = (form: YenTallyForm, parlors: readonly Parlor[],
     ...(form.handed === undefined ? {} : { handed: form.handed }),
     ...((tags) => (tags.length === 0 ? {} : { userTags: tags }))(userTagsOf(form.userTags)),
     ...(userMemo.value === "" ? {} : { userMemo: userMemo.value }),
+    ...(savings.value === undefined ? {} : { savings: savings.value }),
   })
 }
 
@@ -306,7 +371,13 @@ export const atToldOf = (form: YenTallyForm): Pachislot.AtTold | undefined => {
 export const withInferred = (tally: YenTally, inferred: InferredWorth | undefined): YenTally =>
   inferred === undefined && tally.told === undefined ? tally : { ...tally, told: { ...(tally.told ?? { hours: undefined, netJackpots: undefined }), inferred } }
 
-/** The yen tally form filled in from a recorded tally in yen, for setting it right: its words and its figures as its entry has them, and the terms it was weighed on — else those the book keeps, else the usual ones. */
+/** The terms a recorded tally was weighed on, where it was: those its savings were weighed by, else those its play was inferred on. */
+const termsWeighedOf = (tally: YenTally): Pick<InferredWorth, "tokenRental" | "tokenExchange"> | undefined => tally.savings ?? tally.told?.inferred
+
+/** A count of savings recorded, as its field holds it: none is said to be none (なし). */
+const savingsFieldOf = (tokens: Decimal | undefined): string | undefined => (tokens === undefined || isZero(tokens) ? undefined : toPlainString(tokens))
+
+/** The yen tally form filled in from a recorded tally in yen, for setting it right: its words and its figures as its entry has them, its savings among them, and the terms it was weighed on — else those the book keeps, else the usual ones. */
 export const yenTallyFormOf = (tally: YenTally, kept: KeptInferenceTerms): YenTallyForm => ({
   date: tally.date,
   parlorKey: tally.parlor === undefined ? "" : identityKey(tally.parlor.identity),
@@ -322,9 +393,11 @@ export const yenTallyFormOf = (tally: YenTally, kept: KeptInferenceTerms): YenTa
   ...(tally.handed === undefined ? {} : { handed: tally.handed }),
   userTags: tally.userTags ?? [],
   userMemo: tally.userMemo ?? "",
-  weighingTerms: weighingTermsFormOf(((inferred) => (inferred === undefined || tally.gameKind !== "pachinko" ? undefined : Pachinko.weighingTermsOf(inferred)))(tally.told?.inferred) ?? kept.pachinko ?? Pachinko.TERMS_BY_DEFAULT),
+  savingsDrawn: savingsFieldOf(tally.savings?.drawn),
+  savingsDeposited: savingsFieldOf(tally.savings?.deposited),
+  weighingTerms: weighingTermsFormOf(((weighed) => (weighed === undefined || tally.gameKind !== "pachinko" ? undefined : Pachinko.weighingTermsOf(weighed)))(termsWeighedOf(tally)) ?? kept.pachinko ?? Pachinko.TERMS_BY_DEFAULT),
   counterGames: "",
   counterBonuses: {},
   atHistory: EMPTY_AT_HISTORY,
-  medalTerms: medalTermsFormOf(((inferred) => (inferred === undefined || tally.gameKind !== "pachislot" ? undefined : Pachislot.medalTermsOf(inferred)))(tally.told?.inferred) ?? kept.pachislot ?? Pachislot.MEDAL_TERMS_BY_DEFAULT),
+  medalTerms: medalTermsFormOf(((weighed) => (weighed === undefined || tally.gameKind !== "pachislot" ? undefined : Pachislot.medalTermsOf(weighed)))(termsWeighedOf(tally)) ?? kept.pachislot ?? Pachislot.MEDAL_TERMS_BY_DEFAULT),
 })

@@ -14,18 +14,14 @@ const fitHeight = (area: HTMLTextAreaElement): void => {
  * grows downwards as they run on, so that all of a long note is seen at
  * once. Enter puts no line break in: it leaves the field, as a single line's
  * does. Its height follows what it holds and its width, never anything
- * beside it. How long it runs is counted beside its label against the most
- * it takes as it is typed, so that a note running over is seen at once.
+ * beside it. Its name is for assistive technology only: what it holds
+ * says what it is for, its placeholder while it is empty.
  */
 export function WrappingTextField(props: {
   readonly label: string
   readonly value: string
   readonly onChange: (value: string) => void
   readonly placeholder?: string
-  /** How many characters it holds, as they will be kept. */
-  readonly length: number
-  /** The most characters it takes. */
-  readonly most: number
   readonly error?: string | undefined
 }): JSX.Element {
   const held: { area: HTMLTextAreaElement | undefined; width: number } = { area: undefined, width: 0 }
@@ -60,12 +56,6 @@ export function WrappingTextField(props: {
   })
   return (
     <div class="flex min-w-0 flex-col gap-1.5">
-      <div class="flex items-baseline justify-between gap-2">
-        <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">{props.label}</span>
-        <span class="text-xs tabular-nums" classList={{ "text-negative": props.length > props.most, "text-text-muted": props.length <= props.most }} aria-hidden="true">
-          {props.length}/{props.most}
-        </span>
-      </div>
       <div class="flex rounded-[3px] bg-surface-input focus-within:outline-2 focus-within:outline-focus-ring">
         <textarea
           ref={(element) => {

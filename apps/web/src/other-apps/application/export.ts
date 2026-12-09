@@ -23,6 +23,7 @@ export interface ExportPorts {
   readonly session: BookSession
   readonly archiver: Archiver
   readonly handover: Handover
+  /** The business day it is, which a file is named for. */
   readonly today: () => IsoDate
   readonly now: () => number
 }

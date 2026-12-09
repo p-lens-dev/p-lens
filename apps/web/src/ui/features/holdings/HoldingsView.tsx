@@ -11,7 +11,7 @@ import type { ParlorHolding, TokenHolding } from "../../../core/report/holdings"
 import { holdsNothing, inShowingOrder, namedLike } from "../../../core/report/parlor-order"
 import { rateKey, ratesInOrder, readRateKey } from "../../../core/report/narrowing"
 import type { IsoDate } from "../../../core/calendar/calendar"
-import { untilTerm } from "../../../hledger/query/terms"
+import { untilTerm, valuedThroughTerm } from "../../../hledger/query/terms"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { filterButtonClass, TickFilter, type Offered } from "../../primitives/filter"
@@ -166,18 +166,20 @@ export function HoldingsView(props: { readonly place: Place; readonly bookId: Bo
   const shown = app.savingsShown
   /** What is asked of the book's savings, as what was last shown is kept under it: the book, the day, and the rates where some are chosen. */
   const keyOf = (bookId: BookId, query: string, rates?: readonly string[]): string => [bookId, query, ...(rates === undefined ? [] : ["", ...rates])].join("\n")
+  /** The query the savings are valued under: the day chosen, or the business day. */
+  const valuedQuery = (): string => valuedThroughTerm(props.query, app.services.businessDay())
   const [asked] = createResource(
-    () => ({ bookId: props.bookId, query: props.query, revision: app.revision() }),
+    () => ({ bookId: props.bookId, query: valuedQuery(), revision: app.revision() }),
     (source) => shown.holdings.asked(keyOf(source.bookId, source.query), () => loadHoldings(app.services.session, source.bookId, source.query)),
   )
   const [narrowedAsked] = createResource(
-    () => (props.rates === undefined ? undefined : { bookId: props.bookId, query: props.query, rates: props.rates, revision: app.revision() }),
+    () => (props.rates === undefined ? undefined : { bookId: props.bookId, query: valuedQuery(), rates: props.rates, revision: app.revision() }),
     (source) => shown.holdings.asked(keyOf(source.bookId, source.query, source.rates), () => loadHoldings(app.services.session, source.bookId, source.query, { by: "rate", pools: source.rates.flatMap((key) => ((pool) => (pool === undefined ? [] : [pool]))(readRateKey(key))) })),
   )
   /** The savings at every parlor: as hledger answers, or until it has, as last shown. */
-  const every = () => asked() ?? shown.holdings.kept(keyOf(props.bookId, props.query))
+  const every = () => asked() ?? shown.holdings.kept(keyOf(props.bookId, valuedQuery()))
   /** The savings at the rates chosen, hledger asked of theirs alone, or until it has, as last shown. */
-  const narrowed = () => narrowedAsked() ?? (props.rates === undefined ? undefined : shown.holdings.kept(keyOf(props.bookId, props.query, props.rates)))
+  const narrowed = () => narrowedAsked() ?? (props.rates === undefined ? undefined : shown.holdings.kept(keyOf(props.bookId, valuedQuery(), props.rates)))
   /** The savings shown: at every rate, or at those chosen. */
   const holdings = () => (props.rates === undefined ? every() : narrowed())
   /** The rates the book holds savings at, at any parlor, whatever is chosen: what the funnel offers, the dearest first. */

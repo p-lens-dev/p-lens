@@ -8,7 +8,9 @@ import { composeTokenTallyEntry, composeYenTallyEntry, rateToWriteWith } from ".
 import type { TallyError, TallyHead, TokenTally, YenTally } from "../core/tally/tally"
 import { playLogPath } from "../core/play-log/checkpoint"
 import { pricePointsOf } from "../core/report/holdings"
-import { andThen, mapOk, type Result } from "../core/result/result"
+import { Ok, andThen, mapOk, type Result } from "../core/result/result"
+import { savingsRateOf } from "../core/tally/savings"
+import { openPool } from "./parlors"
 import { withHandedDeclaredFor } from "../core/tally/handed"
 import { withOffBookDeclaredFor } from "../core/savings/off-book"
 import { withPrizesDeclaredFor } from "../core/savings/prize-exchange"
@@ -110,6 +112,21 @@ const writeTally = (session: BookSession, bookId: BookId, head: TallyHead, compo
 export const recordTokenTally = (session: BookSession, bookId: BookId, tally: TokenTally, log?: string): Promise<Outcome<CommitId>> =>
   writeTally(session, bookId, tally, composedOnBookRates(tally), log)
 
-/** Write one tally kept in yen alone into the book, as one entry and one commit, with its play's log when there is one. */
-export const recordYenTally = (session: BookSession, bookId: BookId, tally: YenTally, log?: string): Promise<Outcome<CommitId>> =>
-  writeTally(session, bookId, tally, composedInYen(tally), log)
+/**
+ * A tally in yen made ready to be written: where it moves a parlor's
+ * savings, their pool is opened there first on the terms the tally weighed
+ * them by, with the rate of its day, as a play recorded at a parlor opens
+ * its own; and the tally comes back at the parlor as the book keeps it.
+ */
+export const withSavingsPoolOpened = async (session: BookSession, bookId: BookId, tally: YenTally): Promise<Outcome<YenTally>> => {
+  const savings = tally.savings
+  if (savings?.pool === undefined || tally.parlor === undefined) return Ok(tally)
+  const opened = await openPool(session, bookId, { identity: tally.parlor.identity, parlorName: tally.parlor.name, pool: savings.pool, rate: savingsRateOf(savings), date: tally.date })
+  return mapOk(opened, (parlor) => ({ ...tally, parlor }))
+}
+
+/** Write one tally kept in yen into the book, as one entry and one commit, with its play's log when there is one; the savings it moves at a parlor are opened there first (`withSavingsPoolOpened`). */
+export const recordYenTally = async (session: BookSession, bookId: BookId, tally: YenTally, log?: string): Promise<Outcome<CommitId>> => {
+  const ready = await withSavingsPoolOpened(session, bookId, tally)
+  return ready.ok ? writeTally(session, bookId, ready.value, composedInYen(ready.value), log) : ready
+}

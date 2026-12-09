@@ -31,6 +31,13 @@ const quoted = (pattern: string): string => `"${pattern.replaceAll('"', ".")}"`
 export const untilTerm = (date: IsoDate): string => `date:..${nextDay(date)}`
 
 /**
+ * The query savings are valued under: the day chosen, or with none,
+ * everything through the business day, so that they are valued as of
+ * today rather than as of the book's last entry, as hledger would.
+ */
+export const valuedThroughTerm = (query: string, businessDay: IsoDate): string => (query === "" ? untilTerm(businessDay) : query)
+
+/**
  * Everything from one day to another, both included, either end left open
  * where it is not given; nothing at all — every day there is — where
  * neither is. hledger's end is exclusive, so the day after the last is

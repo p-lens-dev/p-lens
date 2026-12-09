@@ -130,10 +130,10 @@ export interface TokenTally extends TallyHead {
 }
 
 /**
- * A tally kept in yen alone (円で記帳した収支), as typed in afterwards or
- * as a play at no parlor finished: what went in and what came back, whose
- * difference is its result. No tokens, so no savings move, and a parlor
- * only if one is named.
+ * A tally kept in yen (円で記帳した収支), as typed in afterwards or as a
+ * play at no parlor finished: what went in and what came back, whose
+ * difference is its result, with the savings it drew on and put in beside
+ * them where a person typed any. A parlor only if one is named.
  */
 export interface YenTally extends TallyHead {
   readonly parlor: Parlor | undefined
@@ -152,6 +152,30 @@ export interface YenTally extends TallyHead {
    * alone.
    */
   readonly handed?: Decimal
+  /** The savings it drew on and put in beside its two sides, where a person typed any. */
+  readonly savings?: TallySavings
+}
+
+/**
+ * The savings a tally in yen drew on (貯玉利用) and put in (貯玉預入),
+ * counted in tokens, with the terms they were weighed by: what a token
+ * rented for and the tokens ¥100 of prizes took. At a parlor they are its
+ * savings of the pool those terms name, which lose what was drawn and gain
+ * what was put in, in tokens, and what that comes to in yen is hledger's
+ * to say at the parlor's rate. At no parlor they are savings the book does
+ * not keep (簿外貯玉), as a play at no parlor followed live writes them:
+ * in yen, at the exchange the terms say. Either way they are the play's
+ * expense and revenue beside its two sides, so its result counts them.
+ */
+export interface TallySavings {
+  readonly drawn: Decimal
+  readonly deposited: Decimal
+  /** Yen a token rented for. */
+  readonly tokenRental: Decimal
+  /** Tokens ¥100 of prizes took. */
+  readonly tokenExchange: Decimal
+  /** The parlor's savings they move: the tally's parlor's, of its game's kind; none at no parlor. */
+  readonly pool: SavingsPool | undefined
 }
 
 /**
@@ -236,6 +260,10 @@ export const TALLY_TAGS = {
   inferredSpinPerformance: "inferred-spin-performance",
   senderId: "sender-id",
   sender: "sender",
+  savingsDrawn: "savings-drawn",
+  savingsDeposited: "savings-deposited",
+  savingsRental: "savings-rental",
+  savingsExchange: "savings-exchange",
 } as const
 
 /** The parts of a tally a person fills in with a number. */
@@ -253,6 +281,8 @@ export type NumericField =
   | "exchanged-tokens"
   | "theoretical-value"
   | "jackpots"
+  | "savings-drawn"
+  | "savings-deposited"
 
 /** The parts of a tally a person fills in with words. */
 export type TextField = "machine" | "cabinet-number"
@@ -274,4 +304,10 @@ export type TallyError =
   | { readonly type: "fractional-prizes" }
   /** A tally in yen at a parlor said to have been settled against savings the book does not keep: a parlor's savings are its own. */
   | { readonly type: "off-book-at-parlor" }
+  /** Savings typed beside a tally in yen with no parlor's pool at a parlor, or one at no parlor: the form always names the one with the other. */
+  | { readonly type: "savings-pool-unsaid" }
+  /** Savings typed beside a tally of a play at no parlor already settled against savings the book does not keep: the two would be read as one. */
+  | { readonly type: "savings-beside-settlement" }
+  /** Savings weighed on terms that say no rate: no token rents for nothing, and ¥100 takes some tokens. */
+  | { readonly type: "savings-terms-unreadable" }
   | { readonly type: "no-exchange-rate"; readonly commodity: string; readonly date: IsoDate }

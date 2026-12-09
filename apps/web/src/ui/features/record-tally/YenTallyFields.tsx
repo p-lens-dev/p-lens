@@ -7,9 +7,12 @@ import type { PlayGameKind } from "../../../core/play/play"
 import { Button } from "../../primitives/button"
 import { Combobox } from "../../primitives/combobox"
 import { DetailButton } from "../../primitives/detail-button"
+import { ChipButton } from "../../primitives/chip-button"
+import { Unfolding } from "../../primitives/unfolding"
+import { exchangeLessFeeTyped, USUAL_EXCHANGE_FEE } from "../live/start-terms"
 import { SignFlip } from "../../primitives/sign-flip"
-import { PlusIcon, TrashIcon } from "../../primitives/icons"
-import { redText } from "../../primitives/nudge"
+import { CloseIcon, PlusIcon, ScaleIcon, TrashIcon } from "../../primitives/icons"
+import { createNudge, redText, type Nudge } from "../../primitives/nudge"
 import { Select } from "../../primitives/select"
 import { TextField } from "../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
@@ -24,7 +27,9 @@ import * as PachislotWording from "../../wording/pachislot/inference"
 import { triggerWordsOf } from "../../wording/pachislot/trigger"
 import type { SubmitWords } from "./form"
 import type { YenTallyEditing } from "./yen-tally-editing"
-import { HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, NEW_AT_WON, type AtHistoryForm, type AtWonForm } from "./yen-tally-form"
+import { HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, NEW_AT_WON, savingsTypedAny, yenSidesOf, type AtHistoryForm, type AtWonForm, type YenSides } from "./yen-tally-form"
+import { isZero } from "../../../core/decimal/decimal"
+import { formatYen } from "../../wording/numbers"
 import { seal } from "../../../mummer"
 import { Unhatched } from "../../../unhatched-egg"
 import { cabinetFieldMasked } from "../../wording/cabinet"
@@ -35,7 +40,7 @@ const SUBMIT_PARLOR = "一覧にない店舗を申請する"
 const ROUND_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
 
 /** What a form's rows are kept to on a screen with room: half the form's width, as a play started live gives its parlor — a name, or a pair of sums with what they come to under them, being read better short of a whole row. */
-const HALF_ON_A_WIDE_SCREEN = "@roomy:w-[calc(50%-0.25rem)]"
+export const HALF_ON_A_WIDE_SCREEN = "@roomy:w-[calc(50%-0.25rem)]"
 
 const isGameKind = (value: string | null): value is PlayGameKind => value === "pachinko" || value === "pachislot"
 
@@ -206,26 +211,158 @@ export function MachineField(props: { readonly editing: YenTallyEditing }): JSX.
   )
 }
 
-/** The two sides of a tally in yen, the button that opens its tags and note, and, small under them, what the two sides come to. */
+/** Savings drawn on or put in, none (なし) until said: a toggle, and once said, the count with a cross that says none again and empties it. */
+function SavingsCell(props: { readonly label: string; readonly unit: string; readonly value: string | undefined; readonly onChange: (value: string | undefined) => void; readonly error: string | undefined }): JSX.Element {
+  return (
+    <Show
+      when={props.value !== undefined}
+      fallback={
+        <div class="flex flex-col gap-1.5">
+          <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">{props.label}</span>
+          <ToggleGroup
+            value="none"
+            onChange={(value: string | null) => {
+              if (value === "some") props.onChange("")
+            }}
+            aria-label={props.label}
+          >
+            <ToggleGroupItem value="none">なし</ToggleGroupItem>
+            <ToggleGroupItem value="some">あり</ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+      }
+    >
+      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-1">
+        <TextField label={props.label} value={props.value ?? ""} onChange={props.onChange} inputMode="numeric" suffix={props.unit} error={props.error} />
+        <button type="button" onClick={() => props.onChange(undefined)} class="flex h-10 w-5 items-center justify-center self-start rounded-[3px] text-text-secondary hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4 mt-[1.375rem]">
+          <CloseIcon label={`${props.label}をなしにする`} />
+        </button>
+      </div>
+    </Show>
+  )
+}
+
+/**
+ * A broker's fee allowed for in the exchange: opened by its chip under the
+ * exchange, the fee unfolds beneath it, 2% to start, with the exchange less
+ * the fee under it, put in place of the exchange by 上書き, which folds the
+ * fee away again and leaves the rate open, so that the exchange is seen to
+ * change.
+ */
+function FeeAllowance(props: { readonly gameKind: PlayGameKind; readonly exchange: string; readonly unit: string; readonly onEnter: (exchange: string) => void; readonly exchangeNudge: Nudge }): JSX.Element {
+  const [open, setOpen] = createSignal(false)
+  const [fee, setFee] = createSignal(USUAL_EXCHANGE_FEE)
+  const feeNudge = createNudge()
+  const less = (): ReturnType<typeof exchangeLessFeeTyped> => exchangeLessFeeTyped({ exchange: props.exchange, fee: fee() }, props.gameKind)
+  const enter = (): void => {
+    const found = less()
+    if (found.ok) {
+      props.onEnter(found.value)
+      setOpen(false)
+      return
+    }
+    if (found.error.includes("exchange")) props.exchangeNudge.nudge()
+    if (found.error.includes("fee")) feeNudge.nudge()
+  }
+  return (
+    <div class="col-span-2 flex flex-col gap-2">
+      <div class="flex justify-end">
+        <ChipButton label="交換手数料を加算" pressed={open()} onPress={() => setOpen((was) => !was)} />
+      </div>
+      <Unfolding open={open()} gap="-mt-2">
+        <div class="grid grid-cols-[5.25rem_5.25rem] gap-2">
+          <div class="col-start-2">
+            <TextField label="手数料" value={fee()} onChange={setFee} inputMode="decimal" suffix="%" invalid={feeNudge.red()} onFocus={feeNudge.settle} compact />
+          </div>
+          <div class="col-span-2 flex items-center justify-end gap-2">
+            <p class="tabular-nums text-sm text-text-primary">
+              <span class="text-xs text-text-secondary">手数料込み </span>
+              {((found) => (found.ok ? found.value : "--"))(less())}
+              {props.unit}
+            </p>
+            <Button size="small" onClick={enter}>
+              上書き
+            </Button>
+          </div>
+        </div>
+      </Unfolding>
+    </div>
+  )
+}
+
+/** The rate savings are weighed at: the rental and the exchange, shared with 条件, and a broker's fee allowed for in the exchange. */
+function RateButton(props: { readonly editing: YenTallyEditing }): JSX.Element {
+  const editing = props.editing
+  const pachinko = (): boolean => editing.form().gameKind === "pachinko"
+  const exchangeNudge = createNudge()
+  const exchange = (): string => (pachinko() ? editing.form().weighingTerms.exchangedPerHundred : editing.form().medalTerms.exchangedPerHundred)
+  const enterExchange = (exchangedPerHundred: string): void =>
+    pachinko() ? editing.set("weighingTerms")({ ...editing.form().weighingTerms, exchangedPerHundred }) : editing.set("medalTerms")({ ...editing.form().medalTerms, exchangedPerHundred })
+  return (
+    <DetailButton label="レート" says="レート設定（貸玉と交換）" face={<ScaleIcon />} marked={false} invalid={false} placement="bottom-end" fitted>
+      <div class="grid grid-cols-[5.25rem_5.25rem] gap-2">
+        <Show
+          when={pachinko()}
+          fallback={
+            <>
+              <TextField label="貸枚(千円)" value={editing.form().medalTerms.rentedPerThousand} onChange={(rentedPerThousand) => editing.set("medalTerms")({ ...editing.form().medalTerms, rentedPerThousand })} inputMode="numeric" suffix="枚" compact />
+              <TextField label="交換(100円)" value={editing.form().medalTerms.exchangedPerHundred} onChange={enterExchange} inputMode="decimal" suffix="枚" invalid={exchangeNudge.red()} onFocus={exchangeNudge.settle} compact />
+            </>
+          }
+        >
+          <TextField label="貸玉(千円)" value={editing.form().weighingTerms.rentedPerThousand} onChange={(rentedPerThousand) => editing.set("weighingTerms")({ ...editing.form().weighingTerms, rentedPerThousand })} inputMode="numeric" suffix="玉" compact />
+          <TextField label="交換(100円)" value={editing.form().weighingTerms.exchangedPerHundred} onChange={enterExchange} inputMode="decimal" suffix="玉" invalid={exchangeNudge.red()} onFocus={exchangeNudge.settle} compact />
+        </Show>
+        <FeeAllowance gameKind={editing.form().gameKind} exchange={exchange()} unit={pachinko() ? "玉" : "枚"} onEnter={enterExchange} exchangeNudge={exchangeNudge} />
+      </div>
+    </DetailButton>
+  )
+}
+
+/** What a tally typed comes to with its savings, part by part in the order they are typed, each in yen: what went in and the savings drawn on taken off, what came back and the savings put in added. */
+const partsText = (sides: YenSides): string =>
+  [`−${formatYen(seal.tally(sides.outlay))}`, ...(isZero(sides.drawn) ? [] : [`− ${formatYen(seal.tally(sides.drawn))}`]), `+ ${formatYen(seal.tally(sides.takings))}`, ...(isZero(sides.deposited) ? [] : [`+ ${formatYen(seal.tally(sides.deposited))}`])].join(" ")
+
+/**
+ * The two sides of a tally in yen with the savings drawn on and put in
+ * beside them — the cash put in beside the savings drawn on, and what came
+ * back beside the savings put in — the rate the savings are weighed at and
+ * the note's button at the ends, and what it all comes to under them: its
+ * parts in yen, where savings are typed.
+ */
 export function SidesFields(props: { readonly editing: YenTallyEditing; readonly notes: JSX.Element }): JSX.Element {
   const editing = props.editing
+  const pachislot = (): boolean => editing.form().gameKind === "pachislot"
+  const unit = (): string => (pachislot() ? "枚" : "玉")
+  const savings = (): string => (pachislot() ? "貯メダル" : "貯玉")
+  const parts = (): string | undefined => ((sides) => (sides === undefined || (isZero(sides.drawn) && isZero(sides.deposited)) ? undefined : partsText(sides)))(yenSidesOf(editing.form()))
   return (
-    <div class={`grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-x-3 ${HALF_ON_A_WIDE_SCREEN}`}>
-      <TextField label="投資額" value={editing.form().outlay} onChange={editing.set("outlay")} inputMode="decimal" suffix="円" error={editing.problemOf("outlay")}
+    <div class={`grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3 ${HALF_ON_A_WIDE_SCREEN}`}>
+      <TextField
+        label="投資額"
+        value={editing.form().outlay}
+        onChange={editing.set("outlay")}
+        inputMode="decimal"
+        suffix="円"
+        error={editing.problemOf("outlay")}
         invalid={editing.nudged("outlay") || editing.lacked("outlay")}
         onFocus={() => {
           editing.nudge.settle()
           editing.weighNudge.settle()
-        }} required />
-      <TextField label="回収額" value={editing.form().takings} onChange={editing.set("takings")} inputMode="decimal" suffix="円" error={editing.problemOf("takings")}
-        invalid={editing.nudged("takings")}
-        onFocus={editing.nudge.settle} />
+        }}
+        required
+      />
+      <SavingsCell label={`${savings()}利用`} unit={unit()} value={editing.form().savingsDrawn} onChange={editing.set("savingsDrawn")} error={editing.problemOf("savings-drawn")} />
+      <RateButton editing={editing} />
+      <TextField label="回収額" value={editing.form().takings} onChange={editing.set("takings")} inputMode="decimal" suffix="円" error={editing.problemOf("takings")} invalid={editing.nudged("takings")} onFocus={editing.nudge.settle} />
+      <SavingsCell label={`${savings()}預入`} unit={unit()} value={editing.form().savingsDeposited} onChange={editing.set("savingsDeposited")} error={editing.problemOf("savings-deposited")} />
       {props.notes}
-      <p class="col-span-3 mt-1.5 text-xs text-text-secondary">
+      <p class="col-span-3 -mt-1.5 text-xs text-text-secondary">
         収支{" "}
         <output class="font-bold tabular-nums" classList={{ "text-positive": editing.resultTone() === "positive", "text-negative": editing.resultTone() === "negative", "text-text-primary": editing.resultTone() === "neutral", "text-text-muted": editing.resultTone() === undefined }}>
           {editing.resultText()}
         </output>
+        <Show when={parts()}>{(text) => <span class="tabular-nums"> ＝ {text()}</span>}</Show>
       </p>
     </div>
   )
@@ -426,12 +563,15 @@ export function Weighing(props: { readonly editing: YenTallyEditing }): JSX.Elem
   )
 }
 
-/** The foot of the form: that savings stay as they are, the entry it writes, why it was refused, and the press that records it. */
+/** The foot of the form: whether the parlor's savings move — where savings are typed at a parlor — the entry it writes, why it was refused, and the press that records it. */
 export function EntryAndSubmit(props: { readonly editing: YenTallyEditing; readonly words: SubmitWords }): JSX.Element {
   const editing = props.editing
+  const moves = (): boolean => editing.form().parlorKey !== "" && savingsTypedAny(editing.form())
   return (
     <>
-      <p class="text-xs text-text-muted">貯玉・貯メダルの残高は動きません。</p>
+      <p class="text-xs" classList={{ "text-warning": moves(), "text-text-muted": !moves() }}>
+        {moves() ? "貯玉・貯メダルの残高が動きます。" : "貯玉・貯メダルの残高は動きません。"}
+      </p>
       <Unhatched>
         <section class="flex flex-col gap-2">
           <h2 class="text-xs font-bold uppercase tracking-wide text-text-muted">書き込まれる仕訳</h2>
