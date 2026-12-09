@@ -38,16 +38,22 @@ describe("the text a fingerprint is taken of", () => {
 })
 
 describe("the note a device's books come to", () => {
+  const holding = (standing: Standing) => ({ standing, holdsAnything: true })
   test("says nothing when every book is kept, or there are none", () => {
-    expect(noteOf([kept, kept])).toBeUndefined()
+    expect(noteOf([holding(kept), holding(kept)])).toBeUndefined()
     expect(noteOf([])).toBeUndefined()
   })
 
   test("says a book has changed since its backup", () => {
-    expect(noteOf([kept, changed])).toBe("changed")
+    expect(noteOf([holding(kept), holding(changed)])).toBe("changed")
   })
 
   test("says a book was never backed up before it says one changed", () => {
-    expect(noteOf([changed, never, kept])).toBe("never")
+    expect(noteOf([holding(changed), holding(never), holding(kept)])).toBe("never")
+  })
+
+  test("passes over a book that holds nothing", () => {
+    expect(noteOf([{ standing: never, holdsAnything: false }, holding(kept)])).toBeUndefined()
+    expect(noteOf([{ standing: never, holdsAnything: false }, holding(changed)])).toBe("changed")
   })
 })

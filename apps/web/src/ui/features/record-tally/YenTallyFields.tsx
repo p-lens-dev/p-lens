@@ -212,10 +212,14 @@ export function MachineField(props: { readonly editing: YenTallyEditing }): JSX.
   )
 }
 
+/** Whether a signed count typed is a rise: some count other than none, with no minus before it. */
+const risen = (typed: string | undefined): boolean => ((plain) => plain !== "" && !/^[-－−]/.test(plain) && /[1-9１-９]/.test(plain))((typed ?? "").trim())
+
 /**
  * Savings drawn on, or how far they rose or fell, none (なし) until said: a
  * toggle, and once said, the count — with a sign before it where it may
- * fall (`signed`) — and a cross that says none again and empties it. What
+ * fall (`signed`), a rise drawn with a plus before it — and a cross that
+ * says none again and empties it. What
  * does not read is marked red, with no words under it to push the row
  * apart, as the other narrow fields of signed figures are. Its
  * name is drawn on one line over all three, never wrapped into the narrow
@@ -254,7 +258,7 @@ function SavingsCell(props: { readonly label: string; readonly unit: string; rea
             <SignFlip value={props.value ?? ""} onChange={props.onChange} label={`${props.label}の符号を切り替える`} />
           </Show>
           <div class="min-w-0 flex-1">
-            <TextField label={props.label} value={props.value ?? ""} onChange={props.onChange} inputMode="numeric" suffix={props.unit} invalid={props.invalid} compact labelHidden />
+            <TextField label={props.label} value={props.value ?? ""} onChange={props.onChange} inputMode="numeric" suffix={props.unit} {...(props.signed === true && risen(props.value) ? { prefix: "+" } : {})} invalid={props.invalid} compact labelHidden />
           </div>
           <button type="button" onClick={clear} class="flex h-10 w-5 items-center justify-center self-start rounded-[3px] text-text-secondary hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4">
             <CloseIcon label={`${props.label}をなしにする`} />

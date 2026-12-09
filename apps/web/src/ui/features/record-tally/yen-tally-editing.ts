@@ -75,6 +75,8 @@ export interface YenTallyEditingGiven {
   readonly onRecorded: (tally: YenTally) => void
   /** Told each game the person switches the tally to, for a form that remembers it. */
   readonly onGameSwitched?: (gameKind: PlayGameKind) => void
+  /** Told each parlor the person chooses, by its key — none, the empty key — for a form that remembers it. */
+  readonly onParlorChosen?: (key: string) => void
 }
 
 /** A tally being typed in by its totals: the form, what it reads as, what it is weighed to be worth, and its recording — everything the fields of either screen it is typed in on show or change. */
@@ -186,6 +188,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   })
   const chooseParlor = (key: string): void => {
     set("parlorKey")(key)
+    given.onParlorChosen?.(key)
     const listedId = offerOf().get(key)?.listedId
     if (listedId === undefined) return
     setRatesWanted(true)

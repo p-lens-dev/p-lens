@@ -46,8 +46,20 @@ export const standingOf = (receipt: Receipt | undefined, fingerprint: string): S
 /** What is worth a quiet word: a book never backed up, or one changed since. */
 export type Note = "never" | "changed"
 
-/** The one note a device's books come to: a book never backed up is said before one changed since, and books all kept say nothing. */
-export const noteOf = (standings: readonly Standing[]): Note | undefined => {
+/** A book's standing, and whether it holds anything a backup would keep: one nothing was ever written in has nothing to lose. */
+export interface Noted {
+  readonly standing: Standing
+  readonly holdsAnything: boolean
+}
+
+/**
+ * The one note a device's books come to: a book never backed up is said
+ * before one changed since, and books all kept say nothing. A book that
+ * holds nothing is passed over, so a person who has only tried the app is
+ * not urged to back up what is not there.
+ */
+export const noteOf = (books: readonly Noted[]): Note | undefined => {
+  const standings = books.filter((book) => book.holdsAnything).map((book) => book.standing)
   if (standings.some((standing) => standing.type === "never")) return "never"
   return standings.some((standing) => standing.type === "changed") ? "changed" : undefined
 }

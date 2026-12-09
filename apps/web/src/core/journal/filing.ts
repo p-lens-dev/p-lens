@@ -44,6 +44,9 @@ export const includingYear = (main: string, path: string): string => {
   return `${[...lines.slice(0, at), `include ${path}`, ...lines.slice(at)].join("\n")}\n`
 }
 
+/** Whether a book holds any entry: some year's file with anything in it. */
+export const holdsEntries = (files: BookFiles): boolean => Object.entries(files).some(([path, text]) => YEAR_FILE.test(path) && text.trim() !== "")
+
 /** A book's files with a year's file written to, the main journal including it where it did not. */
 const withYearFile = (files: BookFiles, path: string, text: string): BookFiles => ({ ...files, [path]: text, [BOOK_FILES.main]: includingYear(files[BOOK_FILES.main] ?? "", path) })
 

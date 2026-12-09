@@ -26,6 +26,8 @@ import { ParlorListNote } from "../parlor-offers/ParlorListNote"
 import { createYenTallyEditing } from "./yen-tally-editing"
 import { DayAndHours, EntryAndSubmit, GameKindField, HALF_ON_A_WIDE_SCREEN, MachineField, ParlorField, Weighing, SidesFields } from "./YenTallyFields"
 import { emptyYenTallyForm, type YenTallyForm } from "./yen-tally-form"
+import { recalledTallyParlor, writtenTallyParlor } from "./tally-parlor"
+import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
 
 /**
  * The form a tally is typed into a book by hand with, by its totals, added
@@ -49,6 +51,7 @@ export function YenTallyEditor(props: {
   readonly submit: (tally: YenTally, used: TermsUsed | undefined) => Promise<Outcome<unknown>>
   readonly onRecorded: (tally: YenTally) => void
   readonly onGameSwitched?: (gameKind: PlayGameKind) => void
+  readonly onParlorChosen?: (key: string) => void
 }): JSX.Element {
   const editing = createYenTallyEditing({
     context: props.context,
@@ -63,6 +66,7 @@ export function YenTallyEditor(props: {
     submit: props.submit,
     onRecorded: props.onRecorded,
     ...(props.onGameSwitched === undefined ? {} : { onGameSwitched: props.onGameSwitched }),
+    ...(props.onParlorChosen === undefined ? {} : { onParlorChosen: props.onParlorChosen }),
   })
   /** Whether the tags and note are open: from the first where the tally holds some, so a tally set right shows them. */
   const [notesOpen, setNotesOpen] = createSignal(props.initial.userTags.length > 0 || props.initial.userMemo !== "")
@@ -99,6 +103,9 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
     (source) => loadRecordingContext(app.services.session, source.bookId, app.services.member),
   )
   const offered = createOffered()
+  /** The parlor the day's last tally typed in by hand was said to be at, where it is among those offered now: none otherwise, and none the day after. */
+  const recalledParlorKey = (found: RecordingContext): string =>
+    ((key) => (key !== undefined && offersByKey(parlorOffers(found.parlors, offered.list(), offered.submissions(), undefined)).has(key) ? key : ""))(recalledTallyParlor(app.services.preferences.tallyParlor(), app.services.businessDay()))
   return (
     <MainContent header={<ViewHeader place={props.place} title="収支を追加" />}>
       <Withheld kind="tally">
@@ -112,12 +119,13 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
                   list={offered.list()}
                   submissions={offered.submissions()}
                   bookId={props.bookId}
-                  initial={{ ...emptyYenTallyForm(app.services.businessDay(), found.inferenceTerms), gameKind: app.services.preferences.tallyGame() }}
+                  initial={{ ...emptyYenTallyForm(app.services.businessDay(), found.inferenceTerms), gameKind: app.services.preferences.tallyGame(), parlorKey: recalledParlorKey(found) }}
                   playIdOn={(date) => app.services.playIdOn(fresh, date)}
                   aside={NOTHING_ASIDE}
                   words={RECORDING}
                   submit={(tally, used) => writtenKeepingTerms(app.services.session, props.bookId, recordYenTally(app.services.session, props.bookId, tally), used)}
                   onGameSwitched={app.services.preferences.setTallyGame}
+                  onParlorChosen={(key) => app.services.preferences.setTallyParlor(writtenTallyParlor(app.services.businessDay(), key))}
                   onRecorded={(tally) => {
                     app.wrote()
                     moves.go({ kind: "tally", bookId: props.bookId, playId: tally.id })

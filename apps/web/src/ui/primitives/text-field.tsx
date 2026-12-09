@@ -56,6 +56,8 @@ export function TextField(props: {
   readonly inputMode?: "text" | "numeric" | "decimal"
   readonly placeholder?: string
   readonly suffix?: string
+  /** Drawn before what is typed, in its colour and no part of it: a sign that what is typed says without writing it. */
+  readonly prefix?: string
   readonly error?: string | undefined
   /** Marked as wrong without a word: a required field left empty after a press. */
   readonly invalid?: boolean
@@ -159,6 +161,11 @@ export function TextField(props: {
         class="flex items-center rounded-[3px] bg-surface-input focus-within:outline-2 focus-within:outline-focus-ring"
         classList={redRing(props.invalid === true)}
       >
+        <Show when={props.prefix}>
+          <span aria-hidden="true" class="shrink-0 text-base text-text-primary" classList={{ "pl-3": props.compact !== true, "pl-2 tabular-nums": props.compact === true }}>
+            {props.prefix}
+          </span>
+        </Show>
         <TextFieldPrimitive.Input
           type={props.type ?? "text"}
           inputMode={props.inputMode ?? "text"}
@@ -184,7 +191,7 @@ export function TextField(props: {
             if (event.key === "Enter") flush()
           }}
           class="h-10 min-w-0 flex-1 text-base text-text-primary outline-none placeholder:text-text-placeholder"
-          classList={{ "px-3": props.compact !== true, "px-2 tabular-nums": props.compact === true, "rounded-[3px] bg-accent/30 caret-transparent": over.waiting(), "bg-transparent": !over.waiting(), "[-webkit-text-security:disc]": props.masked === true }}
+          classList={{ "px-3": props.compact !== true && props.prefix === undefined, "px-2": props.compact === true && props.prefix === undefined, "pl-0 pr-3": props.compact !== true && props.prefix !== undefined, "pl-0 pr-2": props.compact === true && props.prefix !== undefined, "tabular-nums": props.compact === true, "rounded-[3px] bg-accent/30 caret-transparent": over.waiting(), "bg-transparent": !over.waiting(), "[-webkit-text-security:disc]": props.masked === true }}
         />
         <Show when={props.suffix}>
           <span class="shrink-0 text-text-muted" classList={{ "pr-3 text-sm": props.compact !== true, "pr-1.5 text-xs": props.compact === true }}>

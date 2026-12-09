@@ -7,6 +7,7 @@ import type { BackupStore, StoredBackup } from "../../../backup/port/backup-stor
 import type { Receipt } from "../../../core/backup/standing"
 import type { BookId } from "../../../core/book/book"
 import { useApp } from "../../context"
+import { isSampleTitle } from "../../../sample-book"
 import { Button } from "../../primitives/button"
 import { BusyWords } from "../../primitives/busy-words"
 import { ConfirmDialog } from "../../primitives/dialog"
@@ -328,7 +329,9 @@ function Restore(props: { readonly store: BackupStore | undefined }): JSX.Elemen
  * makes the store ready for a press — its sign-in script fetched, nothing
  * asked about anyone — so the press itself can open the sign-in window,
  * which a phone's browser allows at no other moment. What goes is the book's
- * hledger files as they are, in a zip, readable by whoever holds it.
+ * hledger files as they are, in a zip, readable by whoever holds it. A
+ * sample book as it was made is not listed: it holds nothing of anyone's,
+ * and a line under the list says renaming one makes it the person's.
  */
 export function BackupSettings(props: { readonly place: Place }): JSX.Element {
   const app = useApp()
@@ -348,9 +351,20 @@ export function BackupSettings(props: { readonly place: Place }): JSX.Element {
             <h2 class="text-xs font-bold uppercase tracking-wide text-text-muted">帳簿</h2>
             <Loaded outcome={listed()}>
               {(books) => (
-                <ul class="flex flex-col gap-1">
-                  <For each={books}>{(each) => <BookRow listed={each} store={app.services.backupStore} />}</For>
-                </ul>
+                <Show when={books.filter((each) => !isSampleTitle(each.book.title))} keyed>
+                  {(kept) => (
+                    <>
+                      <Show when={kept.length > 0} fallback={<p class="text-sm text-text-muted">バックアップする帳簿はありません。</p>}>
+                        <ul class="flex flex-col gap-1">
+                          <For each={kept}>{(each) => <BookRow listed={each} store={app.services.backupStore} />}</For>
+                        </ul>
+                      </Show>
+                      <Show when={kept.length < books.length}>
+                        <p class="text-xs text-text-muted">サンプル帳簿は、「帳簿の管理」で名前を変えるとバックアップできます。</p>
+                      </Show>
+                    </>
+                  )}
+                </Show>
               )}
             </Loaded>
           </section>

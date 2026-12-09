@@ -44,6 +44,9 @@ export interface Preferences {
   /** The game a tally typed in by hand was last switched to, which the next one begins at: pachinko, until one is chosen. */
   readonly tallyGame: () => PlayGameKind
   readonly setTallyGame: (game: PlayGameKind) => void
+  /** The parlor a tally typed in by hand was last said to be at, as written with the business day it was chosen on (`record-tally/tally-parlor`), or none yet. */
+  readonly tallyParlor: () => string | undefined
+  readonly setTallyParlor: (written: string) => void
   /** How many tokens one box held at each parlor, as last used to count by the box there, as written, or none yet. */
   readonly boxSizes: () => string | undefined
   readonly setBoxSizes: (written: string) => void
