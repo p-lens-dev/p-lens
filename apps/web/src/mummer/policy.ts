@@ -25,6 +25,7 @@ export type Exposure = "shown" | "veiled"
  * - `member`: the name a member of a shared book goes by, sending plays into it or let in; a huddle's names are made up to be shown, and are no member's
  * - `savings`: tokens a parlor keeps for a person, and what they are worth
  * - `parlorNote`: what is noted of a parlor, which may say anything; whether anything is may be seen
+ * - `walkAwayNote`: what a person said of a day of their pasture: their mood, and what they noted in their own words
  * - `tally`: what a book keeps of plays, one or many
  * - `play`: a play's figures as it is played and followed live
  * - `formula`: what a formula works out for a machine, the catalog's and no one's wallet
@@ -39,6 +40,7 @@ export const POLICY = {
   member: { text: "veiled", initial: "shown" },
   savings: { figure: "veiled", tone: "veiled", scale: "veiled", whole: "veiled" },
   parlorNote: { whole: "veiled" },
+  walkAwayNote: { whole: "veiled" },
   tally: { figure: "veiled", tone: "shown", scale: "veiled", whole: "veiled" },
   play: { figure: "shown", tone: "shown", scale: "shown" },
   formula: { figure: "shown", tone: "shown", scale: "shown" },

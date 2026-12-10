@@ -1,6 +1,6 @@
 import type { IsoDate, IsoMonth } from "../../../core/calendar/calendar"
 import { UNPLAYED_GROWS_AT, type Growth } from "../../../core/pasture/pasture"
-import { formatDayOfYear } from "../../wording/dates"
+import { formatDay, formatDayOfYear } from "../../wording/dates"
 import { formatCount } from "../../wording/numbers"
 import type { WeekStart } from "../../theme/week-start"
 
@@ -16,11 +16,61 @@ export const PASTURE = "非稼働グラフ"
 export const askWalkAways = (seen: IsoDate | undefined): { readonly before: string; readonly day: string | undefined; readonly after: string } => ({
   before: seen === undefined ? "これまで" : "前回",
   day: seen === undefined ? undefined : formatDayOfYear(seen),
-  after: `${seen === undefined ? "" : "の閲覧から今日まで"}で、打ちたい気持ちが強かったけど踏みとどまれた日があれば、タップしてください。枠の日がそうです。`,
+  after: `${seen === undefined ? "" : "の閲覧から今日まで"}で、打ちたい気持ちが強かったけど踏みとどまれた日があれば、長押ししてください。枠の日がそうです。`,
 })
 
 /** What the choice of the days shown is called. */
 export const SPAN = "期間"
+
+/** A person's mood on a day, as it is asked beside the day: a word left vague on purpose (`Mood`). */
+export const MOOD = "気分"
+
+/** What the ends of the five steps mean, said beside them. */
+export const MOOD_ENDS = { low: "低", high: "高" } as const
+
+/** A step as it is read out: `気分 3（5段階）`. */
+export const moodLabel = (step: number): string => `${MOOD} ${String(step)}（5段階）`
+
+/** A step drawn as how much: so many filled of five, the rest left empty, `●●●○○`. */
+export const MOOD_FILLED = "●"
+
+export const MOOD_EMPTY = "○"
+
+/** Where no step was said: never five empty marks, which would read as a step said. */
+export const NO_MOOD = "--"
+
+/** How a step is taken back. */
+export const MOOD_TAKE_BACK = "選んだ数字をもう一度押すと取り消せます。"
+
+export const MOOD_NOT_SAVED = "気分を保存できませんでした"
+
+/** The buttons over the pasture that lay it out as a list of the days said of, and back as a grid. */
+export const SHOW_LIST = "リスト表示"
+
+export const SHOW_GRID = "グラフ表示"
+
+/** Said where a book says nothing of any day yet. */
+export const NO_SAID_DAYS = "記録した日はまだありません。"
+
+/** A note as the list shows it, its lines run together into one, blanks between them closed up; nothing where there is no note. */
+export const noteOnOneLine = (note: string | undefined): string => (note ?? "").split("\n").map((line) => line.trim()).filter((line) => line !== "").join(" ")
+
+/** What a day's note is called on screen. */
+export const WALK_AWAY_NOTE = "メモ"
+
+/** Said in the empty field: a note is there if wanted, never asked for. */
+export const WALK_AWAY_NOTE_HINT = "残したいことがあれば"
+
+/** Said where a day has no note and the person may only read the book. */
+export const NO_WALK_AWAY_NOTE = "メモはありません。"
+
+/** Who reads a note besides its writer. */
+export const WALK_AWAY_NOTE_REACH = "あなただけのメモです。帳簿を共有した相手には見えます。"
+
+export const WALK_AWAY_NOTE_NOT_SAVED = "メモを保存できませんでした"
+
+/** A day opened beside the pasture, as its panel is headed: `2026年12月9日(火)`. */
+export const pastureDayTitle = (day: IsoDate): string => formatDay(day)
 
 /** What the days shown are called where they are a year back from today. */
 export const LAST_YEAR = "直近1年"

@@ -5,8 +5,9 @@ import type { ApplicationError } from "../../../application/errors"
 import { loadPastureGround, pressWalkAway, type PastureGround } from "../../../application/pasture"
 import type { BookId } from "../../../core/book/book"
 import type { IsoDate } from "../../../core/calendar/calendar"
-import { daysUntilBegun, everSpan, GROWTHS, growsOn, grownOf, lastYearSpan, pastureOf, pastureYears, yearSpan, type FirstWeekday, type Ground, type Growth, type Pasture, type PastureSpan, type Spot } from "../../../core/pasture/pasture"
+import { daysUntilBegun, everSpan, GROWTHS, grownOf, lastYearSpan, pastureOf, pastureYears, pressOn, stampable, yearSpan, type FirstWeekday, type Ground, type Growth, type Pasture, type PastureSpan, type Spot } from "../../../core/pasture/pasture"
 import { useApp } from "../../context"
+import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { Loading } from "../../primitives/states"
 import { Select } from "../../primitives/select"
@@ -15,8 +16,11 @@ import { describeError } from "../../wording/errors"
 import { ViewHeader } from "../shell/ViewHeader"
 import { isSampleTitle } from "../../../sample-book"
 import { Button } from "../../primitives/button"
+import { createLongPress } from "../../primitives/long-press"
+import { feelHold } from "../../primitives/vibration"
+import { PastureList } from "./PastureList"
 import { pastureBegan, pastureShown, showPasture } from "./shown"
-import { askWalkAways, daysText, GROWS_AT_TEXT, growthWord, grownText, HIDDEN_TEXT, LAST_YEAR, SHOW, SO_FAR, monthMarkText, PASTURE, SPAN, tuftLabel, untilBegunText, weekdayMarks, yearText } from "./wording"
+import { askWalkAways, daysText, GROWS_AT_TEXT, growthWord, grownText, HIDDEN_TEXT, LAST_YEAR, SHOW, SHOW_LIST, SO_FAR, monthMarkText, PASTURE, SPAN, tuftLabel, untilBegunText, weekdayMarks, yearText } from "./wording"
 
 /** The days shown: a year back from today, every day since the book began, or a calendar year. */
 type Shown = { readonly type: "last-year" } | { readonly type: "so-far" } | { readonly type: "year"; readonly year: number }
@@ -69,23 +73,48 @@ const spanOf = (shown: Shown, ground: Ground, first: FirstWeekday): PastureSpan 
   }
 }
 
-/** One day of the pasture: what grew on it, pressed to say it was walked away on, or to take that back, where the person may write and the pasture has begun. */
-function TuftView(props: { readonly spot: Spot; readonly beganChosen: boolean; readonly asked: (day: IsoDate) => boolean; readonly pressable: (day: IsoDate) => boolean; readonly onPress: (day: IsoDate) => void }): JSX.Element {
+/** Where the days can be pressed: which is opened beside the pasture, which are asked of, which may be held, and what a tap and a hold do. */
+interface TuftPresses {
+  readonly opened: (day: IsoDate) => boolean
+  readonly asked: (day: IsoDate) => boolean
+  readonly pressable: (day: IsoDate) => boolean
+  readonly onOpen: (day: IsoDate) => void
+  readonly onHold: (day: IsoDate) => void
+}
+
+/** One day of the pasture: what grew on it, tapped to open it beside the pasture, and held to say it was walked away on, or to take that back, where the person may write and the pasture has begun. Only a hold changes it, so that a finger brushing the grid never does. */
+function TuftView(props: { readonly spot: Spot; readonly beganChosen: boolean; readonly presses: TuftPresses }): JSX.Element {
   return (
     <Show when={props.spot} keyed fallback={<div class={TUFT} />}>
-      {(tuft) => (
-        <Show when={props.pressable(tuft.day)} fallback={<div role="img" aria-label={tuftLabel(tuft.day, tuft.growth, props.beganChosen)} class={`${TUFT} ${GROWTH_CLASS[tuft.growth]}`} />}>
-          <button
-            type="button"
-            aria-label={tuftLabel(tuft.day, tuft.growth, props.beganChosen)}
-            aria-pressed={tuft.growth === "walked-away" || tuft.growth === "played-and-walked-away"}
-            class={`${TUFT} ${GROWTH_CLASS[tuft.growth]}`}
-            classList={{ "ring-2 ring-inset ring-text-primary": props.asked(tuft.day) }}
-            onClick={() => props.onPress(tuft.day)}
-          />
-        </Show>
-      )}
+      {(tuft) => <PressedTuft day={tuft.day} growth={tuft.growth} beganChosen={props.beganChosen} presses={props.presses} />}
     </Show>
+  )
+}
+
+/** A day that can be pressed: a tap opens it, and a hold, felt, says it was walked away on, or takes it back. */
+function PressedTuft(props: { readonly day: IsoDate; readonly growth: Growth; readonly beganChosen: boolean; readonly presses: TuftPresses }): JSX.Element {
+  const hold = createLongPress(() => {
+    if (!props.presses.pressable(props.day)) return
+    feelHold()
+    props.presses.onHold(props.day)
+  })
+  return (
+    <button
+      type="button"
+      aria-label={tuftLabel(props.day, props.growth, props.beganChosen)}
+      aria-current={props.presses.opened(props.day) ? "date" : undefined}
+      class={`${TUFT} ${GROWTH_CLASS[props.growth]} select-none [-webkit-touch-callout:none]`}
+      classList={{ "ring-2 ring-inset ring-text-primary": props.presses.asked(props.day), "outline-2 outline-offset-1 outline-focus-ring": props.presses.opened(props.day) }}
+      onClick={() => {
+        if (!hold.wasLong()) props.presses.onOpen(props.day)
+      }}
+      onPointerDown={hold.onPointerDown}
+      onPointerMove={hold.onPointerMove}
+      onPointerUp={hold.onPointerUp}
+      onPointerLeave={hold.onPointerLeave}
+      onPointerCancel={hold.onPointerCancel}
+      onContextMenu={hold.onContextMenu}
+    />
   )
 }
 
@@ -99,7 +128,7 @@ function WeekdayMarks(): JSX.Element {
 }
 
 /** The pasture's weeks side by side, GitHub's way, each day larger where a finger presses it and a year to a row where the pane is roomy: the months named over them, every other weekday at either side, scrolled to the latest week when the days shown change. */
-function PastureField(props: { readonly pasture: Pasture; readonly beganChosen: boolean; readonly shownKey: string; readonly asked: (day: IsoDate) => boolean; readonly pressable: (day: IsoDate) => boolean; readonly onPress: (day: IsoDate) => void }): JSX.Element {
+function PastureField(props: { readonly pasture: Pasture; readonly beganChosen: boolean; readonly shownKey: string; readonly presses: TuftPresses }): JSX.Element {
   const held: { scroller: HTMLDivElement | undefined } = { scroller: undefined }
   const monthAt = createMemo(() => new Map(props.pasture.months.map((mark) => [mark.week, mark.month])))
   createEffect(
@@ -121,7 +150,7 @@ function PastureField(props: { readonly pasture: Pasture; readonly beganChosen: 
             {(week, index) => (
               <div class="flex flex-col gap-1 @roomy:gap-[3px]">
                 <span class="h-5 w-5 overflow-visible whitespace-nowrap text-[10px] leading-5 @roomy:h-4 @roomy:w-4 @roomy:leading-4 text-text-muted">{((month) => (month === undefined ? "" : monthMarkText(month)))(monthAt().get(index()))}</span>
-                <For each={week}>{(spot) => <TuftView spot={spot} beganChosen={props.beganChosen} asked={props.asked} pressable={props.pressable} onPress={props.onPress} />}</For>
+                <For each={week}>{(spot) => <TuftView spot={spot} beganChosen={props.beganChosen} presses={props.presses} />}</For>
               </div>
             )}
           </For>
@@ -151,6 +180,9 @@ function Legend(props: { readonly counts: Pasture["counts"]; readonly beganChose
   )
 }
 
+/** Whether the pasture is laid out as a list where a place is. */
+const listed = (place: Place): boolean => (place.kind === "pasture-day" || (place.kind === "book-view" && place.view === "pasture")) && place.layout === "list"
+
 /**
  * A book's pasture (非稼働グラフ): a day a tuft, GitHub's way, of what grew on it —
  * a day not played, one walked away on, played, or before the book began —
@@ -158,15 +190,20 @@ function Legend(props: { readonly counts: Pasture["counts"]; readonly beganChose
  * year. It is no score: a pasture of
  * days not played alone is as whole as any. Opened with days since it was
  * last opened on this device, it asks whether any of them were walked away
- * on, and rings them; any day can be pressed to say so, or to take it back,
- * by whoever may write in the book. What was shown stays while the book is
- * asked again after a press, so the pasture neither blinks nor scrolls.
+ * on, and rings them; any day can be held to say so, or to take it back,
+ * by whoever may write in the book, and tapped, by anyone, to open it
+ * beside the pasture, with what is noted of it. What was shown stays while
+ * the book is asked again after a hold, so the pasture neither blinks nor
+ * scrolls; the pasture is drawn for the address with or without a day
+ * opened, so opening one moves nothing.
  */
 export function PastureView(props: { readonly place: Place; readonly bookId: BookId }): JSX.Element {
   const app = useApp()
   return (
     <Show when={pastureShown(app.services.preferences)} fallback={<PastureHidden place={props.place} />}>
-      <PastureShown place={props.place} bookId={props.bookId} />
+      <Show when={listed(props.place)} fallback={<PastureShown place={props.place} bookId={props.bookId} />}>
+        <PastureList place={props.place} bookId={props.bookId} />
+      </Show>
     </Show>
   )
 }
@@ -188,6 +225,7 @@ function PastureHidden(props: { readonly place: Place }): JSX.Element {
 
 function PastureShown(props: { readonly place: Place; readonly bookId: BookId }): JSX.Element {
   const app = useApp()
+  const moves = useMoves()
   const preferences = app.services.preferences
   const today = (): IsoDate => app.services.businessDay()
   const [ground] = createResource(
@@ -202,7 +240,7 @@ function PastureShown(props: { readonly place: Place; readonly bookId: BookId })
   const failure = (): ApplicationError | undefined => ((found) => (found?.ok === false ? found.error : undefined))(ground.latest) ?? ((now) => (now.type === "failed" ? now.error : undefined))(pressing())
   const pasture = createMemo(() => ((found) => found && pastureOf(spanOf(shown(), found.ground, FIRST_WEEKDAY[weekStart()]), found.ground, FIRST_WEEKDAY[weekStart()]))(read()))
   const writable = (): boolean => read()?.access === "write"
-  const pressable = (day: IsoDate): boolean => ((found) => found !== undefined && found.access === "write" && growsOn(day, found.ground))(read())
+  const pressable = (day: IsoDate): boolean => ((found) => found !== undefined && found.access === "write" && stampable(day, found.ground))(read())
   const [books] = createResource(() => app.revision(), () => app.services.session.books())
   const askable = (): boolean => ((listed) => listed?.ok === true && !isSampleTitle(listed.value.find((book) => book.id === props.bookId)?.title))(books.latest)
   const askedFrom = (): IsoDate | undefined => ((found) => (found === undefined || !writable() || !askable() ? undefined : ((seen) => (seen === undefined ? found.ground.began : seen < today() ? seen : undefined))(seenBefore())))(read())
@@ -212,11 +250,13 @@ function PastureShown(props: { readonly place: Place; readonly bookId: BookId })
     { value: SO_FAR_VALUE, label: SO_FAR },
     ...((found) => (found === undefined ? [] : pastureYears(found.ground).toReversed().map((year) => ({ value: String(year), label: yearText(year) }))))(read()),
   ]
+  const opened = (day: IsoDate): boolean => props.place.kind === "pasture-day" && props.place.day === day
+  const open = (day: IsoDate): void => moves.go({ kind: "pasture-day", bookId: props.bookId, day })
   const press = async (day: IsoDate): Promise<void> => {
     const found = read()
     if (found === undefined || pressing().type === "pressing") return
     setPressing({ type: "pressing" })
-    const done = await pressWalkAway(app.services.session, props.bookId, { day, on: !found.ground.walkedAway.has(day), by: app.services.member, at: new Date().toISOString(), id: crypto.randomUUID() })
+    const done = await pressWalkAway(app.services.session, props.bookId, { day, stamp: pressOn(day, found.ground), by: app.services.member, at: new Date().toISOString(), id: crypto.randomUUID() })
     if (!done.ok) {
       setPressing({ type: "failed", error: done.error })
       return
@@ -224,8 +264,22 @@ function PastureShown(props: { readonly place: Place; readonly bookId: BookId })
     setPressing({ type: "idle" })
     app.wrote()
   }
+  const presses: TuftPresses = { opened, asked, pressable, onOpen: open, onHold: (day) => void press(day) }
   return (
-    <MainContent header={<ViewHeader place={props.place} title={PASTURE} framed="5xl" />}>
+    <MainContent
+      header={
+        <ViewHeader
+          place={props.place}
+          title={PASTURE}
+          framed="5xl"
+          actions={
+            <Button type="button" variant="ghost" size="small" class="shrink-0 text-text-muted" onClick={() => moves.go({ kind: "book-view", bookId: props.bookId, view: "pasture", layout: "list" })}>
+              {SHOW_LIST}
+            </Button>
+          }
+        />
+      }
+    >
       <div class="flex max-w-5xl flex-col gap-4 p-4 @roomy:p-6">
         <Show when={failure()} keyed>
           {(error) => (
@@ -259,7 +313,7 @@ function PastureShown(props: { readonly place: Place; readonly bookId: BookId })
                   </p>
                 ))(askWalkAways(seenBefore()))}
               </Show>
-              <PastureField pasture={shownPasture()} beganChosen={read()?.ground.beganChosen ?? false} shownKey={shownValue(shown())} asked={asked} pressable={pressable} onPress={(day) => void press(day)} />
+              <PastureField pasture={shownPasture()} beganChosen={read()?.ground.beganChosen ?? false} shownKey={shownValue(shown())} presses={presses} />
               <Legend counts={shownPasture().counts} beganChosen={read()?.ground.beganChosen ?? false} />
               <p class="text-xs text-text-muted">{GROWS_AT_TEXT}</p>
             </>

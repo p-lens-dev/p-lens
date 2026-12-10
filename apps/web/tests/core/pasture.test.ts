@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { IsoDate } from "../../src/core/calendar/calendar"
-import { daysUntilBegun, everSpan, grownOf, growthOn, unplayedGrownBy, lastYearSpan, pastureOf, pastureYears, yearSpan, type Ground } from "../../src/core/pasture/pasture"
+import { daysUntilBegun, everSpan, grownOf, growthOn, unplayedGrownBy, lastYearSpan, pastureOf, pastureYears, pressOn, stampable, yearSpan, type Ground } from "../../src/core/pasture/pasture"
 
 const day = (text: string): IsoDate => text as IsoDate
 
@@ -115,3 +115,20 @@ describe("a pasture begun on a day the person chose", () => {
     expect(daysUntilBegun(ground({ began: day("2026-11-01") }))).toBe(0)
   })
 })
+
+describe("a stamp", () => {
+  test("cannot be pressed on a day still growing, which may yet be played, but can once it is played or grown, or to be taken back", () => {
+    expect(stampable(day("2026-12-09"), ground({ todayGrown: false }))).toBe(false)
+    expect(stampable(day("2026-12-09"), ground({ todayGrown: true }))).toBe(true)
+    expect(stampable(day("2026-12-09"), ground({ todayGrown: false, played: new Set([day("2026-12-09")]) }))).toBe(true)
+    expect(stampable(day("2026-12-09"), ground({ todayGrown: false, walkedAway: new Set([day("2026-12-09")]) }))).toBe(true)
+    expect(stampable(day("2026-11-30"), ground())).toBe(false)
+  })
+
+  test("is pressed as what its day is, played or not, and a second press takes it back", () => {
+    expect(pressOn(day("2026-12-05"), ground())).toBe("unplayed")
+    expect(pressOn(day("2026-12-05"), ground({ played: new Set([day("2026-12-05")]) }))).toBe("played")
+    expect(pressOn(day("2026-12-05"), ground({ walkedAway: new Set([day("2026-12-05")]) }))).toBeUndefined()
+  })
+})
+

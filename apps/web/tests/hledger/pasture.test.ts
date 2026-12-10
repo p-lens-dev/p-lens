@@ -10,7 +10,7 @@ import type { BookId, MemberId } from "../../src/core/book/book"
 import type { IsoDate } from "../../src/core/calendar/calendar"
 import type { PlayId } from "../../src/core/play/play"
 import type { YenTally } from "../../src/core/tally/tally"
-import { WALK_AWAYS_LOG } from "../../src/core/walk-away/walk-away"
+import { WALK_AWAYS_LOG, type StampedOn } from "../../src/core/walk-away/walk-away"
 import { createMemoryHistory } from "../../src/history/adapters/memory-history"
 import { ME, inProcessHledger, memoryStorage } from "../support/in-process"
 import { dec } from "../support/values"
@@ -28,7 +28,7 @@ const setUp = async () => {
 
 const PLAYED: YenTally = { id: "first" as PlayId, parlor: undefined, date: "2026-10-03" as IsoDate, gameKind: "pachinko", machine: "森物語", cabinetNumber: undefined, outlay: dec("2000"), takings: dec("500"), settlement: undefined, theoreticalValue: undefined, told: undefined }
 
-const press = (id: string, day: string, on: boolean) => ({ id, day: day as IsoDate, on, by: ME as MemberId, at: `2026-10-08T10:00:0${id}.000Z` })
+const press = (id: string, day: string, stamp: StampedOn | undefined) => ({ id, day: day as IsoDate, stamp, by: ME as MemberId, at: `2026-10-08T10:00:0${id}.000Z` })
 
 describe("a book's pasture, read and pressed through the book", () => {
   test("grows from the days its tallies were played on, begun on the first of them where the book was made later", async () => {
@@ -48,9 +48,9 @@ describe("a book's pasture, read and pressed through the book", () => {
 
   test("keeps each press as a line in the book's walk-aways, the last of a day saying what it is, and its activity says nothing of them", async () => {
     const { session, storage, history } = await setUp()
-    expect((await pressWalkAway(session, BOOK, press("1", "2026-10-05", true))).ok).toBe(true)
-    expect((await pressWalkAway(session, BOOK, press("2", "2026-10-06", true))).ok).toBe(true)
-    expect((await pressWalkAway(session, BOOK, press("3", "2026-10-05", false))).ok).toBe(true)
+    expect((await pressWalkAway(session, BOOK, press("1", "2026-10-05", "unplayed"))).ok).toBe(true)
+    expect((await pressWalkAway(session, BOOK, press("2", "2026-10-06", "unplayed"))).ok).toBe(true)
+    expect((await pressWalkAway(session, BOOK, press("3", "2026-10-05", undefined))).ok).toBe(true)
     const read = await loadPastureGround(session, BOOK, ME, NOW, 5, undefined)
     expect(read.ok && [...read.value.ground.walkedAway].map(String)).toEqual(["2026-10-06"])
     expect(storage.peek(BOOK)?.files[WALK_AWAYS_LOG]?.trim().split("\n")).toHaveLength(3)

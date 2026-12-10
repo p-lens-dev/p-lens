@@ -77,6 +77,10 @@ export type ChangeIntent =
   | { readonly type: "mark-pressed"; readonly did: string; readonly target: "formula" | "distribution"; readonly id: string }
   /** A day said to be one its person walked away on, or that taken back: written in the book's walk-aways, which is its own record of it. */
   | { readonly type: "walk-away-pressed"; readonly did: string; readonly day: string }
+  /** What is noted of a day of the pasture, or a note cleared: written in the book's walk-aways, which is its own record of it. */
+  | { readonly type: "walk-away-noted"; readonly day: string }
+  /** Its person's mood on a day, or that taken back: written in the book's walk-aways, which is its own record of it. */
+  | { readonly type: "walk-away-mood-set"; readonly day: string }
 
 /**
  * Every change to a book, as one value: who, when, why, and what it did to

@@ -4,7 +4,7 @@ import { businessDayOf, type BusinessDayTurn, type IsoDate } from "../core/calen
 import { unplayedGrownBy, type Ground } from "../core/pasture/pasture"
 import { Ok, mapOk } from "../core/result/result"
 import { TALLY_TAGS } from "../core/tally/tally"
-import { walkAwayDeedOf, walkAwaysOf, withWalkAwayLine } from "../core/walk-away/walk-away"
+import { keptWalkAwayNote, saidDaysOf, walkAwayNotesOf, walkAwaysOf, walkAwayMoodsOf, withWalkAwayLine, type Mood, type SaidDay, type StampedOn, type WalkAwayLine } from "../core/walk-away/walk-away"
 import { tallyHeadsRequest } from "../hledger/query/requests"
 import { untaggedTerm } from "../hledger/query/terms"
 import type { BookSession } from "./book-session"
@@ -46,11 +46,58 @@ export const loadPastureGround = (session: BookSession, bookId: BookId, member: 
   )
 }
 
-/** A day said to be walked away on, or that taken back, written in the book's walk-aways as one change to that book. */
-export const pressWalkAway = async (session: BookSession, bookId: BookId, press: { readonly day: IsoDate; readonly on: boolean; readonly by: MemberId; readonly at: string; readonly id: string }): Promise<Outcome<void>> => {
-  const did = walkAwayDeedOf(press.on)
-  const written = await session.write(bookId, async (_journal, stored) =>
-    Ok({ files: withWalkAwayLine(stored.files, { id: press.id, at: press.at, by: press.by, did, day: press.day }), intent: { type: "walk-away-pressed" as const, did, day: press.day } }),
-  )
+/** A day stamped walked away on, as what it was, or its stamp taken back, written in the book's walk-aways as one change to that book. */
+export const pressWalkAway = async (session: BookSession, bookId: BookId, press: { readonly day: IsoDate; readonly stamp: StampedOn | undefined; readonly by: MemberId; readonly at: string; readonly id: string }): Promise<Outcome<void>> => {
+  const said = { id: press.id, at: press.at, by: press.by, day: press.day }
+  const line: WalkAwayLine = press.stamp === undefined ? { ...said, did: "walk-away-taken-back" } : { ...said, did: "walked-away", on: press.stamp }
+  const written = await session.write(bookId, async (_journal, stored) => Ok({ files: withWalkAwayLine(stored.files, line), intent: { type: "walk-away-pressed" as const, did: line.did, day: press.day } }))
   return mapOk(written, () => undefined)
 }
+
+/** What a book says of a day of its pasture beyond what grew: its person's mood, and what they noted, each none where nothing is said; and whether this person may say it too, or only read it. */
+export interface WalkAwayDay {
+  readonly mood: Mood | undefined
+  readonly note: string | undefined
+  readonly access: "write" | "read"
+}
+
+/** What a book says of a day, read from its walk-aways without opening the book in hledger: nothing of its tallies is asked. */
+export const loadWalkAwayDay = async (session: BookSession, bookId: BookId, member: MemberId, day: IsoDate): Promise<Outcome<WalkAwayDay>> =>
+  mapOk(await session.stored(bookId), ({ book, files }): WalkAwayDay => ({ mood: walkAwayMoodsOf(files).get(day), note: walkAwayNotesOf(files).get(day), access: memberCan(book, member, "write") ? "write" : "read" }))
+
+/** What saying something of a day came to: written into the book, or left alone as what it says already. */
+export type WalkAwaySaid = "written" | "unchanged"
+
+/** Who says something of a day, and when, with the line's own id. */
+interface Saying {
+  readonly day: IsoDate
+  readonly by: MemberId
+  readonly at: string
+  readonly id: string
+}
+
+/** The person's mood on a day, written in the book's walk-aways as one change to that book, where it is not what the book says of the day already; none takes it back. */
+export const setWalkAwayMood = async (session: BookSession, bookId: BookId, saying: Saying & { readonly mood: Mood | undefined }): Promise<Outcome<WalkAwaySaid>> => {
+  const kept = await session.stored(bookId)
+  if (!kept.ok) return kept
+  if (walkAwayMoodsOf(kept.value.files).get(saying.day) === saying.mood) return Ok("unchanged")
+  const written = await session.write(bookId, async (_journal, stored) =>
+    Ok({ files: withWalkAwayLine(stored.files, { id: saying.id, at: saying.at, by: saying.by, did: "mood-set", day: saying.day, mood: saying.mood }), intent: { type: "walk-away-mood-set" as const, day: saying.day } }),
+  )
+  return mapOk(written, () => "written" as const)
+}
+
+/** What a book notes of a day, written in its walk-aways as one change to that book, where it is not what the book notes of the day already; a blank note takes it back. */
+export const noteWalkAway = async (session: BookSession, bookId: BookId, saying: Saying & { readonly text: string }): Promise<Outcome<WalkAwaySaid>> => {
+  const note = ((kept) => (kept === "" ? undefined : kept))(keptWalkAwayNote(saying.text))
+  const kept = await session.stored(bookId)
+  if (!kept.ok) return kept
+  if (walkAwayNotesOf(kept.value.files).get(saying.day) === note) return Ok("unchanged")
+  const written = await session.write(bookId, async (_journal, stored) =>
+    Ok({ files: withWalkAwayLine(stored.files, { id: saying.id, at: saying.at, by: saying.by, did: "noted", day: saying.day, note }), intent: { type: "walk-away-noted" as const, day: saying.day } }),
+  )
+  return mapOk(written, () => "written" as const)
+}
+
+/** The days a book says something of, newest first, read from its walk-aways without opening the book in hledger: nothing of its tallies is asked. */
+export const loadSaidDays = async (session: BookSession, bookId: BookId): Promise<Outcome<readonly SaidDay[]>> => mapOk(await session.stored(bookId), ({ files }) => saidDaysOf(files))

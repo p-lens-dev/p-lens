@@ -31,6 +31,9 @@ const PLACES: readonly Place[] = [
   { kind: "huddle-settlement" },
   { kind: "huddle-play", member: "m 1/x", playId: "p-1" as never },
   { kind: "book-view", bookId: "made-up" as never, view: "pasture" },
+  { kind: "pasture-day", bookId: "made-up" as never, day: "2026-12-09" as never },
+  { kind: "book-view", bookId: "made-up" as never, view: "pasture", layout: "list" },
+  { kind: "pasture-day", bookId: "made-up" as never, day: "2026-12-09" as never, layout: "list" },
 ]
 
 describe("places", () => {
@@ -45,10 +48,12 @@ describe("places", () => {
     expect(placeOf("/settings/unknown")).toEqual({ kind: "not-found", path: "/settings/unknown" })
     expect(placeOf("/books/%E0%A4%A")).toEqual({ kind: "not-found", path: "/books/%E0%A4%A" })
     expect(placeOf("/machines/m1")).toEqual({ kind: "not-found", path: "/machines/m1" })
+    expect(placeOf("/books/made-up/pasture/list/2026-02-30")).toEqual({ kind: "not-found", path: "/books/made-up/pasture/list/2026-02-30" })
+    expect(placeOf("/books/made-up/pasture/2026-02-30")).toEqual({ kind: "not-found", path: "/books/made-up/pasture/2026-02-30" })
   })
 
   test("a narrow window goes selection, content, detail", () => {
-    expect(PLACES.map(focusOf)).toEqual(["selection", "content", "content", "content", "content", "content", "selection", "content", "detail", "content", "content", "content", "selection", "content", "content", "content", "content", "detail", "detail", "detail", "content", "selection", "content", "content", "content", "content"])
+    expect(PLACES.map(focusOf)).toEqual(["selection", "content", "content", "content", "content", "content", "selection", "content", "detail", "content", "content", "content", "selection", "content", "content", "content", "content", "detail", "detail", "detail", "content", "selection", "content", "content", "content", "content", "detail", "content", "detail"])
   })
 
   test("one step up from a tally is its list, then the book", () => {

@@ -80,8 +80,8 @@ export interface ActivityLine {
 /**
  * What a change did, as the word and the parts an activity line says it
  * in; nothing for a change the activity does not tell of — a press of the
- * heart, of a mark or of a day walked away on, which the book's favourites,
- * marks and walk-aways record line by line themselves, what is noted of a
+ * heart, of a mark or of a day walked away on, a day's mood or note, which the
+ * book's favourites, marks and walk-aways record line by line themselves, what is noted of a
  * parlor or the terms a tally was weighed on, which change nothing the book
  * records, or its activity's older lines rid of the changes they made.
  */
@@ -91,6 +91,8 @@ const saidOf = (intent: ChangeIntent): Pick<ActivityLine, "did" | "parts"> | und
     case "favorite-let-go":
     case "mark-pressed":
     case "walk-away-pressed":
+    case "walk-away-noted":
+    case "walk-away-mood-set":
     case "inference-terms-set":
     case "parlor-note-set":
     case "activity-pruned":

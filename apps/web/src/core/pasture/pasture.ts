@@ -1,3 +1,4 @@
+import type { StampedOn } from "../walk-away/walk-away"
 import { daysAfter, monthOf, type IsoDate, type IsoMonth } from "../calendar/calendar"
 
 /**
@@ -106,6 +107,12 @@ export const growthOn = (day: IsoDate, ground: Ground): Growth => {
   if (walked) return "walked-away"
   return day === ground.today && !ground.todayGrown ? "growing" : "unplayed"
 }
+
+/** Whether a day can be stamped walked away on, or have its stamp taken back: once the pasture has begun on it, and not while it is still growing, since a day not yet over may still be played and would be stamped as what it is not. */
+export const stampable = (day: IsoDate, ground: Ground): boolean => growsOn(day, ground) && growthOn(day, ground) !== "growing"
+
+/** What a press on a day does: takes its stamp back where it has one, or stamps it as what it is, played or not. */
+export const pressOn = (day: IsoDate, ground: Ground): StampedOn | undefined => (ground.walkedAway.has(day) ? undefined : ground.played.has(day) ? "played" : "unplayed")
 
 /** How many days are left until a pasture begins, where the person chose a day yet to come; none once it has begun. */
 export const daysUntilBegun = (ground: Pick<Ground, "began" | "today">): number => (ground.began > ground.today ? Math.round((Date.parse(ground.began) - Date.parse(ground.today)) / 86_400_000) : 0)

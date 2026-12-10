@@ -38,7 +38,7 @@ import { TallyDetail } from "../tallies/TallyDetail"
 import { TalliesView } from "../tallies/TalliesView"
 import { ReviseTallyView } from "../record-tally/ReviseTallyView"
 import { AddTallyView } from "../record-tally/AddTallyView"
-import { PastureSettings, PastureView } from "../pasture"
+import { PastureDayPanel, PastureSettings, PastureView } from "../pasture"
 import { DayEntryView, ResultCalendarView } from "../result-calendar"
 import { AppearanceSettings } from "../settings/AppearanceSettings"
 import { BackupSettings } from "../settings/BackupSettings"
@@ -113,6 +113,10 @@ const liveAs = <P extends Place>(live: () => Place, drawnFor: P): P => ((now) =>
 const listedAs = (live: () => Place, drawnFor: Place & { readonly bookId: BookId }): Place =>
   ((now) => ((now.kind === "tally" || (now.kind === "book-view" && now.view === "tallies")) && now.bookId === drawnFor.bookId ? now : drawnFor))(live())
 
+/** The place a book's pasture is at now: the pasture alone, or with one of its days opened beside it — which is the same screen, drawn once. */
+const pasturedAs = (live: () => Place, drawnFor: Place & { readonly bookId: BookId }): Place =>
+  ((now) => ((now.kind === "pasture-day" || (now.kind === "book-view" && now.view === "pasture")) && now.bookId === drawnFor.bookId ? now : drawnFor))(live())
+
 const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Element => {
   switch (place.kind) {
     case "live":
@@ -152,6 +156,8 @@ const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Elem
     case "passbook":
     case "parlor-passbook":
       return <HoldingsView place={place} bookId={place.bookId} rates={undefined} query={query()} opening={false} />
+    case "pasture-day":
+      return <PastureView place={pasturedAs(live, place)} bookId={place.bookId} />
     case "opening-balance-new":
       return bookViewFor({ kind: "book-view", bookId: place.bookId, view: "holdings" }, query, live)
     case "pachinko-machine-search":
@@ -281,7 +287,7 @@ const bookViewFor = (place: Extract<Place, { kind: "book-view" }>, query: () => 
     case "result-calendar":
       return <ResultCalendarView place={liveAs(live, place)} bookId={place.bookId} senders={liveAs(live, place).senders} />
     case "pasture":
-      return <PastureView place={place} bookId={place.bookId} />
+      return <PastureView place={pasturedAs(live, place)} bookId={place.bookId} />
     case "activity":
       return <ActivityView place={place} bookId={place.bookId} />
     case "files":
@@ -301,11 +307,12 @@ const sideFor = (place: Place, books: Outcome<readonly ListedBook[]> | undefined
   return <BookSpaceSide place={place} bookId={bookId} book={book} />
 }
 
-/** The detail pane: a tally's, a pool's or a parlor's passbook, or a file's text. */
+/** The detail pane: a tally's, a pool's or a parlor's passbook, a day of the pasture, or a file's text. */
 const auxFor = (place: Place, query: () => string): JSX.Element | undefined => {
   if (place.kind === "tally") return <TallyDetail place={place} bookId={place.bookId} playId={place.playId} query={query()} />
   if (place.kind === "passbook") return <PassbookPanel place={place} bookId={place.bookId} account={place.account} />
   if (place.kind === "parlor-passbook") return <ParlorPassbookPanel place={place} bookId={place.bookId} parlorName={place.parlorName} />
+  if (place.kind === "pasture-day") return <PastureDayPanel place={place} bookId={place.bookId} day={place.day} />
   return place.kind === "book-file" ? <FileDetail place={place} bookId={place.bookId} path={place.path} /> : undefined
 }
 

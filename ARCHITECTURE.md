@@ -77,7 +77,7 @@ pachislot-play/<play-id>.jsonl  a pachislot play's, the same
 logs/activity.jsonl             what was done to the book: who, when, what, and the lines it changed, a line a change
 logs/favorites.jsonl            the formulas and 設定配分 kept handy in the book, a line a press of the heart
 logs/marks.jsonl                what the book's members marked in the shared catalog, a line a press
-logs/walk-aways.jsonl           the days its person walked away on, a line a press in the pasture (非稼働グラフ)
+logs/walk-aways.jsonl           the days its person walked away on, a line a press in the pasture (非稼働グラフ), and their mood on a day and what they noted of it, a line a tap or a note
 ```
 
 `logs/activity.jsonl` (`core/activity`) is the book saying what happened to
@@ -3100,9 +3100,59 @@ stopping, so it is no score.
   it asks whether any of them were walked away on, naming the day it was
   last opened with its weekday, since the grid marks only months and
   weekdays, and frames them; a sample book (`isSampleTitle`) is never
-  asked. Any day the pasture has begun on can be pressed, by whoever may
-  write in the book; a press is written at once, with no button to save, and a
-  second press takes it back.
+  asked. Any day the pasture has begun on can be held (`createLongPress`),
+  by whoever may write in the book, so that a finger brushing the grid
+  changes nothing; a hold is written at once, with no button to save, and a
+  second hold takes it back. A stamp says what its day was when it was
+  pressed (`on: "unplayed" | "played"`, `StampedOn`, `pressOn`), so that
+  the walk-aways alone tell a day walked away on without playing from one
+  played and stopped, for the list and for anyone reading the file; a day
+  still growing (today, not played, before 21:30) cannot be stamped
+  (`stampable`), since it may yet be played and would be stamped as what
+  it is not. A stamp written before `on` was, or with a word this version
+  does not know, is still a stamp, of a day not said. Its words name the
+  day's facts and judge no one: never a lapse, a relapse, clean or
+  abstinent — stopping is a choice, not a vow kept or broken — so that
+  whoever reads them, another app's makers included, reads no blame in
+  them.
+- **A day opened, and said of.** Any day shown can be tapped, by anyone
+  who reads the book, to open it in the detail pane (`pasture-day`,
+  `/books/:book/pasture/:day`), the pasture drawn once beside it. There the
+  person says their mood (気分), by one tap on a step of five (`Mood`),
+  written at once and taken back by a tap on the same step — a word left
+  vague on purpose, so that it serves whoever keeps it: how much they
+  wanted to play, or how they felt, to set beside how they fared; and below it, if they have anything to leave, a note
+  (メモ), in one field, kept as it is left, as the page is hidden and as
+  the pane goes, with no button to save. Neither is ever asked for. Each is
+  a line of the walk-aways (`did: "mood-set"`, `mood`; `did: "noted"`,
+  `note`), the last of a day saying what it is (`walkAwayMoodsOf`,
+  `walkAwayNotesOf`), so a day merely grown is in the file once said of.
+  A day not said of has none, and one taken back is written `null` and
+  has none again: never a step or a blank standing in for none, so that
+  the days not said of are counted as such. Inside, none is `undefined`.
+  Who may only read the book is shown the step (`--` where there is none)
+  and the note. None of it is of the book's tallies: nothing of them is
+  asked to open a day, and no tally is shown beside it. The grid marks no
+  day said of. While mumming both are withheld whole (`walkAwayNote`).
+- **Laid out as a list.** リスト表示, at the header's right end over the
+  pasture, lays it out instead as a list (`/books/:book/pasture/list`, a
+  day opened beside it at `…/list/:day`) of the days the book says
+  something of now, newest first (`saidDaysOf`), every one read at once
+  from the file the device holds and drawn 50 at a time as the list's
+  end comes near (`NearEnd`), so scrolling never reads it again:
+  walked away on, or with a mood or a note that is not none. There is no
+  way to remove a day but to take back each of these: a day whose press,
+  mood and note were all taken back says nothing, and leaves the list.
+  The list is read from the walk-aways alone, so nothing of the book's
+  tallies is asked for it, and it is withheld whole while mumming.
+- **Its own exception to the dashes.** Elsewhere a value that may be
+  absent is shown as dashes in its shape (`--`), never blank. The
+  pasture's list is the exception: a day's mood and note are asides a
+  person may leave out, so where either is none (`null` in the
+  walk-aways, `undefined` inside) it is simply not shown, and a row of a
+  day said of by its stamp alone stays quiet rather than lined with
+  dashes. The day's own panel still shows `--` for a mood not said to
+  who may only read the book.
 - **Pressed upright, looked at sideways.** Where the pane is narrow a day
   is 20px, for a finger; where it is roomy, a phone turned sideways
   included, it is 16px, so that more of the year is seen at once: the
@@ -3115,8 +3165,9 @@ stopping, so it is no score.
   `p-lens.pasture-shown`); hidden, it leaves every book's list, and its
   address says so, with the way to show it again.
 - **A guest, kept whole in one folder**, as the calendar is: nothing
-  imports `ui/features/pasture` but `"pasture"` among `BOOK_VIEWS`, its
-  case in `bookViewFor`, its line in `BookSpaceSide`, and its section of
+  imports `ui/features/pasture` but `"pasture"` among `BOOK_VIEWS` and its
+  `pasture-day` place, its cases in `bookViewFor`, `mainFor` and `auxFor`,
+  its line in `BookSpaceSide`, and its section of
   settings (`"pasture"`, its line in `SettingsSide`, its case in
   `PLensScreen`).
 

@@ -1,6 +1,7 @@
 import type { Focus } from "solid-gathering-shell"
 
 import type { BookId } from "../../core/book/book"
+import { parseIsoDate, type IsoDate } from "../../core/calendar/calendar"
 import { isDocumentKind, type DocumentKind } from "../../core/document/document"
 import type { PlayGameKind, PlayId } from "../../core/play/play"
 import type { ConsolidatedBy } from "../../application/consolidation"
@@ -15,7 +16,10 @@ const BOOK_VIEWS = ["tallies", "holdings", "result-calendar", "pasture", "activi
 export type BookView = (typeof BOOK_VIEWS)[number]
 
 /** A book's views that keep nothing narrowed in their address. */
-type WholeBookView = Exclude<BookView, "holdings" | "result-calendar">
+type WholeBookView = Exclude<BookView, "holdings" | "result-calendar" | "pasture">
+
+/** The address segment a book's pasture is laid out as a list under. */
+const PASTURE_LIST = "list"
 
 const SETTINGS_SECTIONS = ["appearance", "mummer", "business-day", "sync", "sharing", "backup", "export", "import", "books", "consolidation", "pasture", "clear-data", "first-touch", "licenses", "under-the-hood"] as const
 
@@ -41,7 +45,8 @@ const isFormulaTab = (segment: string): segment is FormulaTab => (FORMULA_TABS a
  * shows one of its files as it is kept, its path one encoded segment;
  * `passbook` shows one pool's savings day by day beside them all, the
  * pool named by its account, one encoded segment, and `parlor-passbook`
- * every pool of one parlor together, in yen. `opening-balance-new` is the
+ * every pool of one parlor together, in yen. `pasture-day` shows one day of
+ * the pasture beside it, with what is noted of the day. `opening-balance-new` is the
  * book's savings with the form registering an opening balance open over
  * them.
  *
@@ -109,6 +114,8 @@ export type Place =
   | { readonly kind: "book-view"; readonly bookId: BookId; readonly view: "holdings"; readonly rates?: readonly string[] | undefined }
   /** A book's calendar, of the tallies of those its last segment names among who played them where it names any. */
   | { readonly kind: "book-view"; readonly bookId: BookId; readonly view: "result-calendar"; readonly senders?: readonly string[] | undefined }
+  /** A book's pasture, laid out as a list of the days said of where it says so, as a grid of days otherwise. */
+  | { readonly kind: "book-view"; readonly bookId: BookId; readonly view: "pasture"; readonly layout?: "list" | undefined }
   /** A book's breakdown, of the tallies its last segment narrows it to where it narrows it. */
   | { readonly kind: "book-breakdown"; readonly bookId: BookId; readonly by: BreakdownBy; readonly narrowing?: Narrowing | undefined }
   | { readonly kind: "tally"; readonly bookId: BookId; readonly playId: PlayId }
@@ -120,6 +127,8 @@ export type Place =
   | { readonly kind: "passbook"; readonly bookId: BookId; readonly account: string }
   /** A parlor's passbook beside the book's savings, every pool of it together in yen, named by the parlor. */
   | { readonly kind: "parlor-passbook"; readonly bookId: BookId; readonly parlorName: string }
+  /** One day of a book's pasture beside it, with what the book notes of it. */
+  | { readonly kind: "pasture-day"; readonly bookId: BookId; readonly day: IsoDate; readonly layout?: "list" | undefined }
   | { readonly kind: "opening-balance-new"; readonly bookId: BookId }
   | { readonly kind: "pachinko-machine-search" }
   | { readonly kind: "parlor-submitted" }
@@ -259,6 +268,7 @@ const placeOfSegments = (segments: readonly string[], path: string): Place => {
   if (first === "books" && second !== undefined && third === "breakdown" && fourth !== undefined && isBreakdownBy(fourth) && fifth !== undefined)
     return ((narrowing) => (narrowing === undefined ? { kind: "not-found", path } : { kind: "book-breakdown", bookId: second as BookId, by: fourth, narrowing }))(narrowingIn(fifth))
   if (first === "consolidated" && second === "breakdown" && third !== undefined && isConsolidatedBy(third) && fifth !== undefined) return consolidatedBreakdownOf(third, fourth, fifth, path)
+  if (first === "books" && second !== undefined && third === "pasture" && fourth === PASTURE_LIST && fifth !== undefined) return pastureDayOf(second as BookId, fifth, "list", path)
   if (fifth !== undefined) return { kind: "not-found", path }
   if (first === "play" && second === undefined) return { kind: "live" }
   if (first === "huddle" && second === undefined) return { kind: "huddle" }
@@ -284,6 +294,8 @@ const placeOfSegments = (segments: readonly string[], path: string): Place => {
   if (first === "books" && second !== undefined && third === "files" && fourth !== undefined) return { kind: "book-file", bookId: second as BookId, path: fourth }
   if (first === "books" && second !== undefined && third === "passbooks" && fourth !== undefined) return { kind: "passbook", bookId: second as BookId, account: fourth }
   if (first === "books" && second !== undefined && third === "parlor-passbooks" && fourth !== undefined) return { kind: "parlor-passbook", bookId: second as BookId, parlorName: fourth }
+  if (first === "books" && second !== undefined && third === "pasture" && fourth === PASTURE_LIST) return { kind: "book-view", bookId: second as BookId, view: "pasture", layout: "list" }
+  if (first === "books" && second !== undefined && third === "pasture" && fourth !== undefined) return pastureDayOf(second as BookId, fourth, undefined, path)
   if (first === "books" && second !== undefined && third === "opening-balance" && fourth === undefined) return { kind: "opening-balance-new", bookId: second as BookId }
   if (first === "books" && second !== undefined && third === "tallies" && fourth !== undefined)
     return { kind: "tally", bookId: second as BookId, playId: fourth as PlayId }
@@ -319,7 +331,15 @@ const narrowingSegment = (narrowing: Narrowing | undefined): string =>
   narrowing === undefined || !isNarrowed(narrowing) ? "" : `/${encode(NARROWED_BY.flatMap((by) => ((chosen) => (chosen === undefined ? [] : [`${by}=${chosen.map(encode).join(",")}`]))(narrowing[by])).join(";"))}`
 
 /** The segment that names what a book's view is narrowed to, if it is narrowed. */
-const narrowedSegment = (place: Extract<Place, { kind: "book-view" }>): string => (place.view === "holdings" ? chosenSegment(place.rates) : place.view === "result-calendar" ? chosenSegment(place.senders) : "")
+/** The segment a pasture's layout adds to its address: none for the grid. */
+const layoutSegment = (layout: "list" | undefined): string => (layout === undefined ? "" : `/${PASTURE_LIST}`)
+
+const narrowedSegment = (place: Extract<Place, { kind: "book-view" }>): string =>
+  place.view === "holdings" ? chosenSegment(place.rates) : place.view === "result-calendar" ? chosenSegment(place.senders) : place.view === "pasture" ? layoutSegment(place.layout) : ""
+
+/** A day of a book's pasture opened beside it, as an address names it; an address naming no day is not found. */
+const pastureDayOf = (bookId: BookId, segment: string, layout: "list" | undefined, path: string): Place =>
+  ((day) => (day.ok ? { kind: "pasture-day", bookId, day: day.value, layout } : { kind: "not-found", path }))(parseIsoDate(segment))
 
 export const pathOf = (place: Place): string => {
   switch (place.kind) {
@@ -361,6 +381,8 @@ export const pathOf = (place: Place): string => {
       return `/books/${encode(place.bookId)}/passbooks/${encode(place.account)}`
     case "parlor-passbook":
       return `/books/${encode(place.bookId)}/parlor-passbooks/${encode(place.parlorName)}`
+    case "pasture-day":
+      return `/books/${encode(place.bookId)}/pasture${layoutSegment(place.layout)}/${place.day}`
     case "opening-balance-new":
       return `/books/${encode(place.bookId)}/opening-balance`
     case "pachinko-machine-search":
@@ -448,6 +470,7 @@ export const focusOf = (place: Place): Focus => {
     case "book-file":
     case "passbook":
     case "parlor-passbook":
+    case "pasture-day":
       return "detail"
     case "live-new":
     case "live-play":
@@ -513,6 +536,8 @@ export const parentOf = (place: Place): Place | undefined => {
       return { kind: "tally", bookId: place.bookId, playId: place.playId }
     case "book-file":
       return { kind: "book-view", bookId: place.bookId, view: "files" }
+    case "pasture-day":
+      return { kind: "book-view", bookId: place.bookId, view: "pasture", layout: place.layout }
     case "passbook":
     case "parlor-passbook":
     case "opening-balance-new":
@@ -587,7 +612,7 @@ export const parentOf = (place: Place): Place | undefined => {
 
 /** The book a place is inside, if it is inside one. */
 export const bookOf = (place: Place): BookId | undefined =>
-  place.kind === "book" || place.kind === "book-view" || place.kind === "book-breakdown" || place.kind === "tally" || place.kind === "tally-new" || place.kind === "tally-days" || place.kind === "tally-revise" || place.kind === "book-file" || place.kind === "passbook" || place.kind === "parlor-passbook" || place.kind === "opening-balance-new" ? place.bookId : undefined
+  place.kind === "book" || place.kind === "book-view" || place.kind === "book-breakdown" || place.kind === "tally" || place.kind === "tally-new" || place.kind === "tally-days" || place.kind === "tally-revise" || place.kind === "book-file" || place.kind === "passbook" || place.kind === "parlor-passbook" || place.kind === "pasture-day" || place.kind === "opening-balance-new" ? place.bookId : undefined
 
 /**
  * Places under the live space at the top of the rail: plays in progress, and
@@ -642,7 +667,7 @@ export const inOddPrizeCalculator = (place: Place): boolean => place.kind === "o
 
 export const inSettings = (place: Place): boolean => place.kind === "settings" || place.kind === "settings-section" || place.kind === "document"
 
-/** A place apart from what it is narrowed to: the books a consolidation reads, the tallies a book's breakdown is of, the rates a book's savings show, who a book's calendar is of, whether a formula's 期待値算出 is laid over it or it is brought to its hunting table, whether a book's savings have an opening balance being registered over them, which tally of a book's list is opened beside it, the tab a new formula is made in. */
+/** A place apart from what it is narrowed to: the books a consolidation reads, the tallies a book's breakdown is of, the rates a book's savings show, who a book's calendar is of, whether a formula's 期待値算出 is laid over it or it is brought to its hunting table, whether a book's savings have an opening balance being registered over them, which tally of a book's list is opened beside it, which day of its pasture and whether it is laid out as a list, the tab a new formula is made in. */
 const unnarrowed = (place: Place): Place => {
   switch (place.kind) {
     case "consolidated-holdings":
@@ -660,13 +685,15 @@ const unnarrowed = (place: Place): Place => {
       return { kind: "book-view", bookId: place.bookId, view: "holdings" }
     case "tally":
       return { kind: "book-view", bookId: place.bookId, view: "tallies" }
+    case "pasture-day":
+      return { kind: "book-view", bookId: place.bookId, view: "pasture" }
     case "pachinko-formula-new":
     case "pachislot-formula-new":
       return { ...place, tab: "manual" }
     case "book-breakdown":
       return { ...place, narrowing: undefined }
     case "book-view":
-      return place.view === "holdings" ? { ...place, rates: undefined } : place.view === "result-calendar" ? { ...place, senders: undefined } : place
+      return place.view === "holdings" ? { ...place, rates: undefined } : place.view === "result-calendar" ? { ...place, senders: undefined } : place.view === "pasture" ? { ...place, layout: undefined } : place
     default:
       return place
   }
