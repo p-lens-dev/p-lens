@@ -2,6 +2,7 @@ import { ACTIVITY_LOG, unreadableActivityLines } from "../activity/activity"
 import { FAVORITES_LOG, unreadableFavoriteLines } from "../favorites/favorites"
 import type { BookFiles } from "../journal/layout"
 import { MARKS_LOG, unreadableMarkLines } from "../marks/marks"
+import { WALK_AWAYS_LOG, unreadableWalkAwayLines } from "../walk-away/walk-away"
 import { parsePlayLog } from "../play-log/checkpoint"
 import { termsInHead } from "../play-log/head"
 import { BOOK_SETTINGS_FILE, bookSettingsOf } from "./settings"
@@ -33,6 +34,7 @@ export const unreadableFilesOf = (files: BookFiles): readonly UnreadableFile[] =
   ...(bookSettingsOf(files[BOOK_SETTINGS_FILE]).ok ? [] : [{ path: BOOK_SETTINGS_FILE, lines: undefined }]),
   ...linesUnread(FAVORITES_LOG, unreadableFavoriteLines(files)),
   ...linesUnread(MARKS_LOG, unreadableMarkLines(files)),
+  ...linesUnread(WALK_AWAYS_LOG, unreadableWalkAwayLines(files)),
   ...linesUnread(ACTIVITY_LOG, unreadableActivityLines(files[ACTIVITY_LOG] ?? "")),
   ...Object.entries(files)
     .filter(([path]) => PLAY_LOG.test(path))

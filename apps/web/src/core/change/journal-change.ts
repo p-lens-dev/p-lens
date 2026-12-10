@@ -75,6 +75,8 @@ export type ChangeIntent =
   | { readonly type: "favorite-let-go"; readonly target: "formula" | "distribution"; readonly id: string }
   /** A mark given in the shared catalog, or taken back: written in the book's marks, which is its own record of it. */
   | { readonly type: "mark-pressed"; readonly did: string; readonly target: "formula" | "distribution"; readonly id: string }
+  /** A day said to be one its person walked away on, or that taken back: written in the book's walk-aways, which is its own record of it. */
+  | { readonly type: "walk-away-pressed"; readonly did: string; readonly day: string }
 
 /**
  * Every change to a book, as one value: who, when, why, and what it did to

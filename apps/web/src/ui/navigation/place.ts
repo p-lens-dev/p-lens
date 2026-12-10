@@ -10,14 +10,14 @@ import { NARROWED_BY, isNarrowed, isNarrowedBy, type Narrowing } from "../../cor
 const isConsolidatedBy = (text: string): text is ConsolidatedBy => text === OVERALL || text === "book" || text === "sender" || isDimension(text)
 
 /** The screens a book has, each at its own address under the book. */
-const BOOK_VIEWS = ["tallies", "holdings", "result-calendar", "activity", "files"] as const
+const BOOK_VIEWS = ["tallies", "holdings", "result-calendar", "pasture", "activity", "files"] as const
 
 export type BookView = (typeof BOOK_VIEWS)[number]
 
 /** A book's views that keep nothing narrowed in their address. */
 type WholeBookView = Exclude<BookView, "holdings" | "result-calendar">
 
-const SETTINGS_SECTIONS = ["appearance", "mummer", "business-day", "sync", "sharing", "backup", "export", "import", "books", "consolidation", "clear-data", "first-touch", "licenses", "under-the-hood"] as const
+const SETTINGS_SECTIONS = ["appearance", "mummer", "business-day", "sync", "sharing", "backup", "export", "import", "books", "consolidation", "pasture", "clear-data", "first-touch", "licenses", "under-the-hood"] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 

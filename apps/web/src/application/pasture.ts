@@ -1,0 +1,56 @@
+import { ACTIVITY_LOG, activityOfText } from "../core/activity/activity"
+import { memberCan, type BookId, type MemberId } from "../core/book/book"
+import { businessDayOf, type BusinessDayTurn, type IsoDate } from "../core/calendar/calendar"
+import { unplayedGrownBy, type Ground } from "../core/pasture/pasture"
+import { Ok, mapOk } from "../core/result/result"
+import { TALLY_TAGS } from "../core/tally/tally"
+import { walkAwayDeedOf, walkAwaysOf, withWalkAwayLine } from "../core/walk-away/walk-away"
+import { tallyHeadsRequest } from "../hledger/query/requests"
+import { untaggedTerm } from "../hledger/query/terms"
+import type { BookSession } from "./book-session"
+import type { Outcome } from "./errors"
+import { fromHledger } from "./lift"
+
+/** What a book's pasture grows from, and whether the person may say which days they walked away on, or only look. */
+export interface PastureGround {
+  readonly ground: Ground
+  readonly access: "write" | "read"
+}
+
+const earliestOf = (days: Iterable<IsoDate>): IsoDate | undefined => [...days].reduce<IsoDate | undefined>((sofar, day) => (sofar === undefined || day < sofar ? day : sofar), undefined)
+
+/** The business day a book was made on, as its activity says; none where its activity has no such line. */
+const madeOn = (activity: string, turn: BusinessDayTurn): IsoDate | undefined =>
+  ((line) => (line === undefined ? undefined : businessDayOf(new Date(line.at), turn)))(activityOfText(activity).find((line) => line.did === "book-created"))
+
+/**
+ * What a book's pasture grows from: the days its own tallies were played on —
+ * those that name no sender, for the pasture is its person's — asked of
+ * hledger once, whatever the days shown; the days walked away on, read from
+ * its walk-aways; and the day it began: the day it was made, or the day of
+ * its first play where that is earlier, as in a book plays were taken into,
+ * or today where its activity does not say when it was made — unless the
+ * person chose the day it begins on; and whether today, not played, has
+ * grown yet, by the moment given.
+ */
+export const loadPastureGround = (session: BookSession, bookId: BookId, member: MemberId, now: Date, turn: BusinessDayTurn, chosenBegan: IsoDate | undefined): Promise<Outcome<PastureGround>> => {
+  const today = businessDayOf(now, turn)
+  return session.read(bookId, async (journal, stored) =>
+    mapOk(fromHledger(await journal.ask(tallyHeadsRequest(untaggedTerm(TALLY_TAGS.senderId)))), (page): PastureGround => {
+      const played: ReadonlySet<IsoDate> = new Set(page.items.map((head) => head.tdate as IsoDate))
+      return {
+        ground: { began: chosenBegan ?? earliestOf([...played, madeOn(stored.files[ACTIVITY_LOG] ?? "", turn) ?? today]) ?? today, beganChosen: chosenBegan !== undefined, played, walkedAway: walkAwaysOf(stored.files), today, todayGrown: unplayedGrownBy(today, now) },
+        access: memberCan(stored.book, member, "write") ? "write" : "read",
+      }
+    }),
+  )
+}
+
+/** A day said to be walked away on, or that taken back, written in the book's walk-aways as one change to that book. */
+export const pressWalkAway = async (session: BookSession, bookId: BookId, press: { readonly day: IsoDate; readonly on: boolean; readonly by: MemberId; readonly at: string; readonly id: string }): Promise<Outcome<void>> => {
+  const did = walkAwayDeedOf(press.on)
+  const written = await session.write(bookId, async (_journal, stored) =>
+    Ok({ files: withWalkAwayLine(stored.files, { id: press.id, at: press.at, by: press.by, did, day: press.day }), intent: { type: "walk-away-pressed" as const, did, day: press.day } }),
+  )
+  return mapOk(written, () => undefined)
+}

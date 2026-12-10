@@ -85,6 +85,18 @@
  * 操作の手引き is black on a loud yellow in every theme (`first-touch-…`):
  * it belongs to nothing else on screen, so that it is seen at once for
  * what it is. Only `first-touch/` uses it, and it goes with that folder.
+ *
+ * A book's pasture (非稼働グラフ) grows a day a patch (`pasture-…`), as GitHub's
+ * contribution grid does: a day not played a light green, one walked away
+ * on without playing a deeper green, one walked away on after playing a
+ * green leaning to yellow, and a day played as plain as an empty cell,
+ * bare ground before the book began plainer still, and today, still
+ * growing until the evening, a cool blue-green that is not yet grass. The greens stand out
+ * from the empty cells and need not stand out from each other. Every
+ * growth but a play is a green, and none is worth more than another, so a
+ * pasture of light green alone is as whole as any. A day played and bare
+ * ground are the theme's muted text laid thin, so that they sit in every
+ * theme's surface.
  */
 @theme inline {
   --color-surface-0: var(--surface-0);
@@ -144,6 +156,12 @@
   --color-mark-yellow: var(--mark-yellow);
   --color-qr-ink: var(--qr-ink);
   --color-qr-paper: var(--qr-paper);
+  --color-pasture-unplayed: var(--pasture-unplayed);
+  --color-pasture-walked-away: var(--pasture-walked-away);
+  --color-pasture-played-and-walked-away: var(--pasture-played-and-walked-away);
+  --color-pasture-played: var(--pasture-played);
+  --color-pasture-bare: var(--pasture-bare);
+  --color-pasture-growing: var(--pasture-growing);
   /* A pane roomy enough to lay its content out side by side, as the window's `sm` was: a pane's content asks its pane (`@roomy:`), not the window, which a phone held sideways makes wide while the pane beside its list stays narrow. */
   --container-roomy: 40rem;
   /* The device's own interface font first: its digits and Latin letters are the same weight on every phone, and the page's language picks its Japanese. No font is shipped, so one named ahead of it would be met on some devices and not on others. */

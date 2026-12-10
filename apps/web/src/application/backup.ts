@@ -6,9 +6,9 @@ import type { ReceiptStore, ReceiptStoreError } from "../backup/port/receipt-sto
 import { archiveName, archiveOf, backupOf } from "../core/backup/archive"
 import { type Destination, fingerprintText, type Receipt, type Standing, standingOf } from "../core/backup/standing"
 import type { Book, BookId, Member, ListedBook } from "../core/book/book"
+import { holdsAnything } from "../core/book/holds-anything"
 import { unreadableFilesOf, type UnreadableFile } from "../core/book/unreadable-files"
 import { BOOK_FILES, type BookFiles } from "../core/journal/layout"
-import { holdsEntries } from "../core/journal/filing"
 import { titleOfMain } from "../core/journal/title"
 import { Err, Ok, type Result, collect, mapErr, mapOk } from "../core/result/result"
 import type { BookStorage } from "../storage/port/book-storage"
@@ -100,7 +100,7 @@ export const backUpToFile = async (ports: BackupPorts, bookId: BookId): Promise<
 export interface BookStanding {
   readonly book: Book & Pick<ListedBook, "title">
   readonly standing: Standing
-  /** Whether the book holds any entry: one with none is no book a backup is urged for. */
+  /** Whether the book holds anything a person put in it (`holdsAnything`): one holding nothing is no book a backup is urged for. */
   readonly holdsAnything: boolean
   /** The files of the book that do not read, for the person to be told where its books are listed. */
   readonly unreadable: readonly UnreadableFile[]
@@ -113,7 +113,7 @@ const standing = async (ports: BackupPorts, book: Book, receipts: readonly Recei
   return mapOk(fingerprint, (now) => ({
     book: { ...book, title: titleOfMain(stored.value.files[BOOK_FILES.main] ?? "") },
     standing: standingOf(receipts.find((receipt) => receipt.bookId === book.id), now),
-    holdsAnything: holdsEntries(stored.value.files),
+    holdsAnything: holdsAnything(stored.value.files),
     unreadable: unreadableFilesOf(stored.value.files),
   }))
 }

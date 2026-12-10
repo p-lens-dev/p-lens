@@ -38,6 +38,7 @@ import { TallyDetail } from "../tallies/TallyDetail"
 import { TalliesView } from "../tallies/TalliesView"
 import { ReviseTallyView } from "../record-tally/ReviseTallyView"
 import { AddTallyView } from "../record-tally/AddTallyView"
+import { PastureSettings, PastureView } from "../pasture"
 import { DayEntryView, ResultCalendarView } from "../result-calendar"
 import { AppearanceSettings } from "../settings/AppearanceSettings"
 import { BackupSettings } from "../settings/BackupSettings"
@@ -258,6 +259,8 @@ const settingsFor = (place: Extract<Place, { kind: "settings-section" }>): JSX.E
       return <BooksSettings place={place} />
     case "consolidation":
       return <ConsolidationSettings place={place} />
+    case "pasture":
+      return <PastureSettings place={place} />
     case "clear-data":
       return <ClearDataSettings place={place} />
     case "first-touch":
@@ -277,6 +280,8 @@ const bookViewFor = (place: Extract<Place, { kind: "book-view" }>, query: () => 
       return <TalliesView place={listedAs(live, place)} bookId={place.bookId} query={query()} />
     case "result-calendar":
       return <ResultCalendarView place={liveAs(live, place)} bookId={place.bookId} senders={liveAs(live, place).senders} />
+    case "pasture":
+      return <PastureView place={place} bookId={place.bookId} />
     case "activity":
       return <ActivityView place={place} bookId={place.bookId} />
     case "files":

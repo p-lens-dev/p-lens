@@ -1,5 +1,5 @@
 import type { BookId } from "../../core/book/book"
-import type { BusinessDayTurn } from "../../core/calendar/calendar"
+import type { BusinessDayTurn, IsoDate } from "../../core/calendar/calendar"
 import type { GameKind } from "../../core/catalog/catalog"
 import type { MachineId } from "../../core/machine/machine"
 import type { PlayGameKind, PlayId } from "../../core/play/play"
@@ -56,4 +56,13 @@ export interface Preferences {
   readonly setBookOrder: (ids: readonly BookId[]) => void
   readonly weighedUnwritten: (bookId: BookId) => ReadonlySet<PlayId>
   readonly addWeighedUnwritten: (bookId: BookId, ids: readonly PlayId[]) => void
+  /** The business day a book's pasture was last opened on, on this device, or none yet: what its next opening asks about the days since. */
+  readonly pastureSeen: (bookId: BookId) => IsoDate | undefined
+  readonly setPastureSeen: (bookId: BookId, day: IsoDate) => void
+  /** Whether the pasture is among a book's views on this device: shown, until a person hides it. */
+  readonly pastureShown: () => boolean
+  readonly setPastureShown: (shown: boolean) => void
+  /** The day every pasture on this device begins on, as a person chose it, in place of each book's own beginning; none until one is chosen. */
+  readonly pastureBegan: () => IsoDate | undefined
+  readonly setPastureBegan: (day: IsoDate | undefined) => void
 }

@@ -77,6 +77,7 @@ pachislot-play/<play-id>.jsonl  a pachislot play's, the same
 logs/activity.jsonl             what was done to the book: who, when, what, and the lines it changed, a line a change
 logs/favorites.jsonl            the formulas and 設定配分 kept handy in the book, a line a press of the heart
 logs/marks.jsonl                what the book's members marked in the shared catalog, a line a press
+logs/walk-aways.jsonl           the days its person walked away on, a line a press in the pasture (非稼働グラフ)
 ```
 
 `logs/activity.jsonl` (`core/activity`) is the book saying what happened to
@@ -849,7 +850,7 @@ The place is read off the address (`ui/navigation/place.ts`):
 | `/play/:play/record` | recording it into its book (収支を記帳); once recorded, back to the day's plays with none chosen, the next play a press away, its tally offered for a moment (帳簿で見る) | content |
 | `/play/:play/cabinet` | saying anew which cabinet and machine it is on | content |
 | `/books/:book` | a book, no view chosen | selection |
-| `/books/:book/{tallies,holdings,result-calendar,activity,files}?q=` | a view | content |
+| `/books/:book/{tallies,holdings,result-calendar,pasture,activity,files}?q=` | a view | content |
 | `/books/:book/holdings/:rates?q=` | a book's savings at the rates named | content |
 | `/books/:book/result-calendar/:senders` | a book's calendar of the tallies of those named among who played it | content |
 | `/books/:book/breakdown/:by?q=` | a book's results taken as one (総合, by default) or grouped | content |
@@ -3047,6 +3048,77 @@ with plays is pressed to see them, the plays list asked for that day.
   one commit (`recordDayResults`, `days-entered`). Its writing lives
   outside the folder (`core/tally/day-results`, `application/day-results`),
   and stays when the calendar goes: tallies already written are data.
+
+## The pasture
+
+A book's days a tuft each, GitHub's way (非稼働グラフ in a book's side panel, under
+集計; `ui/features/pasture`): for a person to see the days they did not
+play, and to say which they walked away on — wanted to play and did not,
+left a parlor without playing, or played and stopped before chasing it.
+It is for someone who set out to win and finds themselves nearer to
+stopping, so it is no score.
+
+- **What grew on a day** (`core/pasture`, `Growth`): a day not played, a
+  light green; walked away on without playing, a deeper green; walked away
+  on after playing, a green leaning to yellow; played, as plain as bare
+  ground, so that what grew stands out from what did not, as on GitHub;
+  bare ground before the book began; and today, still growing, a cool
+  blue-green that is not yet grass. No growth is worth more than another,
+  and a pasture of days not played alone is as whole as any. The colours
+  are the theme's (`pasture-…`), never a name in the code.
+- **Before the pasture begins** only plays are shown, as they happened, and
+  nothing else grows: a walk-away said of such a day is neither shown nor
+  counted, and stays in the book, to show again if the pasture begins
+  earlier (`growsOn`). Its days cannot be pressed.
+- **A day played** is a day of one of the book's own tallies, those that
+  name no sender: one `heads` request over the whole book, whatever the
+  days shown. The book **began** on the day its activity says it was made
+  (`book-created`), or on its first play's day where that is earlier, as
+  in a book plays were taken into — unless the person chose a **start
+  date** (非稼働グラフの開始日, the device's `p-lens.pasture-began`), which
+  every book's pasture on the device then begins on, before the book or
+  after it, and even yet to come: then nothing has grown, and the page says
+  plainly how many days are left (開始日まであと N日です。), with no word of
+  encouragement. Days before it are 開始日より前 in the legend, and
+  帳簿を作る前 where none was chosen. It is the day a person chose to begin
+  stopping, never said so on screen, and kept on each device on purpose:
+  setting it again on another phone is no burden.
+- **Today grows at 21:30** (`UNPLAYED_GROWS_AT`): a business day not
+  played is still growing until then, by the clock, and counted as
+  nothing, since the person may yet go; the page says so under the grid.
+  Played or walked away on, today is what it is at any hour.
+- **The days shown** are a year back from today, every day since the book
+  began (これまで), or a calendar year.
+- **Walk-aways are the book's** (`logs/walk-aways.jsonl`,
+  `core/walk-away`): a line a press, oldest first and only ever added to,
+  as the marks are, so two devices' presses both stay; the last press of a
+  day, by when, says what it is. The activity says nothing of them.
+  A book of walk-aways alone holds something (`core/book/holds-anything`),
+  so its backup is urged as one of entries is.
+- **Asked once a visit.** The business day the pasture was last opened on
+  is the device's (`p-lens.pasture-seen.<book>`); opened with days since,
+  it asks whether any of them were walked away on, naming the day it was
+  last opened with its weekday, since the grid marks only months and
+  weekdays, and frames them; a sample book (`isSampleTitle`) is never
+  asked. Any day the pasture has begun on can be pressed, by whoever may
+  write in the book; a press is written at once, with no button to save, and a
+  second press takes it back.
+- **Pressed upright, looked at sideways.** Where the pane is narrow a day
+  is 20px, for a finger; where it is roomy, a phone turned sideways
+  included, it is 16px, so that more of the year is seen at once: the
+  person says what they walked away on holding the phone upright, and
+  turns it to look back.
+- **Shown unless hidden.** Its name in a book's list of views is the
+  point: seen each time a book is opened, it says that stopping is a
+  choice, with no resolve needed. So it is shown until a person hides it
+  in its own section of settings (非稼働グラフ, the device's
+  `p-lens.pasture-shown`); hidden, it leaves every book's list, and its
+  address says so, with the way to show it again.
+- **A guest, kept whole in one folder**, as the calendar is: nothing
+  imports `ui/features/pasture` but `"pasture"` among `BOOK_VIEWS`, its
+  case in `bookViewFor`, its line in `BookSpaceSide`, and its section of
+  settings (`"pasture"`, its line in `SettingsSide`, its case in
+  `PLensScreen`).
 
 ## Merging a play's readings
 

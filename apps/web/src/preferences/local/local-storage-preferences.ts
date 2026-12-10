@@ -1,5 +1,5 @@
 import type { BookId } from "../../core/book/book"
-import { type BusinessDayTurn, readBusinessDayTurn } from "../../core/calendar/calendar"
+import { type BusinessDayTurn, type IsoDate, parseIsoDate, readBusinessDayTurn } from "../../core/calendar/calendar"
 import type { GameKind } from "../../core/catalog/catalog"
 import type { MachineId } from "../../core/machine/machine"
 import type { PlayGameKind, PlayId } from "../../core/play/play"
@@ -11,6 +11,8 @@ const PARLOR_SETTING = "p-lens.parlor-setting"
 const TOKENS_IN_HAND = "p-lens.tokens-in-hand"
 const HUDDLE = "p-lens.huddle"
 const CONSOLIDATION_SHOWN = "p-lens.consolidation-shown"
+const PASTURE_SHOWN = "p-lens.pasture-shown"
+const PASTURE_BEGAN = "p-lens.pasture-began"
 const STAGE_STEP = "p-lens.stage-step"
 const TALLY_GAME = "p-lens.tally-game"
 const TALLY_PARLOR = "p-lens.tally-parlor"
@@ -21,6 +23,7 @@ const RECENTLY_PLAYED: Readonly<Record<PlayGameKind, string>> = { pachinko: "p-l
 const FIGURES_UNFOLDED: Readonly<Record<GameKind, string>> = { pachinko: "p-lens.figures-unfolded.pachinko", pachislot: "p-lens.figures-unfolded.pachislot" }
 const FORMULA_DRAFT: Readonly<Record<GameKind, string>> = { pachinko: "p-lens.formula-draft.pachinko", pachislot: "p-lens.formula-draft.pachislot" }
 const weighedUnwrittenKey = (bookId: BookId): string => `p-lens.weighed-unwritten.${bookId}`
+const pastureSeenKey = (bookId: BookId): string => `p-lens.pasture-seen.${bookId}`
 
 /** The game kept for the next tally typed in by hand: pachislot where that is what is kept, pachinko otherwise. */
 const readTallyGame = (kept: string | undefined): PlayGameKind => (kept === "pachislot" ? "pachislot" : "pachinko")
@@ -53,6 +56,9 @@ const bookIdsIn = (written: string | undefined): readonly BookId[] | undefined =
 
 /** Machines' ids kept in order as a line of words apart by spaces; none where nothing is kept. */
 const machineIdsIn = (written: string | undefined): readonly MachineId[] => (written ?? "").split(" ").filter((id) => id !== "") as MachineId[]
+
+/** A day kept as written; none where nothing is kept, or what is kept is no day. */
+const dayIn = (written: string | undefined): IsoDate | undefined => ((found) => (found?.ok === true ? found.value : undefined))(written === undefined ? undefined : parseIsoDate(written))
 
 const forget = (key: string): void => {
   try {
@@ -166,5 +172,11 @@ export const createLocalStoragePreferences = (): Preferences => {
       weighedUnwritten.set(bookId, now)
       keep(weighedUnwrittenKey(bookId), [...now].join(" "))
     },
+    pastureSeen: (bookId) => dayIn(stored(pastureSeenKey(bookId))),
+    setPastureSeen: (bookId, day) => keep(pastureSeenKey(bookId), day),
+    pastureShown: () => stored(PASTURE_SHOWN) !== "off",
+    setPastureShown: (shown) => keep(PASTURE_SHOWN, shown ? ON : "off"),
+    pastureBegan: () => dayIn(stored(PASTURE_BEGAN)),
+    setPastureBegan: (day) => (day === undefined ? forget(PASTURE_BEGAN) : keep(PASTURE_BEGAN, day)),
   }
 }

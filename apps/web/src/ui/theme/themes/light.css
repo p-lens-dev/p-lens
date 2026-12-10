@@ -41,4 +41,10 @@
   --qr-paper: #ffffff;
   --first-touch-paper: #ffe14d;
   --first-touch-ink: #111111;
+  --pasture-unplayed: oklch(0.86 0.12 150);
+  --pasture-walked-away: oklch(0.72 0.135 150);
+  --pasture-played-and-walked-away: oklch(0.86 0.13 120);
+  --pasture-played: color-mix(in oklab, var(--text-muted) 12%, transparent);
+  --pasture-bare: color-mix(in oklab, var(--text-muted) 5%, transparent);
+  --pasture-growing: oklch(0.84 0.05 195);
 }

@@ -12,6 +12,7 @@ import type { Place } from "../../navigation/place"
 import { SideList } from "./SideList"
 import { UnhatchedEgg } from "../../../unhatched-egg"
 import { FIRST_TOUCH_RESET } from "../../../first-touch"
+import { PASTURE, PastureIcon } from "../pasture"
 
 /** The line between the settings' groups: half the room on a phone, where the list has grown longer than the screen, and the list's own room wider. */
 const RULE = "mx-4 mt-2 -mb-2 border-border sm:mt-4 sm:mb-0"
@@ -102,6 +103,18 @@ export function SettingsSide(props: { readonly place: Place }): JSX.Element {
             icon: <ConsolidatedIcon />,
             selected: props.place.kind === "settings-section" && props.place.section === "consolidation",
             onSelect: () => moves.go({ kind: "settings-section", section: "consolidation" }),
+          },
+        ]}
+      />
+      <hr class={RULE} />
+      <SideList
+        items={[
+          {
+            id: "pasture",
+            label: PASTURE,
+            icon: <PastureIcon />,
+            selected: props.place.kind === "settings-section" && props.place.section === "pasture",
+            onSelect: () => moves.go({ kind: "settings-section", section: "pasture" }),
           },
         ]}
       />
