@@ -55,7 +55,7 @@ const setUp = async () => {
   const session = createBookSession({ hledger: await inProcessHledger(), storage, history, clock: () => new Date("2026-10-09T20:00:00+09:00"), newId: () => crypto.randomUUID(), member: ME })
   await session.createBook(await fixtureBook("basic-play", { id: BOOK, members: [{ id: ME, displayName: "me", role: "owner" }] }))
   const machines = { pachinko: ["森物語"], pachislot: ["ピエロット"] }
-  const ports: ImportPorts = { session, catalog: { search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(machines[gameKind].map((name) => ({ id: name, gameKind, name, keywords: [] }))) } as never, parlors: { list: async () => Ok(EMPTY_PARLOR_LIST) }, readingModel: async () => undefined }
+  const ports: ImportPorts = { session, catalog: { search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(machines[gameKind].map((name) => ({ id: name, gameKind, name, otherModelNames: [], keywords: [] }))) } as never, parlors: { list: async () => Ok(EMPTY_PARLOR_LIST) }, readingModel: async () => undefined }
   return { session, history, ports }
 }
 
@@ -160,7 +160,7 @@ describe("a pRecord file taken into a book", () => {
     ].join("\r\n")
     const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { normalized: {}, conditions: {} } }
     const catalog = {
-      search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", keywords: [] }] : [{ id: "clown", gameKind, name: "ピエロット", keywords: [] }]),
+      search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", otherModelNames: [], keywords: [] }] : [{ id: "clown", gameKind, name: "ピエロット", otherModelNames: [], keywords: [] }]),
       read: async (id: string) => Ok({ gameKind: "pachinko", machine: { id }, formulas: [{ formula, standing: { adoptions: 0, rejections: 0, uses: 0 } }] }),
     }
     const asked: { readonly seed: string; readonly trials: number; readonly hours: number }[] = []
@@ -211,7 +211,7 @@ describe("a pRecord file taken into a book", () => {
     ].join("\r\n")
     const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { normalized: {}, conditions: {} } }
     const catalog = {
-      search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", keywords: [] }] : []),
+      search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", otherModelNames: [], keywords: [] }] : []),
       read: async (id: string) => Ok({ gameKind: "pachinko", machine: { id }, formulas: [{ formula, standing: { adoptions: 0, rejections: 0, uses: 0 } }] }),
     }
     const held: { cancelled: number; hours: number[] } = { cancelled: 0, hours: [] }
@@ -257,7 +257,7 @@ describe("a pRecord file taken into a book", () => {
     const file = ["日付,店舗,機種,台番号,投資額,回収額,稼働時間", "2019/04/01,駅前ホール,森物語,7,20000,0,1.5", "2019/04/02,駅前ホール,知らない台,8,20000,0,2", "2019/04/03,駅前ホール,森物語,9,20000,0,3", ""].join("\r\n")
     const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { normalized: {}, conditions: {} } }
     const catalog = {
-      search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", keywords: [] }] : []),
+      search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", otherModelNames: [], keywords: [] }] : []),
       read: async (id: string) => Ok({ gameKind: "pachinko", machine: { id }, formulas: [{ formula, standing: { adoptions: 0, rejections: 0, uses: 0 } }] }),
     }
     const asked: number[] = []
@@ -292,7 +292,7 @@ describe("a pRecord file taken into a book", () => {
       "2019/03/05,駅前ホール,,1000,0,",
       "",
     ].join("\r\n")
-    const catalog = { search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", keywords: ["もりものがたり"] }] : [{ id: "clown", gameKind, name: "ピエロット", keywords: [] }]) }
+    const catalog = { search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", otherModelNames: [], keywords: ["もりものがたり"] }] : [{ id: "clown", gameKind, name: "ピエロット", otherModelNames: [], keywords: [] }]) }
     const preview = await previewPrecord({ ...ports, catalog: catalog as never }, file)
     expect(preview.ok && [preview.value.told, preview.value.unnamed.map(({ name, tallies }) => ({ name, tallies })), preview.value.machines.map((machine) => machine.id)]).toEqual([2, [{ name: "知らない台", tallies: 2 }], ["forest", "clown"]] as never)
     expect(await previewPrecord({ ...ports, catalog: catalog as never }, "日付,店舗\n2019/01/02,店\n")).toEqual({ ok: false, error: { type: "unread", problem: { type: "not-precord", missing: ["投資額", "回収額"] } } })
@@ -301,7 +301,7 @@ describe("a pRecord file taken into a book", () => {
   test("ties a tally to the machine a person said its name is, and to one that goes by it as a search word", async () => {
     const { session, ports } = await setUp()
     const file = ["日付,店舗,機種,投資額,回収額", "2019/03/02,駅前ホール,もりものがたり,1000,0", "2019/03/03,駅前ホール,知らない台,1000,0", "2019/03/04,駅前ホール,別の知らない台,1000,0", ""].join("\r\n")
-    const catalog = { search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", keywords: ["もりものがたり"] }] : [{ id: "clown", gameKind, name: "ピエロット", keywords: [] }]) }
+    const catalog = { search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", otherModelNames: [], keywords: ["もりものがたり"] }] : [{ id: "clown", gameKind, name: "ピエロット", otherModelNames: [], keywords: [] }]) }
     expect((await importFile({ ...ports, catalog: catalog as never }, BOOK, file, machinesNamed("知らない台", "clown"), undefined)).ok).toBe(true)
     const tallies = await loadTallies(session, BOOK, "date:2019-03", 0)
     expect(tallies.ok && tallies.value.tallies.map((tally) => [tally.date, tally.gameKind, tally.machine])).toEqual([
