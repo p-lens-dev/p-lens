@@ -1,5 +1,5 @@
 import type { IsoDate, IsoMonth } from "../../../core/calendar/calendar"
-import { UNPLAYED_GROWS_AT, type Growth } from "../../../core/pasture/pasture"
+import { UNPLAYED_GROWS_BETWEEN, type ClockTime, type Growth } from "../../../core/pasture/pasture"
 import { formatDay, formatDayOfYear } from "../../wording/dates"
 import { formatCount } from "../../wording/numbers"
 import type { WeekStart } from "../../theme/week-start"
@@ -81,8 +81,8 @@ export const SO_FAR = "これまで"
 /** A calendar year among the days that can be shown. */
 export const yearText = (year: number): string => `${year}年`
 
-/** The time a day not played grows at, as it is said: `21時30分`, or `22時` on the hour. */
-const growsAtText = (): string => `${UNPLAYED_GROWS_AT.hour}時${UNPLAYED_GROWS_AT.minute === 0 ? "" : `${UNPLAYED_GROWS_AT.minute}分`}`
+/** A time of day as it is said: `21時20分`, or `22時` on the hour. */
+const clockTimeText = (time: ClockTime): string => `${time.hour}時${time.minute === 0 ? "" : `${time.minute}分`}`
 
 const GROWTH_WORDS: Readonly<Record<Growth, string>> = {
   unplayed: "打たなかった日",
@@ -96,8 +96,8 @@ const GROWTH_WORDS: Readonly<Record<Growth, string>> = {
 /** What each growth is called, in the legend and read out on its day: bare ground is before the book where the pasture begins with it, and before the start date where the person chose one. */
 export const growthWord = (growth: Growth, beganChosen: boolean): string => (growth === "bare" && beganChosen ? "開始日より前" : GROWTH_WORDS[growth])
 
-/** When a day not played grows, said under the pasture. */
-export const GROWS_AT_TEXT = `打たなかった日の草は、毎日${growsAtText()}に生えます。`
+/** When a day not played grows, said under the pasture: about its likeliest time, and no more exactly, since each day grows at its own minute. */
+export const GROWS_AT_TEXT = `打たなかった日の草は、毎日${clockTimeText(UNPLAYED_GROWS_BETWEEN.likeliest)}ごろに生えます。`
 
 /** How much a pasture has grown: the days it grew anything other than a play or bare ground, said as news rather than a score, and as a start where nothing has grown yet. */
 export const grownText = (days: number): string => (days === 0 ? "これから草が育ちます。" : `${formatCount(days)}日の草が育ちました。`)

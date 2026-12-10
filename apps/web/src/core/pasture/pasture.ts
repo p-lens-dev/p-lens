@@ -14,12 +14,25 @@ export type Growth = "played" | "unplayed" | "walked-away" | "played-and-walked-
 /** The growths a legend says, in its order. */
 export const GROWTHS: readonly Growth[] = ["unplayed", "walked-away", "played-and-walked-away", "played", "bare", "growing"]
 
+/** A time of day by the clock. */
+export interface ClockTime {
+  readonly hour: number
+  readonly minute: number
+}
+
 /**
- * The time of the evening a business day not played grows at, by the
- * clock: until then the person may still go, so the day is still growing
- * and counted as nothing.
+ * The time of the evening a business day not played grows in, by the
+ * clock: until it grows the person may still go, so the day is still
+ * growing and counted as nothing. Each day grows at its own minute of it,
+ * the same however often the pasture is opened, so that it is not always
+ * the same minute: most days about the likeliest, fewer the later, and
+ * hardly any at the last.
  */
-export const UNPLAYED_GROWS_AT: { readonly hour: number; readonly minute: number } = { hour: 21, minute: 30 }
+export const UNPLAYED_GROWS_BETWEEN: { readonly from: ClockTime; readonly likeliest: ClockTime; readonly through: ClockTime } = {
+  from: { hour: 21, minute: 15 },
+  likeliest: { hour: 21, minute: 20 },
+  through: { hour: 21, minute: 55 },
+}
 
 /** One day of the pasture and what grew on it. */
 export interface Tuft {
@@ -51,8 +64,35 @@ export interface Ground {
   readonly todayGrown: boolean
 }
 
+const minuteOfDay = (time: ClockTime): number => time.hour * 60 + time.minute
+
+/** Spreads a number's bits over all of it, so that days next to each other land far apart: MurmurHash3's finalizer. */
+const mixed = (hash: number): number => {
+  const first = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b)
+  const second = Math.imul(first ^ (first >>> 13), 0xc2b2ae35)
+  return (second ^ (second >>> 16)) >>> 0
+}
+
+/** A day's own number, the same for the same day: FNV-1a over its date, mixed. */
+const dayHash = (day: IsoDate): number => mixed([...day].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0, 2166136261))
+
+/** Where a share of the way through falls on a triangle rising from nothing to its peak and falling back to nothing at its end: the inverse of its distribution. */
+const triangular = (share: number, peak: number, end: number): number => (share < peak / end ? Math.sqrt(share * end * peak) : end - Math.sqrt((1 - share) * end * (end - peak)))
+
+/** The time a business day not played grows at: a minute of the time it grows in, its own and the same each time it is asked, drawn on a triangle peaking at the likeliest minute. */
+export const unplayedGrowsAt = (day: IsoDate): ClockTime => {
+  const [from, likeliest, through] = [UNPLAYED_GROWS_BETWEEN.from, UNPLAYED_GROWS_BETWEEN.likeliest, UNPLAYED_GROWS_BETWEEN.through].map(minuteOfDay) as [number, number, number]
+  const minute = from + Math.min(through - from, Math.floor(triangular(dayHash(day) / 2 ** 32, likeliest - from, through - from)))
+  return { hour: Math.floor(minute / 60), minute: minute % 60 }
+}
+
+const clockText = (time: ClockTime): string => `${String(time.hour).padStart(2, "0")}:${String(time.minute).padStart(2, "0")}`
+
+/** The moment a business day not played grows, on its own date by the local clock. */
+export const unplayedGrowthMoment = (today: IsoDate): Date => new Date(`${today}T${clockText(unplayedGrowsAt(today))}:00`)
+
 /** Whether a business day not played has grown by a moment: from the time it grows at on its own date, through the hours after midnight that are still that business day. */
-export const unplayedGrownBy = (today: IsoDate, moment: Date): boolean => moment.getTime() >= new Date(`${today}T${String(UNPLAYED_GROWS_AT.hour).padStart(2, "0")}:${String(UNPLAYED_GROWS_AT.minute).padStart(2, "0")}:00`).getTime()
+export const unplayedGrownBy = (today: IsoDate, moment: Date): boolean => moment.getTime() >= unplayedGrowthMoment(today).getTime()
 
 /** A month and the week it is named over: the first week holding its first day. */
 export interface MonthMark {

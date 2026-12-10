@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createResource, createSignal, For, on, Show, type JSX } from "solid-js"
+import { createEffect, createMemo, createResource, createSignal, For, Index, on, Show, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
 import type { ApplicationError } from "../../../application/errors"
@@ -18,6 +18,7 @@ import { isSampleTitle } from "../../../sample-book"
 import { Button } from "../../primitives/button"
 import { createLongPress } from "../../primitives/long-press"
 import { feelHold } from "../../primitives/vibration"
+import { grownInSight } from "./grown-in-sight/grown-in-sight"
 import { PastureList } from "./PastureList"
 import { pastureBegan, pastureShown, showPasture } from "./shown"
 import { askWalkAways, daysText, GROWS_AT_TEXT, growthWord, grownText, HIDDEN_TEXT, LAST_YEAR, SHOW, SHOW_LIST, SO_FAR, monthMarkText, PASTURE, SPAN, tuftLabel, untilBegunText, weekdayMarks, yearText } from "./wording"
@@ -44,6 +45,9 @@ const GROWTH_CLASS: Readonly<Record<Growth, string>> = {
 }
 
 const TUFT = "size-5 shrink-0 rounded-[4px] @roomy:size-4 @roomy:rounded-[3px]"
+
+/** How a day's colour turns into another while it is shown: slowly enough that a day growing as it is looked at is seen to. */
+const TUFT_TURN = "transition-colors duration-700"
 
 const shownValue = (shown: Shown): string => {
   switch (shown.type) {
@@ -82,11 +86,11 @@ interface TuftPresses {
   readonly onHold: (day: IsoDate) => void
 }
 
-/** One day of the pasture: what grew on it, tapped to open it beside the pasture, and held to say it was walked away on, or to take that back, where the person may write and the pasture has begun. Only a hold changes it, so that a finger brushing the grid never does. */
+/** One day of the pasture, the same button however what grew on it changes, so that a change is seen as a turn of colour: what grew on it, tapped to open it beside the pasture, and held to say it was walked away on, or to take that back, where the person may write and the pasture has begun. Only a hold changes it, so that a finger brushing the grid never does. */
 function TuftView(props: { readonly spot: Spot; readonly beganChosen: boolean; readonly presses: TuftPresses }): JSX.Element {
   return (
-    <Show when={props.spot} keyed fallback={<div class={TUFT} />}>
-      {(tuft) => <PressedTuft day={tuft.day} growth={tuft.growth} beganChosen={props.beganChosen} presses={props.presses} />}
+    <Show when={props.spot} fallback={<div class={TUFT} />}>
+      {(tuft) => <PressedTuft day={tuft().day} growth={tuft().growth} beganChosen={props.beganChosen} presses={props.presses} />}
     </Show>
   )
 }
@@ -103,7 +107,7 @@ function PressedTuft(props: { readonly day: IsoDate; readonly growth: Growth; re
       type="button"
       aria-label={tuftLabel(props.day, props.growth, props.beganChosen)}
       aria-current={props.presses.opened(props.day) ? "date" : undefined}
-      class={`${TUFT} ${GROWTH_CLASS[props.growth]} select-none [-webkit-touch-callout:none]`}
+      class={`${TUFT} ${TUFT_TURN} ${GROWTH_CLASS[props.growth]} select-none [-webkit-touch-callout:none]`}
       classList={{ "ring-2 ring-inset ring-text-primary": props.presses.asked(props.day), "outline-2 outline-offset-1 outline-focus-ring": props.presses.opened(props.day) }}
       onClick={() => {
         if (!hold.wasLong()) props.presses.onOpen(props.day)
@@ -146,14 +150,14 @@ function PastureField(props: { readonly pasture: Pasture; readonly beganChosen: 
         class="min-w-0 overflow-x-auto pb-1"
       >
         <div class="flex w-max gap-1 @roomy:gap-[3px]">
-          <For each={props.pasture.weeks}>
+          <Index each={props.pasture.weeks}>
             {(week, index) => (
               <div class="flex flex-col gap-1 @roomy:gap-[3px]">
-                <span class="h-5 w-5 overflow-visible whitespace-nowrap text-[10px] leading-5 @roomy:h-4 @roomy:w-4 @roomy:leading-4 text-text-muted">{((month) => (month === undefined ? "" : monthMarkText(month)))(monthAt().get(index()))}</span>
-                <For each={week}>{(spot) => <TuftView spot={spot} beganChosen={props.beganChosen} presses={props.presses} />}</For>
+                <span class="h-5 w-5 overflow-visible whitespace-nowrap text-[10px] leading-5 @roomy:h-4 @roomy:w-4 @roomy:leading-4 text-text-muted">{((month) => (month === undefined ? "" : monthMarkText(month)))(monthAt().get(index))}</span>
+                <Index each={week()}>{(spot) => <TuftView spot={spot()} beganChosen={props.beganChosen} presses={props.presses} />}</Index>
               </div>
             )}
-          </For>
+          </Index>
         </div>
       </div>
       <WeekdayMarks />
@@ -201,9 +205,30 @@ export function PastureView(props: { readonly place: Place; readonly bookId: Boo
   const app = useApp()
   return (
     <Show when={pastureShown(app.services.preferences)} fallback={<PastureHidden place={props.place} />}>
-      <Show when={listed(props.place)} fallback={<PastureShown place={props.place} bookId={props.bookId} />}>
-        <PastureList place={props.place} bookId={props.bookId} />
-      </Show>
+      <PastureRead place={props.place} bookId={props.bookId} />
+    </Show>
+  )
+}
+
+/** What a pasture is read as, asked once whichever way it is laid out, so that a day growing is seen to grow under either. */
+interface PastureReading {
+  readonly read: () => PastureGround | undefined
+  readonly failed: () => ApplicationError | undefined
+}
+
+/** A shown pasture, read from its book and laid out as a list or as a grid of days. */
+function PastureRead(props: { readonly place: Place; readonly bookId: BookId }): JSX.Element {
+  const app = useApp()
+  const preferences = app.services.preferences
+  const [ground] = createResource(
+    () => ({ bookId: props.bookId, revision: app.revision(), began: pastureBegan(preferences) }),
+    (source) => loadPastureGround(app.services.session, source.bookId, app.services.member, new Date(), preferences.businessDayTurn(), source.began),
+  )
+  const loaded = createMemo((): PastureGround | undefined => ((found) => (found?.ok === true ? found.value : undefined))(ground.latest))
+  const reading: PastureReading = { read: grownInSight(loaded), failed: () => ((found) => (found?.ok === false ? found.error : undefined))(ground.latest) }
+  return (
+    <Show when={listed(props.place)} fallback={<PastureShown place={props.place} bookId={props.bookId} reading={reading} />}>
+      <PastureList place={props.place} bookId={props.bookId} />
     </Show>
   )
 }
@@ -223,21 +248,17 @@ function PastureHidden(props: { readonly place: Place }): JSX.Element {
   )
 }
 
-function PastureShown(props: { readonly place: Place; readonly bookId: BookId }): JSX.Element {
+function PastureShown(props: { readonly place: Place; readonly bookId: BookId; readonly reading: PastureReading }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
   const preferences = app.services.preferences
   const today = (): IsoDate => app.services.businessDay()
-  const [ground] = createResource(
-    () => ({ bookId: props.bookId, revision: app.revision(), began: pastureBegan(preferences) }),
-    (source) => loadPastureGround(app.services.session, source.bookId, app.services.member, new Date(), preferences.businessDayTurn(), source.began),
-  )
   const seenBefore = createMemo(() => preferences.pastureSeen(props.bookId))
   createEffect(on(() => props.bookId, (bookId) => preferences.setPastureSeen(bookId, today())))
   const [shown, setShown] = createSignal<Shown>({ type: "last-year" })
   const [pressing, setPressing] = createSignal<Pressing>({ type: "idle" })
-  const read = createMemo((): PastureGround | undefined => ((found) => (found?.ok === true ? found.value : undefined))(ground.latest))
-  const failure = (): ApplicationError | undefined => ((found) => (found?.ok === false ? found.error : undefined))(ground.latest) ?? ((now) => (now.type === "failed" ? now.error : undefined))(pressing())
+  const read = (): PastureGround | undefined => props.reading.read()
+  const failure = (): ApplicationError | undefined => props.reading.failed() ?? ((now) => (now.type === "failed" ? now.error : undefined))(pressing())
   const pasture = createMemo(() => ((found) => found && pastureOf(spanOf(shown(), found.ground, FIRST_WEEKDAY[weekStart()]), found.ground, FIRST_WEEKDAY[weekStart()]))(read()))
   const writable = (): boolean => read()?.access === "write"
   const pressable = (day: IsoDate): boolean => ((found) => found !== undefined && found.access === "write" && stampable(day, found.ground))(read())
