@@ -17,10 +17,35 @@ const RELAY = /^wss?:\/\/[^\s]+$/
 /** What a huddle's QR code carries (PROTOCOL.md §8): shown as a QR code, never as text to copy. */
 export const huddleCodeOf = (huddle: Pick<Huddle, "secret" | "businessDay" | "relay">): string => `${CODE}${huddle.secret}:${huddle.businessDay}:${huddle.relay}`
 
-/** What a code carries, if it is a huddle's, however it was read. */
-export const readHuddleCode = (text: string): HuddleCode | undefined => {
+const ADDRESS = /^https?:\/\/[^#\s]*#(.+)$/
+
+/**
+ * A huddle's code inside an address of the app, shown as its QR code: a
+ * phone's own camera reading it opens the app at `entrance`, where the
+ * huddle is joined. The code goes after the `#`, which a browser never sends
+ * to a server.
+ */
+export const huddleAddressOf = (huddle: Pick<Huddle, "secret" | "businessDay" | "relay">, entrance: string): string => `${entrance}#${huddleCodeOf(huddle)}`
+
+const decoded = (text: string): string | undefined => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return undefined
+  }
+}
+
+/** The code a text holds: the text itself, or what follows the `#` of an address. */
+const codeIn = (text: string): string | undefined => {
   const written = text.trim()
-  if (!written.startsWith(CODE)) return undefined
+  const fragment = ADDRESS.exec(written)?.[1]
+  return fragment === undefined ? written : decoded(fragment)
+}
+
+/** What a code carries, if it is a huddle's, however it was read: bare, or inside an address of the app. */
+export const readHuddleCode = (text: string): HuddleCode | undefined => {
+  const written = codeIn(text)
+  if (written === undefined || !written.startsWith(CODE)) return undefined
   const [secret, day, ...relay] = written.slice(CODE.length).split(":")
   const parsedDay = day === undefined ? undefined : parseIsoDate(day)
   const address = relay.join(":")

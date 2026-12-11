@@ -120,6 +120,7 @@ const pasturedAs = (live: () => Place, drawnFor: Place & { readonly bookId: Book
 const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Element => {
   switch (place.kind) {
     case "live":
+    case "huddle-join":
       return <ChooseFromList place={place} title="ライブ計測" hint="本日の稼働を選ぶか、新しく始めてください。" />
     case "live-new":
       return <StartPlayView place={place} game={place.game} />
@@ -316,9 +317,10 @@ const auxFor = (place: Place, query: () => string): JSX.Element | undefined => {
   return place.kind === "book-file" ? <FileDetail place={place} bookId={place.bookId} path={place.path} /> : undefined
 }
 
-/** Whether a place is where a person comes in from outside, and is not greeted over: a formula's 期待値算出 or its hunting table, or the way in to either. */
+/** Whether a place is where a person comes in from outside, and is not greeted over: a formula's 期待値算出 or its hunting table, the way in to either, or a huddle's QR code read by a phone's own camera. */
 const welcomeHeld = (place: Place): boolean =>
   [
+    "huddle-join",
     "pachinko-formula-value",
     "pachinko-machine-value",
     "pachinko-formula-hunt",

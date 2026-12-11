@@ -11,7 +11,7 @@ import { joinHuddle, startHuddle, type HuddlePorts } from "../../src/crossing/ap
 import { openHuddleLine, type HuddleLine } from "../../src/crossing/application/huddle-line"
 import { createWebCryptoKeys } from "../../src/crossing/browser/web-crypto-keys"
 import { createWebSocketRelays } from "../../src/crossing/browser/websocket-relays"
-import { huddleCodeOf, huddleExpiration, readHuddleCode } from "../../src/crossing/core/huddle"
+import { huddleAddressOf, huddleCodeOf, huddleExpiration, readHuddleCode } from "../../src/crossing/core/huddle"
 import { startTestRelay } from "./support/test-relay"
 
 const DAY = "2026-10-20" as IsoDate
@@ -81,6 +81,19 @@ describe("a huddle's code", () => {
     const huddle = { secret: "a".repeat(43), businessDay: DAY, relay: "wss://relay.example.com/3f" }
     expect(huddleCodeOf(huddle)).toBe(`p-lens-huddle:2:${"a".repeat(43)}:2026-10-20:wss://relay.example.com/3f`)
     expect(readHuddleCode(`  ${huddleCodeOf(huddle)}\n`)).toEqual({ secret: "a".repeat(43), day: DAY, relay: "wss://relay.example.com/3f" })
+  })
+
+  test("is shown inside an address of the app, after its #, and read back from it as from the code alone", () => {
+    const huddle = { secret: "a".repeat(43), businessDay: DAY, relay: "wss://relay.example.com/3f" }
+    const address = huddleAddressOf(huddle, "https://app.example.com/huddle/join")
+    expect(address).toBe(`https://app.example.com/huddle/join#${huddleCodeOf(huddle)}`)
+    expect(new URL(address).hash).toBe(`#${huddleCodeOf(huddle)}`)
+    expect(readHuddleCode(address)).toEqual(readHuddleCode(huddleCodeOf(huddle)))
+    expect(readHuddleCode(`https://app.example.com/huddle/join#${encodeURIComponent(huddleCodeOf(huddle))}`)).toEqual(readHuddleCode(huddleCodeOf(huddle)))
+  })
+
+  test.each([["an address with no #", "https://app.example.com/huddle/join"], ["an address whose # holds no code", "https://app.example.com/huddle/join#play"], ["an address whose # cannot be decoded", "https://app.example.com/huddle/join#%E0%A4%A"]])("is not read from %s", (_, text) => {
+    expect(readHuddleCode(text)).toBeUndefined()
   })
 
   test.each([["a bare secret", "a".repeat(43)], ["the old code", `p-lens-huddle:1:${"a".repeat(43)}`], ["a code with no relay", `p-lens-huddle:2:${"a".repeat(43)}:2026-10-20:`], ["a relay by http", `p-lens-huddle:2:${"a".repeat(43)}:2026-10-20:https://relay.example.com`]])("is not %s", (_, text) => {

@@ -195,6 +195,11 @@ export function LiveSide(props: { readonly place: Place }): JSX.Element {
   const [abandoning, setAbandoning] = createSignal<PlayDraft | undefined>(undefined)
   /** Whether ノリ打ち is open. */
   const [huddling, setHuddling] = createSignal(false)
+  const invited = (): string | undefined => (props.place.kind === "huddle-join" ? window.location.href : undefined)
+  const huddleClosed = (): void => {
+    setHuddling(false)
+    if (props.place.kind === "huddle-join") moves.refine({ kind: "live" }, "")
+  }
   const abandon = async (draft: PlayDraft): Promise<void> => {
     setAbandoning(undefined)
     const gone = await abandonPlay(app.services.drafts, draft.id)
@@ -232,7 +237,7 @@ export function LiveSide(props: { readonly place: Place }): JSX.Element {
                 )}
               </Show>
             </Button>
-            <HuddleDialog open={huddling()} crossing={crossing} onClosed={() => setHuddling(false)} />
+            <HuddleDialog open={huddling() || invited() !== undefined} crossing={crossing} invited={invited()} onClosed={huddleClosed} />
             </>
             )}
           </Show>

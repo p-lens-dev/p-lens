@@ -1,10 +1,10 @@
-import { createSignal, Show, type JSX } from "solid-js"
+import { createSignal, Match, Show, Switch, type JSX } from "solid-js"
 
 import { huddleLeftOn, markHuddleLeft, renameInHuddle, keepHuddlePush } from "../../../application/huddle"
 import { huddleNameOf, type Huddle } from "../../../core/huddle/huddle"
 import { huddleDepartureOf } from "../../../core/huddle/post"
 import type { Result } from "../../../core/result/result"
-import { huddleCodeOf, joinHuddle, startHuddle, type PushProblem, type Pushes, type CrossingServices, type HuddleProblem } from "../../../crossing"
+import { huddleAddressOf, joinHuddle, startHuddle, type PushProblem, type Pushes, type CrossingServices, type HuddleProblem } from "../../../crossing"
 import { isMumming } from "../../../mummer"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
@@ -13,6 +13,7 @@ import { PanelDialog } from "../../primitives/dialog"
 import { QrCode } from "../../primitives/qr-code"
 import { qrInImage } from "../../primitives/qr-image"
 import { QrScanner } from "../../primitives/qr-scanner"
+import { pathOf } from "../../navigation/place"
 import { settleTyping, TextField } from "../../primitives/text-field"
 import { toast } from "../../primitives/toast"
 import {
@@ -24,6 +25,7 @@ import {
   PUSH_ON,
   PUSH_RINGING,
   HUDDLE_ABOUT,
+  HUDDLE_INVITED,
   HUDDLE_HEADING,
   HUDDLE_NAME,
   HUDDLE_NAME_NEEDED,
@@ -35,6 +37,7 @@ import {
   huddleJoinedAs,
   huddleLeftUntoldText,
   JOIN_BY_IMAGE,
+  JOIN_INVITED,
   JOIN_HUDDLE,
   LEAVE_HUDDLE,
   RENAME_IN_HUDDLE,
@@ -137,7 +140,7 @@ function JoinedHuddle(props: { readonly huddle: Huddle; readonly pushes: Pushes;
         <Renaming huddle={props.huddle} onDone={() => setRenaming(false)} />
       </Show>
       <PushChoice huddle={props.huddle} pushes={props.pushes} />
-      <QrCode text={huddleCodeOf(props.huddle)} label={HUDDLE_HEADING} class="mx-auto w-56 max-w-full" />
+      <QrCode text={huddleAddressOf(props.huddle, `${window.location.origin}${pathOf({ kind: "huddle-join" })}`)} label={HUDDLE_HEADING} class="mx-auto w-56 max-w-full" />
       <p>{HUDDLE_SHOW_CODE}</p>
       <Show when={!renaming()}>
         <div class="flex flex-wrap justify-between gap-2">
@@ -153,8 +156,15 @@ function JoinedHuddle(props: { readonly huddle: Huddle; readonly pushes: Pushes;
   )
 }
 
-/** A huddle not yet joined: the name to go by — the one gone by in a huddle left that day, to come back as, or else one drawn from the suggestions — and a huddle begun, or joined by reading its QR code — by the camera, or out of an image such as a screenshot sent in a chat. */
-function NewHuddle(props: { readonly crossing: CrossingServices; readonly onJoined: (made: Result<Huddle, HuddleProblem>) => void }): JSX.Element {
+/**
+ * A huddle not yet joined: the name to go by — the one gone by in a huddle
+ * left that day, to come back as, or else one drawn from the suggestions —
+ * and a huddle begun, or joined by reading its QR code — by the camera, or
+ * out of an image such as a screenshot sent in a chat. Where a phone's own
+ * camera read the code and opened the app, the huddle it names is `invited`,
+ * and joining it is the one thing offered.
+ */
+function NewHuddle(props: { readonly crossing: CrossingServices; readonly invited: string | undefined; readonly onJoined: (made: Result<Huddle, HuddleProblem>) => void }): JSX.Element {
   const app = useApp()
   const [typed, setTyped] = createSignal(huddleLeftOn(app.services.preferences, app.services.businessDay())?.name ?? suggestedHuddleName(Math.random))
   const picker: { input: HTMLInputElement | undefined } = { input: undefined }
@@ -176,11 +186,36 @@ function NewHuddle(props: { readonly crossing: CrossingServices; readonly onJoin
   }
   return (
     <div class="flex flex-col gap-3">
+      <Show when={props.invited !== undefined}>
+        <p class="font-semibold text-text-primary">{HUDDLE_INVITED}</p>
+      </Show>
       <p>{HUDDLE_ABOUT}</p>
       <TextField label={HUDDLE_NAME} value={typed()} onChange={setTyped} required error={nameMissed() ? HUDDLE_NAME_NEEDED : undefined} />
-      <Show
-        when={scanning()}
-        fallback={
+      <Switch>
+        <Match when={props.invited} keyed>
+          {(invited) => (
+            <div class="flex justify-end">
+              <Button size="small" onClick={() => join(invited)}>
+                {JOIN_INVITED}
+              </Button>
+            </div>
+          )}
+        </Match>
+        <Match when={scanning()}>
+          <p>{HUDDLE_SCANNING}</p>
+          <QrScanner
+            label={HUDDLE_SCANNING}
+            onRead={(code) => {
+              setScanning(false)
+              join(code)
+            }}
+            onUnavailable={() => {
+              setScanning(false)
+              toast({ title: HUDDLE_NO_CAMERA, tone: "error" })
+            }}
+          />
+        </Match>
+        <Match when={!scanning()}>
           <div class="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="small" onClick={() => named(() => picker.input?.click())}>
               {JOIN_BY_IMAGE}
@@ -192,21 +227,8 @@ function NewHuddle(props: { readonly crossing: CrossingServices; readonly onJoin
               {START_HUDDLE}
             </Button>
           </div>
-        }
-      >
-        <p>{HUDDLE_SCANNING}</p>
-        <QrScanner
-          label={HUDDLE_SCANNING}
-          onRead={(code) => {
-            setScanning(false)
-            join(code)
-          }}
-          onUnavailable={() => {
-            setScanning(false)
-            toast({ title: HUDDLE_NO_CAMERA, tone: "error" })
-          }}
-        />
-      </Show>
+        </Match>
+      </Switch>
       <input ref={(element) => (picker.input = element)} type="file" accept="image/*" class="hidden" onChange={(event) => void picked(event.currentTarget)} />
     </div>
   )
@@ -214,9 +236,10 @@ function NewHuddle(props: { readonly crossing: CrossingServices; readonly onJoin
 
 /**
  * ノリ打ち, opened from the rail: begun or joined where the device is in
- * no huddle, and its QR code shown where it is in one.
+ * no huddle, and its QR code shown where it is in one. Opened by a huddle's
+ * QR code read by a phone's own camera, the huddle it names is `invited`.
  */
-export function HuddleDialog(props: { readonly open: boolean; readonly crossing: CrossingServices; readonly onClosed: () => void }): JSX.Element {
+export function HuddleDialog(props: { readonly open: boolean; readonly crossing: CrossingServices; readonly invited: string | undefined; readonly onClosed: () => void }): JSX.Element {
   const app = useApp()
   const joined = (made: Result<Huddle, HuddleProblem>): void => {
     if (!made.ok) {
@@ -238,7 +261,7 @@ export function HuddleDialog(props: { readonly open: boolean; readonly crossing:
   }
   return (
     <PanelDialog open={props.open} title={HUDDLE_HEADING} onClosed={props.onClosed}>
-      <Show when={app.huddle.now()} keyed fallback={<NewHuddle crossing={props.crossing} onJoined={joined} />}>
+      <Show when={app.huddle.now()} keyed fallback={<NewHuddle crossing={props.crossing} invited={props.invited} onJoined={joined} />}>
         {(huddle) => <JoinedHuddle huddle={huddle} pushes={props.crossing.pushes} onLeave={() => leave(huddle)} />}
       </Show>
     </PanelDialog>

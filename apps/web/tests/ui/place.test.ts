@@ -34,6 +34,7 @@ const PLACES: readonly Place[] = [
   { kind: "pasture-day", bookId: "made-up" as never, day: "2026-12-09" as never },
   { kind: "book-view", bookId: "made-up" as never, view: "pasture", layout: "list" },
   { kind: "pasture-day", bookId: "made-up" as never, day: "2026-12-09" as never, layout: "list" },
+  { kind: "huddle-join" },
 ]
 
 describe("places", () => {
@@ -53,7 +54,7 @@ describe("places", () => {
   })
 
   test("a narrow window goes selection, content, detail", () => {
-    expect(PLACES.map(focusOf)).toEqual(["selection", "content", "content", "content", "content", "content", "selection", "content", "detail", "content", "content", "content", "selection", "content", "content", "content", "content", "detail", "detail", "detail", "content", "selection", "content", "content", "content", "content", "detail", "content", "detail"])
+    expect(PLACES.map(focusOf)).toEqual(["selection", "content", "content", "content", "content", "content", "selection", "content", "detail", "content", "content", "content", "selection", "content", "content", "content", "content", "detail", "detail", "detail", "content", "selection", "content", "content", "content", "content", "detail", "content", "detail", "selection"])
   })
 
   test("one step up from a tally is its list, then the book", () => {

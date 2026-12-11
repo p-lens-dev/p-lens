@@ -2452,7 +2452,12 @@ wherever its player records it, as it would be without the huddle.
   labels, so that whoever joins reaches the same line wherever their own
   build points; a code of another business day is over. It is shown as a
   QR code and read by the camera, or out of an image — a screenshot of it
-  sent in a chat. It is never shown as text to copy.
+  sent in a chat. It is never shown as text to copy. The QR code carries it
+  inside an address of the app (`huddleAddressOf`), after the `/huddle/join`
+  path's `#`, which a browser never sends to a server: a phone's own camera
+  opens the app there, at the live space with the huddle offered to join
+  and no welcome over it; the app's own reader takes the address or the
+  bare code alike.
 - **Nobody leads it.** Whoever began a huddle is a member like the others
   once it is begun: anyone in it shows its code to someone joining, and
   leaving it is each person's own. Nobody is put out of one, and none is

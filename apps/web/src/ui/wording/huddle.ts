@@ -84,6 +84,7 @@ export const START_HUDDLE = "ノリ打ちを始める"
 export const JOIN_HUDDLE = "QRコードで入る"
 export const LEAVE_HUDDLE = "ノリ打ちを抜ける"
 export const JOIN_BY_IMAGE = "画像から読み取る"
+export const JOIN_INVITED = "ノリ打ちに入る"
 
 /** The field a person says what they are called in a huddle with. */
 export const HUDDLE_NAME = "表示名"
@@ -101,6 +102,9 @@ export const HUDDLE_NAME_NEEDED = "表示名を入れてください。"
 
 /** What the dialog says of a huddle before one is joined. */
 export const HUDDLE_ABOUT = "同じ店で打つ仲間どうしで、いまの稼働を見せ合います。帳簿には何も書きません。その営業日が終わると閉じます。"
+
+/** Said where a huddle's QR code, read by a phone's own camera, opened the app. */
+export const HUDDLE_INVITED = "仲間のノリ打ちに誘われています。表示名を決めて入ってください。"
 
 /** What the dialog says below a huddle's QR code. */
 export const HUDDLE_SHOW_CODE = "仲間に読み取ってもらってください。スクリーンショットでも読み取れます。"

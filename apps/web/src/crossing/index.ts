@@ -21,7 +21,7 @@ import { createWebSocketRelays } from "./browser/websocket-relays"
 
 export { joinHuddle, startHuddle, type HuddleProblem } from "./application/huddle"
 export { openHuddleLine, type HuddleLine } from "./application/huddle-line"
-export { huddleCodeOf, showingEvery } from "./core/huddle"
+export { huddleAddressOf, showingEvery } from "./core/huddle"
 export { openBookLine, type BookConflict, type BookLine, type LineStanding } from "./application/book-line"
 export { joinByCode, type Joined } from "./application/joining"
 export { openInboxLine, type InboxLine, type PlaySender, type ReceivedPlay } from "./application/inbox-line"
