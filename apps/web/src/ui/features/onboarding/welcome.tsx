@@ -19,14 +19,18 @@ type Showing = { readonly type: "when-due" } | { readonly type: "asked" } | { re
  * nothing but its first book, untouched, opens the app (`loadWelcomeDue`), and again whenever it is
  * asked for. While `held` — a 期待値算出 come to from outside — it does not
  * open by itself, and once held it stays so until the app is opened again:
- * a person who came for one figure is not greeted on their way out. However it is closed, the device has been welcomed. Making a
- * sample book is the one thing it leads to, and is the caller's to open.
+ * a person who came for one figure is not greeted on their way out. Where
+ * `greetedElsewhere` — opened by a huddle's QR code, read by a phone's own
+ * camera — the device is welcomed there and then, and never greeted by
+ * itself again. However it is closed, the device has been welcomed. Making
+ * a sample book is the one thing it leads to, and is the caller's to open.
  */
-export function WelcomeProvider(props: { readonly onSample: () => void; readonly held: boolean; readonly children: JSX.Element }): JSX.Element {
+export function WelcomeProvider(props: { readonly onSample: () => void; readonly held: boolean; readonly greetedElsewhere: boolean; readonly children: JSX.Element }): JSX.Element {
   const app = useApp()
   const [showing, setShowing] = createSignal<Showing>({ type: "when-due" })
   createEffect(() => {
-    if (props.held && showing().type === "when-due") setShowing({ type: "closed" })
+    if (props.greetedElsewhere) app.services.welcome.setWelcomed()
+    if ((props.held || props.greetedElsewhere) && showing().type === "when-due") setShowing({ type: "closed" })
   })
   const [due] = createResource(() => loadWelcomeDue(app.services.session, app.services.drafts, app.services.welcome, app.services.firstBook()))
   const open = (): boolean => ((now) => now.type === "asked" || (now.type === "when-due" && due() === true))(showing())

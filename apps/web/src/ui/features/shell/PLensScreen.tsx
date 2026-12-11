@@ -317,10 +317,9 @@ const auxFor = (place: Place, query: () => string): JSX.Element | undefined => {
   return place.kind === "book-file" ? <FileDetail place={place} bookId={place.bookId} path={place.path} /> : undefined
 }
 
-/** Whether a place is where a person comes in from outside, and is not greeted over: a formula's 期待値算出 or its hunting table, the way in to either, or a huddle's QR code read by a phone's own camera. */
+/** Whether a place is where a person comes in from outside, and is not greeted over: a formula's 期待値算出 or its hunting table, or the way in to either. */
 const welcomeHeld = (place: Place): boolean =>
   [
-    "huddle-join",
     "pachinko-formula-value",
     "pachinko-machine-value",
     "pachinko-formula-hunt",
@@ -354,7 +353,7 @@ export function PLensScreen(): JSX.Element {
 
   return (
     <StartFormProvider>
-      <WelcomeProvider onSample={sampleBook.open} held={welcomeHeld(place())}>
+      <WelcomeProvider onSample={sampleBook.open} held={welcomeHeld(place())} greetedElsewhere={place().kind === "huddle-join"}>
         <GatheringShell
           arrangement={arrangement()}
           onBesideContent={followed.besideContent}

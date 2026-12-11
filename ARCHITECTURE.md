@@ -2456,8 +2456,8 @@ wherever its player records it, as it would be without the huddle.
   inside an address of the app (`huddleAddressOf`), after the `/huddle/join`
   path's `#`, which a browser never sends to a server: a phone's own camera
   opens the app there, at the live space with the huddle offered to join
-  and no welcome over it; the app's own reader takes the address or the
-  bare code alike.
+  and no welcome over it, the device counting as welcomed from then on;
+  the app's own reader takes the address or the bare code alike.
 - **Nobody leads it.** Whoever began a huddle is a member like the others
   once it is begun: anyone in it shows its code to someone joining, and
   leaving it is each person's own. Nobody is put out of one, and none is
