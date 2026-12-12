@@ -58,7 +58,7 @@ function TallyRow(props: { readonly tally: ListedTally; readonly selected: boole
         classList={{ "bg-surface-3": props.selected, "hover:bg-surface-3/60": !props.selected, "animate-[refuse_480ms_ease-out]": refusing() }}
       >
         <div class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-text-primary">{tallyTitle(props.tally, app.machineNames())}</span>
+          <span class="truncate text-text-primary">{tallyTitle(props.tally, props.tally.parlorName, app.machineNames())}</span>
           <span class="text-xs text-text-muted">{formatDay(props.tally.date)}</span>
         </div>
         <div class="flex flex-col items-end text-sm tabular-nums text-text-secondary">

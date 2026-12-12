@@ -28,7 +28,7 @@ const NO_NOTES: TallyNotes = {
 }
 
 const lineOf = (line: { readonly date: string; readonly gameKind?: PlayGameKind; readonly labels?: readonly string[]; readonly spent: number; readonly won: number; readonly actual: Decimal }): TallyLine => ({
-  tally: { id: `play-${line.date}` as PlayId, date: line.date as IsoDate, description: "", parlorId: undefined, gameKind: line.gameKind, machine: undefined, cabinetNumber: undefined, importedFrom: undefined, theoreticalValue: undefined, inferredValue: undefined },
+  tally: { id: `play-${line.date}` as PlayId, date: line.date as IsoDate, description: "", parlorId: undefined, gameKind: line.gameKind, machine: undefined, cabinetNumber: undefined, importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined, inferredValue: undefined },
   parlorName: "マレハン東京皇国第8支店",
   machineName: "流星の剣",
   maker: undefined,

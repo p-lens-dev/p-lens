@@ -91,7 +91,7 @@ describe("tallies as a table", () => {
       tallyTableOf(
         [
           {
-            tally: { id: "one" as PlayId, date: "2026-09-08" as IsoDate, description: "", parlorId: undefined, gameKind: "pachislot", machine: "ピエロット", cabinetNumber: "45", importedFrom: undefined, theoreticalValue: yen(-800), inferredValue: undefined },
+            tally: { id: "one" as PlayId, date: "2026-09-08" as IsoDate, description: "", parlorId: undefined, gameKind: "pachislot", machine: "ピエロット", cabinetNumber: "45", importedFrom: undefined, userMemo: undefined, theoreticalValue: yen(-800), inferredValue: undefined },
             parlorName: "723豚の帽子亭店",
             machineName: "ピエロット",
             maker: undefined,
@@ -114,7 +114,7 @@ describe("tallies as a table", () => {
       tallyTableOf(
         [
           {
-            tally: { id: "two" as PlayId, date: "2026-10-09" as IsoDate, description: "ジーステーション第3新東京市店 | 稼働", parlorId: "p-1" as never, gameKind: "pachinko", machine: "m-1", cabinetNumber: "101", importedFrom: undefined, theoreticalValue: undefined, inferredValue: yen(1200) },
+            tally: { id: "two" as PlayId, date: "2026-10-09" as IsoDate, description: "ジーステーション第3新東京市店 | 稼働", parlorId: "p-1" as never, gameKind: "pachinko", machine: "m-1", cabinetNumber: "101", importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined, inferredValue: yen(1200) },
             parlorName: "ジーステーション第3新東京市店",
             machineName: "流星",
             maker: "made-up",
@@ -152,7 +152,7 @@ describe("tallies as a table", () => {
       tallyTableOf(
         [
           {
-            tally: { id: "three" as PlayId, date: "2026-10-10" as IsoDate, description: "", parlorId: undefined, gameKind: "pachislot", machine: undefined, cabinetNumber: undefined, importedFrom: undefined, theoreticalValue: undefined, inferredValue: undefined },
+            tally: { id: "three" as PlayId, date: "2026-10-10" as IsoDate, description: "", parlorId: undefined, gameKind: "pachislot", machine: undefined, cabinetNumber: undefined, importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined, inferredValue: undefined },
             parlorName: undefined,
             machineName: undefined,
             maker: undefined,
@@ -173,7 +173,7 @@ describe("tallies as a table", () => {
   test("a tally's counts, labels and notes each have a cell: the note the person wrote, then the notes under its entry", () => {
     const lines: readonly TallyLine[] = [
       {
-        tally: { id: "four" as PlayId, date: "2026-10-11" as IsoDate, description: "ネルフ第3新東京市店 | 北斗", parlorId: undefined, gameKind: "pachislot", machine: undefined, cabinetNumber: undefined, importedFrom: "precord", theoreticalValue: undefined, inferredValue: undefined },
+        tally: { id: "four" as PlayId, date: "2026-10-11" as IsoDate, description: "ネルフ第3新東京市店 | 北斗", parlorId: undefined, gameKind: "pachislot", machine: undefined, cabinetNumber: undefined, importedFrom: "precord", userMemo: undefined, theoreticalValue: undefined, inferredValue: undefined },
         parlorName: "ネルフ第3新東京市店",
         machineName: "北斗",
         maker: undefined,
@@ -195,7 +195,7 @@ describe("tallies as a table", () => {
       tallyTableOf(
         [
           {
-            tally: { id: "one" as PlayId, date: "2026-10-08" as IsoDate, description: "", parlorId: undefined, gameKind: undefined, machine: undefined, cabinetNumber: undefined, importedFrom: undefined, theoreticalValue: undefined, inferredValue: undefined },
+            tally: { id: "one" as PlayId, date: "2026-10-08" as IsoDate, description: "", parlorId: undefined, gameKind: undefined, machine: undefined, cabinetNumber: undefined, importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined, inferredValue: undefined },
             parlorName: undefined,
             machineName: undefined,
             maker: undefined,

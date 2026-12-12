@@ -6,6 +6,7 @@ import { ACCOUNTS, isWrittenReversed } from "../journal/accounts"
 import { PARLOR_ID_TAG, type ParlorId } from "../parlor/parlor"
 import { SOURCE_TAGS } from "../tally/source-tags"
 import { TALLY_TAGS } from "../tally/tally"
+import { userMemoIn } from "../tally/user-memo"
 import { readGameKind, type PlayGameKind, type PlayId } from "../play/play"
 import { quantityIn, yenOf } from "./figures"
 
@@ -20,6 +21,8 @@ export interface TallySummary {
   readonly cabinetNumber: string | undefined
   /** The app it was taken in from, where it was: its description is then that app's names for it. */
   readonly importedFrom: string | undefined
+  /** The note a person wrote of it, where they wrote one. */
+  readonly userMemo: string | undefined
   /** The amount written on the entry's theoretical-value posting, as written. */
   readonly theoreticalValue: Decimal | undefined
   /** The amount written on the entry's inferred theoretical value, where the tally's play was weighed from what was told of it. */
@@ -66,6 +69,7 @@ export const tallySummaryOf = (transaction: Transaction): TallySummary | undefin
         machine: tagValue(transaction.ttags, TALLY_TAGS.machine),
         cabinetNumber: tagValue(transaction.ttags, TALLY_TAGS.cabinetNumber),
         importedFrom: tagValue(transaction.ttags, SOURCE_TAGS.from),
+        userMemo: userMemoIn(transaction.ttags),
         theoreticalValue: statisticOf(transaction, ACCOUNTS.theoreticalValue),
         inferredValue: statisticOf(transaction, ACCOUNTS.inferredTheoreticalValue),
       }
@@ -88,9 +92,10 @@ export const wonInOf = (transaction: Transaction): WonIn =>
 /** Whether a tally's play was paid for in cash, any of it, rather than out of savings alone. */
 export const paidInCashOf = (transaction: Transaction): boolean => transaction.tpostings.some((posting) => posting.paccount === ACCOUNTS.cash)
 
-/** A tally as a list shows it: what its entry says, and what it made where hledger could say — not where a token of it has no rate on its day. */
+/** A tally as a list shows it: what its entry says, what it made where hledger could say — not where a token of it has no rate on its day — and its parlor by the book's name for it, where the list is to call it by its parlor. */
 export interface ListedTally extends TallySummary {
   readonly actual: Decimal | undefined
+  readonly parlorName: string | undefined
 }
 
 /** What a row of an income statement comes to as a result, turned over as the statement is read; nothing where it is not all yen. */
@@ -102,8 +107,8 @@ const resultOf = (row: BalanceReport["prRows"][number]): Decimal | undefined => 
  * statement has no row for came to nothing, hledger leaving out a row
  * that does.
  */
-export const listedTalliesOf = (tallies: readonly TallySummary[], statement: BalanceReport): readonly ListedTally[] =>
+export const listedTalliesOf = (tallies: readonly TallySummary[], statement: BalanceReport, parlorNameOf: (id: PlayId) => string | undefined): readonly ListedTally[] =>
   tallies.map((tally) => {
     const row = statement.prRows.find((each) => each.prrName === tally.id)
-    return { ...tally, actual: row === undefined ? ZERO : resultOf(row) }
+    return { ...tally, actual: row === undefined ? ZERO : resultOf(row), parlorName: parlorNameOf(tally.id) }
   })

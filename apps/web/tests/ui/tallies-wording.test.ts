@@ -9,7 +9,7 @@ import { decimal } from "../../src/core/decimal/decimal"
 import { actualCaptions, shownDescription, spentCaptions, tallyTitle, wonCaptions } from "../../src/ui/wording/tallies"
 import type { PlayTerms } from "../../src/core/parlor/terms"
 
-const PLAY: TallySummary = { id: "one" as PlayId, date: "2026-10-21" as IsoDate, description: "マレハン東京皇国第8支店", parlorId: undefined, gameKind: "pachinko", machine: undefined, cabinetNumber: undefined, importedFrom: undefined, theoreticalValue: undefined , inferredValue: undefined}
+const PLAY: TallySummary = { id: "one" as PlayId, date: "2026-10-21" as IsoDate, description: "マレハン東京皇国第8支店", parlorId: undefined, gameKind: "pachinko", machine: undefined, cabinetNumber: undefined, importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined , inferredValue: undefined}
 
 const NAMES = machineNamesOf([
   { name: "e風の剣豪", modelName: "e風の剣豪KZ", otherModelNames: [] },
@@ -18,23 +18,33 @@ const NAMES = machineNamesOf([
 
 describe("what a tally is called in a list", () => {
   test("is its machine as the halls call it, though the book keeps the model name", () => {
-    expect(tallyTitle({ ...PLAY, machine: "e風の剣豪KZ" }, NAMES)).toBe("e風の剣豪")
-    expect(tallyTitle({ ...PLAY, machine: "P流星群" }, NAMES)).toBe("P流星群")
+    expect(tallyTitle({ ...PLAY, machine: "e風の剣豪KZ" }, undefined, NAMES)).toBe("e風の剣豪")
+    expect(tallyTitle({ ...PLAY, machine: "P流星群" }, undefined, NAMES)).toBe("P流星群")
   })
 
   test("is its machine as the book says it where the catalog knows none under that name", () => {
-    expect(tallyTitle({ ...PLAY, machine: "手で打った機種名" }, NAMES)).toBe("手で打った機種名")
-    expect(tallyTitle({ ...PLAY, machine: "e風の剣豪KZ" }, machineNamesOf([]))).toBe("e風の剣豪KZ")
+    expect(tallyTitle({ ...PLAY, machine: "手で打った機種名" }, undefined, NAMES)).toBe("手で打った機種名")
+    expect(tallyTitle({ ...PLAY, machine: "e風の剣豪KZ" }, undefined, machineNamesOf([]))).toBe("e風の剣豪KZ")
   })
 
-  test("is a tally typed in by hand where it names none, a parlor named or not", () => {
-    expect(tallyTitle(PLAY, NAMES)).toBe("手入力した収支")
-    expect(tallyTitle({ ...PLAY, description: "" }, NAMES)).toBe("手入力した収支")
+  test("is its parlor, with the note written of it beside it, where it names no machine", () => {
+    expect(tallyTitle(PLAY, "マレハン東京皇国第8支店", NAMES)).toBe("マレハン東京皇国第8支店")
+    expect(tallyTitle({ ...PLAY, userMemo: "朝から並んだ" }, "マレハン東京皇国第8支店", NAMES)).toBe("マレハン東京皇国第8支店 | 朝から並んだ")
+    expect(tallyTitle({ ...PLAY, machine: "e風の剣豪KZ", userMemo: "朝から並んだ" }, "マレハン東京皇国第8支店", NAMES)).toBe("e風の剣豪")
+  })
+
+  test("is the note written of it where it names neither a machine nor a parlor", () => {
+    expect(tallyTitle({ ...PLAY, userMemo: "朝から並んだ" }, undefined, NAMES)).toBe("朝から並んだ")
+  })
+
+  test("is a tally typed in by hand where it names nothing to call it by, whatever its description says", () => {
+    expect(tallyTitle(PLAY, undefined, NAMES)).toBe("手入力した収支")
+    expect(tallyTitle({ ...PLAY, description: "" }, undefined, NAMES)).toBe("手入力した収支")
   })
 
   test("is what another app called it where it was taken in from one", () => {
-    expect(tallyTitle({ ...PLAY, description: "東京皇国第8支店 流星 12番台", importedFrom: "precord" }, NAMES)).toBe("東京皇国第8支店 流星 12番台")
-    expect(tallyTitle({ ...PLAY, description: " ", importedFrom: "precord" }, NAMES)).toBe("手入力した収支")
+    expect(tallyTitle({ ...PLAY, description: "東京皇国第8支店 流星 12番台", importedFrom: "precord" }, undefined, NAMES)).toBe("東京皇国第8支店 流星 12番台")
+    expect(tallyTitle({ ...PLAY, description: " ", importedFrom: "precord" }, undefined, NAMES)).toBe("手入力した収支")
   })
 })
 
@@ -59,8 +69,8 @@ describe("an entry's description on screen", () => {
   })
 
   test("names a tally taken in from another app by the sides it has", () => {
-    expect(tallyTitle({ ...PLAY, importedFrom: "precord", description: "名もなき店 |" }, NAMES)).toBe("名もなき店")
-    expect(tallyTitle({ ...PLAY, importedFrom: "precord", description: "|" }, NAMES)).toBe("手入力した収支")
+    expect(tallyTitle({ ...PLAY, importedFrom: "precord", description: "名もなき店 |" }, undefined, NAMES)).toBe("名もなき店")
+    expect(tallyTitle({ ...PLAY, importedFrom: "precord", description: "|" }, undefined, NAMES)).toBe("手入力した収支")
   })
 })
 

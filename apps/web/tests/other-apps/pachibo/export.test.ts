@@ -44,7 +44,7 @@ const lineOf = (line: {
   readonly spent: number
   readonly won: number
 }): TallyLine => ({
-  tally: { id: line.id as PlayId, date: line.date as IsoDate, description: "", parlorId: undefined, gameKind: line.gameKind, machine: line.machineName, cabinetNumber: line.cabinetNumber, importedFrom: undefined, theoreticalValue: undefined, inferredValue: undefined },
+  tally: { id: line.id as PlayId, date: line.date as IsoDate, description: "", parlorId: undefined, gameKind: line.gameKind, machine: line.machineName, cabinetNumber: line.cabinetNumber, importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined, inferredValue: undefined },
   parlorName: line.parlorName,
   machineName: line.machineName,
   maker: line.maker,

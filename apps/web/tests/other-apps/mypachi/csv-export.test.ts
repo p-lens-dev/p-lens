@@ -30,7 +30,7 @@ const NO_NOTES: TallyNotes = {
 }
 
 const lineOf = (line: { readonly date: string; readonly gameKind?: PlayGameKind; readonly parlorName?: string; readonly machineName?: string; readonly labels?: readonly string[]; readonly playSeconds?: Decimal; readonly theoreticalValue?: Decimal; readonly inferredValue?: Decimal; readonly spent: number; readonly won: number; readonly actual: Decimal }): TallyLine => ({
-  tally: { id: `play-${line.date}` as PlayId, date: line.date as IsoDate, description: "", parlorId: undefined, gameKind: line.gameKind, machine: line.machineName, cabinetNumber: undefined, importedFrom: undefined, theoreticalValue: line.theoreticalValue, inferredValue: line.inferredValue },
+  tally: { id: `play-${line.date}` as PlayId, date: line.date as IsoDate, description: "", parlorId: undefined, gameKind: line.gameKind, machine: line.machineName, cabinetNumber: undefined, importedFrom: undefined, userMemo: undefined, theoreticalValue: line.theoreticalValue, inferredValue: line.inferredValue },
   parlorName: line.parlorName,
   machineName: line.machineName,
   maker: undefined,

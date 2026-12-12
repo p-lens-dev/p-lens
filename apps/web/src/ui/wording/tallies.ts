@@ -8,6 +8,7 @@ import { seal, veil } from "../../mummer"
 import { cabinetText } from "./cabinet"
 import { formatTheoreticalYen, formatYen } from "./numbers"
 import { parlorNameText } from "./parlor"
+import { userMemoText } from "./user-tags"
 
 /** What stands where a tally names no machine. */
 export const NO_MACHINE = "機種指定なし"
@@ -76,12 +77,17 @@ export const shownDescription = (description: string): string => {
 }
 
 /**
- * What a tally is called in a list: its machine, as the halls call it. One that names none was
- * typed in by hand with nothing to call it by, and is called that — its
- * day stands under it already. A tally taken in from another app keeps
- * what that app called it, which is all its description is.
+ * What a tally is called in a list: its machine, as the halls call it. A
+ * tally taken in from another app keeps what that app called it, which is
+ * all its description is. One that names no machine is called by its
+ * parlor, with the note written of it beside it, or by that note alone;
+ * one with none of them was typed in by hand with nothing to call it by,
+ * and is called that — its day stands under it already.
  */
-export const tallyTitle = (tally: TallySummary, machineNames: MachineNames): string => (tally.machine === undefined ? undefined : shownNameOf(machineNames, tally.machine)) ?? (tally.importedFrom !== undefined && shownDescription(tally.description) !== "" ? shownDescription(tally.description) : "手入力した収支")
+export const tallyTitle = (tally: TallySummary, parlorName: string | undefined, machineNames: MachineNames): string =>
+  (tally.machine === undefined ? undefined : shownNameOf(machineNames, tally.machine)) ??
+  (tally.importedFrom !== undefined && shownDescription(tally.description) !== "" ? shownDescription(tally.description) : undefined) ??
+  ([parlorName === undefined ? undefined : parlorNameText(seal.parlor(parlorName)), tally.userMemo === undefined ? undefined : userMemoText(seal.memo(tally.userMemo))].filter((side) => side !== undefined).join(" | ") || "手入力した収支")
 
 /** What marks a play its book already has, in the day's list. */
 export const RECORDED_MARK = "記帳済み"

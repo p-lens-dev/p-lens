@@ -53,6 +53,7 @@ const lineOf = (line: {
     machine: line.machineName,
     cabinetNumber: line.cabinetNumber,
     importedFrom: undefined,
+    userMemo: undefined,
     theoreticalValue: undefined,
     inferredValue: undefined,
   },

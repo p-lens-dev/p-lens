@@ -322,7 +322,7 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
               <p>この収支を丸ごと移します。貯玉も一緒に移り、元の帳簿からは消えます。</p>
             </ConfirmDialog>
             <ConfirmDialog open={removing()} title="この収支を削除しますか？" confirm="削除する" decline="やめる" onConfirmed={() => void remove()} onDeclined={() => setRemoving(false)}>
-              <p>{shownDescription(found.summary.description) || tallyTitle(found.summary, app.machineNames())}</p>
+              <p>{shownDescription(found.summary.description) || tallyTitle(found.summary, found.names.parlorName, app.machineNames())}</p>
               <p>仕訳が帳簿から外れ、収支・期待値・貯玉の残高がその分だけ変わります。</p>
             </ConfirmDialog>
           </div>

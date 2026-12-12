@@ -106,7 +106,7 @@ describe("a CSV 汎用形式's export wrote", () => {
     tallyTableOf(
       [
         {
-          tally: { id: "one" as PlayId, date: "2026-11-08" as IsoDate, description: "", parlorId: "p-1" as ParlorId, gameKind: "pachinko", machine: "流星の剣", cabinetNumber: "123", importedFrom: undefined, theoreticalValue: undefined, inferredValue: undefined },
+          tally: { id: "one" as PlayId, date: "2026-11-08" as IsoDate, description: "", parlorId: "p-1" as ParlorId, gameKind: "pachinko", machine: "流星の剣", cabinetNumber: "123", importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined, inferredValue: undefined },
           parlorName: "マレハン東京皇国第8支店",
           machineName: "流星の剣",
           maker: undefined,
@@ -117,7 +117,7 @@ describe("a CSV 汎用形式's export wrote", () => {
           actual: dec("-500"),
         },
         {
-          tally: { id: "two" as PlayId, date: "2026-11-09" as IsoDate, description: "", parlorId: undefined, gameKind: "pachislot", machine: undefined, cabinetNumber: undefined, importedFrom: undefined, theoreticalValue: undefined, inferredValue: undefined },
+          tally: { id: "two" as PlayId, date: "2026-11-09" as IsoDate, description: "", parlorId: undefined, gameKind: "pachislot", machine: undefined, cabinetNumber: undefined, importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined, inferredValue: undefined },
           parlorName: "名もなき店",
           machineName: "星の舞踏",
           maker: undefined,

@@ -1,7 +1,7 @@
 import type { BookId } from "../core/book/book"
 import type { Decimal } from "../core/decimal/decimal"
 import type { BookFiles } from "../core/journal/layout"
-import { parlorsFromDeclarations } from "../core/parlor/parlor"
+import { identityIn, parlorsFromDeclarations, type Parlor } from "../core/parlor/parlor"
 import type { PlayId } from "../core/play/play"
 import * as Pachinko from "../core/pachinko"
 import type { PlayTerms } from "../core/parlor/terms"
@@ -42,8 +42,23 @@ export const loadTallies = (session: BookSession, bookId: BookId, query: string,
     if (!page.ok) return page
     const tallies = tallySummariesOf(page.value.items)
     if (tallies.length === 0) return Ok({ tallies: [], total: page.value.total })
-    return mapOk(fromHledger(await journal.ask(actualByTallyRequest(tallies.map((tally) => tally.id)))), (statement) => ({ tallies: listedTalliesOf(tallies, statement), total: page.value.total }))
+    const calledByParlor = page.value.items.filter(isCalledByParlor)
+    const [statement, accounts] = await Promise.all([journal.ask(actualByTallyRequest(tallies.map((tally) => tally.id))), calledByParlor.length === 0 ? undefined : journal.ask(accountsRequest)])
+    const parlorNames = accounts === undefined ? Ok(new Map<PlayId, string>()) : mapOk(mapOk(fromHledger(accounts), parlorsFromDeclarations), (parlors) => parlorNamesOf(parlors, calledByParlor))
+    return andThen(parlorNames, (names) => mapOk(fromHledger(statement), (report) => ({ tallies: listedTalliesOf(tallies, report, (id) => names.get(id)), total: page.value.total })))
   })
+
+/** Whether a list calls a tally by its parlor: one naming no machine, at a parlor. Only then is the book asked what its parlors are called. */
+const isCalledByParlor = (transaction: Transaction): boolean => ((summary) => summary !== undefined && summary.machine === undefined && summary.importedFrom === undefined)(tallySummaryOf(transaction)) && identityIn(transaction.ttags) !== undefined
+
+const parlorNamesOf = (parlors: readonly Parlor[], transactions: readonly Transaction[]): ReadonlyMap<PlayId, string> =>
+  new Map(
+    transactions.flatMap((transaction) => {
+      const summary = tallySummaryOf(transaction)
+      const name = summary === undefined ? undefined : tallyNamesOf(parlors, transaction, summary).parlorName
+      return summary === undefined || name === undefined ? [] : [[summary.id, name] as const]
+    }),
+  )
 
 export interface TallyDetail {
   readonly summary: TallySummary

@@ -58,6 +58,20 @@ describe("recording a tally", () => {
     expect(await found("payee:流星 date:2026-10-04")).toEqual({ ok: true, value: [] })
   })
 
+  test("is listed with its parlor's name where it names no machine, for the list to call it by", async () => {
+    const { session } = await setUp("owner")
+    await recordTokenTally(session, BOOK, TODAY_PLAY)
+    expect(await recordYenTally(session, BOOK, { ...TALLIED, id: "unnamed" as PlayId, parlor: TODAY_PLAY.parlor, machine: "" })).toEqual({ ok: true, value: expect.anything() })
+    const listed = await loadTallies(session, BOOK, "date:2026-10-04", 0)
+    expect(mapOk(listed, (list) => list.tallies.map((tally) => [tally.id, tally.parlorName]))).toEqual({
+      ok: true,
+      value: [
+        ["unnamed", "マレハン東京皇国第8支店"],
+        ["today", undefined],
+      ],
+    })
+  })
+
   test("leaves one commit saying what was done", async () => {
     const { session, history } = await setUp("owner")
     await recordTokenTally(session, BOOK, TODAY_PLAY)
