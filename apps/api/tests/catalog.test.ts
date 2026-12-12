@@ -26,18 +26,17 @@ describe("the catalog's version", () => {
   })
 
   test("a version already delivered is sent as it was kept, and a new one is read afresh", async () => {
-    const { client, machineId, manualId } = await registered(ALICE)
+    const { client, manualId } = await registered(ALICE)
     const first = await client.call("GET", "/catalog")
-    const usesOf = (delivered: typeof first): unknown => delivered.body.machines[0].formulas.find((formula: { id: string }) => formula.id === manualId).standing.uses
-    expect(usesOf(first)).toBe(0)
+    const favoritesOf = (delivered: typeof first): unknown => delivered.body.machines[0].formulas.find((formula: { id: string }) => formula.id === manualId).standing.favorites
+    expect(favoritesOf(first)).toBe(0)
     await client.call("POST", `/formulas/${manualId}/uses`, { as: BOB })
     const kept = await client.call("GET", "/catalog")
     expect(kept.body).toEqual(first.body)
-    expect((await client.call("GET", `/machines/${machineId}`)).body.formulas.find((formula: { id: string }) => formula.id === manualId).standing.uses).toBe(1)
     await client.call("PUT", `/formulas/${manualId}/marks/favorite`, { as: BOB })
     const moved = await client.call("GET", "/catalog")
     expect(moved.body.version).not.toBe(first.body.version)
-    expect(usesOf(moved)).toBe(1)
+    expect(favoritesOf(moved)).toBe(1)
   })
 })
 
@@ -260,11 +259,12 @@ describe("marks on a formula", () => {
     expect(countOf(client, "formula_favorites")).toBe(1)
   })
 
-  test("uses are counted every time", async () => {
+  test("uses are counted every time, in the statistics and never on the formula", async () => {
     const { client, machineId, manualId } = await registered(ALICE)
     await client.call("POST", `/formulas/${manualId}/uses`, { as: BOB })
     await client.call("POST", `/formulas/${manualId}/uses`, { as: BOB })
-    expect((await formulasOf(client, machineId)).find((each) => each.id === manualId).standing.uses).toBe(2)
+    expect(client.statistics.query("SELECT uses FROM formula_use_counts WHERE formula_id = ?1").get(manualId)).toEqual({ uses: 2 })
+    expect((await formulasOf(client, machineId)).find((each) => each.id === manualId).standing).not.toHaveProperty("uses")
   })
 
   test("an unknown mark or formula is refused", async () => {

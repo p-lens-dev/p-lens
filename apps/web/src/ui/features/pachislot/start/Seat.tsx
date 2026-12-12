@@ -24,7 +24,7 @@ import { useBookFavorites } from "../../live/book-favorites"
 import { useStartForm } from "../../live/start-form"
 import { OutlookPanel } from "../live/OutlookPanel"
 import { readSeat, type Seat, type SeatForm, type SeatProblem, seatLineOf } from "./seat-form"
-import { distributionMeasureOf, measureOf } from "../../../../core/pachislot/measure"
+import { distributionMeasure, measure } from "../../../../core/pachislot/measure"
 
 /** What the pachislot start form has come to for a machine from the catalog: what it is weighed by, and the seat's counter as read. */
 export interface SeatState {
@@ -79,12 +79,12 @@ export const useSeat = (): SeatState => {
     const chosen = chosenFormula()
     const kept = found === undefined ? undefined : favorites.keptAmong(found.formulas.map((listing) => listing.formula.id))
     if (found === undefined || kept === undefined) return undefined
-    return (chosen === undefined ? undefined : selectById(found.formulas, chosen)) ?? autoSelect(found.formulas, measureOf(found.machine.releasedOn, app.services.now()), kept)
+    return (chosen === undefined ? undefined : selectById(found.formulas, chosen)) ?? autoSelect(found.formulas, measure, kept)
   })
   const priorSelection = createMemo((): PriorSelection | undefined => {
     const found = detail()
     const kept = found === undefined ? undefined : favorites.keptAmong(found.distributions.map((listing) => listing.formula.id))
-    return found === undefined || kept === undefined ? undefined : selectPrior(found.distributions, distributionMeasureOf(found.machine.releasedOn, app.services.now()), chosenPrior(), kept)
+    return found === undefined || kept === undefined ? undefined : selectPrior(found.distributions, distributionMeasure, chosenPrior(), kept)
   })
   const weighing = createMemo((): Weighing | undefined => {
     const formula = formulaSelection()?.listing.formula

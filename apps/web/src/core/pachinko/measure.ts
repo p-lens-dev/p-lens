@@ -11,8 +11,7 @@ const detailsOf = (formula: Formula): ReadonlySet<string> =>
 
 /**
  * How a machine's formulas are set against each other beside their marks:
- * in one tier, a fork weighed by the detail it fills, and every use counted
- * whole — a machine is published whole at its release, its setting levels,
+ * in one tier, a fork weighed by the detail it fills — its setting levels,
  * where it has them, each a formula of its own.
  */
-export const measure: Measure<Formula> = { tier: () => 0, details: detailsOf, stagesPassed: [], worth: worthOf }
+export const measure: Measure<Formula> = { tier: () => 0, details: detailsOf, worth: worthOf }

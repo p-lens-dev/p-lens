@@ -10,7 +10,7 @@ import { Button } from "../../../primitives/button"
 import { Combobox, type ComboboxOption } from "../../../primitives/combobox"
 import { describeError } from "../../../wording/errors"
 import { startedFrom } from "./remaking"
-import { measureOf } from "../../../../core/pachislot/measure"
+import { measure } from "../../../../core/pachislot/measure"
 
 /** Where copying from another machine is: not asked for, a machine being looked for, one found with nothing to copy, or failed. */
 type Copying =
@@ -49,7 +49,7 @@ export function CopyFromMachine(props: { readonly onCopied: (formula: Formula, f
       setCopying({ type: "failed", error: detail.error })
       return
     }
-    const formula = startedFrom(ranked(detail.value.formulas, measureOf(detail.value.machine.releasedOn, app.services.now())).map((listing) => listing.formula))
+    const formula = startedFrom(ranked(detail.value.formulas, measure).map((listing) => listing.formula))
     if (formula === undefined) {
       setCopying({ type: "nothing-to-copy", name: detail.value.machine.name })
       return

@@ -90,7 +90,8 @@ bun run test
 共有カタログも手元で動かすなら:
 
 ```sh
-bun --cwd=apps/api run migrate:local   # wrangler のローカル D1 にテーブルを作る
+bun --cwd=apps/api run migrate:local              # wrangler のローカル D1 にカタログのテーブルを作る
+bun --cwd=apps/api run migrate:statistics:local   # 統計のテーブルは別の D1 に作る
 bun --cwd=apps/api run dev             # http://localhost:8787
 ```
 
@@ -147,7 +148,8 @@ API 専用のアドレスを持たないので、探されるアドレスがあ�
 ```sh
 cd apps/api
 bunx wrangler login
-bunx wrangler d1 create p-lens                                   # database_id が表示される
+bunx wrangler d1 create p-lens                                   # カタログ。database_id が表示される
+bunx wrangler d1 create p-lens-stats                             # 統計（端末数と利用回数）。database_id が表示される
 cp wrangler.production.example.jsonc wrangler.production.jsonc   # git には入らない
 ```
 
@@ -156,7 +158,7 @@ cp wrangler.production.example.jsonc wrangler.production.jsonc   # git には入
 | 項目 | 値 |
 |---|---|
 | `routes` | アプリのホストの `/api/*` と、そのゾーン（Cloudflare で管理しているドメイン） |
-| `database_id` | `wrangler d1 create` が表示した id |
+| `database_id` | `wrangler d1 create` が表示した id。`DB` に `p-lens` の、`STATS` に `p-lens-stats` の id |
 | `vars.ALLOWED_ORIGINS` | アプリを置くページのオリジン（例: `https://app.example.com`）。複数ならカンマ区切り |
 | `vars.API_BASE_PATH` | `routes` の接頭辞。`/api` のまま |
 | `ratelimits` | 1アドレスあたり毎分の書き込み数と新規登録数の上限。`namespace_id` はアカウント内で重複しない数字 |
@@ -172,7 +174,8 @@ Turnstile のウィジェットは Cloudflare のダッシュボードで作り�
 サイトキーはアプリ側（`VITE_TURNSTILE_SITE_KEY`）に、シークレットキーは上の secret に入れます。
 
 ```sh
-bun run migrate:remote   # 本番の D1 にテーブルを作る
+bun run migrate:remote              # 本番の D1 にカタログのテーブルを作る
+bun run migrate:statistics:remote   # 統計のテーブルは統計の D1 に作る
 bun run deploy
 ```
 

@@ -16,6 +16,12 @@
       "database_name": "p-lens",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "../../db/migrations"
+    },
+    {
+      "binding": "STATS",
+      "database_name": "p-lens-stats",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "../../db/statistics-migrations"
     }
   ],
   "rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }]

@@ -107,7 +107,8 @@ delivered.
 To run the shared catalog locally as well:
 
 ```sh
-bun --cwd=apps/api run migrate:local   # create the tables in wrangler's local D1
+bun --cwd=apps/api run migrate:local              # create the catalog's tables in wrangler's local D1
+bun --cwd=apps/api run migrate:statistics:local   # and the statistics' tables in their own
 bun --cwd=apps/api run dev             # http://localhost:8787
 ```
 
@@ -168,7 +169,8 @@ address comes into being.
 ```sh
 cd apps/api
 bunx wrangler login
-bunx wrangler d1 create p-lens                                   # prints the database_id
+bunx wrangler d1 create p-lens                                   # the catalog; prints its database_id
+bunx wrangler d1 create p-lens-stats                             # the statistics (devices present, uses counted); prints its database_id
 cp wrangler.production.example.jsonc wrangler.production.jsonc   # not committed
 ```
 
@@ -177,7 +179,7 @@ Fill in the `<…>` in `wrangler.production.jsonc`.
 | Item | Value |
 |---|---|
 | `routes` | `/api/*` on the app's host, and its zone (the domain managed in Cloudflare) |
-| `database_id` | the id `wrangler d1 create` printed |
+| `database_id` | the ids `wrangler d1 create` printed: `p-lens` for `DB`, `p-lens-stats` for `STATS` |
 | `vars.ALLOWED_ORIGINS` | the origin of the page the app is served from (for example `https://app.example.com`); comma-separated if several |
 | `vars.API_BASE_PATH` | the prefix of `routes`; leave it `/api` |
 | `ratelimits` | the per-address limits per minute on writes and on new registrations; each `namespace_id` is a number unique within the account |
@@ -194,7 +196,8 @@ app's host as its hostname. The site key goes to the app
 (`VITE_TURNSTILE_SITE_KEY`), the secret key into the secret above.
 
 ```sh
-bun run migrate:remote   # create the tables in the production D1
+bun run migrate:remote              # create the catalog's tables in the production D1
+bun run migrate:statistics:remote   # and the statistics' tables in theirs
 bun run deploy
 ```
 

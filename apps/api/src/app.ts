@@ -18,6 +18,8 @@ import { type Route, match } from "./routes/router"
 
 export interface Ports {
   readonly database: Database
+  /** The statistics' own database, apart from the catalog's: devices present and uses counted. */
+  readonly statistics: Database
   readonly catalogCache: CatalogCache
   readonly effects: Effects
   readonly pachinkoEngine: () => PachinkoEngine.Engine
@@ -67,6 +69,7 @@ const answered = async (routes: readonly Route<Handler>[], request: Request, url
       url,
       params: matched.value.params,
       database: ports.database,
+      statistics: ports.statistics,
       catalogCache: ports.catalogCache,
       effects: ports.effects,
       pachinkoEngine: ports.pachinkoEngine,

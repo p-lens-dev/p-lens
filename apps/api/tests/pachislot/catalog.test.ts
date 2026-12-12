@@ -95,7 +95,7 @@ describe("pachislot in the one catalog", () => {
     const [formula] = detail.body.formulas
     expect(formula.kind).toBe("simulated")
     expect(formula.basis.normalized).toEqual(await pachislotFixture("made-up", "normalized.json"))
-    expect(formula.standing).toEqual({ verifications: 0, refutations: 0, adoptions: 0, rejections: 0, favorites: 0, uses: 0 })
+    expect(formula.standing).toEqual({ verifications: 0, refutations: 0, adoptions: 0, rejections: 0, favorites: 0 })
     expect(detail.body.distributions).toEqual([])
     expect((await client.call("GET", "/machines?q=ピエロット&game=pachislot")).body.map((each: { id: string }) => each.id)).toEqual([machineId])
     expect((await client.call("GET", "/machines?game=pachinko")).body).toEqual([])
@@ -240,7 +240,7 @@ describe("pachislot in the one catalog", () => {
     expect(listed[0]).toMatchObject({ id: made.body.id, label: "平日", shares: [{ settingLevel: 1, value: 9_000 }, { settingLevel: 6, value: 1_000 }] })
   })
 
-  test("marks and uses are kept per formula and per 設定配分, one adoption of each per machine", async () => {
+  test("marks are kept per formula and per 設定配分, one adoption of each per machine, and uses are counted in the statistics alone", async () => {
     const { client, machineId, formulaId } = await registered()
     const second = await client.call("POST", `/machines/${machineId}/formulas`, { as: ALICE, body: await manual() })
     const distribution = await client.call("POST", `/machines/${machineId}/distributions`, {
@@ -261,10 +261,11 @@ describe("pachislot in the one catalog", () => {
     expect((await put(`/formulas/${distribution.body.id}/marks/favorite`)).body.error).toEqual({ type: "not-found", what: "formula" })
     const detail = (await client.call("GET", `/machines/${machineId}`)).body
     expect(detail.formulas.map((each: { standing: unknown }) => each.standing)).toEqual([
-      { verifications: 1, refutations: 0, adoptions: 0, rejections: 0, favorites: 0, uses: 1 },
-      { verifications: 1, refutations: 0, adoptions: 1, rejections: 0, favorites: 0, uses: 0 },
+      { verifications: 1, refutations: 0, adoptions: 0, rejections: 0, favorites: 0 },
+      { verifications: 1, refutations: 0, adoptions: 1, rejections: 0, favorites: 0 },
     ])
-    expect(detail.distributions[0].standing).toEqual({ verifications: 0, refutations: 0, adoptions: 1, rejections: 0, favorites: 1, uses: 1 })
+    expect(detail.distributions[0].standing).toEqual({ verifications: 0, refutations: 0, adoptions: 1, rejections: 0, favorites: 1 })
+    expect(client.statistics.query("SELECT uses FROM distribution_use_counts WHERE distribution_id = ?1").get(distribution.body.id)).toEqual({ uses: 1 })
     expect((await client.call("DELETE", `/distributions/${distribution.body.id}/marks/favorite`, { as: BOB })).status).toBe(204)
     expect((await client.call("GET", `/machines/${machineId}`)).body.distributions[0].standing.favorites).toBe(0)
   })

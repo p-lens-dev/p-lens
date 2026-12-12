@@ -39,13 +39,20 @@ const sqliteDatabase = (sqlite: Sqlite): Database => {
   }
 }
 
-export const freshDatabase = async (): Promise<{ readonly database: Database; readonly sqlite: Sqlite }> => {
+/** A fresh database with every migration in a folder of `db/` run, in order. */
+const migratedDatabase = async (folder: string): Promise<{ readonly database: Database; readonly sqlite: Sqlite }> => {
   const sqlite = new Sqlite(":memory:")
   sqlite.exec("PRAGMA foreign_keys = ON")
-  const migrations = (await readdir(`${ROOT}db/migrations/`)).filter((name) => name.endsWith(".sql")).toSorted()
-  for (const migration of migrations) sqlite.exec(await readFile(`${ROOT}db/migrations/${migration}`, "utf8"))
+  const migrations = (await readdir(`${ROOT}db/${folder}/`)).filter((name) => name.endsWith(".sql")).toSorted()
+  for (const migration of migrations) sqlite.exec(await readFile(`${ROOT}db/${folder}/${migration}`, "utf8"))
   return { database: sqliteDatabase(sqlite), sqlite }
 }
+
+/** The catalog's database, fresh. */
+const freshCatalog = (): Promise<{ readonly database: Database; readonly sqlite: Sqlite }> => migratedDatabase("migrations")
+
+/** The statistics' database, fresh. */
+const freshStatistics = (): Promise<{ readonly database: Database; readonly sqlite: Sqlite }> => migratedDatabase("statistics-migrations")
 
 /** Ids from a counting clock, so a test's ids are distinct, ordered and repeatable. */
 export const countingEffects = (): Effects => {
@@ -89,7 +96,10 @@ export const device = (millis: number): string => {
 
 export interface Api {
   readonly call: (method: string, path: string, options?: { readonly as?: string; readonly body?: unknown; readonly origin?: string; readonly site?: string; readonly headers?: Readonly<Record<string, string>> }) => Promise<{ readonly status: number; readonly body: any; readonly headers: Headers }>
+  /** The catalog's database. */
   readonly sqlite: Sqlite
+  /** The statistics' database. */
+  readonly statistics: Sqlite
 }
 
 /** The whole API over a fresh database, called as HTTP, each write as the device named by `as`, from the page `origin` if one is named. */
@@ -117,12 +127,14 @@ const heldCatalogCache = (): CatalogCache => {
 }
 
 export const api = async (setup: Partial<Setup> = {}): Promise<Api> => {
-  const { database, sqlite } = await freshDatabase()
+  const { database, sqlite } = await freshCatalog()
+  const statistics = await freshStatistics()
   const pachinkoEngine = await realPachinkoEngine()
   const pachislotEngine = await realPachislotEngine()
-  const ports = { database, catalogCache: heldCatalogCache(), effects: countingEffects(), pachinkoEngine: () => pachinkoEngine, pachislotEngine: () => pachislotEngine, authenticate: byDevice, ...OPEN, ...setup }
+  const ports = { database, statistics: statistics.database, catalogCache: heldCatalogCache(), effects: countingEffects(), pachinkoEngine: () => pachinkoEngine, pachislotEngine: () => pachislotEngine, authenticate: byDevice, ...OPEN, ...setup }
   return {
     sqlite,
+    statistics: statistics.sqlite,
     call: async (method, path, options = {}) => {
       const response = await handle(
         new Request(`https://api.test${path}`, {

@@ -1000,18 +1000,15 @@ Picking a machine picks a formula (`core/formula/standing.ts`):
      of a hundred, 100 × (1 − e^−it), S from 85, A 70, B 50, C 30, D 10,
      E below), shown on its card; one refuted more than verified ranks below every grade. A
      pachinko formula and a 設定配分 have one tier for all;
-   - then by score: how it was made, verifications less refutations,
-     adoptions less rejections and uses, each by its weight, summed
-     (`scoreOf`: a check is worth five adoptions, a hundred uses half of
-     one; worked out from a basis sixteen points, sampled thirteen, typed
-     in none — a sampled one a point more than all a maker can give one
-     typed in, their adoption and their check, so their own marks never
-     lift it over one sampled, and one more person's adoption does; uses weigh at most a hundredth short of
-     sixteen points, however many they are). In rank (`rankScoreOf`) a
-     pachislot formula's or 設定配分's uses count half for each stage of
-     its machine's publication passed since it was made — 10, 21, 40, 70
-     and 100 days after release, the maker publishing 小役確率, モードの特徴,
-     移行率, 特定条件のAT当選率 and 詳細な設定差 in turn — and a fork, remade
+   - then by score: how it was made, verifications less refutations, and
+     adoptions less rejections, each by its weight, summed (`scoreOf`: a
+     check is worth five adoptions; worked out from a basis sixteen points,
+     sampled thirteen, typed in none — a sampled one a point more than all
+     a maker can give one typed in, their adoption and their check, so
+     their own marks never lift it over one sampled, and one more person's
+     adoption does). How often a formula is played ranks nothing: anyone
+     could raise it, and it is the deployment's statistic, never served.
+     In rank (`rankScoreOf`) a fork, remade
      from a formula of the same machine, listed or hidden for its remake
      (a copy from another derives from nothing), gains an adoption's two
      points — given up once it is
@@ -1035,7 +1032,6 @@ Six marks, each kept apart, never merged with anything else:
 | 非推奨 (rejection) | anyone, on the 算出条件 screen; counts against adoptions | per person per formula; it and an adoption may stand together |
 | 検証OK (verification) | pros, on the 期待値基礎値 screen — one typed in has it too, its figures what is checked | one per person per formula, never taken back |
 | 検証NG (refutation) | pros, the same place; counts against verifications — a person's own too | one per person per formula, as above; it and a verification may stand together |
-| 利用回数 (uses) | starting a play with it | every time |
 
 What everyone has done arrives with the catalog's delivery; what a person
 has done themselves shows at once, from their books.
@@ -1392,8 +1388,15 @@ users ─┬─ machines (game_kind ∈ pachinko | pachislot) ── machine_key
        ├─ formula_favorites / distribution_favorites (one per user per target)
        ├─ machine_favorites     (one per user per machine)
        └─ tags ── taggings      (target_type ∈ machine | formula | distribution)
-formula_use_counts / distribution_use_counts  (one count per target; no user, no time)
 ```
+
+The statistics are a D1 database of their own (`STATS`,
+`db/statistics-migrations`), so that the catalog is backed up, restored
+with Time Travel and published without them: `presence` (a device count
+a business day) and `formula_use_counts` / `distribution_use_counts` (one
+count per target; no user, no time, nothing referring to the catalog's
+rows). A use is counted only for a target the catalog shows, and no count
+is ever served or ranked by.
 
 - One catalog for both games: a machine says its game, and a formula keeps
   its figures, basis and normalised spec as JSON in its game's shape, so the
@@ -1462,13 +1465,13 @@ formula_use_counts / distribution_use_counts  (one count per target; no user, no
 
 A Cloudflare Worker: the whole catalog delivered to a device (`/catalog`,
 with `/catalog/version` asked first — one row, given a fresh random value by
-triggers on every table the catalog delivers, uses aside, so it moves only
+triggers on every table the catalog delivers, so it moves only
 when there is something new to deliver, and written straight at the database
 it moves all the same; a version's catalog is kept written out in the edge's
 cache for a day, so delivering it again reads nothing but that row), search
 (`?game=` narrows it to one game), reads,
 registering a machine of a game with its formula, adding formulas and 設定配分,
-the marks and uses of both, machine favourites, tags. No `/calculate`, no
+the marks of both and their uses (counted into the statistics), machine favourites, tags. No `/calculate`, no
 `/simulate`; each game's engine runs only to check a formula of its game. There is no
 login: reads are open, and writes name the device by the UUIDv7 it made for
 itself, in `X-P-Lens-Device`. Its tests run the real migrations in SQLite and
@@ -1537,7 +1540,7 @@ twice made one, as model names are written.
 A machine certified more than once by the same spec — L東京喰種CT and
 L東京喰種FT — is one machine with other model names
 (`otherModelNames`, `machine_other_model_names`), so that its formulas
-are registered once and its marks and uses are not split. An
+are registered once and its marks are not split. An
 administrator alone gives them, describing the machine; a registration
 that sends any is refused. The first model name stays the one a machine
 goes into a book under, and the others are never written into one: they
@@ -3887,7 +3890,7 @@ is not written out here a second time.
 | 完走 / 完走率 | completion (`completed`, `completion`) |
 | 獲得の分布 / セット / 継続率 | payout law (`PayoutLaw`) / sets (`sets`) / continuation rate (`continuationRate`) |
 | AT・CZの経過 | path (`Path`): legs ending going, missed or won-at |
-| お気に入り / イチオシ / 検証済み / 利用回数 | favourite / adoption / verification / uses |
+| お気に入り / イチオシ / 検証済み | favourite / adoption / verification |
 | 実収支 | actual |
 | 回転数 / 回転率 | spins / spin performance (`spinPerformance`, spins per ¥1,000) |
 | 通常時 | regular game (`regularGame`): where most of the play time is spent, never "normal" |

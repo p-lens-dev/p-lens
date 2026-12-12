@@ -1,16 +1,16 @@
 import { Index, Show, type JSX } from "solid-js"
 
-import { netAdoptions, netVerifications, usesWeighTheirMost, type FormulaListing, type Mark, type MyMarks } from "../../../../core/formula/standing"
+import { netAdoptions, netVerifications, type FormulaListing, type Mark, type MyMarks } from "../../../../core/formula/standing"
 import { discriminationOf } from "../../../../core/pachislot/discrimination"
 import { combinedTellsMore } from "../../../../core/pachislot/figures"
 import type { Formula, SettingDistribution } from "../../../../core/pachislot/formula"
-import { BoltIcon, HandIcon, HeartIcon, QuestionIcon, ShieldIcon } from "../../../primitives/icons"
+import { HandIcon, HeartIcon, QuestionIcon, ShieldIcon } from "../../../primitives/icons"
 import { formulaIdLabel } from "../../../wording/catalog"
 import { discriminationText, oddsText, formulaText, payoutRateText, sharesText, UNCHECKED } from "../../../wording/pachislot/formula"
 import { KindMark } from "./KindMark"
 import { isMine, OWN_LINES, ownPaintOf } from "./vote-fill"
 
-/** A count of what people did, or of marks set against each other, which may fall below nothing; checks set against each other are shown in the colour of whichever is ahead, and a filled count — the person's own mark among it, or uses that weigh their most — is drawn in the text's own colour, its icon painted in the mark's where it has one. */
+/** A count of what people did, or of marks set against each other, which may fall below nothing; checks set against each other are shown in the colour of whichever is ahead, and a filled count — the person's own mark among it — is drawn in the text's own colour, its icon painted in the mark's where it has one. */
 function Count(props: { readonly icon: JSX.Element; readonly count: number; readonly label: string; readonly filled: boolean; readonly signed?: boolean }): JSX.Element {
   return (
     <span
@@ -63,7 +63,6 @@ function Standing(props: {
       </Show>
       <Count icon={<HandIcon paint={adoptionPaint()} />} count={netAdoptions(props.listing.standing)} label="イチオシ−非推奨" filled={adoptionPaint() !== undefined} />
       <Count icon={<HeartIcon filled={filled("favorite")} />} count={props.listing.standing.favorites} label="お気に入り" filled={filled("favorite")} />
-      <Count icon={<BoltIcon filled={usesWeighTheirMost(props.listing.standing)} />} count={props.listing.standing.uses} label="利用" filled={usesWeighTheirMost(props.listing.standing)} />
       <button type="button" onClick={() => props.onUse()} class="ml-auto shrink-0 whitespace-nowrap rounded bg-amateur px-3 py-1 text-sm font-medium text-on-amateur hover:bg-amateur-hover">
         これを使う
       </button>

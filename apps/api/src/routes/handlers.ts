@@ -30,6 +30,8 @@ export interface Context {
   readonly url: URL
   readonly params: Readonly<Record<string, string>>
   readonly database: Database
+  /** The statistics, kept in a database of their own: devices present and uses counted, never the catalog. */
+  readonly statistics: Database
   readonly catalogCache: CatalogCache
   readonly effects: Effects
   /** The pachinko engine, started only by the handlers that publish a simulated formula. */
@@ -253,7 +255,7 @@ const markOf = (context: Context): Result<Mark, ApiError> => oneOf({ mark: param
 const counting =
   (target: MarkTarget): Handler =>
   async (context) =>
-    noContent(await recordUse(context.database, target, param(context, "id")))
+    noContent(await recordUse(context.database, context.statistics, target, param(context, "id")))
 
 /** The handlers marking, and counting the uses of, one kind of target. */
 const marksOn = (target: MarkTarget) => ({
@@ -303,7 +305,7 @@ const postPresence: Handler = async (context) => {
   const body = await readBody(context.request)
   if (!body.ok) return body
   const read = presence(body.value)
-  return read.ok ? noContent(await recordPresence(context.database, presenceDayOf(context.effects.now()), read.value)) : read
+  return read.ok ? noContent(await recordPresence(context.statistics, presenceDayOf(context.effects.now()), read.value)) : read
 }
 
 /** Every route the API has. Reads are open; writes name their device, but for a presence, which names none. None calculates. */

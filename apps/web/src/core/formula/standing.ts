@@ -16,13 +16,13 @@
  *   two are not a pair: an adoption is a choice, one formula a machine,
  *   moved by choosing another; a rejection is a warning, one a formula,
  *   as many as deserve it. A person may hold both on one formula.
- * - `uses` — plays started with it. Nobody says anything: a statistic,
- *   counted every time, weighing next to nothing a play and never past
- *   its most, and less for a formula made before its machine was
- *   published whole.
  * - `favorites` (お気に入り) — what a person keeps for themselves, in their
  *   book. It chooses the formula their own play opens with and ranks
  *   nothing.
+ *
+ * How often a formula is played is not among them: it is a statistic of
+ * one deployment, kept apart from the catalog, and anyone could raise it,
+ * so it is neither served nor ranked by.
  *
  * A machine's favourite is a different thing again and never counted here.
  */
@@ -32,7 +32,6 @@ export interface Standing {
   readonly adoptions: number
   readonly rejections: number
   readonly favorites: number
-  readonly uses: number
 }
 
 /**
@@ -112,21 +111,16 @@ export type Worth<F> = (formula: F) => number
  * - `details` — the kinds of detail a listing fills, for what a fork adds
  *   over the one it was remade from; none where the game says it in its
  *   tier instead.
- * - `stagesPassed` — the days, already past, on which a maker publishes
- *   more of a machine (小役確率 a week after release, モード移行率 a month,
- *   詳細な設定差 three): the uses of a listing made before each count half.
- *   None where a machine is published whole at once.
  * - `worth` — what it makes a play worth, between two made at once.
  */
 export interface Measure<F extends Ranked> {
   readonly tier: (listing: FormulaListing<F>) => number
   readonly details: (formula: F) => ReadonlySet<string>
-  readonly stagesPassed: readonly string[]
   readonly worth: Worth<F>
 }
 
 /**
- * What a check, an adoption and a use each weigh in a formula's score, in
+ * What a check and an adoption each weigh in a formula's score, in
  * hundredths of a point so the sum is a whole number and two scores are
  * equal exactly or not at all:
  *
@@ -134,27 +128,14 @@ export interface Measure<F extends Ranked> {
  * |-----------------------|---------------------------|--------|----------------------------|------------|
  * | 検証OK / 検証NG       | found for oneself         | ±10    | one each a person a formula | never      |
  * | イチオシ / 非推奨     | said to others            | ±2     | one a machine / one a formula | freely   |
- * | 利用                  | a play started, a statistic | +0.01 | every time, to a most      | —          |
  * | お気に入り            | kept for oneself          | 0      | —                          | freely     |
  *
  * The weight follows the mark's nature. What was found is heavy and
  * stands; what is said is light and may be unsaid. A check and an
  * adoption are one a person, so nobody lifts a formula further by
- * pressing again; a use is not, which is why it weighs a hundredth.
+ * pressing again.
  */
-const WEIGHTS = { verification: 1_000, adoption: 200, use: 1 } as const
-
-/**
- * The most a formula's uses weigh, however many they are: a hundredth
- * short of sixteen points. A formula long played with has earned its
- * place — it was not sifted out — but plays alone, counted every time and
- * fed by whichever formula a machine opens with, never weigh more than
- * being worked out from a basis does.
- */
-const MOST_FROM_USES = 1_599
-
-/** Whether a formula's uses weigh their most in its score already, so that more of them lift it no further. */
-export const usesWeighTheirMost = (standing: Standing): boolean => standing.uses * WEIGHTS.use >= MOST_FROM_USES
+const WEIGHTS = { verification: 1_000, adoption: 200 } as const
 
 /**
  * What being a fork weighs — remade from a formula of the same machine,
@@ -187,29 +168,21 @@ const MAKING_WEIGHTS: Readonly<Record<Making, number>> = { manual: 0, sampled: 1
 /**
  * A formula's score from its making and its marks:
  *
- *     making + (検証OK − 検証NG) × 10 + (イチオシ − 非推奨) × 2 + min(利用 × 0.01, 15.99)
+ *     making + (検証OK − 検証NG) × 10 + (イチオシ − 非推奨) × 2
  *
  * in points, kept in hundredths. Each term is what one kind of evidence
- * says: how the formula was made, what people found for themselves, what
- * they tell each other, and how much it is played. One formula's many
+ * says: how the formula was made, what people found for themselves, and
+ * what they tell each other. One formula's many
  * adoptions can outweigh another's one check; a formula refuted as often
  * as it was verified has nothing from its checks, and one refuted more
- * goes below zero. Eight rejections outweigh all that uses can ever give.
+ * goes below zero.
  * Favourites weigh nothing. Its rank adds to it what its machine's other
  * listings and its game say (`rankScoreOf`).
  */
 export const scoreOf = <F extends Ranked>(listing: FormulaListing<F>): number =>
   (listing.formula.kind === undefined ? 0 : MAKING_WEIGHTS[listing.formula.kind]) +
   netVerifications(listing.standing) * WEIGHTS.verification +
-  netAdoptions(listing.standing) * WEIGHTS.adoption +
-  Math.min(listing.standing.uses * WEIGHTS.use, MOST_FROM_USES)
-
-/** The stages of publication a formula was made before, of those passed. */
-const stagesMissed = (formula: Ranked, stagesPassed: readonly string[]): number => stagesPassed.filter((stage) => formula.createdAt.slice(0, 10) < stage).length
-
-/** What a formula's uses weigh in its rank: their weight in its score, halved for each stage of publication it was made before. */
-const usesInRank = <F extends Ranked>(listing: FormulaListing<F>, stagesPassed: readonly string[]): number =>
-  Math.floor(Math.min(listing.standing.uses * WEIGHTS.use, MOST_FROM_USES) / 2 ** stagesMissed(listing.formula, stagesPassed))
+  netAdoptions(listing.standing) * WEIGHTS.adoption
 
 /** What each kind of detail a fork fills that the one it was remade from left empty weighs, where that one is listed to be set against. */
 const filledWeight = <F extends Ranked>(formula: F, parent: F | undefined, measure: Measure<F>): number => {
@@ -224,9 +197,9 @@ const forkWeight = <F extends Ranked>(formula: F, among: readonly FormulaListing
   return FORK_BONUS + filledWeight(formula, among.find((other) => other.formula.id === formula.derivedFrom)?.formula, measure)
 }
 
-/** A listing's score in its machine's rank: its score with its uses halved by the stages it missed, and what being a fork weighs. */
+/** A listing's score in its machine's rank: its score and what being a fork weighs. */
 export const rankScoreOf = <F extends Ranked>(listing: FormulaListing<F>, among: readonly FormulaListing<F>[], measure: Measure<F>): number =>
-  scoreOf(listing) - Math.min(listing.standing.uses * WEIGHTS.use, MOST_FROM_USES) + usesInRank(listing, measure.stagesPassed) + forkWeight(listing.formula, among, measure)
+  scoreOf(listing) + forkWeight(listing.formula, among, measure)
 
 /**
  * A machine's listings in rank: the higher tier first, then the higher

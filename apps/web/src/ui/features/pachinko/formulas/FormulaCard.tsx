@@ -1,16 +1,16 @@
 import { For, Show, type JSX } from "solid-js"
 
 import { borderOf } from "../../../../core/pachinko/theoretical-value"
-import { netAdoptions, netVerifications, usesWeighTheirMost, type FormulaListing, type Mark, type MyMarks, type Selection } from "../../../../core/formula/standing"
+import { netAdoptions, netVerifications, type FormulaListing, type Mark, type MyMarks, type Selection } from "../../../../core/formula/standing"
 import { assumedSettingLevelOf, supportDriftOf, type Formula } from "../../../../core/pachinko/formula"
-import { BoltIcon, HandIcon, HeartIcon, QuestionIcon, ShieldIcon } from "../../../primitives/icons"
+import { HandIcon, HeartIcon, QuestionIcon, ShieldIcon } from "../../../primitives/icons"
 import { formulaIdLabel } from "../../../wording/catalog"
 import { formulaBorderLines, markedFormulaText, oneInText } from "../../../wording/pachinko/formula"
 import { KindMark } from "./KindMark"
 import { SelectionReason } from "./SelectionReason"
 import { isMine, OWN_LINES, ownPaintOf } from "./vote-fill"
 
-/** A count of what people did, or of marks set against each other, which may fall below nothing; checks set against each other are shown in the colour of whichever is ahead, and a filled count — the person's own mark among it, or uses that weigh their most — is drawn in the text's own colour, its icon painted in the mark's where it has one. */
+/** A count of what people did, or of marks set against each other, which may fall below nothing; checks set against each other are shown in the colour of whichever is ahead, and a filled count — the person's own mark among it — is drawn in the text's own colour, its icon painted in the mark's where it has one. */
 function Count(props: { readonly icon: JSX.Element; readonly count: number; readonly label: string; readonly filled: boolean; readonly signed?: boolean }): JSX.Element {
   return (
     <span
@@ -133,7 +133,6 @@ export function FormulaCard(props: {
         <Count icon={<ShieldIcon paint={checkPaint()} />} count={netVerifications(props.listing.standing)} label="検証OK−検証NG" filled={checkPaint() !== undefined} signed />
         <Count icon={<HandIcon paint={adoptionPaint()} />} count={netAdoptions(props.listing.standing)} label="イチオシ−非推奨" filled={adoptionPaint() !== undefined} />
         <Count icon={<HeartIcon filled={filled("favorite")} />} count={props.listing.standing.favorites} label="お気に入り" filled={filled("favorite")} />
-        <Count icon={<BoltIcon filled={usesWeighTheirMost(props.listing.standing)} />} count={props.listing.standing.uses} label="利用" filled={usesWeighTheirMost(props.listing.standing)} />
       </footer>
       <Show when={props.onUse} keyed>
         {(use) => (

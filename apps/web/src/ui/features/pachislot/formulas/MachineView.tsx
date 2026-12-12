@@ -19,7 +19,7 @@ import { trailTo } from "./trail"
 import { useActions } from "./use-actions"
 import { missingUndelivered } from "../../catalog/undelivered"
 import { useUnsentMarks } from "../../catalog/unsent-marks"
-import { distributionMeasureOf, measureOf } from "../../../../core/pachislot/measure"
+import { distributionMeasure, measure } from "../../../../core/pachislot/measure"
 
 const SECTION_TITLE = "text-xs font-bold uppercase tracking-wide text-text-secondary"
 
@@ -62,7 +62,7 @@ export function MachineView(props: { readonly place: Place; readonly machineId: 
                     更新履歴
                   </Button>
                 </div>
-                <For each={ranked(found.formulas, measureOf(found.machine.releasedOn, app.services.now()))}>
+                <For each={ranked(found.formulas, measure)}>
                   {(listing) => (
                     <FormulaCard
                       listing={listing}
@@ -87,7 +87,7 @@ export function MachineView(props: { readonly place: Place; readonly machineId: 
                 </div>
                 <p class="text-sm text-text-muted">店が設定をどう使っているかの見立てです。何も選ばなければ、全設定が均等として推測します。</p>
                 <Show when={found.distributions.length > 0} fallback={<EmptyState title="設定配分はまだありません">平日・イベント日など、見立てを登録できます。</EmptyState>}>
-                  <For each={ranked(found.distributions, distributionMeasureOf(found.machine.releasedOn, app.services.now()))}>
+                  <For each={ranked(found.distributions, distributionMeasure)}>
                     {(listing) => (
                       <SettingDistributionCard
                         listing={listing}

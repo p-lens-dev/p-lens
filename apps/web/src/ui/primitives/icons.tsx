@@ -157,13 +157,6 @@ export const HandIcon = (props: Painted) => (
   </Icon>
 )
 
-/** Used: a bolt of lightning, flat along its top, filled whole where it is asked to be. */
-export const BoltIcon = (props: { readonly filled: boolean }) => (
-  <Icon>
-    <path d="M9 2h7l-4 8h6L8 22l2-9H5z" fill={props.filled ? "currentColor" : "none"} />
-  </Icon>
-)
-
 /** Chosen by the ranking: a medal. */
 export const MedalIcon = () => (
   <Icon>

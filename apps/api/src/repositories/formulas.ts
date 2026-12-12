@@ -98,7 +98,7 @@ const shownAlike = async (database: Database, machineId: string, formula: Stored
 /**
  * Stores a formula for a machine, unless the machine shows one with the same
  * content already: a formula remade with nothing changed is the one it was
- * remade from, and a second copy would only split its marks and uses.
+ * remade from, and a second copy would only split its marks.
  */
 export const addFormula = async (database: Database, effects: Effects, user: UserId, machineId: string, formula: StoredFormula): Promise<Result<CreatedDto, ApiError>> => {
   const existing = await shownAlike(database, machineId, formula)
@@ -115,7 +115,6 @@ export interface StandingRow {
   readonly adoptions: number
   readonly rejections: number
   readonly favorites: number
-  readonly uses: number
 }
 
 export const standingOf = (row: StandingRow): StandingDto => ({
@@ -124,7 +123,6 @@ export const standingOf = (row: StandingRow): StandingDto => ({
   adoptions: row.adoptions,
   rejections: row.rejections,
   favorites: row.favorites,
-  uses: row.uses,
 })
 
 export interface FormulaRow extends StandingRow {
@@ -173,8 +171,7 @@ export const FORMULA_STANDING = `
   (SELECT COUNT(*) FROM formula_verifications v WHERE v.formula_id = f.id AND v.verdict = -1) AS refutations,
   (SELECT COUNT(*) FROM formula_adoptions a WHERE a.formula_id = f.id) AS adoptions,
   (SELECT COUNT(*) FROM formula_rejections r WHERE r.formula_id = f.id) AS rejections,
-  (SELECT COUNT(*) FROM formula_favorites p WHERE p.formula_id = f.id) AS favorites,
-  COALESCE((SELECT u.uses FROM formula_use_counts u WHERE u.formula_id = f.id), 0) AS uses`
+  (SELECT COUNT(*) FROM formula_favorites p WHERE p.formula_id = f.id) AS favorites`
 
 /** The table each target is kept in, and the column its marks and uses name it by. The only place a target meets SQL. */
 const TARGETS: Readonly<Record<MarkTarget, { readonly table: string; readonly column: string }>> = {
@@ -291,13 +288,17 @@ export const setMark = async (
   return done.ok ? Ok(undefined) : Err(unexpected(done.error))
 }
 
-/** A play started with a formula or a 設定配分, counted: one more on its count, and nothing kept of who started it or when. */
-export const recordUse = async (database: Database, target: MarkTarget, id: string): Promise<Result<void, ApiError>> => {
+/**
+ * A play started with a formula or a 設定配分, counted in the statistics,
+ * apart from the catalog: one more on its count, and nothing kept of who
+ * started it or when. The catalog only says the target is there.
+ */
+export const recordUse = async (database: Database, statistics: Database, target: MarkTarget, id: string): Promise<Result<void, ApiError>> => {
   const head = await readTargetHead(database, target, id)
   if (!head.ok) return head
   const { column } = TARGETS[target]
   const done = await execute(
-    database.prepare(`INSERT INTO ${target}_use_counts (${column}, uses) VALUES (?1, 1) ON CONFLICT (${column}) DO UPDATE SET uses = uses + 1`).bind(id),
+    statistics.prepare(`INSERT INTO ${target}_use_counts (${column}, uses) VALUES (?1, 1) ON CONFLICT (${column}) DO UPDATE SET uses = uses + 1`).bind(id),
   )
   return done.ok ? Ok(undefined) : Err(unexpected(done.error))
 }

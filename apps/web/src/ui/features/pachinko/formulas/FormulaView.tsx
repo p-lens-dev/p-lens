@@ -6,13 +6,13 @@ import type { ApplicationError } from "../../../../application/errors"
 import { hyenaHuntOf } from "../../../../application/pachinko/hyena-hunt"
 import { loadFormula } from "../../../../application/pachinko/formulas"
 import { bookNameOf } from "../../../../core/catalog/catalog"
-import { usesWeighTheirMost, type Mark } from "../../../../core/formula/standing"
+import { type Mark } from "../../../../core/formula/standing"
 import { bonusShapes } from "../../../../core/pachinko/bonuses"
 import { borderOf } from "../../../../core/pachinko/theoretical-value"
 import { assumedSettingLevelOf, basisOf, supportDriftOf, type Formula, type Sampling } from "../../../../core/pachinko/formula"
 import { useApp } from "../../../context"
 import { Button, NerdproLink } from "../../../primitives/button"
-import { BoltIcon, HandIcon, HandOffIcon, HeartIcon, ShieldIcon, ShieldOffIcon } from "../../../primitives/icons"
+import { HandIcon, HandOffIcon, HeartIcon, ShieldIcon, ShieldOffIcon } from "../../../primitives/icons"
 import { Loaded } from "../../../primitives/states"
 import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
@@ -126,7 +126,6 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
                   <span class={countLook("adoption", listing().formula.id)}><HandIcon paint={paintOf("adoption", own("adoption", listing().formula.id))} /> イチオシ {listing().standing.adoptions}</span>
                   <span class={countLook("rejection", listing().formula.id)}><HandOffIcon paint={paintOf("rejection", own("rejection", listing().formula.id))} /> 非推奨 {listing().standing.rejections}</span>
                   <span class={countLook("favorite", listing().formula.id)}><HeartIcon filled={own("favorite", listing().formula.id)} /> お気に入り {listing().standing.favorites}</span>
-                  <span class="flex items-center gap-1 [&_svg]:size-4" classList={{ [OWN_LINES]: usesWeighTheirMost(listing().standing) }}><BoltIcon filled={usesWeighTheirMost(listing().standing)} /> 利用 {listing().standing.uses}回</span>
                 </div>
                 <Show when={failure()} keyed>
                   {(error) => <p role="alert" class="text-sm text-negative">{describeError(error)}</p>}

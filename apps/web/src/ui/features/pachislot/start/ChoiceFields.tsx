@@ -11,8 +11,7 @@ import { Select, type SelectOption } from "../../../primitives/select"
 import { useMoves } from "../../../navigation/moves"
 import { formulaChoiceAmong } from "../../../wording/pachislot/formula"
 import { KindMark } from "../formulas/KindMark"
-import { distributionMeasureOf } from "../../../../core/pachislot/measure"
-import { useApp } from "../../../context"
+import { distributionMeasure } from "../../../../core/pachislot/measure"
 import { chosenPriorOf, priorOptions, priorValue } from "../prior-choice"
 
 type Reason = Selection<Formula>["by"] | PriorSelection["by"]
@@ -129,10 +128,9 @@ export function PriorPicker(props: {
   readonly onChoose: (prior: ChosenPrior) => void
   readonly onWaitingOnMachine: () => void
 }): JSX.Element {
-  const app = useApp()
   const options = (): readonly SelectOption[] => {
     const detail = props.detail
-    return detail === undefined || props.selection === undefined ? [] : priorOptions(detail.distributions, distributionMeasureOf(detail.machine.releasedOn, app.services.now()))
+    return detail === undefined || props.selection === undefined ? [] : priorOptions(detail.distributions, distributionMeasure)
   }
   const chosen = (): string | undefined => ((selection) => (selection === undefined ? undefined : priorValue(selection.prior)))(props.selection)
   return (

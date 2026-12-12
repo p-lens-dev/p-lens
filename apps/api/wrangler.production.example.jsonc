@@ -4,6 +4,7 @@
   // hosts never reach the repository), fill in what is marked <…>, then:
   //
   //   bun --cwd=apps/api run migrate:remote
+  //   bun --cwd=apps/api run migrate:statistics:remote
   //   bun --cwd=apps/api run deploy
   //
   // The API is served under the app's own origin, at /api, so it has no
@@ -20,6 +21,15 @@
       // The id `wrangler d1 create p-lens` printed.
       "database_id": "<your D1 database id>",
       "migrations_dir": "../../db/migrations"
+    },
+    {
+      // The statistics — devices present, uses counted — in a database of
+      // their own, so that the catalog is backed up and restored without them.
+      "binding": "STATS",
+      "database_name": "p-lens-stats",
+      // The id `wrangler d1 create p-lens-stats` printed.
+      "database_id": "<your statistics D1 database id>",
+      "migrations_dir": "../../db/statistics-migrations"
     }
   ],
   // How often one address may write, per minute: any write, and registering

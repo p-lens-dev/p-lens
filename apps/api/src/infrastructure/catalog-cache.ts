@@ -8,7 +8,7 @@ export interface CatalogCache {
   readonly keep: (version: string, written: string) => Promise<void>
 }
 
-/** How long a written catalog is kept: what bounds how old its uses can be, since a use never moves the version. */
+/** How long a written catalog is kept: a day, after which a version still asked for is written out again. */
 const KEPT_FOR_SECONDS = 86_400
 
 /** Cloudflare's cache at the edge the request came to, under a key on the API's own origin that no route answers. */

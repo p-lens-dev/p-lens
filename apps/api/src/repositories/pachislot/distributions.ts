@@ -62,5 +62,4 @@ export const DISTRIBUTION_STANDING = `
   0 AS refutations,
   0 AS rejections,
   (SELECT COUNT(*) FROM distribution_adoptions a WHERE a.distribution_id = d.id) AS adoptions,
-  (SELECT COUNT(*) FROM distribution_favorites p WHERE p.distribution_id = d.id) AS favorites,
-  COALESCE((SELECT u.uses FROM distribution_use_counts u WHERE u.distribution_id = d.id), 0) AS uses`
+  (SELECT COUNT(*) FROM distribution_favorites p WHERE p.distribution_id = d.id) AS favorites`

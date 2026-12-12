@@ -81,9 +81,9 @@ const spanAsked = (url: URL, today: string): Result<{ readonly from: string; rea
 const getPresence: Handler = async (context) => {
   const span = spanAsked(context.url, presenceDayOf(context.effects.now()))
   if (!span.ok) return span
-  const days = await ranksByDay(context.database, span.value.from, span.value.to)
+  const days = await ranksByDay(context.statistics, span.value.from, span.value.to)
   if (!days.ok) return days
-  const whole = await ranksAcross(context.database, span.value.from, span.value.to)
+  const whole = await ranksAcross(context.statistics, span.value.from, span.value.to)
   if (!whole.ok) return whole
   return ok({
     ...span.value,

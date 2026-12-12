@@ -53,7 +53,6 @@ export interface StandingDto {
   readonly adoptions: number
   readonly rejections: number
   readonly favorites: number
-  readonly uses: number
 }
 
 /**

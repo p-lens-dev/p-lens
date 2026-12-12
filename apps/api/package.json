@@ -9,6 +9,8 @@
     "deploy": "wrangler deploy --config wrangler.production.jsonc",
     "migrate:local": "wrangler d1 migrations apply p-lens --local",
     "migrate:remote": "wrangler d1 migrations apply p-lens --remote --config wrangler.production.jsonc",
+    "migrate:statistics:local": "wrangler d1 migrations apply p-lens-stats --local",
+    "migrate:statistics:remote": "wrangler d1 migrations apply p-lens-stats --remote --config wrangler.production.jsonc",
     "check": "tsc --noEmit -p .",
     "test": "bun test tests"
   },

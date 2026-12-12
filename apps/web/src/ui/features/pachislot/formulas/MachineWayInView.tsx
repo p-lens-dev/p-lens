@@ -11,7 +11,7 @@ import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
 import { ViewHeader } from "../../shell/ViewHeader"
 import { missingUndelivered } from "../../catalog/undelivered"
-import { measureOf } from "../../../../core/pachislot/measure"
+import { measure } from "../../../../core/pachislot/measure"
 
 /** A machine not found while the catalog is still being delivered: not yet known to be missing, so still loading. */
 const stillComing = <T,>(outcome: Outcome<T> | undefined, delivery: DeliveryState): Outcome<T> | undefined =>
@@ -42,7 +42,7 @@ export function MachineWayInView(props: { readonly place: Place; readonly machin
     const found = detail()
     if (found?.ok !== true) return
     const machineId = found.value.machine.id
-    const order = ranked(found.value.formulas, measureOf(found.value.machine.releasedOn, app.services.now()))
+    const order = ranked(found.value.formulas, measure)
     const best = order[0]
     const bestHunted = order.find((listing) => huntable(listing.formula))
     moves.replace(

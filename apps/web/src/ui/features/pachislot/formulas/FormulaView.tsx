@@ -5,13 +5,13 @@ import type { ApplicationError } from "../../../../application/errors"
 import { loadFormula } from "../../../../application/pachislot/formulas"
 import { huntable } from "../../../../application/pachislot/hunt"
 import { bookNameOf } from "../../../../core/catalog/catalog"
-import { usesWeighTheirMost, type Mark } from "../../../../core/formula/standing"
+import { type Mark } from "../../../../core/formula/standing"
 import type { Formula, Sampling } from "../../../../core/pachislot/formula"
 import { selectPrior, type ChosenPrior, type Prior } from "../../../../core/pachislot/prior"
 import type { PachislotFormulaDetail } from "../../../../core/catalog/catalog"
 import { useApp } from "../../../context"
 import { Button, NerdproLink } from "../../../primitives/button"
-import { BoltIcon, HandIcon, HandOffIcon, HeartIcon, ShieldIcon, ShieldOffIcon } from "../../../primitives/icons"
+import { HandIcon, HandOffIcon, HeartIcon, ShieldIcon, ShieldOffIcon } from "../../../primitives/icons"
 import { Loaded } from "../../../primitives/states"
 import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
@@ -32,7 +32,7 @@ import { useActions } from "./use-actions"
 import { ValueSheet } from "./ValueSheet"
 import { isMine, OWN_LINES, paintOf } from "./vote-fill"
 import { missingUndelivered } from "../../catalog/undelivered"
-import { distributionMeasureOf } from "../../../../core/pachislot/measure"
+import { distributionMeasure } from "../../../../core/pachislot/measure"
 import { priorOptions } from "../prior-choice"
 
 const samplingOf = (formula: Formula): Sampling | undefined => (formula.kind === "sampled" ? formula.sampling : undefined)
@@ -75,7 +75,7 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
     const kept = favorites.keptAmong(found.distributions.map((listing) => listing.formula.id))
     const chosen = start.form().pachislot
     const byHand = chosenHere() ?? (chosen.machine.type === "catalog" && chosen.machine.machineId === found.machine.id ? chosen.prior : undefined)
-    return kept === undefined ? undefined : selectPrior(found.distributions, distributionMeasureOf(found.machine.releasedOn, app.services.now()), byHand, kept).prior
+    return kept === undefined ? undefined : selectPrior(found.distributions, distributionMeasure, byHand, kept).prior
   }
   return (
     <MainContent header={<ViewHeader place={props.place} title="算出条件" trail={trail()} />}>
@@ -89,7 +89,7 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
                 <FiguresTable figures={formula().figures} sampling={samplingOf(formula())} />
                 <CounterList formula={formula()} />
                 <Show when={huntable(formula())}>
-                  <HuntTable basis={formula().basis} prior={priorOf(found)} priors={priorOptions(found.distributions, distributionMeasureOf(found.machine.releasedOn, app.services.now()))} onChoosePrior={setChosenHere} brought={props.huntShown} />
+                  <HuntTable basis={formula().basis} prior={priorOf(found)} priors={priorOptions(found.distributions, distributionMeasure)} onChoosePrior={setChosenHere} brought={props.huntShown} />
                 </Show>
                 <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                   <div class="flex gap-2"><dt class="text-text-muted">種類</dt><dd class="text-text-primary">{kindName(formula().kind)}</dd></div>
@@ -112,7 +112,6 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
                   <span class={countLook("adoption", formula().id)}><HandIcon paint={paintOf("adoption", own("adoption", formula().id))} /> イチオシ {listing().standing.adoptions}</span>
                   <span class={countLook("rejection", formula().id)}><HandOffIcon paint={paintOf("rejection", own("rejection", formula().id))} /> 非推奨 {listing().standing.rejections}</span>
                   <span class={countLook("favorite", formula().id)}><HeartIcon filled={own("favorite", formula().id)} /> お気に入り {listing().standing.favorites}</span>
-                  <span class="flex items-center gap-1 [&_svg]:size-4" classList={{ [OWN_LINES]: usesWeighTheirMost(listing().standing) }}><BoltIcon filled={usesWeighTheirMost(listing().standing)} /> 利用 {listing().standing.uses}回</span>
                 </div>
                 <Show when={failure()} keyed>
                   {(error) => <p role="alert" class="text-sm text-negative">{describeError(error)}</p>}

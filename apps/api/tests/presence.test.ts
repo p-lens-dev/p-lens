@@ -51,9 +51,9 @@ describe("the presence route", () => {
     const client = await api({ humanCheck: async () => false })
     expect((await client.call("POST", "/presence", { body: { bucket: 7, rank: 3 } })).status).toBe(204)
     expect((await client.call("POST", "/presence", { body: { bucket: 7, rank: 2 } })).status).toBe(204)
-    expect(client.sqlite.query("SELECT bucket, rank FROM presence").all()).toEqual([{ bucket: 7, rank: 3 }])
+    expect(client.statistics.query("SELECT bucket, rank FROM presence").all()).toEqual([{ bucket: 7, rank: 3 }])
     await client.call("POST", "/presence", { body: { bucket: 7, rank: 5 } })
-    expect(client.sqlite.query("SELECT bucket, rank FROM presence").all()).toEqual([{ bucket: 7, rank: 5 }])
+    expect(client.statistics.query("SELECT bucket, rank FROM presence").all()).toEqual([{ bucket: 7, rank: 5 }])
   })
 
   test("refuses a register the sketch cannot hold", async () => {

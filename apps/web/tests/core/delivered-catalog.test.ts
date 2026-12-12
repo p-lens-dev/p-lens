@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test"
 
 import { entryOf, locate, machineNamed, markable, searchDelivered } from "../../src/core/catalog/delivered"
 
-const STANDING: StandingDto = { verifications: 2, refutations: 1, adoptions: 5, rejections: 1, favorites: 0, uses: 3 }
+const STANDING: StandingDto = { verifications: 2, refutations: 1, adoptions: 5, rejections: 1, favorites: 0 }
 
 const formula = (id: string, machineId: string, kind: PachinkoContract.FormulaDto["kind"]): PachinkoContract.FormulaDto => ({
   id,

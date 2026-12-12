@@ -16,6 +16,8 @@ import * as PachislotEngine from "./infrastructure/pachislot/engine"
 
 interface Env {
   readonly DB: D1Database
+  /** The statistics, a database of their own so that the catalog is backed up, restored and published without them. */
+  readonly STATS: D1Database
   /** The pages the app is served from, comma-separated, e.g. `https://app.example.com`; only they may write. None set takes any, for local development. */
   readonly ALLOWED_ORIGINS?: string
   /** The prefix the API is served under on the app's own origin, e.g. `/api`; unset when it has a host of its own. */
@@ -63,6 +65,7 @@ export default {
   fetch: (request: Request, env: Env): Promise<Response> =>
     handle(request, {
       database: env.DB,
+      statistics: env.STATS,
       catalogCache: edgeCatalogCache(caches.default, new URL(request.url).origin),
       effects: runtimeEffects,
       pachinkoEngine,

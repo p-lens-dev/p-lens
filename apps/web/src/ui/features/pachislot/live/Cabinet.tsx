@@ -37,7 +37,7 @@ import { ViewHeader } from "../../shell/ViewHeader"
 import { ChoiceReason } from "../start/ChoiceFields"
 import { cabinetFieldMasked } from "../../../wording/cabinet"
 import { seal } from "../../../../mummer"
-import { distributionMeasureOf, measureOf } from "../../../../core/pachislot/measure"
+import { distributionMeasure, measure } from "../../../../core/pachislot/measure"
 import { chosenPriorOf, priorOptions, priorValue, samePrior } from "../prior-choice"
 
 /** What the 設定の自己診断 list holds while no setting level is said: no setting level's number. */
@@ -97,7 +97,7 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
     const kept = found?.ok === true ? favorites.keptAmong(found.value.formulas.map((listing) => listing.formula.id)) : undefined
     if (found?.ok !== true || kept === undefined || found.value.machine.id !== machineId()) return undefined
     const byHand = formulaId()
-    return (byHand === undefined ? undefined : selectById(found.value.formulas, byHand)) ?? autoSelect(found.value.formulas, measureOf(found.value.machine.releasedOn, app.services.now()), kept)
+    return (byHand === undefined ? undefined : selectById(found.value.formulas, byHand)) ?? autoSelect(found.value.formulas, measure, kept)
   })
   const formulas = (): readonly Formula[] => {
     const found = detail()
@@ -112,12 +112,12 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
       const before = props.draft.pachislot
       if (byHand === undefined && before !== undefined && before.formula.machineId === found.value.machine.id) return before.prior
       const kept = favorites.keptAmong(found.value.distributions.map((listing) => listing.formula.id))
-      return kept === undefined ? undefined : selectPrior(found.value.distributions, distributionMeasureOf(found.value.machine.releasedOn, app.services.now()), byHand, kept).prior
+      return kept === undefined ? undefined : selectPrior(found.value.distributions, distributionMeasure, byHand, kept).prior
     },
     undefined,
     { equals: samePrior },
   )
-  const priorChoices = () => ((found) => (found?.ok === true && found.value.machine.id === machineId() ? priorOptions(found.value.distributions, distributionMeasureOf(found.value.machine.releasedOn, app.services.now())) : []))(detail())
+  const priorChoices = () => ((found) => (found?.ok === true && found.value.machine.id === machineId() ? priorOptions(found.value.distributions, distributionMeasure) : []))(detail())
   /** The setting levels of the formula chosen, which a diagnosis may name. */
   const settingLevels = (): readonly number[] => ((formula) => (formula === undefined ? [] : settingLevelsOf(snapshotOf(formula))))(selection()?.listing.formula)
   /** The setting level diagnosed, where the formula chosen has it. */
