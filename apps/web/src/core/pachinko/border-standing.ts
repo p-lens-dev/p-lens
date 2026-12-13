@@ -32,33 +32,81 @@ const FLOORS: readonly (readonly [BorderGrade, number])[] = [
   ["deep", -3000],
 ]
 
-/** How long a play has gone on: the regular spins measured, and the minutes from its start to its latest line written with a time. */
+/** How long a play has gone on: the regular spins measured, the balls they were measured over, the balls ¥1,000 rents at its corner, and the minutes from its start to its latest line written with a time. */
 export interface PlayedSoFar {
   readonly spins: number
+  readonly balls: number
+  readonly rentedPerThousand: number | undefined
   readonly minutes: number | undefined
 }
 
 /**
- * Regular spins a play is measured over, and minutes it is played for,
- * before it may wear one of the best three marks: over fewer spins a spin performance
- * swings by more than a spin for ¥1,000, and a lucky first stretch would
- * wear it; and within the first minutes a count mistyped — 310 for 31 —
- * would make the spins at once. Ninety minutes is 300 spins at 200 an hour.
+ * Minutes a play is played for before it may wear each of the best four
+ * marks, the best last: over a short stretch a spin performance swings by
+ * more than a spin for ¥1,000, and a lucky first stretch would wear it.
+ * Every gate asks as well that the hour's worth be sure to within its
+ * wobble (`WOBBLE_LINE`), and for 100 measured spins: at a 1-yen corner,
+ * or a cabinet spinning well, the wobble is within its line after a few
+ * dozen spins or fewer, and minutes spent choosing a cabinet, with that
+ * few played, would open one. A count mistyped early — 310 for 31 — may
+ * still, and is borne.
  */
-const SPINS_BEFORE_OUTSTANDING = 300
-const MINUTES_BEFORE_OUTSTANDING = 90
+const GATES: readonly (readonly [BorderGrade, number])[] = [
+  ["crowned", 120],
+  ["shining", 90],
+  ["outstanding", 60],
+  ["excellent", 30],
+]
+
+const SPINS_BEFORE_GATES = 100
+
+/** The best mark a play may wear before its first gate opens. */
+const BEFORE_GATES: BorderGrade = "strong"
 
 /** Every grade, the best first: what a legend of the marks lists. */
 export const BORDER_GRADES: readonly BorderGrade[] = [...FLOORS.map(([grade]) => grade), "deepest"]
 
 const gradeOf = (hourly: number): BorderGrade => FLOORS.find(([, floor]) => hourly >= floor)?.[0] ?? "deepest"
 
-const longEnough = (played: PlayedSoFar): boolean =>
-  played.spins >= SPINS_BEFORE_OUTSTANDING && played.minutes !== undefined && played.minutes >= MINUTES_BEFORE_OUTSTANDING
+/**
+ * How far an hour's worth may be off, as one standard deviation in yen,
+ * from the spins measured so far: each ball is taken to enter the heso by
+ * itself, as the spin range does (`spinRangeOf`), so the spin performance
+ * wobbles by √((1 − p) / spins) of itself, and a spin performance of R
+ * for ¥1,000 being off by one moves a spin's cost by ¥1,000 / R², taken
+ * at the rental, so that balls played from the hand, worth less, only
+ * make it surer than it says. None until a spin is measured at a known
+ * corner.
+ */
+const hourlyWobbleOf = (played: PlayedSoFar): number | undefined => {
+  if (played.spins <= 0 || played.balls < played.spins || played.rentedPerThousand === undefined) return undefined
+  const share = played.spins / played.balls
+  return (PACE_BY_DEFAULT * 1000 * Math.sqrt((1 - share) / played.spins)) / (share * played.rentedPerThousand)
+}
 
-const HELD_BACK: ReadonlySet<BorderGrade> = new Set(["crowned", "shining", "outstanding"])
+/**
+ * The most an hour's worth may wobble, as one standard deviation in yen,
+ * before a gate opens: as much as it wobbles for a cabinet spinning 18
+ * for ¥1,000 at a 4-yen corner at its 100 spins, about ¥1,070, so that
+ * there the gates open by the minutes alone. A spin performance moves an
+ * hour's worth by more the lower it is, so a low one waits longer: 14 for
+ * ¥1,000 asks about 170 spins.
+ */
+const WOBBLE_LINE = hourlyWobbleOf({ spins: SPINS_BEFORE_GATES, balls: (SPINS_BEFORE_GATES * 250) / 18, rentedPerThousand: 250, minutes: undefined }) ?? 0
 
-const heldBack = (grade: BorderGrade, played: PlayedSoFar): BorderGrade => (HELD_BACK.has(grade) && !longEnough(played) ? "excellent" : grade)
+const sureEnough = (played: PlayedSoFar): boolean => ((wobble) => wobble !== undefined && wobble <= WOBBLE_LINE)(hourlyWobbleOf(played))
+
+const opened = (minutes: number, played: PlayedSoFar): boolean =>
+  played.spins >= SPINS_BEFORE_GATES && sureEnough(played) && played.minutes !== undefined && played.minutes >= minutes
+
+const ceilingOf = (played: PlayedSoFar): BorderGrade => GATES.find(([, minutes]) => opened(minutes, played))?.[0] ?? BEFORE_GATES
+
+const rankOf = (grade: BorderGrade): number => BORDER_GRADES.indexOf(grade)
+
+const heldBack = (grade: BorderGrade, played: PlayedSoFar): BorderGrade => {
+  const ceiling = ceilingOf(played)
+  return rankOf(grade) < rankOf(ceiling) ? ceiling : grade
+}
 
 /**
  * Where a play stands against its border, told by what a spin is worth
@@ -66,9 +114,12 @@ const heldBack = (grade: BorderGrade, played: PlayedSoFar): BorderGrade => (HELD
  * whole yen — never by its spin performance set against the border, and
  * never by a formula's own pace, so that one spin's worth is one mark
  * whatever the machine. Level is an hour worth nothing to the yen. The
- * best three marks wait for 300 measured spins and 90 minutes played,
- * the one under them standing in until then; a log whose lines carry no time never
- * wears it. Nothing where what a spin is worth is not known.
+ * best four marks open one by one, by minutes played — the red star at
+ * 30, the gold star at 60, the six-pointed star at 90 and the crown at
+ * 120 — once 100 spins have been measured and the hour's worth wobbles
+ * by no more than about ¥1,070, the best mark opened so far
+ * standing in until then, the purple triangle before the first; a log
+ * whose lines carry no time never wears any of them. Nothing where what a spin is worth is not known.
  */
 export const borderMarkOf = (yenPerSpin: number | undefined, played: PlayedSoFar): BorderMark | undefined => {
   if (yenPerSpin === undefined) return undefined

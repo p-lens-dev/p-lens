@@ -1,7 +1,7 @@
 import { Show, type JSX } from "solid-js"
 
 import { borderMarkOf, type BorderMark } from "../../../../core/pachinko/border-standing"
-import { cashlessShareOf, spinPerformanceOf, type Consumption } from "../../../../core/pachinko/consumption"
+import { cashlessShareOf, rentedForThousand, spinPerformanceOf, type Consumption } from "../../../../core/pachinko/consumption"
 import { playBordersOf, playTheoreticalValue } from "../../../../core/pachinko/theoretical-value"
 import type { PlayTerms } from "../../../../core/parlor/terms"
 import type { FormulaSnapshot } from "../../../../core/pachinko/snapshot"
@@ -64,8 +64,9 @@ function Tile(props: { readonly label: string; readonly qualifier?: string; read
  * shines, a gold star in outline or a red one filled, a purple,
  * green or blue triangle above it, a yellow one pointing down at it or a
  * little under, and below it one to four red ones side by side, by
- * how far, the gold ones only once 300 spins have
- * been measured over 90 minutes; none where the play has no worth yet.
+ * how far, the red star and the gold ones opening one by one, at 30,
+ * 60, 90 and 120 minutes played, once 100 spins have been measured and
+ * the hour's worth is sure to about ¥1,070; none where the play has no worth yet.
  * The spin performance's name is followed by a small i that says where the
  * cabinet's own likely is (`SpinRangeNote`). Unfolded, the border is there
  * to be read as well, its name followed by a small i that gives the play's
@@ -101,7 +102,13 @@ export function LiveFigures(props: {
   const cashlessShare = (): number | undefined => ((measured) => (measured === undefined ? undefined : cashlessShareOf(measured)))(props.consumption?.measured)
   const theoretical = () =>
     props.formula === undefined || props.consumption === undefined ? undefined : playTheoreticalValue(props.formula.figures, props.terms, props.consumption, props.overEntry)
-  const mark = (): BorderMark | undefined => borderMarkOf(theoretical()?.yenPerSpin, { spins: props.consumption?.measured?.spins ?? 0, minutes: props.minutesPlayed })
+  const mark = (): BorderMark | undefined =>
+    borderMarkOf(theoretical()?.yenPerSpin, {
+      spins: props.consumption?.measured?.spins ?? 0,
+      balls: props.consumption?.measured?.balls ?? 0,
+      rentedPerThousand: props.terms === undefined ? undefined : rentedForThousand(props.terms),
+      minutes: props.minutesPlayed,
+    })
   return (
     <section class="flex flex-col gap-2">
       <dl class="grid grid-cols-3 gap-1.5" classList={{ "@roomy:grid-cols-6": !props.folded }}>
