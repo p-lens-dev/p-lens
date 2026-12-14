@@ -94,16 +94,8 @@ export const locateRequest = (parlor: Pick<SharedParlor, "approximate">): string
 /** What a person is asked under the terms where the chosen parlor's 4-yen or 20-yen corner has its rates not wholly reported, leading to where they are reported. */
 export const RATE_REQUEST = "レートを知らせると、次からこの店を選ぶだけで入ります →"
 
-/** What a typed name stops, by where it was typed: starting a play, adding one to a book by hand, recording one that was followed live, or registering savings. */
-export type TypedNameRefused = "starting" | "adding" | "recording" | "registering"
-
-const REFUSED: Readonly<Record<TypedNameRefused, string>> = { starting: "稼働できません", adding: "追加できません", recording: "記録できません", registering: "登録できません" }
-
 /** What is said under the parlor field once it is left holding a name that was typed and chose no parlor: nothing is done on one. */
 export const TYPED_PARLOR_REFUSED = "手入力の店舗名は入力できません。店舗名が選択フォームにない場合は、プラスボタンから店舗登録にご協力ください。"
-
-/** What is said under the machine field while it holds a name that was typed and chose no machine: a tally names a machine of the catalog, or none. */
-export const typedMachineRefused = (doing: TypedNameRefused): string => `手入力の機種名では${REFUSED[doing]}。一覧から選ぶか、指定しないままにしてください。`
 
 /**
  * Said quietly over a form offering the device's copy of the parlor list,

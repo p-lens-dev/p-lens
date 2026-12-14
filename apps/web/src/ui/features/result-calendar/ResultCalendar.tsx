@@ -33,14 +33,24 @@ const BLANK_FOR = 200
 /** Whether the calendar is shown, or the page stands empty a moment as a swipe turns the month. */
 type Face = "shown" | "blank"
 
-const CELL = "flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 rounded-[3px] px-0.5 py-1 text-left @roomy:px-1"
+const CELL = "relative flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 rounded-[3px] px-0.5 py-1 text-left @roomy:px-1"
+
+/** The mark on the business day it now is: a small triangle filling its cell's top-left corner, and nothing on any other day. */
+function TodayMark(props: { readonly today: boolean }): JSX.Element {
+  return (
+    <Show when={props.today}>
+      <span aria-hidden="true" class="pointer-events-none absolute left-0 top-0 size-2.5 rounded-tl-[3px] bg-focus-ring [clip-path:polygon(0_0,100%_0,0_100%)]" />
+    </Show>
+  )
+}
 
 /**
  * One day of the month: its number, and what its tallies made where it had
  * any, with what they were worth under that where the book keeps it and
  * the day's tallies had any — uncoloured, being a reckoning and no gain or
  * loss. A day with tallies is pressed to see them; a day without is only its
- * number. The business day it now is wears a ring. Each figure is written
+ * number. The business day it now is wears a small
+ * triangle in its top-left corner. Each figure is written
  * in the face for figures, its digits each as wide as the next and its
  * commas narrow — a Japanese face's digits are not, and a phone set to
  * Japanese wrote them so — set a hair closer, and as small as its cell
@@ -57,7 +67,8 @@ function Day(props: { readonly day: IsoDate; readonly figures: Group | undefined
       when={props.figures}
       keyed
       fallback={
-        <div class={`${CELL} bg-surface-1`} classList={{ "outline outline-2 -outline-offset-2 outline-focus-ring": props.today }} aria-label={daySays(props.day, undefined, undefined)}>
+        <div class={`${CELL} bg-surface-1`} aria-label={daySays(props.day, undefined, undefined)}>
+          <TodayMark today={props.today} />
           {number()}
         </div>
       }
@@ -66,10 +77,10 @@ function Day(props: { readonly day: IsoDate; readonly figures: Group | undefined
         <button
           type="button"
           class={`${CELL} bg-surface-2 hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus-ring`}
-          classList={{ "outline outline-2 -outline-offset-2 outline-focus-ring": props.today }}
           aria-label={daySays(props.day, figures.actual, worth())}
           onClick={() => props.onOpen()}
         >
+          <TodayMark today={props.today} />
           {number()}
           <span class="block w-full [container-type:inline-size]">
             <span class={`block whitespace-nowrap text-right font-figures font-bold leading-tight tracking-[-0.02em] tabular-nums ${TONES[toneOf(seal.tally(figures.actual))]}`} style={{ "font-size": FITTED_SIZE[props.of](cellResult(figures.actual)) }}>

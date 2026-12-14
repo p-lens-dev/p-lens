@@ -147,11 +147,13 @@ const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Elem
     case "tally":
       return <TalliesView place={listedAs(live, place)} bookId={place.bookId} query={query()} />
     case "tally-new":
-      return <AddTallyView place={place} bookId={place.bookId} />
+    case "tally-new-machines":
+      return <AddTallyView place={{ kind: "tally-new", bookId: place.bookId }} bookId={place.bookId} choosingMachine={live().kind === "tally-new-machines"} query={query()} />
     case "tally-days":
       return <DayEntryView place={place} bookId={place.bookId} />
     case "tally-revise":
-      return <ReviseTallyView place={place} bookId={place.bookId} playId={place.playId} />
+    case "tally-revise-machines":
+      return <ReviseTallyView place={{ kind: "tally-revise", bookId: place.bookId, playId: place.playId }} bookId={place.bookId} playId={place.playId} choosingMachine={live().kind === "tally-revise-machines"} query={query()} />
     case "book-file":
       return <FilesView place={place} bookId={place.bookId} />
     case "passbook":

@@ -1,11 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
-import { tokenTallyFormOf, machineChoicesOf, playedAsRecorded, playedAsRecordedAt, readTokenTallyForm, type TokenTallyForm } from "../../src/ui/features/record-tally/form"
+import { tokenTallyFormOf, playedAsRecorded, playedAsRecordedAt, readTokenTallyForm, type TokenTallyForm } from "../../src/ui/features/record-tally/form"
 import { PRICES, RENTED_PLAY, dec } from "../support/values"
-import type { MachineSummary } from "../../src/core/catalog/catalog"
-import type { MachineId } from "../../src/core/machine/machine"
 import type { ParlorId } from "../../src/core/parlor/parlor"
-import type { IsoDate } from "../../src/core/calendar/calendar"
 
 describe("the form of a tally in tokens, setting a recorded tally right", () => {
   const REPLAYED = { ...RENTED_PLAY, replay: { paidOut: dec("1000"), deducted: dec("1100") } }
@@ -35,19 +32,6 @@ describe("the form of a tally in tokens, setting a recorded tally right", () => 
   test("values its tokens at the book's rate for the day it says, and at the pool's first for a day before any", () => {
     const at = playedAsRecorded(RENTED_PLAY, PRICES)
     expect([at.exchangeRateOn("2026-09-05" as never), at.exchangeRateOn("2026-10-01" as never), at.exchangeRateOn("2026-08-01" as never)]).toEqual([dec("3.57"), dec("3.5"), dec("3.57")])
-  })
-})
-
-describe("the machines a tally at a parlor may name", () => {
-  const STEINS: MachineSummary = { id: "m1" as MachineId, gameKind: "pachinko", name: "Pシュタインズ・ゲート・ゼロ まゆしぃば~じょん", modelName: "PA STEINS;GATE0", otherModelNames: [], keywords: [], hitChance: "1/99.9", formulaHitChances: [], releasedOn: "2025-01-01" as IsoDate, formulaCount: 1 , formulaUpdatedAt: undefined, discrimination: undefined}
-
-  test("are the catalog's, each by the name the halls call it and kept as its book name", () => {
-    expect(machineChoicesOf([STEINS], "PA STEINS；GATE0")).toEqual([{ value: "PA STEINS；GATE0", label: "Pシュタインズ・ゲート・ゼロ まゆしぃば~じょん", note: "1/99.9" }])
-  })
-
-  test("keep the one a tally names already where the catalog lacks it", () => {
-    expect(machineChoicesOf([STEINS], "海物語").map((option) => option.value)).toEqual(["海物語", "PA STEINS；GATE0"])
-    expect(machineChoicesOf([STEINS], "").map((option) => option.value)).toEqual(["PA STEINS；GATE0"])
   })
 })
 

@@ -32,7 +32,6 @@ import { settleTyping } from "../../primitives/text-field"
 import { describeTallyError } from "../../wording/errors"
 import { FIELD_PROBLEM_TEXT } from "../../wording/fields"
 import { formatSignedYen, toneOf, UNSEEN_ACTUAL } from "../../wording/numbers"
-import type { TypedNameRefused } from "../../wording/parlor"
 import type { Submission as KeptSubmission } from "../../../parlors/port/submission-store"
 import { locateAddress, submitAddress, type LeftFrom } from "../live/submission-return"
 import * as PachinkoViews from "../pachinko"
@@ -55,7 +54,7 @@ type Submission =
 /** What a press that reads a play needs of the form and has not got, field by field: 推定期待値を算出する for pachinko, the setting level's for pachislot. */
 export type Lacking = Readonly<Record<"hours" | "machine" | "outlay" | "theoretical" | "counter" | "terms", boolean>>
 
-/** What a tally typed in by its totals is given by the screen it is typed in on: what it starts filled with, what a name typed stops, where the survey brings the person back to, and what recording means. */
+/** What a tally typed in by its totals is given by the screen it is typed in on: what it starts filled with, where the survey brings the person back to, and what recording means. */
 export interface YenTallyEditingGiven {
   readonly context: RecordingContext
   /** The book the tally is typed into, whose tallies of the same day are asked what they left in savings. */
@@ -68,7 +67,6 @@ export interface YenTallyEditingGiven {
   readonly playIdOn: (date: IsoDate) => PlayId
   /** What is written beside the tally that the form does not ask. */
   readonly aside: () => TallyAside
-  readonly refused: TypedNameRefused
   readonly leftFrom: (game: PlayGameKind) => LeftFrom
   /** Record the tally, with the terms of its game as the form says them where they read, for the book to keep. */
   readonly submit: (tally: YenTally, used: TermsUsed | undefined) => Promise<Outcome<unknown>>
@@ -97,12 +95,7 @@ export interface YenTallyEditing {
   /** Why the parlors are not offered nearest first, where the device would not or could not say where it is. */
   readonly locateFailure: () => LocateError | undefined
   readonly submitParlor: () => void
-  readonly refused: TypedNameRefused
-  readonly machines: () => readonly MachineSummary[]
   readonly switchGame: (gameKind: PlayGameKind) => void
-  readonly setMachineTyped: (typed: string) => void
-  /** Whether the machine field holds a name that was typed and chose no machine. */
-  readonly machineTypedOnly: () => boolean
   readonly problemAt: (field: FormField) => FieldProblem | undefined
   readonly problemOf: (field: FormField) => string | undefined
   readonly nudge: Nudge
@@ -211,15 +204,9 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     const found = catalogued()
     return found?.ok === true && found.value.type === "found" ? found.value.machines : []
   }
-  /** What the machine field holds, chosen or only typed: a name typed that chose no machine stops the tally being recorded. */
-  const [machineTyped, setMachineTyped] = createSignal("")
-  /** What the machine field says of the machine chosen: the name the halls call it, though the tally keeps its model name. */
-  const chosenMachineLabel = (): string | undefined => machines().find((machine) => bookNameOf(machine) === form().machine)?.name
-  const machineTypedOnly = (): boolean => holdsTypedOnly(machineTyped(), chosenMachineLabel())
-  /** Makes the tally one of the other game: the form as it began where a machine had been chosen or typed — nothing of a tally of the one game is sure of the other — and the game alone where none had. */
+  /** Makes the tally one of the other game: the form as it began where a machine had been chosen — nothing of a tally of the one game is sure of the other — and the game alone where none had. */
   const switchGame = (gameKind: PlayGameKind): void => {
-    const begunAgain = form().machine !== "" || machineTyped().trim() !== ""
-    setMachineTyped("")
+    const begunAgain = form().machine !== ""
     setForm((current) => (begunAgain ? { ...given.initial, gameKind, machine: "" } : { ...current, gameKind }))
     given.onGameSwitched?.(gameKind)
   }
@@ -377,7 +364,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     settleTyping()
     const tally = weighedRead()
     if (submission().type === "saving" || weighing().type === "weighing" || settingInference().type === "inferring") return
-    if (!tally.ok || preview()?.ok !== true || typedOnly() || machineTypedOnly()) {
+    if (!tally.ok || preview()?.ok !== true || typedOnly()) {
       nudge.nudge()
       return
     }
@@ -403,11 +390,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     locateRequest: () => ((unplaced) => (unplaced === undefined ? undefined : locateRequest(unplaced)))(offerOf().get(form().parlorKey)?.unplaced),
     locateFailure: () => ((found) => (found?.ok === false ? found.error : undefined))(here()),
     submitParlor,
-    refused: given.refused,
-    machines,
     switchGame,
-    setMachineTyped,
-    machineTypedOnly,
     problemAt,
     problemOf,
     nudge,

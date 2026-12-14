@@ -40,7 +40,10 @@ const isFormulaTab = (segment: string): segment is FormulaTab => (FORMULA_TABS a
  * reverse: a tally's detail, the list it was in, then the book's views.
  * `tally-new` adds a tally to a book by hand, by its totals in yen;
  * `tally-days` adds a month's days' 収支 at a time, from the calendar;
- * `tally-revise` sets a recorded tally right; `book-breakdown` groups a
+ * `tally-revise` sets a recorded tally right; `tally-new-machines` and
+ * `tally-revise-machines` choose the machine of the tally being added or
+ * set right, by the search in their `q`, on the same screen as its form,
+ * which is kept as it was typed; `book-breakdown` groups a
  * book's results by what its last segment names; `book-file`
  * shows one of its files as it is kept, its path one encoded segment;
  * `passbook` shows one pool's savings day by day beside them all, the
@@ -125,6 +128,8 @@ export type Place =
   | { readonly kind: "tally-new"; readonly bookId: BookId }
   | { readonly kind: "tally-days"; readonly bookId: BookId }
   | { readonly kind: "tally-revise"; readonly bookId: BookId; readonly playId: PlayId }
+  | { readonly kind: "tally-new-machines"; readonly bookId: BookId }
+  | { readonly kind: "tally-revise-machines"; readonly bookId: BookId; readonly playId: PlayId }
   | { readonly kind: "book-file"; readonly bookId: BookId; readonly path: string }
   /** One pool's passbook beside the book's savings, named by the pool's savings account. */
   | { readonly kind: "passbook"; readonly bookId: BookId; readonly account: string }
@@ -265,7 +270,10 @@ const placeOfSegments = (segments: readonly string[], path: string): Place => {
   if (segments[0] === "pachinko") return pachinkoPlaceOf(segments.slice(1), path)
   if (segments[0] === "pachislot") return pachislotPlaceOf(segments.slice(1), path)
   const [first, second, third, fourth, fifth, ...rest] = segments
+  if (first === "books" && second !== undefined && third === "tallies" && fourth !== undefined && fourth !== "new" && fifth === "revise" && rest.length === 1 && rest[0] === "machines")
+    return { kind: "tally-revise-machines", bookId: second as BookId, playId: fourth as PlayId }
   if (rest.length > 0) return { kind: "not-found", path }
+  if (first === "books" && second !== undefined && third === "tallies" && fourth === "new" && fifth === "machines") return { kind: "tally-new-machines", bookId: second as BookId }
   if (first === "books" && second !== undefined && third === "tallies" && fourth !== undefined && fourth !== "new" && fifth === "revise")
     return { kind: "tally-revise", bookId: second as BookId, playId: fourth as PlayId }
   if (first === "books" && second !== undefined && third === "breakdown" && fourth !== undefined && isBreakdownBy(fourth) && fifth !== undefined)
@@ -381,6 +389,10 @@ export const pathOf = (place: Place): string => {
       return `/books/${encode(place.bookId)}/tallies/days`
     case "tally-revise":
       return `/books/${encode(place.bookId)}/tallies/${encode(place.playId)}/revise`
+    case "tally-new-machines":
+      return `/books/${encode(place.bookId)}/tallies/new/machines`
+    case "tally-revise-machines":
+      return `/books/${encode(place.bookId)}/tallies/${encode(place.playId)}/revise/machines`
     case "book-file":
       return `/books/${encode(place.bookId)}/files/${encode(place.path)}`
     case "passbook":
@@ -516,6 +528,8 @@ export const focusOf = (place: Place): Focus => {
     case "tally-new":
     case "tally-days":
     case "tally-revise":
+    case "tally-new-machines":
+    case "tally-revise-machines":
     case "consolidated-holdings":
     case "consolidated-result-calendar":
     case "consolidated-breakdown":
@@ -541,6 +555,10 @@ export const parentOf = (place: Place): Place | undefined => {
       return { kind: "book-view", bookId: place.bookId, view: "result-calendar" }
     case "tally-revise":
       return { kind: "tally", bookId: place.bookId, playId: place.playId }
+    case "tally-new-machines":
+      return { kind: "tally-new", bookId: place.bookId }
+    case "tally-revise-machines":
+      return { kind: "tally-revise", bookId: place.bookId, playId: place.playId }
     case "book-file":
       return { kind: "book-view", bookId: place.bookId, view: "files" }
     case "pasture-day":
@@ -620,7 +638,7 @@ export const parentOf = (place: Place): Place | undefined => {
 
 /** The book a place is inside, if it is inside one. */
 export const bookOf = (place: Place): BookId | undefined =>
-  place.kind === "book" || place.kind === "book-view" || place.kind === "book-breakdown" || place.kind === "tally" || place.kind === "tally-new" || place.kind === "tally-days" || place.kind === "tally-revise" || place.kind === "book-file" || place.kind === "passbook" || place.kind === "parlor-passbook" || place.kind === "pasture-day" || place.kind === "opening-balance-new" ? place.bookId : undefined
+  place.kind === "book" || place.kind === "book-view" || place.kind === "book-breakdown" || place.kind === "tally" || place.kind === "tally-new" || place.kind === "tally-days" || place.kind === "tally-revise" || place.kind === "tally-new-machines" || place.kind === "tally-revise-machines" || place.kind === "book-file" || place.kind === "passbook" || place.kind === "parlor-passbook" || place.kind === "pasture-day" || place.kind === "opening-balance-new" ? place.bookId : undefined
 
 /**
  * Places under the live space at the top of the rail: plays in progress, and
@@ -676,7 +694,7 @@ export const inOddPrizeCalculator = (place: Place): boolean => place.kind === "o
 
 export const inSettings = (place: Place): boolean => place.kind === "settings" || place.kind === "settings-section" || place.kind === "document"
 
-/** A place apart from what it is narrowed to: the books a consolidation reads, the tallies a book's breakdown is of, the rates a book's savings show, who a book's calendar is of, whether a formula's 期待値算出 is laid over it or it is brought to its hunting table, whether a book's savings have an opening balance being registered over them, which tally of a book's list is opened beside it, which day of its pasture and whether it is laid out as a list, the tab a new formula is made in. */
+/** A place apart from what it is narrowed to: the books a consolidation reads, the tallies a book's breakdown is of, the rates a book's savings show, who a book's calendar is of, whether a formula's 期待値算出 is laid over it or it is brought to its hunting table, whether a book's savings have an opening balance being registered over them, whether a tally's form has its machine being chosen over it, which tally of a book's list is opened beside it, which day of its pasture and whether it is laid out as a list, the tab a new formula is made in. */
 const unnarrowed = (place: Place): Place => {
   switch (place.kind) {
     case "consolidated-holdings":
@@ -692,6 +710,10 @@ const unnarrowed = (place: Place): Place => {
       return { kind: "pachislot-formula", machineId: place.machineId, formulaId: place.formulaId }
     case "opening-balance-new":
       return { kind: "book-view", bookId: place.bookId, view: "holdings" }
+    case "tally-new-machines":
+      return { kind: "tally-new", bookId: place.bookId }
+    case "tally-revise-machines":
+      return { kind: "tally-revise", bookId: place.bookId, playId: place.playId }
     case "tally":
       return { kind: "book-view", bookId: place.bookId, view: "tallies" }
     case "pasture-day":

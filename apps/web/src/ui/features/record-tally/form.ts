@@ -1,5 +1,4 @@
 import { parseIsoDate, type IsoDate } from "../../../core/calendar/calendar"
-import { bookNameOf, type MachineSummary } from "../../../core/catalog/catalog"
 import { tokenCommodity, type TokenKind } from "../../../core/commodity/commodity"
 import { ZERO, decimal, isNegative, isZero, negate, parseDecimal, toPlainString, type Decimal } from "../../../core/decimal/decimal"
 import { samePool, type Parlor, type SavingsPool } from "../../../core/parlor/parlor"
@@ -9,20 +8,8 @@ import type { PlayGameKind, PlayId } from "../../../core/play/play"
 import { Err, Ok, type Result } from "../../../core/result/result"
 import { tidyTyped } from "../../../core/text/tidy"
 import { rateOn, rateReachingBack, workedOut, type PricePoint } from "../../../core/valuation/valuation"
-import type { ComboboxOption } from "../../primitives/combobox"
 import { USER_MEMO_MOST, userMemoLength, userMemoOf } from "../../../core/tally/user-memo"
 import { userTagsOf } from "../../../core/tally/user-tags"
-
-/**
- * The machines a tally at a parlor may name, each by the name the halls
- * call it: the catalog's of its game, and — where the catalog lacks it —
- * the one it names already, which a tally kept before is not made to drop.
- * Never one typed.
- */
-export const machineChoicesOf = (machines: readonly MachineSummary[], held: string): readonly ComboboxOption[] => {
-  const listed = machines.map((machine) => ({ value: bookNameOf(machine), label: machine.name, ...(machine.hitChance === undefined ? {} : { note: machine.hitChance }) }))
-  return held.trim() === "" || listed.some((option) => option.value === held) ? listed : [{ value: held, label: held }, ...listed]
-}
 
 /**
  * The form for a tally in tokens at a parlor, as typed: every field text,

@@ -19,7 +19,7 @@ import { EmptyState, Loaded } from "../../primitives/states"
 import { toast } from "../../primitives/toast"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
-import { ViewHeader } from "../shell/ViewHeader"
+import { machineChoosingAt, TallyHeader, type MachineChoosing } from "./MachineChoosing"
 import { Withheld } from "../mummer/Withheld"
 import { ClockFields } from "./ClockFields"
 import { tokenTallyFormOf, playedAsRecordedAt, REVISING } from "./form"
@@ -53,6 +53,7 @@ function TokenTallyRevision(props: {
   readonly offered: ReturnType<typeof createOffered>
   readonly aside: () => TallyAside
   readonly onRevised: () => void
+  readonly choosing: MachineChoosing
 }): JSX.Element {
   const app = useApp()
   const recordedAt = props.recorded.tally.parlor
@@ -70,7 +71,7 @@ function TokenTallyRevision(props: {
   }
   return (
     <>
-      <div class="flex max-w-md flex-col gap-1.5 px-4 pt-4">
+      <div class="flex max-w-md flex-col gap-1.5 px-4 pt-4" classList={{ hidden: props.choosing.shown() }}>
         <Combobox
           label="店舗"
           placeholder="店舗を選ぶ"
@@ -81,14 +82,16 @@ function TokenTallyRevision(props: {
         />
         <p class="text-xs text-text-muted">店舗を直すと、この収支の貯玉も直した店舗へ移ります。</p>
       </div>
-      <TokenTallyEditor context={props.context} at={at()} initial={tokenTallyFormOf(props.recorded.tally)} playId={props.playId} aside={props.aside} words={REVISING} submit={submit} onRecorded={props.onRevised} />
+      <TokenTallyEditor context={props.context} at={at()} initial={tokenTallyFormOf(props.recorded.tally)} playId={props.playId} aside={props.aside} words={REVISING} submit={submit} onRecorded={props.onRevised} choosing={props.choosing} />
     </>
   )
 }
 
-export function ReviseTallyView(props: { readonly place: Place; readonly bookId: BookId; readonly playId: PlayId }): JSX.Element {
+export function ReviseTallyView(props: { readonly place: Place; readonly bookId: BookId; readonly playId: PlayId; readonly choosingMachine: boolean; readonly query: string }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
+  const machines: Place = { kind: "tally-revise-machines", bookId: props.bookId, playId: props.playId }
+  const choosing = machineChoosingAt(moves, machines, () => props.choosingMachine, () => props.query)
   const offered = createOffered()
   const [revising] = createResource(
     () => ({ bookId: props.bookId, playId: props.playId }),
@@ -100,10 +103,12 @@ export function ReviseTallyView(props: { readonly place: Place; readonly bookId:
     moves.go({ kind: "tally", bookId: props.bookId, playId: props.playId })
   }
   return (
-    <MainContent header={<ViewHeader place={props.place} title="収支の修正" />}>
+    <MainContent header={<TallyHeader place={props.place} machines={machines} title="収支の修正" choosing={choosing} />}>
       <Withheld kind="tally">
         <div class="max-w-5xl">
-          <ParlorListNote failure={offered.failure()} age={offered.age()} onRefreshed={offered.readAgain} />
+          <Show when={!choosing.shown()}>
+            <ParlorListNote failure={offered.failure()} age={offered.age()} onRefreshed={offered.readAgain} />
+          </Show>
           <Loaded outcome={revising()}>
             {(found) => {
               const tally: TallyHead = found.recorded.tally
@@ -111,11 +116,13 @@ export function ReviseTallyView(props: { readonly place: Place; readonly bookId:
               const aside = (): TallyAside => ({ ...asideOfTally(tally), clock: clock() })
               return (
                 <Show when={found.context.canWrite} fallback={<EmptyState title="この帳簿は閲覧のみです">修正するには、帳簿の所有者から編集者の権限を受け取ってください。</EmptyState>}>
-                  <ClockFields clock={clock()} onChange={setClock} />
+                  <div classList={{ hidden: choosing.shown() }}>
+                    <ClockFields clock={clock()} onChange={setClock} />
+                  </div>
                   <Switch>
                     <Match when={found.recorded.type === "token" && found.recorded} keyed>
                       {(recorded) => (
-                        <TokenTallyRevision bookId={props.bookId} playId={props.playId} context={found.context} recorded={recorded} offered={offered} aside={aside} onRevised={revised} />
+                        <TokenTallyRevision bookId={props.bookId} playId={props.playId} context={found.context} recorded={recorded} offered={offered} aside={aside} onRevised={revised} choosing={choosing} />
                       )}
                     </Match>
                     <Match when={found.recorded.type === "yen" && found.recorded} keyed>
@@ -131,6 +138,7 @@ export function ReviseTallyView(props: { readonly place: Place; readonly bookId:
                           words={REVISING}
                           submit={(tally, used) => writtenKeepingTerms(app.services.session, props.bookId, reviseYenTally(app.services.session, props.bookId, tally), used)}
                           onRecorded={revised}
+                          choosing={choosing}
                         />
                       )}
                     </Match>

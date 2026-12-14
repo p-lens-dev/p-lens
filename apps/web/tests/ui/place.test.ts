@@ -17,6 +17,8 @@ const PLACES: readonly Place[] = [
   { kind: "tally-new", bookId: "made-up" as never },
   { kind: "tally-days", bookId: "made-up" as never },
   { kind: "tally-revise", bookId: "made-up" as never, playId: "p1" as never },
+  { kind: "tally-new-machines", bookId: "made-up" as never },
+  { kind: "tally-revise-machines", bookId: "made-up" as never, playId: "p1" as never },
   { kind: "settings" },
   { kind: "settings-section", section: "appearance" },
   { kind: "settings-section", section: "backup" },
@@ -54,7 +56,7 @@ describe("places", () => {
   })
 
   test("a narrow window goes selection, content, detail", () => {
-    expect(PLACES.map(focusOf)).toEqual(["selection", "content", "content", "content", "content", "content", "selection", "content", "detail", "content", "content", "content", "selection", "content", "content", "content", "content", "detail", "detail", "detail", "content", "selection", "content", "content", "content", "content", "detail", "content", "detail", "selection"])
+    expect(PLACES.map(focusOf)).toEqual(["selection", "content", "content", "content", "content", "content", "selection", "content", "detail", "content", "content", "content", "content", "content", "selection", "content", "content", "content", "content", "detail", "detail", "detail", "content", "selection", "content", "content", "content", "content", "detail", "content", "detail", "selection"])
   })
 
   test("one step up from a tally is its list, then the book", () => {
@@ -128,6 +130,20 @@ describe("adding a tally by hand", () => {
     expect(placeOf("/books/made-up/tallies/p1/revise")).toEqual({ kind: "tally-revise", bookId: "made-up", playId: "p1" } as never)
     expect(parentOf({ kind: "tally-revise", bookId: "made-up" as never, playId: "p1" as never })).toEqual({ kind: "tally", bookId: "made-up", playId: "p1" } as never)
     expect(placeOf("/books/made-up/tallies/p1/elsewhere")).toEqual({ kind: "not-found", path: "/books/made-up/tallies/p1/elsewhere" })
+  })
+})
+
+describe("choosing a tally's machine", () => {
+  test("is a step below its form, on the same screen as the form", () => {
+    const adding = { kind: "tally-new", bookId: "made-up" as never } as const
+    const revising = { kind: "tally-revise", bookId: "made-up" as never, playId: "p1" as never } as const
+    expect(placeOf("/books/made-up/tallies/new/machines")).toEqual({ kind: "tally-new-machines", bookId: "made-up" } as never)
+    expect(placeOf("/books/made-up/tallies/p1/revise/machines")).toEqual({ kind: "tally-revise-machines", bookId: "made-up", playId: "p1" } as never)
+    expect(parentOf({ kind: "tally-new-machines", bookId: "made-up" as never })).toEqual(adding)
+    expect(parentOf({ kind: "tally-revise-machines", bookId: "made-up" as never, playId: "p1" as never })).toEqual(revising)
+    expect(screenOf({ kind: "tally-new-machines", bookId: "made-up" as never })).toBe(screenOf(adding))
+    expect(screenOf({ kind: "tally-revise-machines", bookId: "made-up" as never, playId: "p1" as never })).toBe(screenOf(revising))
+    expect(placeOf("/books/made-up/tallies/p1/revise/elsewhere")).toEqual({ kind: "not-found", path: "/books/made-up/tallies/p1/revise/elsewhere" })
   })
 })
 

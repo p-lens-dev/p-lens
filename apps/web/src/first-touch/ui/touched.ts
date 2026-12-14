@@ -15,6 +15,8 @@ const screenOf = (path: string): Screen => {
       return "live-record"
     case "tally-new":
     case "tally-revise":
+    case "tally-new-machines":
+    case "tally-revise-machines":
       return "tally"
     default:
       return "elsewhere"

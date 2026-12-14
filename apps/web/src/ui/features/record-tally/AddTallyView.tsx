@@ -18,7 +18,9 @@ import { enterLeavesField } from "../../primitives/enter-leaves"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import type { Submission as KeptSubmission } from "../../../parlors/port/submission-store"
-import { ViewHeader } from "../shell/ViewHeader"
+import { bookNameOf } from "../../../core/catalog/catalog"
+import { BorrowedMachineChooser } from "./BorrowedMachineChooser"
+import { machineChoosingAt, TallyHeader, type MachineChoosing } from "./MachineChoosing"
 import { Withheld } from "../mummer/Withheld"
 import { RECORDING, type SubmitWords } from "./form"
 import { createOffered } from "../parlor-offers/offered"
@@ -32,7 +34,8 @@ import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
 /**
  * The form a tally is typed into a book by hand with, by its totals, added
  * or set right: what it starts filled with, and what recording means, are
- * the caller's.
+ * the caller's. While its machine is being chosen the form is hidden and
+ * kept, the machine search shown in its place.
  */
 export function YenTallyEditor(props: {
   readonly context: RecordingContext
@@ -52,6 +55,7 @@ export function YenTallyEditor(props: {
   readonly onRecorded: (tally: YenTally) => void
   readonly onGameSwitched?: (gameKind: PlayGameKind) => void
   readonly onParlorChosen?: (key: string) => void
+  readonly choosing: MachineChoosing
 }): JSX.Element {
   const editing = createYenTallyEditing({
     context: props.context,
@@ -61,7 +65,6 @@ export function YenTallyEditor(props: {
     initial: props.initial,
     playIdOn: props.playIdOn,
     aside: () => props.aside,
-    refused: "adding",
     leftFrom: (game) => ({ type: "entry", game, bookId: props.bookId }),
     submit: props.submit,
     onRecorded: props.onRecorded,
@@ -71,22 +74,35 @@ export function YenTallyEditor(props: {
   /** Whether the tags and note are open: from the first where the tally holds some, so a tally set right shows them. */
   const [notesOpen, setNotesOpen] = createSignal(props.initial.userTags.length > 0 || props.initial.userMemo !== "")
   return (
-    <form autocomplete="off" class="flex flex-col gap-5 p-4" noValidate onSubmit={(event) => void editing.submit(event)} onKeyDown={enterLeavesField}>
-      <div class="flex flex-col gap-5">
-        <DayAndHours editing={editing} />
-        <ParlorField editing={editing} />
-      </div>
-      <GameKindField editing={editing} />
-      <MachineField editing={editing} />
-      <SidesFields editing={editing} notes={<NotesButton tags={editing.form().userTags} memo={editing.form().userMemo} invalid={editing.problemAt("user-memo") !== undefined} open={notesOpen()} onToggle={() => setNotesOpen((open) => !open)} />} />
-      <Unfolding open={notesOpen()} gap="-mt-5">
-        <div class={HALF_ON_A_WIDE_SCREEN}>
-          <NotesRow tags={editing.form().userTags} onTagsChange={editing.set("userTags")} used={props.context.userTags} memo={editing.form().userMemo} onMemoChange={editing.set("userMemo")} memoError={editing.problemOf("user-memo")} />
+    <>
+      <form autocomplete="off" class="flex flex-col gap-5 p-4" classList={{ hidden: props.choosing.shown() }} noValidate onSubmit={(event) => void editing.submit(event)} onKeyDown={enterLeavesField}>
+        <div class="flex flex-col gap-5">
+          <DayAndHours editing={editing} />
+          <ParlorField editing={editing} />
         </div>
-      </Unfolding>
-      <Weighing editing={editing} />
-      <EntryAndSubmit editing={editing} words={props.words} />
-    </form>
+        <GameKindField editing={editing} />
+        <MachineField editing={editing} choosing={props.choosing} />
+        <SidesFields editing={editing} notes={<NotesButton tags={editing.form().userTags} memo={editing.form().userMemo} invalid={editing.problemAt("user-memo") !== undefined} open={notesOpen()} onToggle={() => setNotesOpen((open) => !open)} />} />
+        <Unfolding open={notesOpen()} gap="-mt-5">
+          <div class={HALF_ON_A_WIDE_SCREEN}>
+            <NotesRow tags={editing.form().userTags} onTagsChange={editing.set("userTags")} used={props.context.userTags} memo={editing.form().userMemo} onMemoChange={editing.set("userMemo")} memoError={editing.problemOf("user-memo")} />
+          </div>
+        </Unfolding>
+        <Weighing editing={editing} />
+        <EntryAndSubmit editing={editing} words={props.words} />
+      </form>
+      <Show when={props.choosing.shown()}>
+        <BorrowedMachineChooser
+          gameKind={editing.form().gameKind}
+          query={props.choosing.query()}
+          onQuery={props.choosing.onQuery}
+          onChoose={(machine) => {
+            editing.set("machine")(bookNameOf(machine))
+            props.choosing.close()
+          }}
+        />
+      </Show>
+    </>
   )
 }
 
@@ -94,9 +110,11 @@ export function YenTallyEditor(props: {
  * Adding a tally to a book by hand, by its totals: what it made, what it was
  * expected to be worth, and how much of that it earned.
  */
-export function AddTallyView(props: { readonly place: Place; readonly bookId: BookId }): JSX.Element {
+export function AddTallyView(props: { readonly place: Place; readonly bookId: BookId; readonly choosingMachine: boolean; readonly query: string }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
+  const machines: Place = { kind: "tally-new-machines", bookId: props.bookId }
+  const choosing = machineChoosingAt(moves, machines, () => props.choosingMachine, () => props.query)
   const fresh = app.services.newPlayId()
   const [context] = createResource(
     () => ({ bookId: props.bookId, revision: app.revision() }),
@@ -107,10 +125,12 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
   const recalledParlorKey = (found: RecordingContext): string =>
     ((key) => (key !== undefined && offersByKey(parlorOffers(found.parlors, offered.list(), offered.submissions(), undefined)).has(key) ? key : ""))(recalledTallyParlor(app.services.preferences.tallyParlor(), app.services.businessDay()))
   return (
-    <MainContent header={<ViewHeader place={props.place} title="収支を追加" />}>
+    <MainContent header={<TallyHeader place={props.place} machines={machines} title="収支を追加" choosing={choosing} />}>
       <Withheld kind="tally">
         <div class="max-w-5xl">
-          <ParlorListNote failure={offered.failure()} age={offered.age()} onRefreshed={offered.readAgain} />
+          <Show when={!choosing.shown()}>
+            <ParlorListNote failure={offered.failure()} age={offered.age()} onRefreshed={offered.readAgain} />
+          </Show>
           <Loaded outcome={context()}>
             {(found) => (
               <Show when={found.canWrite} fallback={<EmptyState title="この帳簿は閲覧のみです">記録するには、帳簿の所有者から編集者の権限を受け取ってください。</EmptyState>}>
@@ -126,6 +146,7 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
                   submit={(tally, used) => writtenKeepingTerms(app.services.session, props.bookId, recordYenTally(app.services.session, props.bookId, tally), used)}
                   onGameSwitched={app.services.preferences.setTallyGame}
                   onParlorChosen={(key) => app.services.preferences.setTallyParlor(writtenTallyParlor(app.services.businessDay(), key))}
+                  choosing={choosing}
                   onRecorded={(tally) => {
                     app.wrote()
                     moves.go({ kind: "tally", bookId: props.bookId, playId: tally.id })

@@ -1,7 +1,5 @@
 import { createSignal, Index, Show, type JSX } from "solid-js"
 
-import { bookNameOf } from "../../../core/catalog/catalog"
-import { machineMatches } from "../../../core/catalog/description"
 import { identityKey } from "../../../core/parlor/parlor"
 import type { PlayGameKind } from "../../../core/play/play"
 import { Button } from "../../primitives/button"
@@ -21,13 +19,14 @@ import { describeError } from "../../wording/errors"
 import * as PachinkoWording from "../../wording/pachinko/inference"
 import { stayWhileOffline } from "../../primitives/leaving"
 import { InlineNumberInput } from "../../primitives/inline-number-input"
-import { locateFailedText, parlorChoiceText, SURVEY_OFFLINE, TYPED_PARLOR_REFUSED, typedMachineRefused } from "../../wording/parlor"
+import { locateFailedText, parlorChoiceText, SURVEY_OFFLINE, TYPED_PARLOR_REFUSED } from "../../wording/parlor"
 import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import * as PachislotWording from "../../wording/pachislot/inference"
 import { triggerWordsOf } from "../../wording/pachislot/trigger"
 import type { SubmitWords } from "./form"
 import type { YenTallyEditing } from "./yen-tally-editing"
+import { ChosenMachineField, type MachineChoosing } from "./MachineChoosing"
 import { HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, NEW_AT_WON, returnedOf, savingsTypedAny, yenSidesOf, type AtHistoryForm, type AtWonForm, type YenSides } from "./yen-tally-form"
 import { isNegative, isZero, toPlainString, type Decimal } from "../../../core/decimal/decimal"
 import { amountText, formatYen } from "../../wording/numbers"
@@ -168,47 +167,27 @@ function CabinetNumberInput(props: { readonly editing: YenTallyEditing }): JSX.E
   )
 }
 
-/** The catalog's machines of the play's game to choose from, with its cabinet's number beside it. */
-function MachineChoice(props: { readonly editing: YenTallyEditing; readonly refused: boolean; readonly onSearching: (searching: boolean) => void }): JSX.Element {
+/**
+ * The machine a play was on, one of the catalog's of its game or none, with
+ * its cabinet's number beside it: chosen on the machine search a step below
+ * the form, which knows the game chosen.
+ */
+export function MachineField(props: { readonly editing: YenTallyEditing; readonly choosing: MachineChoosing }): JSX.Element {
   const editing = props.editing
   return (
-    <Combobox
-      label="機種"
-      placeholder="指定しない"
-      options={editing.machines().map((machine) => ({ value: bookNameOf(machine), label: machine.name, ...(machine.hitChance === undefined ? {} : { note: machine.hitChance }) }))}
-      value={editing.form().machine === "" ? undefined : editing.form().machine}
-      onChange={(name) => editing.set("machine")(name ?? "")}
-      matches={(name, typed) => editing.machines().some((machine) => bookNameOf(machine) === name && machineMatches(machine, typed))}
-      invalid={props.refused || editing.lacked("machine")}
-      onFocus={() => {
-        editing.nudge.settle()
-        editing.weighNudge.settle()
-      }}
-      onTyped={editing.setMachineTyped}
-      onSearching={props.onSearching}
-      beside={
-        <CabinetNumberInput editing={editing} />
-      }
-    />
-  )
-}
-
-/** The machine a play was on, one of the catalog's of its game or none: a field of its own for each game, so nothing typed for the one stands in the other's. */
-export function MachineField(props: { readonly editing: YenTallyEditing }): JSX.Element {
-  const editing = props.editing
-  const [searching, setSearching] = createSignal(false)
-  /** A typed name is refused once the field is left with it, and not while it is still a search. */
-  const refused = (): boolean => editing.machineTypedOnly() && !searching()
-  return (
-    <div class={`flex flex-col gap-1.5 ${HALF_ON_A_WIDE_SCREEN}`}>
-      <Show when={editing.form().gameKind} keyed>
-        {(_gameKind) => <MachineChoice editing={editing} refused={refused()} onSearching={setSearching} />}
-      </Show>
-      <Show when={refused()}>
-        <p role="alert" class="text-xs text-negative">
-          {typedMachineRefused(editing.refused)}
-        </p>
-      </Show>
+    <div class={HALF_ON_A_WIDE_SCREEN}>
+      <ChosenMachineField
+        machine={editing.form().machine}
+        placeholder="指定しない"
+        invalid={editing.lacked("machine")}
+        choosing={props.choosing}
+        onFocus={() => {
+          editing.nudge.settle()
+          editing.weighNudge.settle()
+        }}
+        onClear={() => editing.set("machine")("")}
+        beside={<CabinetNumberInput editing={editing} />}
+      />
     </div>
   )
 }
