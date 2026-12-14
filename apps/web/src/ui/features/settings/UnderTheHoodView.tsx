@@ -1,10 +1,14 @@
-import type { JSX } from "solid-js"
+import { Show, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
 import { SampleBookGuide } from "../../../sample-book"
 
+import { useApp } from "../../context"
 import type { Place } from "../../navigation/place"
+import { InfoIcon } from "../../primitives/icons"
+import { formatCount } from "../../wording/numbers"
 import { UNDER_THE_HOOD_TITLE } from "../../wording/under-the-hood"
+import { TRIALS_BEYOND, TRIALS_BY_HAND, TRIALS_ON_IMPORT } from "../../../core/pachinko/inference"
 import * as PachinkoViews from "../pachinko"
 import { ViewHeader } from "../shell/ViewHeader"
 import { TopBarMarks } from "./TopBarMarks"
@@ -22,6 +26,25 @@ function Fold(props: { readonly title: string; readonly children: JSX.Element })
   )
 }
 
+/** The circled i a figure's details open from, drawn in a sentence as the screens draw it. */
+const InfoMark = (): JSX.Element => (
+  <span role="img" aria-label="i" class="mx-0.5 inline-block align-[-0.15em] text-text-muted [&_svg]:size-[1.1em]">
+    <InfoIcon />
+  </span>
+)
+
+/** A count of trials as a sentence says it: 200万回. */
+const trialsText = (trials: number): string => `${formatCount(trials / 10_000)}万回`
+
+/** One thing kept out of 収支, its name and what it is, in a list of them. */
+function Kept(props: { readonly name: string; readonly children: JSX.Element }): JSX.Element {
+  return (
+    <li>
+      <span class="font-semibold text-text-primary">{props.name}</span>：{props.children}
+    </li>
+  )
+}
+
 /**
  * このアプリの仕様: what cannot be seen from the screens alone, each folded under a
  * heading that says it in a line — what the colours of the buttons say,
@@ -34,10 +57,12 @@ function Fold(props: { readonly title: string; readonly children: JSX.Element })
  * pachinko's live spin performance stand for, which formula opens first,
  * how many jackpots a bonus is, how a pachislot play's medals in hand are
  * likely reckoned at 収支を記帳, what stays out of 収支, how 推定期待値
- * answers, how a sample book is made, and when a backup is made. Never how to use the app, which its
+ * is worked out, how long an operation can be taken back, how a sample
+ * book is made, and when a backup is made. Never how to use the app, which its
  * own site says, nor anything of the catalog, which its users make.
  */
 export function UnderTheHoodView(props: { readonly place: Place }): JSX.Element {
+  const app = useApp()
   return (
     <MainContent header={<ViewHeader place={props.place} title={UNDER_THE_HOOD_TITLE} />}>
       <div class="max-w-3xl">
@@ -52,13 +77,24 @@ export function UnderTheHoodView(props: { readonly place: Place }): JSX.Element 
           <Fold title="上のバーに出るアイコン（押すとどうなるか）">
             <TopBarMarks />
           </Fold>
-          <Fold title="勝ち分の記録（現金は増加しない）">
-            <p>勝った分は、現金ではなく景品（特殊景品・端玉景品等）として帳簿に残ります。玉やメダルを景品に替えるときに出る端数は、換算調整勘定で合わせます。</p>
+          <Fold title="勝ち分の記録">
+            <p>勝っても、帳簿の現金は増えません。勝った分は、現金ではなく景品（特殊景品・端玉景品等）として帳簿に残ります。玉やメダルを景品に替えるときに出る端数は、換算調整勘定で合わせます。</p>
             <p>記録するのは、現金で玉やメダルを借りてから景品に交換するまでです。景品を受け取ったあとのことは記録しません。</p>
           </Fold>
           <Fold title="帳簿の形式（hledger のテキスト）">
             <p>帳簿は会計ソフト hledger のテキスト形式で、この端末に保存されます。貯玉は店ごとの通貨として、交換率と一緒に記録します。</p>
             <p>帳簿は仲間うちで共有でき、複数の帳簿をまとめた連結会計も見られます。</p>
+            <Show when={app.services.accountingPolicy} keyed>
+              {(policy) => (
+                <p>
+                  帳簿の付け方は、公式サイトの
+                  <a href={policy.address} target="_blank" rel="noreferrer" class="text-accent hover:underline">
+                    {policy.title}
+                  </a>
+                  にまとめています。
+                </p>
+              )}
+            </Show>
           </Fold>
           <Fold title="日付の区切り（標準は午前5時）">
             <p>稼働の日付は営業日で数えます。0時から5時までの稼働は、前の日の分になります。切り替わる時刻は、設定の「日付の区切り」で変えられます。</p>
@@ -86,13 +122,12 @@ export function UnderTheHoodView(props: { readonly place: Place }): JSX.Element 
           <Fold title="回転率の記号と時給の目安">
             <p>パチンコライブ計測の回転率の横の記号は、1回転あたりの期待値を、どの機種でも1時間200回転として時給に直したものです。記号ごとの時給はこうなります。</p>
             <PachinkoViews.StandingMarksLegend />
-            <p class="text-xs text-text-muted">上の4つは、100回転以上測って、期待時給のぶれ（標準偏差）が約1,070円以内に収まったうえで、打った時間で順に出ます。回転率の低い台ほど、ぶれが収まるまでに多く回します。赤い星は30分、金の星は60分、金の六芒星は90分、王冠は120分からで、それまではその時点で出せるいちばん上の記号で止まります。期待値（1回転）の横の i にある期待時給は、算出条件に1時間の回転数があればそれを使います。</p>
           </Fold>
           <Fold title="仕事量と期待時給（パチンコライブ計測）">
-            <p>期待値（1回転）は、ここまでに測った回転率での回転単価です。横の i の期待時給は、それに算出条件の1時間の回転数（時速）を掛けたものです。</p>
-            <p>期待値（ここまで）の横の i の仕事量は、今から21:00まで打ち続けたときの期待値です。閉店時刻は地域で違うので、どの店でも21:00までとします。ここまでの期待値に、これから打つ回転数と今の回転単価を掛けたものを足します。</p>
+            <p>期待値（1回転）は、ここまでに測った回転率での回転単価です。横の<InfoMark />の期待時給は、それに算出条件の1時間の回転数（時速）を掛けたものです。</p>
+            <p>期待値（ここまで）の横の<InfoMark />の仕事量は、今から21:00まで打ち続けたときの期待値です。閉店時刻は地域で違うので、どの店でも21:00までとします。ここまでの期待値に、これから打つ回転数と今の回転単価を掛けたものを足します。</p>
             <p>これから打つ回転数は、今から21:00までを、2時間ごとに10分休む（110分打って10分休む）として打つ時間を出し、時速を掛けたものです。21:00を過ぎていれば、ここまでの期待値と同じです。</p>
-            <p>範囲は、回転率の横の i にある回転率の範囲の両端で、これから打つ分の回転単価を計算し直したものです。確率はその回転率の範囲と同じです。ここまで打った分は、回転率がどうであれ期待値は変わらないので、範囲に入れません。</p>
+            <p>範囲は、回転率の横の<InfoMark />にある回転率の範囲の両端で、これから打つ分の回転単価を計算し直したものです。確率はその回転率の範囲と同じです。ここまで打った分は、回転率がどうであれ期待値は変わらないので、範囲に入れません。</p>
             <p>時速は算出条件の1時間の回転数です。算出条件にないときは、回転率の記号と同じく1時間200回転とします。</p>
           </Fold>
           <Fold title="算出条件の自動選択の順位">
@@ -109,19 +144,23 @@ export function UnderTheHoodView(props: { readonly place: Place }): JSX.Element 
             <p>目安は、最後に数えた持ちメダル（なければ開始時の持ちメダル）に、そこから借りたメダルと貯メダルの引出を足し、その後のゲームの増減を足したものです。</p>
             <p>ボーナス機は、ボーナス1回あたりの純増と、残りのゲームの増減（設定1の機械割から割り出したもの）で数えます。AT機は、ATの獲得枚数（入れていなければ平均獲得枚数）と、通常時のベースで数えます。</p>
           </Fold>
-          <Fold title="失効・交換率変動の扱い（収支に含めない）">
-            <p>貯玉の失効や、店の交換率が変わって貯玉の値打ちが増えたり減ったりした分は、「その他損益」として別に出します。稼働の収支には入れません。</p>
+          <Fold title="収支に含まれない項目">
+            <p>次のものは、稼働の収支には入れません。</p>
+            <ul class="flex list-disc flex-col gap-1 pl-5">
+              <Kept name="失効">期限切れや退会で、店に貯玉・貯メダルを失効させられた分です。「その他損益」の失効損として別に出します。</Kept>
+              <Kept name="交換率の変更">店の交換率が変わって、貯玉・貯メダルの値打ちが増えたり減ったりした分です。「その他損益」として別に出します。</Kept>
+              <Kept name="開始残高・残高調整">貯玉・貯メダルの数を合わせるためのもので、損も得もしていないものとして記録します。</Kept>
+              <Kept name="玉・メダルの受渡し">ノリ打ちなどで、ほかの人に渡した・ほかの人から受け取った玉やメダルです。</Kept>
+            </ul>
           </Fold>
-          <Fold title="推定期待値の再現性">
-            <p>同じ稼働は、何度推定しても同じ結果になります。押し直して引き直すことはできません。</p>
-            <p>めったにない展開の稼働は、期待値の代わりに「約○回に1回」の珍しさで出ます。手がかりが少なすぎる稼働は、推定できないと出ます。</p>
+          <Fold title="推定期待値の出し方">
+            <p>パチンコの収支を手で入れたときの推定期待値は、機種の算出条件どおりに台を{trialsText(TRIALS_BY_HAND)}打ってみて、入力した稼働時間・投資額・回収額（入れていれば大当り回数も）に近い結果になった試行を集め、その真ん中を推定回転率・推定期待値とします。打つ前の台は、ボーダーより1回転低いものと見込んで始めます。</p>
+            <p>近い試行が少なすぎるときは、{trialsText(TRIALS_BEYOND)}で打ち直します。ほかのアプリから取り込んだ収支は{trialsText(TRIALS_ON_IMPORT)}から始め、足りなければ{trialsText(TRIALS_BY_HAND)}で打ち直します。</p>
+            <p>同じ稼働は、何度推定しても同じ結果になります。めったにない展開の稼働は「約○回に1回」の珍しさで、手がかりが少なすぎる稼働は推定できないと出ます。</p>
           </Fold>
-          <Fold title="操作履歴の軽量化（90日より前）">
-            <p>帳簿の操作履歴（logs/activity.jsonl）は、ずっと残します。ただし90日より前の行からは、そのときファイルのどこをどう書き換えたかの記録を外して、軽くします。いつ・誰が・何をしたかは残ります。アプリを開いて1分ほどたったころに、書き込める帳簿ごとに1回だけ行います。</p>
-            <p>収支の削除は、この記録が残っている90日のあいだ、操作履歴の「取り消す」で元に戻せます。ほかの帳簿へ移した収支は戻せません。</p>
-            <p>貯玉・貯メダルの開始残高・残高調整・交換払出・失効も、同じ90日のあいだ「取り消す」で取り消せます。仕訳は帳簿から取り除かれ、取り消したことが操作履歴に残ります。仕訳を直接書き換えていると取り消せません。あとから残高調整をしていると、その調整の増減はそのまま残ります。</p>
-            <p>交換率の変更も、同じように取り消せます。前の交換率に戻りますが、交換払出など、記録したときの交換率が仕訳に書かれているものは変わりません。取り消すと交換率の決まっていない日に記録が残るときは、取り消せません。</p>
-            <p>アプリは、どのファイルも自動では消しません。仕訳・計測履歴・お気に入りなども、ずっと残ります。</p>
+          <Fold title="操作履歴の取り消し期限（90日）">
+            <p>収支の削除、貯玉・貯メダルの開始残高・残高調整・交換払出・失効、交換率の変更は、操作履歴の「取り消す」で戻せます。90日を過ぎると取り消せません。</p>
+            <p>ほかの帳簿へ移した収支と、仕訳を直接書き換えたものは取り消せません。アプリは、どのファイルも自動では消しません。</p>
           </Fold>
           <Fold title="サンプル帳簿の作られ方">
             <SampleBookGuide />

@@ -2,7 +2,7 @@ import { For, type JSX } from "solid-js"
 
 import { useApp } from "../../context"
 import { BackupIcon, CloudOffIcon, CollisionIcon, KeptOnDeviceIcon, MaskIcon, NewVersionIcon, QuestionIcon, RefreshIcon, StoppedIcon } from "../../primitives/icons"
-import { noteText } from "../../wording/backup"
+import { backupButtonText, noteText } from "../../wording/backup"
 import { MUMMER_HEADING, PLAIN_LABEL } from "../../wording/mummer"
 import { SYNC_NOW, troubleText } from "../../wording/sync"
 import { OFFLINE_READY, UPDATE_READY } from "../../wording/update"
@@ -29,9 +29,25 @@ const SYNC: readonly Mark[] = [
   { look: StoppedIcon, paint: RED, name: troubleText("stopped"), when: "途中の変更が届いていないか、同期が止まっている間、出ます。", pressed: "「端末の同期」か「帳簿の共有」を開きます。理由が書いてあります。" },
 ]
 
+/** The backup's mark as the top bar draws it: in the text's own colour, with the red dot it wears while a book wants backing up. */
+const BackupMark = (props: { readonly dotted: boolean }): JSX.Element => (
+  <span class="relative">
+    <BackupIcon />
+    {props.dotted ? <span aria-hidden="true" class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-negative ring-2 ring-surface-2" /> : undefined}
+  </span>
+)
+
+const BACKUP_PRESSED = "設定の「バックアップ」を開きます。押しただけでは、何も送りません。"
+
 const BACKUP: readonly Mark[] = [
-  { look: BackupIcon, paint: "text-negative", name: noteText("never"), when: "一度もバックアップしていない帳簿があると、赤で出ます。", pressed: "設定の「バックアップ」を開きます。押しただけでは、何も送りません。" },
-  { look: BackupIcon, paint: QUIET, name: noteText("changed"), when: "バックアップしたあとに帳簿が変わると、灰色で出ます。", pressed: "設定の「バックアップ」を開きます。押しただけでは、何も送りません。" },
+  { look: () => <BackupMark dotted={false} />, paint: "text-text-primary", name: backupButtonText(undefined), when: "いつも出ています。", pressed: BACKUP_PRESSED },
+  {
+    look: () => <BackupMark dotted />,
+    paint: "text-text-primary",
+    name: `${noteText("never")}・${noteText("changed")}`,
+    when: "一度もバックアップしていない帳簿か、バックアップしたあとに変わった帳簿があると、赤い点が付きます。幅の広い画面では、そのどちらかを横に言葉でも出します。",
+    pressed: BACKUP_PRESSED,
+  },
 ]
 
 const VERSION: readonly Mark[] = [

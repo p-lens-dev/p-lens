@@ -214,6 +214,7 @@ export const createServices = (): Services => {
     operatorPage: DEPLOYMENT.operatorPage,
     landingPage: DEPLOYMENT.landingPage,
     installGuide: DEPLOYMENT.installGuide,
+    accountingPolicy: DEPLOYMENT.accountingPolicy,
     version: import.meta.env.VITE_APP_VERSION as string,
     today: () => localDayOf(clock()),
     businessDay: () => businessDayOf(clock(), preferences.businessDayTurn()),

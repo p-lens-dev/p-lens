@@ -1,8 +1,8 @@
 import { For, type JSX } from "solid-js"
 
-import { BORDER_GRADES, type BorderGrade, type BorderMark } from "../../../../core/pachinko/border-standing"
+import { BORDER_GRADES, gateOf, SPINS_BEFORE_GATES, type BorderGrade, type BorderMark } from "../../../../core/pachinko/border-standing"
 import { CrownIcon, HexagramIcon, StarIcon, StarOutlineIcon, TrianglesDownIcon, TriangleUpIcon } from "../../../primitives/icons"
-import { borderMarkSays, gradeFloorText } from "../../../wording/pachinko/play"
+import { borderMarkSays, gateMinutesText, NO_GATE, gateSpinsText, gateWobbleText, gradeFloorText } from "../../../wording/pachinko/play"
 
 const DRAWN = "[&_svg]:inline [&_svg]:h-3.5 [&_svg]:w-auto [&_svg]:align-[-0.15em]"
 
@@ -30,28 +30,40 @@ export function StandingMark(props: { readonly mark: BorderMark }): JSX.Element 
   )
 }
 
-/** Every mark a play's spin performance can wear, the best first, as a table of two columns: the mark, and the hour's worth it stands for. */
+/**
+ * Every mark a play's spin performance can wear, the best first, as a
+ * table: the mark, the hour's worth it stands for, and for the best four
+ * the minutes played and the wobble in the hour's worth they wait for,
+ * with the spins they wait for as well said under it.
+ */
 export function StandingMarksLegend(): JSX.Element {
   return (
-    <table class="w-full text-xs">
-      <thead>
-        <tr class="border-b border-border text-left text-text-muted">
-          <th scope="col" class="w-12 py-1 font-normal">記号</th>
-          <th scope="col" class="py-1 font-normal">時給換算</th>
-        </tr>
-      </thead>
-      <tbody>
-        <For each={BORDER_GRADES}>
-          {(grade: BorderGrade) => (
-            <tr class="border-b border-border/50 last:border-b-0">
-              <td class="py-1">
-                <StandingMark mark={{ standing: BORDER_GRADES.indexOf(grade) < BORDER_GRADES.indexOf("near") ? "above" : "below", grade }} />
-              </td>
-              <td class="py-1 tabular-nums">{gradeFloorText(grade)}</td>
-            </tr>
-          )}
-        </For>
-      </tbody>
-    </table>
+    <div class="flex flex-col gap-1">
+      <table class="w-full text-xs">
+        <thead>
+          <tr class="border-b border-border text-left text-text-muted">
+            <th scope="col" class="w-12 py-1 font-normal">記号</th>
+            <th scope="col" class="py-1 font-normal">時給換算</th>
+            <th scope="col" class="py-1 font-normal">経過時間</th>
+            <th scope="col" class="py-1 font-normal">時給のブレ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={BORDER_GRADES}>
+            {(grade: BorderGrade) => (
+              <tr class="border-b border-border/50 last:border-b-0">
+                <td class="py-1">
+                  <StandingMark mark={{ standing: BORDER_GRADES.indexOf(grade) < BORDER_GRADES.indexOf("near") ? "above" : "below", grade }} />
+                </td>
+                <td class="py-1 tabular-nums">{gradeFloorText(grade)}</td>
+                <td class="py-1 tabular-nums">{((gate) => (gate === undefined ? NO_GATE : gateMinutesText(gate.minutes)))(gateOf(grade))}</td>
+                <td class="py-1 tabular-nums">{((gate) => (gate === undefined ? NO_GATE : gateWobbleText(gate.wobble)))(gateOf(grade))}</td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+      <p class="text-xs text-text-muted">{gateSpinsText(SPINS_BEFORE_GATES)}</p>
+    </div>
   )
 }

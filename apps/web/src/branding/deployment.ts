@@ -25,6 +25,8 @@ export type Deployment = {
   readonly landingPage: string | undefined
   /** Where its site shows how to install the app — on a computer, and to a phone's home screen — where it has such a page. */
   readonly installGuide: string | undefined
+  /** Where its site sets out the accounting the books keep to, and what that is called, where it has such a page. */
+  readonly accountingPolicy: { readonly address: string; readonly title: string } | undefined
   /** Who runs it, as a page of theirs that says so and where they are written to. */
   readonly operatorPage: string
 }

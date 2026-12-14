@@ -16,7 +16,7 @@ import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { formatDay } from "../../wording/dates"
 import { formatCount, formatSignedYen, formatTheoreticalYen, toneOf, UNSEEN_ACTUAL, UNSEEN_THEORETICAL } from "../../wording/numbers"
-import { tallyTitle } from "../../wording/tallies"
+import { memoHeadOf, tallyTitleOf, TITLE_SEPARATOR, type TallyTitle } from "../../wording/tallies"
 import { PeriodPicker } from "../period/PeriodPicker"
 import { ViewHeader } from "../shell/ViewHeader"
 import { seal } from "../../../mummer"
@@ -24,6 +24,50 @@ import { seal } from "../../../mummer"
 const TONES = { positive: "text-positive", negative: "text-negative", neutral: "text-text-primary" } as const
 
 const selectedTally = (place: Place): string | undefined => (place.kind === "tally" ? place.playId : undefined)
+
+/** How many full-width characters of a note a list keeps in sight however long the parlor's name beside it. */
+const MEMO_KEPT = 4
+
+/** How wide a text runs in full-width characters: a half-width one, ASCII or half-width kana, counts half. */
+const fullWidthsOf = (text: string): number =>
+  Array.from(text).reduce((sum, character) => {
+    const point = character.codePointAt(0) ?? 0
+    return sum + (point < 0x100 || (point >= 0xff61 && point <= 0xff9f) ? 0.5 : 1)
+  }, 0)
+
+/**
+ * A tally's title on one line. A parlor with a note is two pieces: a long
+ * note gives way first, down to its first few characters, and the
+ * parlor's name is clipped after it; a note no longer than that is kept
+ * whole and takes no more room than it needs. Only the note's head is
+ * shown, and it is cut off with no ellipsis, which would take the room of
+ * a character the parlor's name could have.
+ */
+function TitleLine(props: { readonly title: TallyTitle }): JSX.Element {
+  return (
+    <Show
+      when={props.title.type === "parlor-and-memo" ? props.title : undefined}
+      keyed
+      fallback={<span class="truncate text-text-primary">{props.title.type === "whole" ? props.title.text : ""}</span>}
+    >
+      {(title) => <MemoLine shownParlor={title.shownParlor} shownMemo={memoHeadOf(title.shownMemo)} />}
+    </Show>
+  )
+}
+
+/** A parlor's name and the head of its note, on one line. */
+function MemoLine(props: { readonly shownParlor: string; readonly shownMemo: string }): JSX.Element {
+  const kept = (): boolean => fullWidthsOf(props.shownMemo) <= MEMO_KEPT
+  return (
+    <span class="flex min-w-0 whitespace-nowrap text-text-primary">
+      <span class="min-w-0 truncate">{props.shownParlor}</span>
+      <span class="shrink-0 whitespace-pre text-text-muted">{TITLE_SEPARATOR}</span>
+      <span class="overflow-hidden" classList={{ "shrink-0": kept(), "shrink-[100]": !kept() }} style={{ "min-width": kept() ? undefined : `${MEMO_KEPT}em` }}>
+        {props.shownMemo}
+      </span>
+    </span>
+  )
+}
 
 /**
  * One tally of the list: what it is and its day, and at the row's end what
@@ -58,7 +102,7 @@ function TallyRow(props: { readonly tally: ListedTally; readonly selected: boole
         classList={{ "bg-surface-3": props.selected, "hover:bg-surface-3/60": !props.selected, "animate-[refuse_480ms_ease-out]": refusing() }}
       >
         <div class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-text-primary">{tallyTitle(props.tally, props.tally.parlorName, app.machineNames())}</span>
+          <TitleLine title={tallyTitleOf(props.tally, props.tally.parlorName, app.machineNames())} />
           <span class="text-xs text-text-muted">{formatDay(props.tally.date)}</span>
         </div>
         <div class="flex flex-col items-end text-sm tabular-nums text-text-secondary">

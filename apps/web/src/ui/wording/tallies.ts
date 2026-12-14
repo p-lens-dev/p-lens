@@ -77,6 +77,23 @@ export const shownDescription = (description: string): string => {
 }
 
 /**
+ * What a tally is called in a list, in its parts: a whole name, or the
+ * parlor and the note written of it, set apart so that a list can clip a
+ * long parlor's name and still show the note.
+ */
+export type TallyTitle = { readonly type: "whole"; readonly text: string } | { readonly type: "parlor-and-memo"; readonly shownParlor: string; readonly shownMemo: string }
+
+/**
+ * What of a note a list shows beside a parlor: up to its first space, half
+ * or full width. A book keeps a note on one line, its line breaks turned to
+ * spaces, so this is its first line where it had several.
+ */
+export const memoHeadOf = (memo: string): string => memo.split(/[ \u3000]/u)[0] ?? memo
+
+/** Between a parlor and its note in a tally's title. */
+export const TITLE_SEPARATOR = " | "
+
+/**
  * What a tally is called in a list: its machine, as the halls call it. A
  * tally taken in from another app keeps what that app called it, which is
  * all its description is. One that names no machine is called by its
@@ -84,10 +101,26 @@ export const shownDescription = (description: string): string => {
  * one with none of them was typed in by hand with nothing to call it by,
  * and is called that — its day stands under it already.
  */
-export const tallyTitle = (tally: TallySummary, parlorName: string | undefined, machineNames: MachineNames): string =>
-  (tally.machine === undefined ? undefined : shownNameOf(machineNames, tally.machine)) ??
-  (tally.importedFrom !== undefined && shownDescription(tally.description) !== "" ? shownDescription(tally.description) : undefined) ??
-  ([parlorName === undefined ? undefined : parlorNameText(seal.parlor(parlorName)), tally.userMemo === undefined ? undefined : userMemoText(seal.memo(tally.userMemo))].filter((side) => side !== undefined).join(" | ") || "手入力した収支")
+export const tallyTitleOf = (tally: TallySummary, parlorName: string | undefined, machineNames: MachineNames): TallyTitle => {
+  const named = (tally.machine === undefined ? undefined : shownNameOf(machineNames, tally.machine)) ??
+    (tally.importedFrom !== undefined && shownDescription(tally.description) !== "" ? shownDescription(tally.description) : undefined)
+  if (named !== undefined) return { type: "whole", text: named }
+  const shownParlor = parlorName === undefined ? undefined : parlorNameText(seal.parlor(parlorName))
+  const shownMemo = tally.userMemo === undefined ? undefined : userMemoText(seal.memo(tally.userMemo))
+  if (shownParlor !== undefined && shownMemo !== undefined) return { type: "parlor-and-memo", shownParlor, shownMemo }
+  return { type: "whole", text: shownParlor ?? shownMemo ?? "手入力した収支" }
+}
+
+/** A tally's title as one line of text. */
+export const tallyTitle = (tally: TallySummary, parlorName: string | undefined, machineNames: MachineNames): string => {
+  const title = tallyTitleOf(tally, parlorName, machineNames)
+  switch (title.type) {
+    case "whole":
+      return title.text
+    case "parlor-and-memo":
+      return `${title.shownParlor}${TITLE_SEPARATOR}${title.shownMemo}`
+  }
+}
 
 /** What marks a play its book already has, in the day's list. */
 export const RECORDED_MARK = "記帳済み"

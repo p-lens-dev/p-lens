@@ -91,6 +91,8 @@ export interface Services {
   readonly landingPage: string | undefined
   /** Where the deployment's site shows how to install the app, where it has such a page. */
   readonly installGuide: string | undefined
+  /** Where the deployment's site sets out the accounting the books keep to, and what that is called, where it has such a page. */
+  readonly accountingPolicy: { readonly address: string; readonly title: string } | undefined
   /** The version of the app this copy was built from, as its package says it. */
   readonly version: string
   /** The name a member of a book is counted under in the shared catalog. */

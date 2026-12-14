@@ -12,5 +12,6 @@ export const DEPLOYMENT: Deployment = {
   address: "https://app.p-lens.jp/",
   landingPage: "https://p-lens.jp",
   installGuide: "https://p-lens.jp/how-to-install/",
+  accountingPolicy: { address: "https://p-lens.jp/accounting-policy/", title: "Pレンズ遊技会計基準（PLAS）" },
   operatorPage: "https://p-lens.jp/about/",
 }

@@ -4,7 +4,7 @@ import { DOCUMENT_KINDS } from "../../../core/document/document"
 import { useApp } from "../../context"
 import { useMoves } from "../../navigation/moves"
 import { CloseIcon, QuestionIcon } from "../../primitives/icons"
-import { documentTitle, OPERATOR_PAGE } from "../../wording/documents"
+import { documentTitle, NAMES_NOTICE, OPERATOR_PAGE } from "../../wording/documents"
 import { WELCOME_AGAIN } from "../../wording/onboarding"
 import { UNDER_THE_HOOD_TITLE } from "../../wording/under-the-hood"
 import { useWelcome } from "../onboarding/welcome"
@@ -20,8 +20,9 @@ import { useWelcome } from "../onboarding/welcome"
  * again from its foot, before the documents the
  * deployment puts before people, its terms and its privacy policy, which
  * are linked from there where there are any, then the licences and
- * このアプリの仕様 in the settings; and under them who runs the deployment and
- * the version of the app this copy was built from. It scrolls within
+ * このアプリの仕様 in the settings; and under them who runs the deployment,
+ * that the machines' and parlors' names are their owners' and nobody's here, and the
+ * version of the app this copy was built from. It scrolls within
  * itself, its bar hidden, where all that is taller than the screen.
  */
 export function AboutButton(): JSX.Element {
@@ -118,6 +119,7 @@ export function AboutButton(): JSX.Element {
                 {OPERATOR_PAGE}
               </a>
             </p>
+            <p>{NAMES_NOTICE}</p>
             <p class="tabular-nums">バージョン {app.services.version}</p>
           </div>
         </div>

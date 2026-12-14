@@ -16,5 +16,6 @@ export const DEPLOYMENT: Deployment = {
   address: "https://example.com/",
   landingPage: undefined,
   installGuide: undefined,
+  accountingPolicy: undefined,
   operatorPage: "https://example.com/",
 }

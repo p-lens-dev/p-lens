@@ -133,6 +133,18 @@ const GRADE_FLOOR: Readonly<Record<BorderGrade, string>> = {
 /** Where a grade of mark starts, an hour's worth at 200 spins, as a legend read from the best down says it: `2,000円以上`, and the lowest `−3,000円未満`. */
 export const gradeFloorText = (grade: BorderGrade): string => GRADE_FLOOR[grade]
 
+/** What a legend's gate cells say for a mark that waits for nothing. */
+export const NO_GATE = "--"
+
+/** The minutes a play must have gone on for before a mark opens, as a legend's cell says them: 30分. */
+export const gateMinutesText = (minutes: number): string => `${String(minutes)}分`
+
+/** The most an hour's worth may wobble before a mark opens, rounded to ten yen, as a legend's cell says it: 1,070円以内. */
+export const gateWobbleText = (wobble: number): string => ((wobbleInTens) => `${formatCount(wobbleInTens)}円以内`)(Math.round(wobble / 10) * 10)
+
+/** What a legend says under its table of the best four marks' gates. */
+export const gateSpinsText = (spins: number): string => `上位4つは、表の条件のほか、${String(spins)}回転以上回している必要もあります。`
+
 /** What the mark beside a play's spin performance says, for whoever cannot see its colour or its shape. */
 export const borderMarkSays = (mark: BorderMark): string =>
   mark.standing === "level" ? STANDING_SAYS.level : `${STANDING_SAYS[mark.standing]}（時給換算 ${GRADE_SPAN[mark.grade]}）`

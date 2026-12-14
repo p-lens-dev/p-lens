@@ -58,7 +58,8 @@ const GATES: readonly (readonly [BorderGrade, number])[] = [
   ["excellent", 30],
 ]
 
-const SPINS_BEFORE_GATES = 100
+/** Spins a play must have measured before any of the best four marks opens. */
+export const SPINS_BEFORE_GATES = 100
 
 /** The best mark a play may wear before its first gate opens. */
 const BEFORE_GATES: BorderGrade = "strong"
@@ -93,6 +94,10 @@ const hourlyWobbleOf = (played: PlayedSoFar): number | undefined => {
  * ¥1,000 asks about 170 spins.
  */
 const WOBBLE_LINE = hourlyWobbleOf({ spins: SPINS_BEFORE_GATES, balls: (SPINS_BEFORE_GATES * 250) / 18, rentedPerThousand: 250, minutes: undefined }) ?? 0
+
+/** What opens a mark, where one of the best four: the minutes played, and the most the hour's worth may wobble, in yen; none for the rest, which open with nothing asked. */
+export const gateOf = (grade: BorderGrade): { readonly minutes: number; readonly wobble: number } | undefined =>
+  ((gate) => (gate === undefined ? undefined : { minutes: gate[1], wobble: WOBBLE_LINE }))(GATES.find(([gated]) => gated === grade))
 
 const sureEnough = (played: PlayedSoFar): boolean => ((wobble) => wobble !== undefined && wobble <= WOBBLE_LINE)(hourlyWobbleOf(played))
 

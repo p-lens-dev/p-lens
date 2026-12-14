@@ -6,7 +6,7 @@ import type { PlayId } from "../../src/core/play/play"
 import type { TallySummary } from "../../src/core/report/tallies"
 import { groupName, playTimeText } from "../../src/ui/wording/breakdown"
 import { decimal } from "../../src/core/decimal/decimal"
-import { actualCaptions, shownDescription, spentCaptions, tallyTitle, wonCaptions } from "../../src/ui/wording/tallies"
+import { actualCaptions, memoHeadOf, shownDescription, spentCaptions, tallyTitle, tallyTitleOf, wonCaptions } from "../../src/ui/wording/tallies"
 import type { PlayTerms } from "../../src/core/parlor/terms"
 
 const PLAY: TallySummary = { id: "one" as PlayId, date: "2026-10-21" as IsoDate, description: "マレハン東京皇国第8支店", parlorId: undefined, gameKind: "pachinko", machine: undefined, cabinetNumber: undefined, importedFrom: undefined, userMemo: undefined, theoreticalValue: undefined , inferredValue: undefined}
@@ -106,5 +106,19 @@ describe("what is said under a tally's figures", () => {
   test("says a play paid for out of savings alone was so, with the replay fee it cost where any", () => {
     expect(spentCaptions("pachinko", NONE, false)).toEqual(["貯玉投資のみ"])
     expect(spentCaptions("pachislot", { ...NONE, replayFee: decimal(200n, 0) }, false)).toEqual(["貯メダル投資のみ", "再プレイ手数料¥200を含む"])
+  })
+})
+
+describe("a tally's title in a list", () => {
+  test("sets a parlor and its note apart, and names a tally by one alone where it has no other", () => {
+    expect(tallyTitleOf({ ...PLAY, userMemo: "角台" }, "マレハン東京皇国第8支店", NAMES)).toEqual({ type: "parlor-and-memo", shownParlor: "マレハン東京皇国第8支店", shownMemo: "角台" })
+    expect(tallyTitleOf(PLAY, "マレハン東京皇国第8支店", NAMES)).toEqual({ type: "whole", text: "マレハン東京皇国第8支店" })
+    expect(tallyTitleOf({ ...PLAY, userMemo: "角台" }, undefined, NAMES)).toEqual({ type: "whole", text: "角台" })
+  })
+
+  test("shows a note up to its first space, half or full width", () => {
+    expect(memoHeadOf("朝から並んだ 全然回らん")).toBe("朝から並んだ")
+    expect(memoHeadOf("角台　据え置き")).toBe("角台")
+    expect(memoHeadOf("角台")).toBe("角台")
   })
 })
