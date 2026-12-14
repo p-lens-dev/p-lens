@@ -19,6 +19,8 @@ import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import type { Submission as KeptSubmission } from "../../../parlors/port/submission-store"
 import { bookNameOf } from "../../../core/catalog/catalog"
+import type { MachineId } from "../../../core/machine/machine"
+import { rememberPlayed } from "../../../application/recently-played"
 import { BorrowedMachineChooser } from "./BorrowedMachineChooser"
 import { machineChoosingAt, TallyHeader, type MachineChoosing } from "./MachineChoosing"
 import { Withheld } from "../mummer/Withheld"
@@ -52,7 +54,8 @@ export function YenTallyEditor(props: {
   readonly words: SubmitWords
   /** Record the tally, with the terms of its game as the form says them, for the book to keep. */
   readonly submit: (tally: YenTally, used: TermsUsed | undefined) => Promise<Outcome<unknown>>
-  readonly onRecorded: (tally: YenTally) => void
+  /** Told the tally once it is recorded, with the catalog's id of its machine where it names one of the catalog's. */
+  readonly onRecorded: (tally: YenTally, machineId: MachineId | undefined) => void
   readonly onGameSwitched?: (gameKind: PlayGameKind) => void
   readonly onParlorChosen?: (key: string) => void
   readonly choosing: MachineChoosing
@@ -108,7 +111,10 @@ export function YenTallyEditor(props: {
 
 /**
  * Adding a tally to a book by hand, by its totals: what it made, what it was
- * expected to be worth, and how much of that it earned.
+ * expected to be worth, and how much of that it earned. A machine of the
+ * catalog it names is put at the head of the machines played lately once
+ * it is recorded, as starting a play puts one; setting a tally right does
+ * not, a tally of long ago being no machine played lately.
  */
 export function AddTallyView(props: { readonly place: Place; readonly bookId: BookId; readonly choosingMachine: boolean; readonly query: string }): JSX.Element {
   const app = useApp()
@@ -147,7 +153,8 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
                   onGameSwitched={app.services.preferences.setTallyGame}
                   onParlorChosen={(key) => app.services.preferences.setTallyParlor(writtenTallyParlor(app.services.businessDay(), key))}
                   choosing={choosing}
-                  onRecorded={(tally) => {
+                  onRecorded={(tally, machineId) => {
+                    if (machineId !== undefined) rememberPlayed(app.services.preferences, tally.gameKind, machineId)
                     app.wrote()
                     moves.go({ kind: "tally", bookId: props.bookId, playId: tally.id })
                   }}

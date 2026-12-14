@@ -12,6 +12,7 @@ import { findMachines } from "../../../application/catalog"
 import type { Weighing, WeighingAsked } from "../../../application/pachinko/inference"
 import { loadInferable, type Inferable, type SettingInference } from "../../../application/pachislot/setting-inference"
 import { bookNameOf, type MachineSummary } from "../../../core/catalog/catalog"
+import type { MachineId } from "../../../core/machine/machine"
 import * as Pachinko from "../../../core/pachinko"
 import * as Pachislot from "../../../core/pachislot"
 import type { ParlorList, SharedParlorId } from "../../../core/parlor/shared"
@@ -70,7 +71,8 @@ export interface YenTallyEditingGiven {
   readonly leftFrom: (game: PlayGameKind) => LeftFrom
   /** Record the tally, with the terms of its game as the form says them where they read, for the book to keep. */
   readonly submit: (tally: YenTally, used: TermsUsed | undefined) => Promise<Outcome<unknown>>
-  readonly onRecorded: (tally: YenTally) => void
+  /** Told the tally once it is recorded, with the catalog's id of its machine where it names one of the catalog's. */
+  readonly onRecorded: (tally: YenTally, machineId: MachineId | undefined) => void
   /** Told each game the person switches the tally to, for a form that remembers it. */
   readonly onGameSwitched?: (gameKind: PlayGameKind) => void
   /** Told each parlor the person chooses, by its key — none, the empty key — for a form that remembers it. */
@@ -233,7 +235,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     return problem === undefined || problem.reason === "required" ? undefined : FIELD_PROBLEM_TEXT[problem.reason]
   }
   /** The catalog's id of the machine chosen, as a value of its own. */
-  const machineId = createMemo((): string | undefined => machines().find((machine) => bookNameOf(machine) === form().machine)?.id)
+  const machineId = createMemo((): MachineId | undefined => machines().find((machine) => bookNameOf(machine) === form().machine)?.id)
   /** The play to weigh for what it was worth: a pachinko tally's, of a catalog's machine, whose hours are said and whose theoretical value is not — one typed in is the tally's, and nothing is inferred beside it. */
   const asked = createMemo((): WeighingAsked | undefined => {
     const tally = read()
@@ -374,7 +376,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
       setSubmission({ type: "failed", error: recorded.error })
       return
     }
-    given.onRecorded(tally.value)
+    given.onRecorded(tally.value, machineId())
   }
 
   return {
