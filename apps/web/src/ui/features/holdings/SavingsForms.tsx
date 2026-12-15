@@ -18,7 +18,7 @@ import type { Submission } from "../../../parlors/port/submission-store"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { Combobox, holdsTypedOnly } from "../../primitives/combobox"
-import { PlusIcon, QuestionIcon } from "../../primitives/icons"
+import { PlusIcon, InfoMarkIcon } from "../../primitives/icons"
 import { leaveFor } from "../../primitives/leaving"
 import { createNudge } from "../../primitives/nudge"
 import { settleTyping, TextField } from "../../primitives/text-field"
@@ -35,8 +35,6 @@ import { Withheld } from "../mummer/Withheld"
 import { ExchangeFeeCalculator } from "./ExchangeFeeCalculator"
 
 const ROUND_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
-
-const LISTED_PARLOR_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full text-listed-parlor hover:text-listed-parlor-hover [&_svg]:size-8"
 
 /** Where a form's saving is: being typed, being written, or failed. */
 type Saving = { readonly type: "typing" } | { readonly type: "saving" } | { readonly type: "failed"; readonly error: ApplicationError }
@@ -196,8 +194,8 @@ export function OpeningBalanceForm(props: {
               }
             >
               {(address) => (
-                <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={LISTED_PARLOR_BUTTON}>
-                  <QuestionIcon />
+                <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={ROUND_BUTTON}>
+                  <InfoMarkIcon />
                 </button>
               )}
             </Show>

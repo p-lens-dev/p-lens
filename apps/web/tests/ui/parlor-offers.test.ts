@@ -25,7 +25,7 @@ describe("a parlor offered to choose", () => {
       ["placed", "0m", false, false],
       ["near", "推測300m", true, false],
       ["far", "推測1.2km", true, false],
-      ["nowhere", "大阪府・座標未確認", true, true],
+      ["nowhere", "大阪府", true, true],
     ])
   })
 

@@ -64,14 +64,11 @@ const GUESSED_STEP = 100
 /** A distance to about where a parlor's address is, marked as a guess and rounded to what it can bear. */
 const guessedDistanceText = (metres: number): string => `推測${distanceText(Math.max(1, Math.round(metres / GUESSED_STEP)) * GUESSED_STEP)}`
 
-/** What a parlor the list has not placed on the map is marked with. */
-const UNPLACED = "座標未確認"
-
 /**
  * What a list to choose from says of a parlor beside its name: how far it
  * is once the device says where it is — a guess, where only its address
- * says where it is — its prefecture until then, and that the list has not
- * placed it, where there is no distance to give.
+ * says where it is — and its prefecture until then, placed on the map or
+ * not: every parlor has at least an address it is guessed near.
  */
 export const parlorNote = (parlor: Pick<SharedParlor, "prefecture" | "location">, metres: number | undefined): string => parlorPlaceText(placeOf(parlor, metres))
 
@@ -80,7 +77,7 @@ export const parlorPlaceText = (place: string): string => veil.text(seal.parlor(
 
 const placeOf = (parlor: Pick<SharedParlor, "prefecture" | "location">, metres: number | undefined): string => {
   if (metres !== undefined) return parlor.location === undefined ? guessedDistanceText(metres) : distanceText(metres)
-  return parlor.location === undefined ? `${parlor.prefecture}・${UNPLACED}` : parlor.prefecture
+  return parlor.prefecture
 }
 
 /**

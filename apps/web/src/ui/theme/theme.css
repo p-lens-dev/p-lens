@@ -79,11 +79,6 @@
  * by hand in each theme so that a blue stays blue, never filled as a
  * button is, so that it is not taken for one.
  *
- * The round button beside a parlor field is green while the field holds a
- * parlor on the shared list (`listed-parlor`, with its `-hover`): it
- * leads to what the list knows of that parlor, and is told at a glance
- * from the plus that submits one the list lacks.
- *
  * A QR code is black on white in every theme (`qr-…`): a camera reads
  * one so, and not every reader reads it the other way round.
  *
@@ -124,8 +119,6 @@
   --color-negative: var(--negative);
   --color-warning: var(--warning);
   --color-focus-ring: var(--focus-ring);
-  --color-listed-parlor: var(--listed-parlor);
-  --color-listed-parlor-hover: var(--listed-parlor-hover);
   --color-amateur: var(--amateur);
   --color-amateur-hover: var(--amateur-hover);
   --color-on-amateur: var(--on-amateur);

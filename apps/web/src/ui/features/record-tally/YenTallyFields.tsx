@@ -10,7 +10,7 @@ import { Unfolding } from "../../primitives/unfolding"
 import { exchangeLessFeeTyped, USUAL_EXCHANGE_FEE } from "../live/start-terms"
 import { minusShownOf, retypedKeepingSign, typedNegative, unsignedOf } from "../../primitives/flipped-sign"
 import { SignFlip } from "../../primitives/sign-flip"
-import { CloseIcon, PlusIcon, QuestionIcon, ScaleIcon, TrashIcon } from "../../primitives/icons"
+import { CloseIcon, PlusIcon, InfoMarkIcon, ScaleIcon, TrashIcon } from "../../primitives/icons"
 import { createNudge, redText, type Nudge } from "../../primitives/nudge"
 import { Select } from "../../primitives/select"
 import { TextField } from "../../primitives/text-field"
@@ -37,8 +37,6 @@ import { cabinetFieldMasked } from "../../wording/cabinet"
 import { JournalText } from "../mummer/JournalText"
 
 const ROUND_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
-
-const LISTED_PARLOR_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full text-listed-parlor hover:text-listed-parlor-hover [&_svg]:size-8"
 
 /** What a form's rows are kept to on a screen with room: half the form's width, as a play started live gives its parlor — a name, or a pair of sums with what they come to under them, being read better short of a whole row. */
 export const HALF_ON_A_WIDE_SCREEN = "@roomy:w-[calc(50%-0.25rem)]"
@@ -117,8 +115,8 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
           }
         >
           {(address) => (
-            <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={LISTED_PARLOR_BUTTON}>
-              <QuestionIcon />
+            <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={ROUND_BUTTON}>
+              <InfoMarkIcon />
             </button>
           )}
         </Show>

@@ -259,6 +259,13 @@ export const PlusIcon = () => (
   </Icon>
 )
 
+/** An i with no ring, as tall as the plus, to stand in its place inside the same round button. */
+export const InfoMarkIcon = () => (
+  <Icon>
+    <path d="M12 10.5V19M12 5.5h.01" />
+  </Icon>
+)
+
 /** Something added to a list: a plus in a ring, drawn as the question mark's ring is, so the two stand alike side by side. */
 export const CirclePlusIcon = () => (
   <Icon>

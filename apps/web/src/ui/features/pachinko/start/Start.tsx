@@ -29,7 +29,7 @@ import { useApp } from "../../../context"
 import { Button } from "../../../primitives/button"
 import { Combobox, holdsTypedOnly } from "../../../primitives/combobox"
 import { DetailButton } from "../../../primitives/detail-button"
-import { CirclePlusIcon, PlusIcon, QuestionIcon } from "../../../primitives/icons"
+import { CirclePlusIcon, PlusIcon, QuestionIcon, InfoMarkIcon } from "../../../primitives/icons"
 import { HintedIconButton } from "../../../primitives/popover"
 import { createNudge, redRing } from "../../../primitives/nudge"
 import { Loaded } from "../../../primitives/states"
@@ -289,7 +289,7 @@ export type Located = Result<Coordinates, LocateError>
  * Not listed, it is
  * submitted at survey.p-lens.jp with the plus — which never takes the
  * focus — a name typed that chose no parlor going with it, and comes back
- * waiting. A listed parlor chosen, the plus is a green question mark
+ * waiting. A listed parlor chosen, the plus is an i in the same ring
  * instead, leading to what the survey knows of that parlor. The list's parlors not yet placed on the
  * map are offered too, marked, and come first among what a search finds; one chosen where a play
  * is about to start (`asksPosition`), a request to report where it is
@@ -411,9 +411,9 @@ export function ParlorField(props: {
               tabIndex={-1}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => leaveFor(subjectAddress(found.survey, window.location.origin, { type: "start", game: "pachinko" }, found.parlor), PARLOR_DETAIL_OFFLINE)}
-              class="mb-1 flex size-8 shrink-0 items-center justify-center rounded-full text-listed-parlor hover:text-listed-parlor-hover [&_svg]:size-8"
+              class="mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
             >
-              <QuestionIcon />
+              <InfoMarkIcon />
             </button>
           )}
         </Show>
