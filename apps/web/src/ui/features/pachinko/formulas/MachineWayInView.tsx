@@ -1,21 +1,16 @@
 import { createEffect, createResource, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
-import type { Outcome } from "../../../../application/errors"
 import { loadMachine } from "../../../../application/pachinko/formulas"
 import { hyenaHuntOf } from "../../../../application/pachinko/hyena-hunt"
 import { ranked } from "../../../../core/formula/standing"
-import { useApp, type DeliveryState } from "../../../context"
+import { useApp } from "../../../context"
 import { Loaded } from "../../../primitives/states"
 import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
 import { ViewHeader } from "../../shell/ViewHeader"
 import { missingUndelivered } from "../../catalog/undelivered"
 import { measure } from "../../../../core/pachinko/measure"
-
-/** A machine not found while the catalog is still being delivered: not yet known to be missing, so still loading. */
-const stillComing = <T,>(outcome: Outcome<T> | undefined, delivery: DeliveryState): Outcome<T> | undefined =>
-  outcome?.ok === false && outcome.error.type === "catalog" && outcome.error.error.type === "machine-missing" && delivery.type === "refreshing" ? undefined : outcome
 
 /** Where a way in from outside leads: a formula's 期待値算出, or its 遊タイム狙い table. */
 export type WayIn = "value" | "hunt"
@@ -57,7 +52,7 @@ export function MachineWayInView(props: { readonly place: Place; readonly machin
   })
   return (
     <MainContent header={<ViewHeader place={props.place} title="算出条件" />}>
-      <Loaded outcome={detail.loading ? undefined : missingUndelivered(stillComing(detail(), app.delivery.state()), app.delivery.state())}>{() => undefined}</Loaded>
+      <Loaded outcome={detail.loading ? undefined : missingUndelivered(detail, app.delivery.state())}>{() => undefined}</Loaded>
     </MainContent>
   )
 }

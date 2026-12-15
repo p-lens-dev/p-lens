@@ -17,7 +17,7 @@ type Showing = { readonly type: "when-due" } | { readonly type: "asked" } | { re
 /**
  * Holds the welcome: opened by itself once, as a new device that holds
  * nothing but its first book, untouched, opens the app (`loadWelcomeDue`), and again whenever it is
- * asked for. While `held` — a 期待値算出 come to from outside — it does not
+ * asked for. While `held` — a place come to from outside, such as a 期待値算出 — it does not
  * open by itself, and once held it stays so until the app is opened again:
  * a person who came for one figure is not greeted on their way out. Where
  * `greetedElsewhere` — opened by a huddle's QR code, read by a phone's own

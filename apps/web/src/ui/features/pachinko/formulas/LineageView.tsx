@@ -38,7 +38,7 @@ export function LineageView(props: { readonly place: Place; readonly machineId: 
   return (
     <MainContent header={<ViewHeader place={props.place} title="更新履歴" trail={trail()} />}>
       <div class="max-w-5xl">
-        <Loaded outcome={missingUndelivered(detail(), app.delivery.state())}>
+        <Loaded outcome={missingUndelivered(detail, app.delivery.state())}>
           {(found) => {
             const formulas = found.formulas.map((listing) => listing.formula)
             return (

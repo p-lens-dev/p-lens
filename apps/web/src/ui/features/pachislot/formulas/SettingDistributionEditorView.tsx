@@ -125,7 +125,7 @@ export function SettingDistributionEditorView(props: { readonly place: Place; re
   return (
     <MainContent header={<ViewHeader place={props.place} title="設定配分を登録" trail={trail()} />}>
       <div class="max-w-5xl">
-        <Loaded outcome={missingUndelivered(detail(), app.delivery.state())}>{(found) => <Editor detail={found} />}</Loaded>
+        <Loaded outcome={missingUndelivered(detail, app.delivery.state())}>{(found) => <Editor detail={found} />}</Loaded>
       </div>
     </MainContent>
   )

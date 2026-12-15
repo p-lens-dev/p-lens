@@ -43,7 +43,7 @@ export function MachineView(props: { readonly place: Place; readonly machineId: 
   return (
     <MainContent header={<ViewHeader place={props.place} title="機種" trail={trail()} />}>
       <div class="max-w-5xl">
-        <Loaded outcome={missingUndelivered(detail(), app.delivery.state())}>
+        <Loaded outcome={missingUndelivered(detail, app.delivery.state())}>
           {(found) => (
             <div class="flex flex-col gap-3 p-4">
               <div class="flex items-center justify-between gap-3">

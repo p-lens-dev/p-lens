@@ -83,7 +83,7 @@ export function BasisView(props: { readonly place: Place; readonly machineId: st
   return (
     <MainContent header={<ViewHeader place={props.place} title="期待値基礎値" trail={trail()} />}>
       <div class="max-w-5xl">
-        <Loaded outcome={missingUndelivered(detail(), app.delivery.state())}>
+        <Loaded outcome={missingUndelivered(detail, app.delivery.state())}>
           {() => (
             <Show when={listed()} keyed>
               {(found) => (

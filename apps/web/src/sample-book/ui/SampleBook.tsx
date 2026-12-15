@@ -197,7 +197,7 @@ const withLately = (lately: readonly string[], line: string): readonly string[] 
 const withLines = (lines: readonly Line[], added: readonly Line[]): readonly Line[] =>
   added.reduce((all, line) => (line.kind === "gathering" && all.at(-1)?.kind === "gathering" ? [...all.slice(0, -1), line] : [...all, line]), lines)
 
-/** Getting ready, as an installer tells it: one line after another, the newest turning, those before it fading above. */
+/** Getting ready, as an installer tells it: one line after another, the newest in full, those before it fading above. */
 function Preparing(props: { readonly lines: readonly Line[] }): JSX.Element {
   const shown = (): readonly Line[] => props.lines.slice(-LINES_SHOWN)
   return (
@@ -205,10 +205,7 @@ function Preparing(props: { readonly lines: readonly Line[] }): JSX.Element {
       <Index each={shown()}>
         {(line, index) => (
           <Show when={index === shown().length - 1} fallback={<p class="truncate text-xs text-text-muted">{line().text}</p>}>
-            <p class="flex items-center gap-2 text-sm text-text-primary">
-              <span class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
-              <span class="min-w-0 truncate">{line().text}</span>
-            </p>
+            <p class="truncate text-sm text-text-primary">{line().text}</p>
           </Show>
         )}
       </Index>
@@ -216,7 +213,7 @@ function Preparing(props: { readonly lines: readonly Line[] }): JSX.Element {
   )
 }
 
-/** The years being written, and while hledger checks each, something said by turns beside a turning mark, so the wait is not a still one. */
+/** The years being written, and while hledger checks each, something said by turns under the bar, so the wait is not a still one. */
 function Writing(props: { readonly report: Extract<SampleReport, { readonly type: "writing" }> }): JSX.Element {
   const held: { lately: readonly string[] } = { lately: [] }
   const say = (): string => {
@@ -233,10 +230,7 @@ function Writing(props: { readonly report: Extract<SampleReport, { readonly type
       <div class="h-2 w-full overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
         <div class="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${String(((props.report.done + 0.5) / Math.max(1, props.report.of)) * 100)}%` }} />
       </div>
-      <p class="flex items-center gap-2 text-sm text-text-primary">
-        <span class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
-        <span class="min-w-0 truncate">{said()}</span>
-      </p>
+      <p class="truncate text-sm text-text-primary">{said()}</p>
     </div>
   )
 }
@@ -443,8 +437,7 @@ function SampleBookDialog(props: { readonly open: boolean; readonly onClose: () 
                 )}
               </Match>
               <Match when={stage().type === "stopping"}>
-                <p class="flex items-center gap-2 text-sm text-text-secondary" role="status">
-                  <span class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
+                <p class="text-sm text-text-secondary" role="status">
                   {STOPPING_TEXT}
                 </p>
               </Match>

@@ -92,7 +92,7 @@ export function BasisView(props: { readonly place: Place; readonly machineId: st
   return (
     <MainContent header={<ViewHeader place={props.place} title="解析値" trail={trail()} />}>
       <div class="max-w-5xl">
-        <Loaded outcome={missingUndelivered(detail(), app.delivery.state())}>
+        <Loaded outcome={missingUndelivered(detail, app.delivery.state())}>
           {(found) => {
             const formula = () => found.listing.formula
             const world = () => worldFormOf(formula().basis.spec)
