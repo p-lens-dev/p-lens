@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { amendAddress, locateAddress, returnedFrom, submitAddress } from "../../src/ui/features/live/submission-return"
+import { amendAddress, locateAddress, returnedFrom, subjectAddress, submitAddress } from "../../src/ui/features/live/submission-return"
 
 const NOW = "2026-10-04T12:00:00.000Z"
 
@@ -36,9 +36,30 @@ describe("leaving for survey.p-lens.jp", () => {
   const APP = "https://app.test"
 
   test("to submit a parlor, says where to come back to", () => {
-    const address = new URL(submitAddress(SURVEY, APP, { type: "start", game: "pachislot" }))
+    const address = new URL(submitAddress(SURVEY, APP, { type: "start", game: "pachislot" }, "  "))
     expect(address.origin + address.pathname).toBe(SURVEY)
+    expect(address.searchParams.has("kind")).toBe(false)
     expect(address.searchParams.get("return")).toBe("https://app.test/parlors/submitted?game=pachislot")
+  })
+
+  test("to submit a parlor whose name was typed, opens the submission with that name in it", () => {
+    const address = new URL(submitAddress(SURVEY, APP, { type: "start", game: "pachinko" }, " ワイアーク 大和店 "))
+    expect(address.origin + address.pathname).toBe(`${SURVEY}report`)
+    expect(address.searchParams.get("kind")).toBe("add")
+    expect(address.searchParams.get("name")).toBe("ワイアーク 大和店")
+    expect(address.searchParams.get("return")).toBe("https://app.test/parlors/submitted?game=pachinko")
+  })
+
+  test("to look up a listed parlor, opens its detail, the list beside searched for its whole name, and comes back with nothing but the game", () => {
+    const address = new URL(subjectAddress(SURVEY, APP, { type: "start", game: "pachinko" }, { id: "op:yark:1" as never, name: "ワイアーク 大和店" }))
+    expect(address.origin + address.pathname).toBe(`${SURVEY}subject`)
+    expect(address.searchParams.get("id")).toBe("op:yark:1")
+    expect(address.searchParams.get("find")).toBe("ワイアーク 大和店")
+    const back = new URL(address.searchParams.get("return") ?? "")
+    back.searchParams.set("submission", "sub_01J9XYZ")
+    back.searchParams.set("name", "ワイアーク大和店")
+    back.searchParams.set("prefecture", "北海道")
+    expect(returnedFrom(back.searchParams, NOW)).toEqual({ ok: true, value: { type: "nothing", from: { type: "start", game: "pachinko" } } })
   })
 
   test("to report where a listed parlor is, opens its report of a position, the list beside searched for its whole name", () => {
@@ -69,7 +90,7 @@ describe("leaving for survey.p-lens.jp", () => {
 
   test("from a book's play added by hand, comes back to that book's form", () => {
     const from = { type: "entry", game: "pachislot", bookId: "01a11a19-1d86-7b07" } as never
-    const back = new URL(new URL(submitAddress(SURVEY, APP, from)).searchParams.get("return") ?? "")
+    const back = new URL(new URL(submitAddress(SURVEY, APP, from, "")).searchParams.get("return") ?? "")
     expect(back.pathname + back.search).toBe("/parlors/submitted?game=pachislot&book=01a11a19-1d86-7b07")
     expect(returnedFrom(back.searchParams, NOW)).toEqual({ ok: true, value: { type: "nothing", from } })
     back.searchParams.set("book", "../../settings")
@@ -77,7 +98,7 @@ describe("leaving for survey.p-lens.jp", () => {
   })
   test("from a book's savings, comes back to that book's opening balance form", () => {
     const from = { type: "savings", game: "pachinko", bookId: "01a11a19-1d86-7b07" } as never
-    const back = new URL(new URL(submitAddress(SURVEY, APP, from)).searchParams.get("return") ?? "")
+    const back = new URL(new URL(submitAddress(SURVEY, APP, from, "")).searchParams.get("return") ?? "")
     expect(back.pathname + back.search).toBe("/parlors/submitted?game=pachinko&savings=01a11a19-1d86-7b07")
     expect(returnedFrom(back.searchParams, NOW)).toEqual({ ok: true, value: { type: "nothing", from } })
     back.searchParams.set("savings", "../../settings")

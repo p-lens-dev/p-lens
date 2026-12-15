@@ -9,7 +9,7 @@ import { holdsTypedOnly } from "../../primitives/combobox"
 import { toast } from "../../primitives/toast"
 import type { Submission as KeptSubmission } from "../../../parlors/port/submission-store"
 import { offersByKey, parlorOffers, type ParlorOffer } from "../parlor-offers/parlor-offers"
-import { locateAddress, submitAddress } from "./submission-return"
+import { locateAddress, subjectAddress, submitAddress } from "./submission-return"
 import { chosenParlorText } from "../../wording/parlor"
 import type { LocateError } from "../../../location/port/locator"
 import { leaveFor } from "../../primitives/leaving"
@@ -31,6 +31,9 @@ export interface ParlorChoice {
   readonly locateRequest: () => string | undefined
   /** Why the parlors are not offered nearest first, where the device would not or could not say where it is. */
   readonly locateFailure: () => LocateError | undefined
+  /** Where to look up the chosen parlor at the survey, where it is a listed one, no name is typed over it and there is a survey: the button that submits one the list lacks leads there instead. */
+  readonly lookingUp: () => string | undefined
+  /** Off to the survey to submit a parlor the list lacks, with the name typed where one chose no parlor. */
   readonly submitParlor: () => void
 }
 
@@ -61,13 +64,18 @@ export const createParlorChoice = (given: {
     const unplaced = offerOf().get(key())?.unplaced
     return unplaced === undefined || app.services.surveyUrl === undefined ? undefined : locateAddress(app.services.surveyUrl, window.location.origin, { type: "start", game: given.gameKind }, unplaced)
   }
+  const typedOnly = (): boolean => holdsTypedOnly(typed(), chosenParlorText(offerOf().get(key())?.name))
   /** Off to survey.p-lens.jp to submit a parlor the list lacks; a build that names no survey says so instead of going nowhere. */
   const submitParlor = (): void => {
     if (app.services.surveyUrl === undefined) {
       toast({ title: "店舗の申請はまだ準備中です", description: "一覧にない店舗は、店舗を指定せずに記録できます。" })
       return
     }
-    leaveFor(submitAddress(app.services.surveyUrl, window.location.origin, { type: "start", game: given.gameKind }), SURVEY_OFFLINE)
+    leaveFor(submitAddress(app.services.surveyUrl, window.location.origin, { type: "start", game: given.gameKind }, typedOnly() ? typed() : ""), SURVEY_OFFLINE)
+  }
+  const lookingUp = (): string | undefined => {
+    const offer = offerOf().get(key())
+    return offer?.listedId === undefined || typedOnly() || app.services.surveyUrl === undefined ? undefined : subjectAddress(app.services.surveyUrl, window.location.origin, { type: "start", game: given.gameKind }, { id: offer.listedId, name: offer.name })
   }
   return {
     key,
@@ -76,10 +84,11 @@ export const createParlorChoice = (given: {
     offers,
     offerOf,
     setTyped,
-    typedOnly: () => holdsTypedOnly(typed(), chosenParlorText(offerOf().get(key())?.name)),
+    typedOnly,
     locating,
     locateRequest: () => ((unplaced) => (unplaced === undefined ? undefined : locateRequest(unplaced)))(offerOf().get(key())?.unplaced),
     locateFailure: () => ((found) => (found?.ok === false ? found.error : undefined))(here()),
+    lookingUp,
     submitParlor,
   }
 }

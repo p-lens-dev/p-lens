@@ -47,7 +47,7 @@ import { SelectionReason } from "../formulas/SelectionReason"
 import { GaugeButton } from "../live/GaugeButton"
 import { useBookFavorites } from "../../live/book-favorites"
 import { chosenParlorOf, EMPTY_PACHINKO_START, type PachinkoMachineChoice, type ParlorChoice, useStartBallValue, useStartForm } from "../../live/start-form"
-import { amendAddress, locateAddress, submitAddress } from "../../live/submission-return"
+import { amendAddress, locateAddress, subjectAddress, submitAddress } from "../../live/submission-return"
 import { readTerms, type TermsField } from "../../live/start-terms"
 import { carriedInShown, readCarriedIn, tokensCarriedTo, tokensInHandUnreadable } from "../../live/tokens-in-hand"
 import { Terms } from "./Terms"
@@ -56,7 +56,7 @@ import { seal } from "../../../../mummer"
 import { cabinetFieldMasked } from "../../../wording/cabinet"
 import { leaveFor, stayWhileOffline } from "../../../primitives/leaving"
 import { InlineNumberInput } from "../../../primitives/inline-number-input"
-import { locateFailedText, SURVEY_OFFLINE } from "../../../wording/parlor"
+import { locateFailedText, PARLOR_DETAIL_OFFLINE, SHOW_LISTED_PARLOR, SUBMIT_PARLOR, SURVEY_OFFLINE } from "../../../wording/parlor"
 import { measure } from "../../../../core/pachinko/measure"
 
 /**
@@ -277,8 +277,6 @@ const choiceOf = (key: string | undefined): ParlorChoice => {
   return { type: "none" }
 }
 
-const SUBMIT_PARLOR = "一覧にない店舗を申請する"
-
 /** Where the device is, once it has answered: a place, or why it could not say. */
 export type Located = Result<Coordinates, LocateError>
 
@@ -290,7 +288,9 @@ export type Located = Result<Coordinates, LocateError>
  * Nothing is chosen for the person: where they are only orders the list.
  * Not listed, it is
  * submitted at survey.p-lens.jp with the plus — which never takes the
- * focus — and comes back waiting. The list's parlors not yet placed on the
+ * focus — a name typed that chose no parlor going with it, and comes back
+ * waiting. A listed parlor chosen, the plus is a green question mark
+ * instead, leading to what the survey knows of that parlor. The list's parlors not yet placed on the
  * map are offered too, marked, and come first among what a search finds; one chosen where a play
  * is about to start (`asksPosition`), a request to report where it is
  * comes slowly into view under the field, leading to the survey: once a
@@ -309,6 +309,8 @@ export function ParlorField(props: {
   readonly asksPosition: boolean
   /** The field holds a name that was typed and chose no parlor. */
   readonly typedOnly: boolean
+  /** What the field holds as typed: a name that chose no parlor is what the plus submits. */
+  readonly typed: string
   readonly onChoose: (choice: ParlorChoice) => void
   readonly onTyped: (typed: string) => void
 }): JSX.Element {
@@ -346,7 +348,13 @@ export function ParlorField(props: {
       toast({ title: "店舗の申請はまだ準備中です", description: "一覧にない店舗は、店舗名なしで記録できます。" })
       return
     }
-    leaveFor(submitAddress(props.surveyUrl, window.location.origin, { type: "start", game: "pachinko" }), SURVEY_OFFLINE)
+    leaveFor(submitAddress(props.surveyUrl, window.location.origin, { type: "start", game: "pachinko" }, props.typedOnly ? props.typed : ""), SURVEY_OFFLINE)
+  }
+  /** The listed parlor chosen, where the field shows it rather than a name typed over it, and there is a survey to look it up at. */
+  const chosenListed = (): { readonly parlor: SharedParlor; readonly survey: string } | undefined => {
+    const choice = props.choice
+    const parlor = choice.type === "listed" && !props.typedOnly ? listedById().get(choice.id) : undefined
+    return parlor === undefined || props.surveyUrl === undefined ? undefined : { parlor, survey: props.surveyUrl }
   }
   /**
    * The chosen parlor, where the list has it without a position, and there
@@ -378,17 +386,37 @@ export function ParlorField(props: {
             onSearching={setSearching}
           />
         </div>
-        <button
-          type="button"
-          aria-label={SUBMIT_PARLOR}
-          title={SUBMIT_PARLOR}
-          tabIndex={-1}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={submit}
-          class="mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
+        <Show
+          when={chosenListed()}
+          keyed
+          fallback={
+            <button
+              type="button"
+              aria-label={SUBMIT_PARLOR}
+              title={SUBMIT_PARLOR}
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={submit}
+              class="mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
+            >
+              <PlusIcon />
+            </button>
+          }
         >
-          <PlusIcon />
-        </button>
+          {(found) => (
+            <button
+              type="button"
+              aria-label={SHOW_LISTED_PARLOR}
+              title={SHOW_LISTED_PARLOR}
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => leaveFor(subjectAddress(found.survey, window.location.origin, { type: "start", game: "pachinko" }, found.parlor), PARLOR_DETAIL_OFFLINE)}
+              class="mb-1 flex size-8 shrink-0 items-center justify-center rounded-full text-listed-parlor hover:text-listed-parlor-hover [&_svg]:size-8"
+            >
+              <QuestionIcon />
+            </button>
+          )}
+        </Show>
       </div>
       <Show when={((here) => (here?.ok === false ? here.error : undefined))(props.here)} keyed>
         {(error) => <p class="col-start-1 text-xs text-text-muted">{locateFailedText(error)}</p>}
@@ -578,6 +606,7 @@ export function Start(props: {
           surveyUrl={app.services.surveyUrl}
           asksPosition
         typedOnly={holdsTypedOnly(parlorTyped(), chosenParlorText(chosenParlor()?.name))}
+        typed={parlorTyped()}
         onTyped={setParlorTyped}
           onChoose={start.chooseParlor}
         />

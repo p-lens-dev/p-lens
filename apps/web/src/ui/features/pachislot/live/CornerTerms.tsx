@@ -110,6 +110,7 @@ function VenueChange(props: { readonly draft: PlayDraft; readonly before: Parlor
             surveyUrl={app.services.surveyUrl}
             asksPosition={false}
             typedOnly={typedOnly()}
+            typed={parlorTyped()}
             onTyped={setParlorTyped}
             onChoose={start.chooseParlor}
           />

@@ -34,7 +34,7 @@ import { describeTallyError } from "../../wording/errors"
 import { FIELD_PROBLEM_TEXT } from "../../wording/fields"
 import { formatSignedYen, toneOf, UNSEEN_ACTUAL } from "../../wording/numbers"
 import type { Submission as KeptSubmission } from "../../../parlors/port/submission-store"
-import { locateAddress, submitAddress, type LeftFrom } from "../live/submission-return"
+import { locateAddress, subjectAddress, submitAddress, type LeftFrom } from "../live/submission-return"
 import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import { offersByKey, parlorOffers, type ParlorOffer } from "../parlor-offers/parlor-offers"
@@ -96,6 +96,9 @@ export interface YenTallyEditing {
   readonly locateRequest: () => string | undefined
   /** Why the parlors are not offered nearest first, where the device would not or could not say where it is. */
   readonly locateFailure: () => LocateError | undefined
+  /** Where to look up the chosen parlor at the survey, where it is a listed one, no name is typed over it and there is a survey: the button that submits one the list lacks leads there instead. */
+  readonly lookingUp: () => string | undefined
+  /** Off to the survey to submit a parlor the list lacks, with the name typed where one chose no parlor. */
   readonly submitParlor: () => void
   readonly switchGame: (gameKind: PlayGameKind) => void
   readonly problemAt: (field: FormField) => FieldProblem | undefined
@@ -195,7 +198,11 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
       toast({ title: "店舗の申請はまだ準備中です", description: "一覧にない店舗は、店舗を指定せずに記録できます。" })
       return
     }
-    leaveFor(submitAddress(app.services.surveyUrl, window.location.origin, given.leftFrom(form().gameKind)), SURVEY_OFFLINE)
+    leaveFor(submitAddress(app.services.surveyUrl, window.location.origin, given.leftFrom(form().gameKind), typedOnly() ? parlorTyped() : ""), SURVEY_OFFLINE)
+  }
+  const lookingUp = (): string | undefined => {
+    const offer = offerOf().get(form().parlorKey)
+    return offer?.listedId === undefined || typedOnly() || app.services.surveyUrl === undefined ? undefined : subjectAddress(app.services.surveyUrl, window.location.origin, given.leftFrom(form().gameKind), { id: offer.listedId, name: offer.name })
   }
   /** The catalog's machines of the game chosen: all a tally added by its totals may name. */
   const [catalogued] = createResource(
@@ -391,6 +398,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     locating,
     locateRequest: () => ((unplaced) => (unplaced === undefined ? undefined : locateRequest(unplaced)))(offerOf().get(form().parlorKey)?.unplaced),
     locateFailure: () => ((found) => (found?.ok === false ? found.error : undefined))(here()),
+    lookingUp,
     submitParlor,
     switchGame,
     problemAt,

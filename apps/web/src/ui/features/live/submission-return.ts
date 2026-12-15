@@ -30,7 +30,7 @@ const SUBMISSION_ID = /^[A-Za-z0-9_-]{6,64}$/
 
 const LONGEST_NAME = 60
 
-/** What the return address carries when the person left to report where a listed parlor is. */
+/** What the return address carries when the person left to report where a listed parlor is, or to look it up, which may lead there. */
 const LOCATED = "located"
 
 /** What the return address carries when the person left from a book's play added by hand: the book. */
@@ -55,10 +55,37 @@ const leftFrom = (query: URLSearchParams): LeftFrom => {
   return BOOK_ID.test(book) ? { type: "entry", game, bookId: book as BookId } : { type: "start", game }
 }
 
-/** Where a person goes to submit a parlor the list lacks: the survey, told where to bring them back. */
-export const submitAddress = (survey: string, origin: string, from: LeftFrom): string => {
-  const address = new URL(survey)
+/**
+ * Where a person goes to submit a parlor the list lacks: the survey, told
+ * where to bring them back. A name typed in the parlor field that chose no
+ * parlor goes with them, to the survey's submission open already with that
+ * name in it; with none typed, the survey opens as it does.
+ */
+export const submitAddress = (survey: string, origin: string, from: LeftFrom, typed: string): string => {
+  const name = typed.trim()
+  const address = name === "" ? new URL(survey) : new URL("/report", survey)
+  if (name !== "") {
+    address.searchParams.set("kind", "add")
+    address.searchParams.set("name", name)
+  }
   address.searchParams.set("return", returnAddress(origin, from).href)
+  return address.href
+}
+
+/**
+ * Where a person goes to look up a listed parlor: the survey's detail of
+ * it, open already, the list beside it searched for its whole name as a
+ * report's is, and told where to bring them back. Whatever is reported
+ * from there is of a listed parlor already chosen, so coming back brings
+ * nothing but the game.
+ */
+export const subjectAddress = (survey: string, origin: string, from: LeftFrom, parlor: Pick<SharedParlor, "id" | "name">): string => {
+  const back = returnAddress(origin, from)
+  back.searchParams.set(LOCATED, parlor.id)
+  const address = new URL("/subject", survey)
+  address.searchParams.set("id", parlor.id)
+  address.searchParams.set("find", parlor.name)
+  address.searchParams.set("return", back.href)
   return address.href
 }
 

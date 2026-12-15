@@ -136,6 +136,15 @@ export const PARLORLESS_STILL = "一覧にない店舗は選べませんが、�
 /** Said as the survey is pressed for while the device is known offline: the app stays, with what was typed. */
 export const SURVEY_OFFLINE = "電波がないため、申請の画面を開けません。入力した内容はそのままなので、電波のある所でもう一度押してください。"
 
+/** Said as a listed parlor is looked up while the device is known offline: the app stays, with what was typed. */
+export const PARLOR_DETAIL_OFFLINE = "電波がないため、店舗の情報を開けません。入力した内容はそのままなので、電波のある所でもう一度押してください。"
+
+/** The button beside a parlor field while it holds no listed parlor: off to the survey to submit one. */
+export const SUBMIT_PARLOR = "一覧にない店舗を申請する"
+
+/** The button beside a parlor field while it holds a listed parlor: off to the survey's detail of it. */
+export const SHOW_LISTED_PARLOR = "店舗の情報を見る"
+
 /** Why the parlors are not listed nearest first, said quietly under the field: the device would not say where it is, or could not. */
 export const locateFailedText = (error: LocateError): string => {
   switch (error.type) {

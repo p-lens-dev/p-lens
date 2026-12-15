@@ -18,7 +18,7 @@ import type { Submission } from "../../../parlors/port/submission-store"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { Combobox, holdsTypedOnly } from "../../primitives/combobox"
-import { PlusIcon } from "../../primitives/icons"
+import { PlusIcon, QuestionIcon } from "../../primitives/icons"
 import { leaveFor } from "../../primitives/leaving"
 import { createNudge } from "../../primitives/nudge"
 import { settleTyping, TextField } from "../../primitives/text-field"
@@ -26,17 +26,17 @@ import { toast } from "../../primitives/toast"
 import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
 import { describeError } from "../../wording/errors"
 import { amountText, formatRate, formatYen, signedAmountText } from "../../wording/numbers"
-import { chosenParlorText, locateFailedText, parlorChoiceText, parlorNameText, SURVEY_OFFLINE, TYPED_PARLOR_REFUSED } from "../../wording/parlor"
-import { submitAddress } from "../live/submission-return"
+import { chosenParlorText, locateFailedText, PARLOR_DETAIL_OFFLINE, parlorChoiceText, parlorNameText, SHOW_LISTED_PARLOR, SUBMIT_PARLOR, SURVEY_OFFLINE, TYPED_PARLOR_REFUSED } from "../../wording/parlor"
+import { subjectAddress, submitAddress } from "../live/submission-return"
 import type { WrittenRate } from "../../../core/valuation/valuation"
 import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
 import { seal } from "../../../mummer"
 import { Withheld } from "../mummer/Withheld"
 import { ExchangeFeeCalculator } from "./ExchangeFeeCalculator"
 
-const SUBMIT_PARLOR = "一覧にない店舗を申請する"
-
 const ROUND_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
+
+const LISTED_PARLOR_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full text-listed-parlor hover:text-listed-parlor-hover [&_svg]:size-8"
 
 /** Where a form's saving is: being typed, being written, or failed. */
 type Saving = { readonly type: "typing" } | { readonly type: "saving" } | { readonly type: "failed"; readonly error: ApplicationError }
@@ -126,7 +126,12 @@ export function OpeningBalanceForm(props: {
       toast({ title: "店舗の申請はまだ準備中です" })
       return
     }
-    leaveFor(submitAddress(app.services.surveyUrl, window.location.origin, { type: "savings", game: game(), bookId: props.bookId }), SURVEY_OFFLINE)
+    leaveFor(submitAddress(app.services.surveyUrl, window.location.origin, { type: "savings", game: game(), bookId: props.bookId }, typedOnly() ? typed() : ""), SURVEY_OFFLINE)
+  }
+  /** Where to look up the chosen parlor at the survey, where it is a listed one, no name is typed over it and there is a survey: the plus leads there instead. */
+  const lookingUp = (): string | undefined => {
+    const offer = offerOf().get(parlorKey())
+    return offer?.listedId === undefined || typedOnly() || app.services.surveyUrl === undefined ? undefined : subjectAddress(app.services.surveyUrl, window.location.origin, { type: "savings", game: game(), bookId: props.bookId }, { id: offer.listedId, name: offer.name })
   }
   const save = async (): Promise<void> => {
     settleTyping()
@@ -181,9 +186,21 @@ export function OpeningBalanceForm(props: {
                 onSearching={setSearching}
               />
             </div>
-            <button type="button" aria-label={SUBMIT_PARLOR} title={SUBMIT_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={submitParlor} class={ROUND_BUTTON}>
-              <PlusIcon />
-            </button>
+            <Show
+              when={lookingUp()}
+              keyed
+              fallback={
+                <button type="button" aria-label={SUBMIT_PARLOR} title={SUBMIT_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={submitParlor} class={ROUND_BUTTON}>
+                  <PlusIcon />
+                </button>
+              }
+            >
+              {(address) => (
+                <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={LISTED_PARLOR_BUTTON}>
+                  <QuestionIcon />
+                </button>
+              )}
+            </Show>
           </div>
           <Show when={((found) => (found?.ok === false ? found.error : undefined))(here())} keyed>
             {(error) => <p class="text-xs text-text-muted">{locateFailedText(error)}</p>}
