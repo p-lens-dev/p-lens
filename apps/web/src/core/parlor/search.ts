@@ -1,12 +1,12 @@
 import type { SubmissionId } from "./parlor"
-import { searchKeyOf } from "../text/search-key"
+import { foundBy, searchKeyOf } from "../text/search-key"
 import type { SharedParlor } from "./shared"
 
-/** Whether a parlor is found by what was typed: by its name, its reading or any word it is searched by. */
-export const parlorMatches = (parlor: SharedParlor, typed: string): boolean => {
-  const wanted = searchKeyOf(typed)
-  return wanted === "" || [parlor.name, parlor.reading, ...parlor.keywords].some((text) => searchKeyOf(text).includes(wanted))
-}
+/** Up to how many parlors a search finds are all listed: every parlor of one chain nearby, say, where one kana typed alone would find most of the list. */
+export const ALL_PARLORS_FOUND_UP_TO = 100
+
+/** Whether a parlor is found by what was typed: by its name, its reading, any word it is searched by, its prefecture or its address, a word typed to each (`foundBy`). */
+export const parlorMatches = (parlor: SharedParlor, typed: string): boolean => foundBy([parlor.name, parlor.reading, ...parlor.keywords, parlor.prefecture, parlor.address], typed)
 
 /**
  * Whether two names are one name: a book keeps a parlor's savings under its

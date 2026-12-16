@@ -25,6 +25,11 @@ describe("finding a parlor", () => {
     for (const typed of ["じーすてーしょん", "みなみぐち", "Gステ", "じーすて", "G'station", "G station", "Ｇｓｔａｔｉｏｎ"]) expect([typed, parlorMatches(GSTATION, typed)]).toEqual([typed, true])
   })
 
+  test("by every word typed, in any order, its prefecture and address among what they are held in", () => {
+    for (const typed of ["ジーステ 東京", "東京都　じーすて", "Gステ 第3新東京市 南口", "東京"]) expect([typed, parlorMatches(GSTATION, typed)]).toEqual([typed, true])
+    for (const typed of ["ジーステ 長野", "メガコンドル 東京"]) expect([typed, parlorMatches(GSTATION, typed)]).toEqual([typed, false])
+  })
+
   test("not by what it is not, and by anything at all before anything is typed", () => {
     expect(parlorMatches(GSTATION, "メガコンドル")).toBe(false)
     expect(parlorMatches(GSTATION, "  ")).toBe(true)

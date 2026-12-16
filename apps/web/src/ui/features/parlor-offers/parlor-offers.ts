@@ -3,7 +3,7 @@ import { identityKey, sameIdentity, type Parlor } from "../../../core/parlor/par
 import { parlorMatches } from "../../../core/parlor/search"
 import { nearestFirst, whereabouts, type NearParlor } from "../../../core/parlor/distance"
 import type { Coordinates, ParlorList, SharedParlor, SharedParlorId } from "../../../core/parlor/shared"
-import { searchKeyOf } from "../../../core/text/search-key"
+import { foundBy } from "../../../core/text/search-key"
 import type { Submission } from "../../../parlors/port/submission-store"
 import { seal } from "../../../mummer"
 import { bookNameText, parlorNote } from "../../wording/parlor"
@@ -29,7 +29,7 @@ export interface ParlorOffer {
   readonly matches: (typed: string) => boolean
 }
 
-const named = (name: string) => (typed: string) => searchKeyOf(name).includes(searchKeyOf(typed))
+const named = (name: string) => (typed: string) => foundBy([name], typed)
 
 /** What a list to choose from says of a listed parlor: where it is, and the name the book keeps it under where that is another. */
 const noteOf = (shared: SharedParlor, metres: number | undefined, parlor: Parlor): string => (parlor.name === shared.name ? parlorNote(shared, metres) : `${parlorNote(shared, metres)}・${bookNameText(seal.parlor(parlor.name))}`)

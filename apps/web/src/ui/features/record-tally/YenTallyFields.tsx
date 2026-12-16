@@ -35,6 +35,7 @@ import { seal } from "../../../mummer"
 import { Unhatched } from "../../../unhatched-egg"
 import { cabinetFieldMasked } from "../../wording/cabinet"
 import { JournalText } from "../mummer/JournalText"
+import { ALL_PARLORS_FOUND_UP_TO } from "../../../core/parlor/search"
 
 const ROUND_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
 
@@ -98,6 +99,7 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
             options={editing.offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.foundFirst }))}
             value={editing.form().parlorKey === "" ? undefined : editing.form().parlorKey}
             onChange={(key) => editing.chooseParlor(key ?? "")}
+            allFoundUpTo={ALL_PARLORS_FOUND_UP_TO}
             matches={(key, typed) => editing.offerOf().get(key)?.matches(typed) ?? false}
             invalid={refused() || editing.nudged("parlor")}
             onFocus={editing.nudge.settle}

@@ -2,7 +2,7 @@ import type { Transaction } from "../../hledger/protocol/wire"
 import { parseIsoDate, type IsoDate } from "../calendar/calendar"
 import { isZero } from "../decimal/decimal"
 import { readSavingsAccount } from "../journal/accounts"
-import { searchKeyOf } from "../text/search-key"
+import { foundBy } from "../text/search-key"
 import type { ParlorHolding } from "./holdings"
 
 /** The last day each parlor's savings moved, by its name: the latest entry that posts to any of its pools. */
@@ -28,8 +28,5 @@ export const inShowingOrder = (parlors: readonly ParlorHolding[], lastMoved: Rea
     return leftDay !== rightDay ? (leftDay < rightDay ? 1 : -1) : left.parlorName.localeCompare(right.parlorName, "ja")
   })
 
-/** The parlors whose name holds what was typed, widths, case and kana aside; every one where nothing was typed. */
-export const namedLike = (parlors: readonly ParlorHolding[], typed: string): readonly ParlorHolding[] => {
-  const key = searchKeyOf(typed)
-  return key === "" ? parlors : parlors.filter((holding) => searchKeyOf(holding.parlorName).includes(key))
-}
+/** The parlors whose name holds what was typed, or every word of it, widths, case and kana aside; every one where nothing was typed. */
+export const namedLike = (parlors: readonly ParlorHolding[], typed: string): readonly ParlorHolding[] => parlors.filter((holding) => foundBy([holding.parlorName], typed))

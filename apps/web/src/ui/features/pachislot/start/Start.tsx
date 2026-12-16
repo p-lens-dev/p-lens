@@ -8,8 +8,8 @@ import { shownNameOf } from "../../../../core/catalog/catalog"
 import type { PlayDraft, PlayVenue } from "../../../../core/live-play/draft"
 import { nearestFirst, whereabouts } from "../../../../core/parlor/distance"
 import type { ParlorIdentity, SubmissionId } from "../../../../core/parlor/parlor"
-import { parlorMatches } from "../../../../core/parlor/search"
-import { searchKeyOf } from "../../../../core/text/search-key"
+import { ALL_PARLORS_FOUND_UP_TO, parlorMatches } from "../../../../core/parlor/search"
+import { foundBy } from "../../../../core/text/search-key"
 import type { Coordinates, ParlorList, SharedParlor, SharedParlorId } from "../../../../core/parlor/shared"
 import type { Weighing } from "../../../../core/pachislot/weighing"
 import { poolOf, type PlayTerms } from "../../../../core/parlor/terms"
@@ -179,7 +179,7 @@ export function ParlorField(props: {
       return parlor !== undefined && parlorMatches(parlor, typed)
     }
     const kept = choice.type === "submitted" ? props.submissions.find((candidate) => candidate.submission === choice.submission) : undefined
-    return kept !== undefined && searchKeyOf(kept.name).includes(searchKeyOf(typed))
+    return kept !== undefined && foundBy([kept.name], typed)
   }
   /**
    * Off to survey.p-lens.jp to submit the parlor, coming back here with it.
@@ -221,6 +221,7 @@ export function ParlorField(props: {
             options={options()}
             value={choiceKey(props.choice)}
             onChange={(key) => props.onChoose(choiceOf(key))}
+            allFoundUpTo={ALL_PARLORS_FOUND_UP_TO}
             matches={matches}
             placeholder="店舗名なし"
             invalid={refused()}

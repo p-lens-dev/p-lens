@@ -3,7 +3,7 @@ import { MainContent } from "solid-gathering-shell"
 
 import type { BookId, ListedBook } from "../../core/book/book"
 import { machineMatches } from "../../core/catalog/description"
-import { parlorMatches } from "../../core/parlor/search"
+import { ALL_PARLORS_FOUND_UP_TO, parlorMatches } from "../../core/parlor/search"
 import type { SharedParlor, SharedParlorId } from "../../core/parlor/shared"
 import { Ok, type Result } from "../../core/result/result"
 import { useApp } from "../../ui/context"
@@ -151,6 +151,7 @@ function UnplacedParlors(props: {
               suggested={unplaced.nearest}
               value={props.chosen.get(unplaced.name)}
               onChange={(id) => props.onChosen(unplaced.name, id as SharedParlorId | undefined)}
+              allFoundUpTo={ALL_PARLORS_FOUND_UP_TO}
               matches={(id, typed) => ((parlor) => parlor !== undefined && parlorMatches(parlor, typed))(byId().get(id))}
             />
           </div>

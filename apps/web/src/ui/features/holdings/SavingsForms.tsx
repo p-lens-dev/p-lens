@@ -33,6 +33,7 @@ import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
 import { seal } from "../../../mummer"
 import { Withheld } from "../mummer/Withheld"
 import { ExchangeFeeCalculator } from "./ExchangeFeeCalculator"
+import { ALL_PARLORS_FOUND_UP_TO } from "../../../core/parlor/search"
 
 const ROUND_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
 
@@ -177,6 +178,7 @@ export function OpeningBalanceForm(props: {
                 options={offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note, foundFirst: offer.foundFirst }))}
                 value={parlorKey() === "" ? undefined : parlorKey()}
                 onChange={(key) => setParlorKey(key ?? "")}
+                allFoundUpTo={ALL_PARLORS_FOUND_UP_TO}
                 matches={(key, text) => offerOf().get(key)?.matches(text) ?? false}
                 invalid={refused() || missing("parlor")}
                 onFocus={nudge.settle}

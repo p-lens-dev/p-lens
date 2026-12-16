@@ -25,6 +25,12 @@ describe("finding a machine", () => {
     expect(machineMatches(WELT, "ウェルト")).toBe(false)
   })
 
+  test("by every word typed, in any order, each in its name, model name or a word it is searched by", () => {
+    for (const typed of ["幻鬼 星都", "げんき tg"]) expect([typed, machineMatches(GENKI, typed)]).toEqual([typed, true])
+    expect(machineMatches(HIKARI, "ルミエ　ひかり")).toBe(true)
+    expect(machineMatches(GENKI, "幻鬼 ルミエ")).toBe(false)
+  })
+
   test("nothing typed finds every machine", () => {
     expect(machineMatches(HIKARI, "  ")).toBe(true)
   })

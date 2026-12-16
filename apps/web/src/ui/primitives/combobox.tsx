@@ -7,6 +7,7 @@ import { redRing } from "./nudge"
 import { onShownAgain } from "./shown-again"
 import { createTypedOver } from "./typed-over"
 import { createDebounced } from "./debounce"
+import { formatCount } from "../wording/numbers"
 
 /** One choice: `value` is what is chosen; `label` is how the list and the input say it; `note` is said of it in the list alone, small at the far end of its row — how far it is, say. */
 export interface ComboboxOption {
@@ -23,11 +24,27 @@ export const holdsTypedOnly = (typed: string, chosen: string | undefined): boole
 /**
  * How many choices the list shows, of those in the order given — nearest
  * first, say: the first so many before anything is typed, where none
- * are suggested, and as many of what a search finds. Those that come first among what a search finds are
+ * are suggested, and as many of what a search finds where it finds more
+ * than the field shows whole (`allFoundUpTo`), how many more said under
+ * them. Those that come first among what a search finds are
  * all shown ahead of them, however many: they are what the search is for,
  * and typing more narrows them.
  */
 const MOST_OFFERED = 20
+
+/** What a search found, as the list shows it: the choices shown, and how many more it found than are. */
+interface Found {
+  readonly shown: readonly ComboboxOption[]
+  readonly unshown: number
+}
+
+/** What a search found, cut to the first so many where there are more than `allUpTo`: those found first are shown whatever their number. */
+const foundShown = (matching: readonly ComboboxOption[], allUpTo: number): Found => {
+  const first = matching.filter((option) => option.foundFirst === true)
+  const rest = matching.filter((option) => option.foundFirst !== true)
+  const kept = rest.length <= allUpTo ? rest : rest.slice(0, MOST_OFFERED)
+  return { shown: [...first, ...kept], unshown: rest.length - kept.length }
+}
 
 /** The least room under the input its list is still opened downwards in, in pixels: two of its choices, the rest scrolled to. */
 const LEAST_ROOM_BELOW = 96
@@ -74,6 +91,8 @@ export function Combobox(props: {
   /** The values of the choices shown before anything is typed, in this order, in place of the first of all: a search is of every choice all the same. None, or left out, and they are the first of all. */
   readonly suggested?: readonly string[]
   readonly error?: string | undefined
+  /** Up to how many choices a search finds are all shown: past that, the first so many, with how many more there are said under them. Left out, the first so many always. */
+  readonly allFoundUpTo?: number
   /** Whether a choice is found by what was typed; without it, by its label holding the text. */
   readonly matches?: (value: string, typed: string) => boolean
   /** Marked as wrong without a word, as a field is after a press that needed it. */
@@ -106,15 +125,15 @@ export function Combobox(props: {
   const sought = createDebounced((): string => (typed() === selected()?.label ? "" : typed()))
   const found = (option: ComboboxOption, text: string): boolean => (props.matches === undefined ? option.label.includes(text) : props.matches(option.value, text))
   const suggested = createMemo((): readonly ComboboxOption[] => (props.suggested ?? []).flatMap((value) => props.options.find((option) => option.value === value) ?? []))
-  const shown = createMemo((): ComboboxOption[] => {
+  const searched = createMemo((): Found => {
     const text = sought()
     const matching = props.options.filter((option) => found(option, text))
-    const first =
-      text.trim() === ""
-        ? (suggested().length === 0 ? matching : suggested()).slice(0, MOST_OFFERED)
-        : [...matching.filter((option) => option.foundFirst === true), ...matching.filter((option) => option.foundFirst !== true).slice(0, MOST_OFFERED)]
+    return text.trim() === "" ? { shown: (suggested().length === 0 ? matching : suggested()).slice(0, MOST_OFFERED), unshown: 0 } : foundShown(matching, props.allFoundUpTo ?? MOST_OFFERED)
+  })
+  const shown = createMemo((): ComboboxOption[] => {
+    const first = searched().shown
     const chosen = selected()
-    return chosen === null || first.some((option) => option.value === chosen.value) ? first : [chosen, ...first]
+    return chosen === null || first.some((option) => option.value === chosen.value) ? [...first] : [chosen, ...first]
   })
   return (
     <ComboboxPrimitive.Root<ComboboxOption>
@@ -198,6 +217,9 @@ export function Combobox(props: {
       <ComboboxPrimitive.Portal>
         <ComboboxPrimitive.Content class="z-50 rounded-md bg-surface-0 p-1 shadow-lg" onCloseAutoFocus={(event) => event.preventDefault()}>
           <ComboboxPrimitive.Listbox class="max-h-[min(18rem,calc(var(--kb-popper-content-available-height,18.5rem)-0.5rem))] overflow-y-auto transition-opacity" classList={{ "opacity-40": composing() }} />
+          <Show when={searched().unshown > 0}>
+            <p class="border-t border-border px-2 pb-1 pt-2 text-[11px] text-text-muted">ほか{formatCount(searched().unshown)}件。言葉を足すと絞り込めます</p>
+          </Show>
         </ComboboxPrimitive.Content>
       </ComboboxPrimitive.Portal>
     </ComboboxPrimitive.Root>

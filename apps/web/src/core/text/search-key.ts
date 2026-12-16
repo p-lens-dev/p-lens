@@ -22,3 +22,25 @@ export const searchKeyOf = (text: string): string =>
       .replace(/[\s'’・.\-&!_]/g, "")
       .replace(/[ァ-ヶ]/g, (character) => String.fromCodePoint((character.codePointAt(0) ?? 0) - 0x60)),
   )
+
+/** What was typed as the words a search looks for, parted by spaces of either width, each as `keyOf` has it. */
+const searchWordsOf = (typed: string, keyOf: (text: string) => string): readonly string[] =>
+  typed
+    .normalize("NFKC")
+    .split(/\s+/)
+    .map(keyOf)
+    .filter((word) => word !== "")
+
+/**
+ * Whether something said by these texts is found by what was typed: by
+ * the whole of it held in one of them, or by every word of it, parted by
+ * spaces, held in one or another, in any order — マルハン 長野 finds a
+ * マルハン in 長野県. The whole comes first so that a name typed with its
+ * own space in it is found as before. Nothing typed finds everything.
+ */
+export const foundBy = (texts: readonly string[], typed: string, keyOf: (text: string) => string = searchKeyOf): boolean => {
+  const whole = keyOf(typed)
+  if (whole === "") return true
+  const keys = texts.map(keyOf)
+  return keys.some((key) => key.includes(whole)) || searchWordsOf(typed, keyOf).every((word) => keys.some((key) => key.includes(word)))
+}

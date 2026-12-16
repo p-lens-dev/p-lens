@@ -1,17 +1,15 @@
 import { comparableName, keptName, MACHINE_KEYWORDS } from "@p-lens/contracts"
 
 import { Err, Ok, type Result } from "../result/result"
-import { searchKeyOf } from "../text/search-key"
+import { foundBy, searchKeyOf } from "../text/search-key"
 import type { MachineSummary } from "./catalog"
 
 /** Text as a machine search compares it: as any search does, and without the stars a machine's name is written with — ひかり☆ルミエ is ひかりルミエ. */
 export const machineKeyOf = (text: string): string => searchKeyOf(text).replace(/[☆★]/g, "")
 
-/** Whether a machine is found by what was typed: by its name, its model name or any word it is searched by. */
-export const machineMatches = (machine: Pick<MachineSummary, "name" | "modelName" | "otherModelNames" | "keywords">, typed: string): boolean => {
-  const wanted = machineKeyOf(typed)
-  return wanted === "" || [machine.name, machine.modelName ?? "", ...machine.otherModelNames, ...machine.keywords].some((text) => machineKeyOf(text).includes(wanted))
-}
+/** Whether a machine is found by what was typed: by its name, its model name or any word it is searched by, a word typed to each (`foundBy`). */
+export const machineMatches = (machine: Pick<MachineSummary, "name" | "modelName" | "otherModelNames" | "keywords">, typed: string): boolean =>
+  foundBy([machine.name, machine.modelName ?? "", ...machine.otherModelNames, ...machine.keywords], typed, machineKeyOf)
 
 /**
  * What a new machine's description, as typed, is wrong with.

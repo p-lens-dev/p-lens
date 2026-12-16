@@ -29,6 +29,7 @@ import { createOffered } from "../parlor-offers/offered"
 import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
 import { ParlorListNote } from "../parlor-offers/ParlorListNote"
 import { YenTallyEditor } from "./AddTallyView"
+import { ALL_PARLORS_FOUND_UP_TO } from "../../../core/parlor/search"
 
 /**
  * Setting a recorded tally right, in the form it was recorded with: in
@@ -78,6 +79,7 @@ function TokenTallyRevision(props: {
           options={offers().map((offer) => ({ value: identityKey(offer.parlor.identity), label: parlorChoiceText(seal.parlor(offer.name)), note: offer.note }))}
           value={parlorKey()}
           onChange={(key) => setParlorKey(key ?? identityKey(recordedAt.identity))}
+          allFoundUpTo={ALL_PARLORS_FOUND_UP_TO}
           matches={(key, typed) => offerOf().get(key)?.matches(typed) ?? false}
         />
         <p class="text-xs text-text-muted">店舗を直すと、この収支の貯玉も直した店舗へ移ります。</p>
