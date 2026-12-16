@@ -27,9 +27,10 @@ const PAGE = 50
 /**
  * One day said of, in two lines whatever it holds, so that the rows keep
  * one height, laid out for what a person comes back to the list for — the
- * days they walked away on, and what they left of them: first a tile in
- * the pasture's colour where the day was walked away on, its place kept
- * empty where not, so that every day starts at one place, then the day,
+ * days they walked away on, and what they left of them: first a tile,
+ * framed in a quiet grey on every row and filled with the pasture's
+ * colour only where the day was walked away on, so that every day starts
+ * at one place and no row's start is left blank, then the day,
  * and its mood small and quiet at the end, if one was said; then its
  * note on one line, cut short where it runs on. Pressed, it opens beside
  * the list, where the note is whole.
@@ -45,7 +46,7 @@ function SaidDayRow(props: { readonly said: SaidDay; readonly opened: boolean; r
         onClick={() => props.onOpen(props.said.day)}
       >
         <span class="flex h-5 items-center gap-2 text-sm">
-          <span class={`size-3.5 shrink-0 rounded-[3px] ${((stamp) => (stamp === undefined ? "" : STAMP_CLASS[stamp.on ?? "unplayed"]))(props.said.stamp)}`}>
+          <span class={`size-3.5 shrink-0 rounded-[3px] border border-border ${((stamp) => (stamp === undefined ? "" : STAMP_CLASS[stamp.on ?? "unplayed"]))(props.said.stamp)}`}>
             <Show when={props.said.stamp} keyed>
               {(stamp) => <span class="sr-only">{growthWord(stamp.on === "played" ? "played-and-walked-away" : "walked-away", false)}</span>}
             </Show>
