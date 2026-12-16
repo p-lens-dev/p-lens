@@ -1,5 +1,5 @@
 import type { PlayDto } from "@p-lens/contracts/pachinko"
-import { createMemo, createResource, createSignal, Show, type JSX } from "solid-js"
+import { createEffect, createMemo, createResource, createSignal, on, Show, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
 import { groundsOf, loadFormula } from "../../../../application/pachinko/formulas"
@@ -17,6 +17,7 @@ import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
 import { useStartBallValue } from "../../live/start-form"
 import { ViewHeader } from "../../shell/ViewHeader"
+import { missingUndelivered } from "../../catalog/undelivered"
 import { AnalysisFigures } from "./AnalysisFigures"
 import { ReasonedGrounds } from "./ReasonedGrounds"
 import { SimulationPanel } from "./SimulationPanel"
@@ -101,13 +102,25 @@ function Grounds(props: { readonly basis: Basis; readonly figures: Figures; read
  * A formula's 計算根拠: its stored normalised spec solved again — never its
  * spec renormalised — with each state's contribution, and how far a session
  * can land from the theoretical value. Only a simulated formula has one.
+ * Until the formula is found it is looked for again whenever the catalog is
+ * delivered, as a person come from outside is often new and the catalog not
+ * yet here; once found it is not, so what is typed into it is never rebuilt.
  */
 export function GroundsView(props: { readonly place: Place; readonly machineId: string; readonly formulaId: string }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
-  const [detail] = createResource(
+  const [detail, { refetch }] = createResource(
     () => ({ machineId: props.machineId, formulaId: props.formulaId }),
     (source) => loadFormula(app.services.catalog, source.machineId, source.formulaId),
+  )
+  createEffect(
+    on(
+      app.revision,
+      () => {
+        if (detail.latest?.ok !== true) void refetch()
+      },
+      { defer: true },
+    ),
   )
   const formula = (): Formula | undefined => {
     const found = detail()
@@ -131,7 +144,7 @@ export function GroundsView(props: { readonly place: Place; readonly machineId: 
   return (
     <MainContent header={<ViewHeader place={props.place} title="計算根拠" trail={trail()} />}>
       <div class="max-w-5xl">
-        <Loaded outcome={detail()}>
+        <Loaded outcome={missingUndelivered(detail, app.delivery.state())}>
           {() => (
             <Show when={grounded()} keyed fallback={<EmptyState title="計算根拠はありません">手入力の算出条件は、数字そのものが算出条件です。</EmptyState>}>
               {(found) => (

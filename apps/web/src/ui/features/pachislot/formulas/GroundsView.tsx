@@ -27,6 +27,7 @@ import {
   totalParts,
 } from "../../../wording/pachislot/grounds-sheet"
 import { ViewHeader } from "../../shell/ViewHeader"
+import { missingUndelivered } from "../../catalog/undelivered"
 import { GroundsText } from "./GroundsText"
 import { ReasonedGrounds } from "./ReasonedGrounds"
 import { trailTo } from "./trail"
@@ -141,7 +142,7 @@ export function GroundsView(props: { readonly place: Place; readonly machineId: 
   return (
     <MainContent header={<ViewHeader place={props.place} title="計算根拠" trail={trail()} />}>
       <div class="max-w-5xl">
-        <Loaded outcome={grounds()}>
+        <Loaded outcome={missingUndelivered(grounds, app.delivery.state())}>
           {(found) => (
             <div class="flex flex-col gap-4 p-4">
               <p class="text-sm text-text-muted">保存された解析値を、計算エンジンでもう一度解いた結果です。</p>
