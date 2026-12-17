@@ -165,7 +165,7 @@ const describeEngineError = (error: EngineErrorDto): string => {
     case "seat-trigger-above-since-at":
       return `CZ後のゲーム数（${error.sinceTrigger}G）が、AT間のゲーム数（${error.sinceAt}G）より多くなっています。`
     case "seat-across-bonuses-below-since-at":
-      return `AT後の通算ゲーム数（${error.sinceAtAcrossBonuses}G）が、AT間のゲーム数（${error.sinceAt}G）より少なくなっています。`
+      return `ATからのゲーム数（${error.sinceAtAcrossBonuses}G）が、現在ゲーム数（${error.sinceAt}G）より少なくなっています。`
     case "cz-without-at":
       return `CZ「${error.entity}」はAT機にだけ入れられます。この機種にはATがありません。`
     case "first-hit-beside-cz":

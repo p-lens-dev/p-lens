@@ -104,8 +104,8 @@ export interface PachislotStart {
   readonly seatMisses: string
   /** On an AT machine whose 有利区間 carries on after an AT: what it held when the last AT ended. */
   readonly seatHeld: string
-  /** On an AT machine whose AT間天井 counts across the bonuses that start the counter again: the games since the AT itself. */
-  readonly seatSinceAtAcrossBonuses: string
+  /** On an AT machine where a bonus that misses the AT starts the counter again: the games from the last AT to the last such bonus. */
+  readonly seatAtToBonus: string
   /** On an AT machine with modes: the mode play is in, by its id, where the person knows it; empty where not. */
   readonly seatMode: string
 }
@@ -125,7 +125,7 @@ export const EMPTY_PACHISLOT_START: PachislotStart = {
   seatSinceCz: "",
   seatMisses: "",
   seatHeld: "",
-  seatSinceAtAcrossBonuses: "",
+  seatAtToBonus: "",
   seatMode: "",
 }
 

@@ -42,6 +42,7 @@ describe("天井狙い down a formula's table", () => {
     if (!direct.ok) throw new Error(JSON.stringify(direct.error))
     expect(table.value.map((row) => row.hunt)).toEqual([...direct.value])
     expect(table.value.map((row) => row.seat)).toEqual([...seats])
+    expect(table.value.map((row) => row.counter)).toEqual(seats.map((seat) => seat.sinceAt))
   })
 
   test("is none at a machine of bonuses", async () => {
@@ -51,7 +52,7 @@ describe("天井狙い down a formula's table", () => {
 })
 
 describe("the first row of a 天井狙い table that gains", () => {
-  const row = (sinceAt: number, yen: number): HuntRow => ({ seat: { sinceAt } as HuntRow["seat"], hunt: { yen } as HuntRow["hunt"] })
+  const row = (sinceAt: number, yen: number): HuntRow => ({ seat: { sinceAt } as HuntRow["seat"], counter: sinceAt, hunt: { yen } as HuntRow["hunt"] })
 
   test("is the first above nothing, not one that only breaks even", () => {
     expect(firstGainingRow([row(0, -4000), row(100, 0), row(200, 300), row(300, 2500)])?.seat.sinceAt).toBe(200)

@@ -9,9 +9,10 @@ import type { EngineClient } from "../../pachislot-engine/client/client"
 import type { Outcome } from "../errors"
 import { fromPachislotEngine } from "../lift"
 
-/** 天井狙い from one seat of a table. */
+/** 天井狙い from one seat of a table, and the games the data counter shows there. */
 export interface HuntRow {
   readonly seat: PathStartDto
+  readonly counter: number
   readonly hunt: HuntDto
 }
 
@@ -24,9 +25,10 @@ export const firstGainingRow = (rows: readonly HuntRow[]): HuntRow | undefined =
 /**
  * 天井狙い at each seat of a formula, as a table: under the prior given,
  * every regular game until the AT rented for cash on the corner's terms.
- * None at a machine of bonuses.
+ * None at a machine of bonuses. Each seat's counter shows its games since
+ * the AT less `shift`, those it does not show (`counterShiftOf`).
  */
-export const huntTable = async (engine: EngineClient, basis: Basis, chosen: Prior, terms: PlayTerms, seats: readonly PathStartDto[]): Promise<Outcome<readonly HuntRow[]>> => {
+export const huntTable = async (engine: EngineClient, basis: Basis, chosen: Prior, terms: PlayTerms, seats: readonly PathStartDto[], shift = 0): Promise<Outcome<readonly HuntRow[]>> => {
   const rules = basis.normalized.atRules
   if (rules === undefined || seats.length === 0) return Ok([])
   const levels = basis.normalized.tables.map((table) => table.settingLevel)
@@ -36,5 +38,5 @@ export const huntTable = async (engine: EngineClient, basis: Basis, chosen: Prio
   const rows = fromPachislotEngine(
     await engine.call("hunt", { source: { type: "normalized", normalized: basis.normalized }, weights, play: huntPlayOf(terms, rules, basis.normalized.bet), seats }),
   )
-  return mapOk(rows, (hunts) => hunts.flatMap((hunt, index) => ((seat) => (seat === undefined ? [] : [{ seat, hunt }]))(seats[index])))
+  return mapOk(rows, (hunts) => hunts.flatMap((hunt, index) => ((seat) => (seat === undefined ? [] : [{ seat, counter: seat.sinceAt - shift, hunt }]))(seats[index])))
 }

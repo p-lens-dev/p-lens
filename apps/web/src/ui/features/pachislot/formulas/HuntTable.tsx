@@ -2,7 +2,8 @@ import { createMemo, createResource, createSignal, For, Show, type JSX } from "s
 
 import { firstGainingRow, huntTable } from "../../../../application/pachislot/hunt"
 import type { Basis } from "../../../../core/pachislot/formula"
-import { atEndingsOf, atModesOf, deepestMisses, huntSeatsOf, resetMatters } from "../../../../core/pachislot/path"
+import { atEndingsOf, atModesOf, deepestMisses, huntSeatsOf, huntsJustAfterMissed, resetMatters } from "../../../../core/pachislot/path"
+import { atToBonusOf, atToBonusWithoutMisses, counterShiftOf } from "../../../../core/pachislot/at-counter"
 import type { ChosenPrior, Prior } from "../../../../core/pachislot/prior"
 import { useApp } from "../../../context"
 import { bringIntoView } from "../../../primitives/bring-into-view"
@@ -17,6 +18,9 @@ import { readTerms } from "../../live/start-terms"
 import { useStartForm } from "../../live/start-form"
 import { seatCountOf } from "../start/seat-form"
 import { seal } from "../../../../mummer"
+import { SEAT_PROBLEM_TEXT } from "../../../wording/pachislot/play"
+import { FIELD_PROBLEM_TEXT } from "../../../wording/fields"
+import { AtToBonusButton } from "../AtToBonusButton"
 import { chosenPriorOf, priorValue, samePrior } from "../prior-choice"
 import type { SelectOption } from "../../../primitives/select"
 
@@ -37,9 +41,12 @@ const typedSince = (text: string): number | undefined => (text.trim() === "" ? u
 
 /**
  * 天井狙い at an AT machine down a table, by the games since the last AT
- * sat down at: what playing on to the next AT's end comes to, the games it
- * takes and how often a ceiling wins it — after a setting change or not,
- * and just after so many CZs missed where a スルー天井 makes them count;
+ * sat down at — or, where a bonus that misses the AT starts the counter
+ * again, by the games the counter shows, the games from the AT to the last
+ * such bonus said behind the [AT] button beside: what playing on to the
+ * next AT's end comes to, the games it takes and how often a ceiling wins
+ * it — after a setting change or not, and just after so many CZs missed
+ * where a スルー天井 makes them count;
  * and, where the machine allots its modes by how an AT ended, after a last
  * AT that ended a given way, or however it ended (指定なし); and where
  * the machine has a side bonus, so many games since the last of it, or not
@@ -66,6 +73,7 @@ export function HuntTable(props: {
   const [ending, setEnding] = createSignal<string | undefined>(undefined)
   const [sinceSide, setSinceSide] = createSignal("")
   const [mode, setMode] = createSignal<string | undefined>(undefined)
+  const [atToBonus, setAtToBonus] = createSignal("")
   const prior = createMemo(() => props.prior, undefined, { equals: samePrior })
   const modes = createMemo(() => atModesOf(props.basis.normalized, props.basis.spec.components.label ?? {}))
   const modeLabel = (): string | undefined => ((id) => (id === undefined ? undefined : modes().find((each) => each.id === id)?.label))(mode())
@@ -75,10 +83,20 @@ export function HuntTable(props: {
   const limit = (): number | undefined =>
     ((rules) => (rules === undefined ? undefined : deepestMisses(rules)))(props.basis.normalized.atRules)
   const terms = createMemo(() => ((read) => (read.ok ? read.value : undefined))(readTerms(start.form().terms.pachislot, "pachislot")))
-  const seats = createMemo(() => huntSeatsOf(props.basis.normalized, afterReset(), misses(), ending(), typedSince(sinceSide()), mode()))
+  const counting = (): boolean => atToBonusOf(props.basis.normalized) !== undefined
+  const typedAtToBonus = (): number | undefined => typedSince(atToBonus())
+  const atToBonusError = (): string | undefined =>
+    atToBonus().trim() !== "" && typedAtToBonus() === undefined
+      ? FIELD_PROBLEM_TEXT["not-a-count"]
+      : limit() !== undefined && atToBonusWithoutMisses(props.basis.normalized, typedAtToBonus(), misses())
+        ? SEAT_PROBLEM_TEXT["no-misses"]
+        : undefined
+  const shift = (): number => counterShiftOf(props.basis.normalized, typedAtToBonus())
+  const seats = createMemo(() => huntSeatsOf(props.basis.normalized, afterReset(), misses(), ending(), typedSince(sinceSide()), mode(), typedAtToBonus()))
+  const justAfterMissed = (): boolean => huntsJustAfterMissed(props.basis.normalized, misses(), typedAtToBonus())
   const [rows] = createResource(
-    () => ((found, weighed) => (found === undefined || weighed === undefined ? undefined : { terms: found, prior: weighed, seats: seats() }))(terms(), prior()),
-    (asked) => huntTable(app.services.pachislot, props.basis, asked.prior, asked.terms, asked.seats),
+    () => ((found, weighed) => (found === undefined || weighed === undefined ? undefined : { terms: found, prior: weighed, seats: seats(), shift: shift() }))(terms(), prior()),
+    (asked) => huntTable(app.services.pachislot, props.basis, asked.prior, asked.terms, asked.seats, asked.shift),
   )
   const line = (): number | undefined => ((found) => (found?.ok === true ? firstGainingRow(found.value)?.seat.sinceAt : undefined))(rows.latest)
   const bring = bringIntoView(
@@ -133,18 +151,25 @@ export function HuntTable(props: {
             </div>
           )}
         </Show>
-        <Show when={limit()} keyed>
-          {(most) => (
-            <div class="w-36">
-              <Select
-                label={`${triggerWordsOf(props.basis.normalized).name}スルー`}
-                placeholder="0回"
-                options={Array.from({ length: most + 1 }, (_, count) => ({ value: String(count), label: `${String(count)}回` }))}
-                value={String(misses())}
-                onChange={(value) => setMisses(Number(value))}
-              />
-            </div>
-          )}
+        <Show when={limit() !== undefined || counting()}>
+          <div class="flex items-end gap-1">
+            <Show when={limit()} keyed>
+              {(most) => (
+                <div class="w-36">
+                  <Select
+                    label={`${triggerWordsOf(props.basis.normalized).name}スルー`}
+                    placeholder="0回"
+                    options={Array.from({ length: most + 1 }, (_, count) => ({ value: String(count), label: `${String(count)}回` }))}
+                    value={String(misses())}
+                    onChange={(value) => setMisses(Number(value))}
+                  />
+                </div>
+              )}
+            </Show>
+            <Show when={counting()}>
+              <AtToBonusButton value={atToBonus()} onChange={setAtToBonus} error={atToBonusError()} invalid={atToBonusError() !== undefined} placement="bottom-end" />
+            </Show>
+          </div>
         </Show>
       </div>
       <Show when={terms()} fallback={<p class="text-xs text-text-muted">スロット開始で貸枚と交換を入れると、天井狙いの表が出ます。</p>}>
@@ -163,7 +188,14 @@ export function HuntTable(props: {
                 <For each={found}>
                   {(row) => (
                     <tr ref={(element) => line() === row.seat.sinceAt && bring.target(element)} class="border-t border-border">
-                      <td class="py-1.5">AT間 {formatCount(row.seat.sinceAt)}G</td>
+                      <td class="py-1.5">
+                        <Show when={counting()} fallback={<>AT間 {formatCount(row.seat.sinceAt)}G</>}>
+                          現在 {formatCount(row.counter)}G
+                          <Show when={((fromAt) => (fromAt === row.counter ? undefined : fromAt))(row.seat.sinceAtAcrossBonuses ?? row.seat.sinceAt)}>
+                            {(fromAt) => <span class="block text-xs text-text-muted">ATから{formatCount(fromAt())}G</span>}
+                          </Show>
+                        </Show>
+                      </td>
                       <td class="py-1.5 text-right font-semibold">{theoreticalFigureText(seal.formula(row.hunt.yen))}</td>
                       <td class="py-1.5 text-right">{aboutText(row.hunt.games, "G")}</td>
                       <td class="py-1.5 text-right">{shareText(row.hunt.byCeiling)}</td>
@@ -177,7 +209,7 @@ export function HuntTable(props: {
       </Show>
       <p class="text-xs text-text-muted">
         設定配分「{((weighed) => (weighed === undefined ? "--" : priorName(weighed)))(prior())}」のもとで、通常時は現金で打ち、次のATが終わるまでの平均です。
-        {misses() > 0 ? ((trigger) => `${trigger.name}スルーは、${trigger.missed}の直後として出しています。`)(triggerWordsOf(props.basis.normalized)) : ""}
+        {justAfterMissed() ? ((trigger) => `${trigger.name}スルーは、${trigger.missed}の直後として出しています。`)(triggerWordsOf(props.basis.normalized)) : ""}
         {((label) => (label === undefined ? "" : `前のATが${label}だった場合の値です。`))(endingLabel())}
         {((label) => (label === undefined ? "" : `モードが「${label}」と分かっている場合の値です。`))(modeLabel())}
         {((label) => (label === undefined || typedSince(sinceSide()) !== undefined ? "" : `${label}は、前回からのG数が分からないものとして平均の確率で入れています。`))(side())}

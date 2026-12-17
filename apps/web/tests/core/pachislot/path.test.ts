@@ -80,6 +80,18 @@ describe("an AT machine's play as the path the engine walks", () => {
     expect(huntSeatsOf(machine({ base: 40, at: "at", trigger: "cz", modes: [{ id: "cz" }], bonusMiss: "restarts", ceilingAcrossBonuses: 1600 }, [1], [1]), false, 0).at(-1)?.sinceAt).toBe(1500)
   })
 
+  test("hunt seats go by the counter where a bonus that misses the AT starts it again, the games from the AT to that bonus said beside", () => {
+    const bonusAt = machine({ base: 40, at: "at", trigger: "bonus", triggerIsBonus: true, modes: [{ id: "bonus", ceiling: 800, atCeiling: 1000 }] }, [1], [1])
+    expect(huntSeatsOf(bonusAt, false, 1)[2]).toEqual({ sinceTrigger: 200, sinceAt: 200, misses: 1, afterReset: false })
+    expect(huntSeatsOf(bonusAt, false, 0, undefined, undefined, undefined, 300)[2]).toEqual({ sinceTrigger: 200, sinceAt: 500, misses: 1, afterReset: false })
+    expect(huntSeatsOf(bonusAt, false, 1, undefined, undefined, undefined, 300).at(-1)?.sinceTrigger).toBe(600)
+    expect(huntSeatsOf(bonusAt, false, 1, undefined, undefined, undefined, 100).at(-1)?.sinceTrigger).toBe(700)
+    const restarting = machine({ base: 40, at: "at", trigger: "cz", modes: [{ id: "cz" }], bonusMiss: "restarts", ceilingAcrossBonuses: 1600 }, [1], [1])
+    expect(huntSeatsOf(restarting, false, 0, undefined, undefined, undefined, 1000)[3]).toEqual({ sinceTrigger: 300, sinceAt: 300, misses: 0, afterReset: false, sinceAtAcrossBonuses: 1300 })
+    expect(huntSeatsOf(restarting, false, 0, undefined, undefined, undefined, 1000).at(-1)?.sinceAt).toBe(500)
+    expect(huntSeatsOf(cz, false, 0, undefined, undefined, undefined, 300)).toEqual(huntSeatsOf(cz, false, 0))
+  })
+
   test("hunt seats say the games since the side bonus where the machine has one and they are given", () => {
     const sided = machine({ base: 40, at: "at", modes: [{ id: "at", ceiling: 500 }], sideBonus: { id: "fran", ceiling: 300, payout: { medals: 100 } } }, [1], [1])
     expect(huntSeatsOf(sided, false, 0, undefined, 120).every((seat) => seat.sinceSideBonus === 120)).toBe(true)

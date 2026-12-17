@@ -1947,12 +1947,29 @@ only the primitives, the core and the application.
   totals has them as its games already, and a seat says them
   (`PathStart::since_at_across_bonuses`, from the last AT; where left out,
   no bonus came since and they are the games since the AT); the live play
-  asks for them at the seat (「AT後の通算ゲーム数」 beside 「AT間のゲーム数」,
-  shown only for such a machine, empty being the same as the games since
-  the last bonus) and writes them on its first line
+  asks at the seat for the games from the AT to the last such bonus,
+  behind the [AT] button beside 「現在ゲーム数」 (see below), and writes
+  the two together on its first line
   (`counter.sinceAtAcrossBonuses`), carries them across each bonus, and its
   ceilings show the sooner. The grounds take such a machine's cycle from the engine, as any that starts
   again.
+- **The counter is typed as it is seen.** A data counter starts again at
+  every bonus, an AT or not, so where a bonus that misses the AT may come
+  (`core/pachislot/at-counter`: `atToBonusOf`, read off the trigger being
+  a bonus, or a CZ bringing one), the seat asks for the counter's games as
+  shown (「現在ゲーム数」) and, behind a small [AT] button beside them, the
+  games from the AT to the last such bonus, added up from the history:
+  empty, no such bonus came. Where the bonus counts as a miss
+  (`since-at`), the two together are the games since the AT and the
+  counter is the games since the trigger, which is then not asked apart
+  where the trigger is that bonus; where it starts play again (`across`),
+  the counter is the games since the AT as the engine counts them, and
+  the two together the games across those bonuses. Left out, the games
+  since the AT are read short, which weighed a seat lower, never higher,
+  on every such machine in the catalog when it was checked. The
+  天井狙い table goes down the counter the same way, with the same button
+  beside its スルー; a machine where nothing short of the AT starts the
+  counter again asks and lists 「AT間のゲーム数」 as before.
 - **How an AT ended may allot the modes.** Many machines allot their
   modes after an AT by how it ended — スマスロパリピ孔明's 428G after an AT
   that ended at once, 1009G otherwise; L無職転生's shorter ceiling after a

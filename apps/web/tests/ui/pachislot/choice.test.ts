@@ -19,7 +19,7 @@ const nothingChosen: PachislotStart = {
   seatSinceCz: "",
   seatMisses: "",
   seatHeld: "",
-  seatSinceAtAcrossBonuses: "",
+  seatAtToBonus: "",
   seatMode: "",
 }
 

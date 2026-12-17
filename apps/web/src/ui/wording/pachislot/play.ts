@@ -39,10 +39,10 @@ export const REMOVAL_TAKEN_BACK = "削除を取り消しました"
 /** Why a removal could not be taken back: the play's log is no longer as the removal left it. */
 export const CHANGED_SINCE_REMOVED = "削除したあとに記録が変わっています。"
 
-/** What a seat's counter field says under it where it cannot be taken: a count that is no count, or games since the AT across bonuses fewer than those since the last bonus. */
-export const SEAT_PROBLEM_TEXT: Readonly<Record<"not-a-count" | "below-since-bonus", string>> = {
+/** What a seat's counter field says under it where it cannot be taken: a count that is no count, or games from the AT to a bonus with no trigger missed since that AT. */
+export const SEAT_PROBLEM_TEXT: Readonly<Record<"not-a-count" | "no-misses", string>> = {
   "not-a-count": FIELD_PROBLEM_TEXT["not-a-count"],
-  "below-since-bonus": "AT間のゲーム数以上にしてください。",
+  "no-misses": "スルー回数が0回のままです。",
 }
 
 /** What a reading's メダルの受渡し says behind its i: medals shared with other players, a breakdown of the hand, carried into the hand from the next line on, reaching no figure. */

@@ -7,6 +7,7 @@ import { type Formula } from "../../../../core/pachislot/formula"
 import { snapshotOf } from "../../../../core/pachislot/snapshot"
 import { selectPrior, type PriorSelection } from "../../../../core/pachislot/prior"
 import { atModesOf, hasCz, resetMatters, type AtMode } from "../../../../core/pachislot/path"
+import { atToBonusOf, counterIsSinceTrigger, type AtToBonus } from "../../../../core/pachislot/at-counter"
 import { counterBonusesOf, type Countable, type Weighing } from "../../../../core/pachislot/weighing"
 import type { PlayTerms } from "../../../../core/parlor/terms"
 import type { Checkpoint } from "../../../../core/play-log/checkpoint"
@@ -23,6 +24,7 @@ import { triggerWordsOf } from "../../../wording/pachislot/trigger"
 import { useBookFavorites } from "../../live/book-favorites"
 import { useStartForm } from "../../live/start-form"
 import { OutlookPanel } from "../live/OutlookPanel"
+import { AtToBonusButton } from "../AtToBonusButton"
 import { readSeat, type Seat, type SeatForm, type SeatProblem, seatLineOf } from "./seat-form"
 import { distributionMeasure, measure } from "../../../../core/pachislot/measure"
 
@@ -36,6 +38,10 @@ export interface SeatState {
   readonly seat: Accessor<Result<Seat, readonly SeatProblem[]>>
   /** Whether the formula chosen is of an AT machine, read from the games since its last AT. */
   readonly atMachine: Accessor<boolean>
+  /** How the games from the last AT to the last bonus bear on the formula chosen, where a bonus that misses the AT starts its counter again; none where none does. */
+  readonly atToBonus: Accessor<AtToBonus | undefined>
+  /** Whether the counter itself is the games since the last trigger, which is then not asked apart. */
+  readonly counterIsSinceTrigger: Accessor<boolean>
   /** The formula's modes the seat may say play is in, where it has more than one. */
   readonly modes: Accessor<readonly AtMode[]>
   /** The play's first line, from the seat as read, at a moment; none while the seat does not read. */
@@ -92,6 +98,8 @@ export const useSeat = (): SeatState => {
     return formula === undefined || prior === undefined ? undefined : { formula: snapshotOf(formula), prior }
   })
   const atMachine = createMemo((): boolean => weighing()?.formula.normalized.atRules !== undefined)
+  const atToBonus = createMemo((): AtToBonus | undefined => ((found) => (found === undefined ? undefined : atToBonusOf(found.formula.normalized)))(weighing()))
+  const sinceTrigger = createMemo((): boolean => ((found) => found !== undefined && counterIsSinceTrigger(found.formula.normalized))(weighing()))
   const counterBonuses = createMemo((): readonly Countable[] => {
     const found = weighing()
     return found === undefined || atMachine() ? [] : counterBonusesOf(found.formula)
@@ -103,21 +111,21 @@ export const useSeat = (): SeatState => {
       total: start.form().pachislot.seatTotal,
       bonuses: start.form().pachislot.seatBonuses,
       sinceBonus: start.form().startCounter,
-      sinceCz: start.form().pachislot.seatSinceCz,
+      sinceCz: sinceTrigger() ? "" : start.form().pachislot.seatSinceCz,
       misses: start.form().pachislot.seatMisses,
       held: start.form().pachislot.seatHeld,
-      sinceAtAcrossBonuses: weighing()?.formula.normalized.atRules?.ceilingAcrossBonuses === undefined ? "" : start.form().pachislot.seatSinceAtAcrossBonuses,
+      atToBonus: atToBonus() === undefined ? "" : start.form().pachislot.seatAtToBonus,
       mode: modes().some((mode) => mode.id === start.form().pachislot.seatMode) ? start.form().pachislot.seatMode : "",
     }),
     undefined,
     { equals: sameJson },
   )
-  const seat = createMemo(() => readSeat(seatForm(), counterBonuses().map((bonus) => bonus.id)))
+  const seat = createMemo(() => readSeat(seatForm(), counterBonuses().map((bonus) => bonus.id), weighing()?.formula.normalized))
   const firstLine = (at: string): Checkpoint | undefined => {
     const read = seat()
-    return read.ok ? seatLineOf(atMachine(), read.value, start.form().pachislot.seatAfterReset, at) : undefined
+    return read.ok ? seatLineOf(weighing()?.formula.normalized, read.value, start.form().pachislot.seatAfterReset, at) : undefined
   }
-  return { detail, formulaSelection, priorSelection, weighing, counterBonuses, seat, atMachine, modes, firstLine }
+  return { detail, formulaSelection, priorSelection, weighing, counterBonuses, seat, atMachine, atToBonus, counterIsSinceTrigger: sinceTrigger, modes, firstLine }
 }
 
 /**
@@ -147,10 +155,11 @@ const isField = (problem: SeatProblem, field: SeatProblem["field"]): boolean => 
 
 /**
  * The seat's data counter: the day's games, each bonus the formula's counter
- * shows, and the games since the last bonus — and, where the AT間天井 counts
- * across the bonuses that start the counter again, the games since the AT
- * itself through them, beside it. A count that cannot be read says so; a
- * bonus left empty is only nudged when starting is pressed.
+ * shows, and the games it shows since the last bonus — and, where a bonus
+ * that misses the AT starts the counter again, the games from the AT to the
+ * last such bonus behind the [AT] button beside it, so that the counter is
+ * typed as it is seen. A count that cannot be read says so; a bonus left
+ * empty is only nudged when starting is pressed.
  */
 function SeatCounter(props: { readonly state: SeatState; readonly nudged: boolean; readonly onFocus: () => void; readonly beside: JSX.Element }): JSX.Element {
   const start = useStartForm()
@@ -163,6 +172,10 @@ function SeatCounter(props: { readonly state: SeatState; readonly nudged: boolea
       .flatMap((problem) => (isField(problem, field) && problem.reason !== "required" ? [SEAT_PROBLEM_TEXT[problem.reason]] : []))
       .at(0)
   const invalid = (field: SeatProblem["field"]): boolean => props.nudged && problems().some((problem) => isField(problem, field))
+  /** Whether the counter's games are the games since the last AT: on an AT machine where nothing short of the AT starts the counter again. Elsewhere they are what the counter shows now. */
+  const sinceAtCounted = (): boolean => props.state.atMachine() && props.state.atToBonus() === undefined
+  const counterName = (): string => (sinceAtCounted() ? "AT間のゲーム数" : "現在ゲーム数")
+  const counterShortName = (): string => (sinceAtCounted() ? "AT間" : "現在")
   return (
     <fieldset class="flex flex-col gap-1.5">
       <legend class="sr-only">着席時のデータ</legend>
@@ -198,44 +211,46 @@ function SeatCounter(props: { readonly state: SeatState; readonly nudged: boolea
               />
             )}
           </Index>
-          <TextField
-            label={props.state.atMachine() ? "AT間のゲーム数" : "現在ゲーム数"}
-            value={start.form().startCounter}
-            onChange={(startCounter) => start.update({ startCounter })}
-            inputMode="numeric"
-            suffix="G"
-            placeholder="0"
-            error={errorOf("sinceBonus")}
-            onFocus={props.onFocus}
-            compact
-          />
-          <Show when={props.state.weighing()?.formula.normalized.atRules?.ceilingAcrossBonuses !== undefined}>
-            <TextField
-              label="AT後の通算ゲーム数"
-              value={start.form().pachislot.seatSinceAtAcrossBonuses}
-              onChange={(seatSinceAtAcrossBonuses) => start.updatePachislot({ seatSinceAtAcrossBonuses })}
-              inputMode="numeric"
-              suffix="G"
-              placeholder={start.form().startCounter === "" ? "AT間と同じ" : start.form().startCounter}
-              error={errorOf("sinceAtAcrossBonuses")}
-              invalid={invalid("sinceAtAcrossBonuses")}
-              onFocus={props.onFocus}
-              compact
-            />
-          </Show>
+          <div class="flex min-w-0 items-start gap-1">
+            <div class="min-w-0 flex-1">
+              <TextField
+                label={counterName()}
+                value={start.form().startCounter}
+                onChange={(startCounter) => start.update({ startCounter })}
+                inputMode="numeric"
+                suffix="G"
+                placeholder="0"
+                error={errorOf("sinceBonus")}
+                onFocus={props.onFocus}
+                compact
+              />
+            </div>
+            <Show when={props.state.atToBonus() !== undefined}>
+              <AtToBonusButton
+                value={start.form().pachislot.seatAtToBonus}
+                onChange={(seatAtToBonus) => start.updatePachislot({ seatAtToBonus })}
+                error={errorOf("atToBonus")}
+                invalid={problems().some((problem) => isField(problem, "atToBonus") && problem.reason !== "required")}
+                placement="bottom-end"
+                onFocus={props.onFocus}
+              />
+            </Show>
+          </div>
           <Show when={hasCz(props.state.weighing()?.formula.normalized ?? NO_MACHINE)}>
-            <TextField
-              label={`${triggerWordsOf(props.state.weighing()?.formula.normalized).name}間のゲーム数`}
-              value={start.form().pachislot.seatSinceCz}
-              onChange={(seatSinceCz) => start.updatePachislot({ seatSinceCz })}
-              inputMode="numeric"
-              suffix="G"
-              placeholder={start.form().startCounter === "" ? "AT間と同じ" : start.form().startCounter}
-              error={errorOf("sinceCz")}
-              invalid={invalid("sinceCz")}
-              onFocus={props.onFocus}
-              compact
-            />
+            <Show when={!props.state.counterIsSinceTrigger()}>
+              <TextField
+                label={`${triggerWordsOf(props.state.weighing()?.formula.normalized).name}間のゲーム数`}
+                value={start.form().pachislot.seatSinceCz}
+                onChange={(seatSinceCz) => start.updatePachislot({ seatSinceCz })}
+                inputMode="numeric"
+                suffix="G"
+                placeholder={start.form().startCounter === "" ? `${counterShortName()}と同じ` : start.form().startCounter}
+                error={errorOf("sinceCz")}
+                invalid={invalid("sinceCz")}
+                onFocus={props.onFocus}
+                compact
+              />
+            </Show>
             <TextField
               label={`${triggerWordsOf(props.state.weighing()?.formula.normalized).name}スルー回数`}
               value={start.form().pachislot.seatMisses}

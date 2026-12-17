@@ -2,6 +2,7 @@ import type { AtRulesDto, AtSeenDto, LegDto, ModeRuleDto, NormalizedSpecDto, Pat
 
 import type { Checkpoint } from "../play-log/checkpoint"
 import { Err, Ok, type Result } from "../result/result"
+import { atToBonusOf, counterIsSinceTrigger, counterShiftOf } from "./at-counter"
 
 /**
  * Where an AT machine stands at the seat, read off its counter and history:
@@ -315,42 +316,85 @@ export const ceilingsOf = (standing: AtStanding, normalized: NormalizedSpecDto):
   }
 }
 
+/** The triggers missed since the AT a hunt table's seats say: at least one where games from the AT to a bonus count toward the games since the AT. */
+const missedBeforeCounter = (normalized: NormalizedSpecDto, misses: number, atToBonus: number | undefined): number => (counterShiftOf(normalized, atToBonus) > 0 ? Math.max(misses, 1) : misses)
+
 /**
- * The seats 天井狙い is weighed at down a table, by the games since the last
- * AT: from none, every 50 games — every 100 past a 500-game ceiling — short
- * of the deepest ceiling play may be under, the AT間天井 — or the one counted
- * from the AT across bonuses, where it comes sooner — or, where the AT is
- * won directly, its 天井; up to 1000 games without one. With CZs missed,
- * each seat is just after the last of them; without, the CZ has come no
- * sooner than the AT, so no seat is past the CZ's own ceiling, where one
- * would have come. Where the CZ a ceiling counted from the AT forces
- * certainly succeeds, no seat is at or past it in every mode play may be
- * in, whatever was missed: that CZ ends the count. Where the last AT is
- * said to have ended a given way, the seats say so and reach only the
- * modes an AT that ended so allots play to; after a setting change, how it
- * ended is of no account. Where the machine has a side bonus with a
- * ceiling and the games since the last of it are said, every seat says
- * them — never past that ceiling, which brings it on the next game at the
- * latest; unsaid, it is as likely on any game as in the long run. Where the
- * mode play is in is said, the seats say so and reach that mode alone.
+ * Whether a hunt table's seats stand just after the last trigger missed:
+ * with one missed, where nothing says the games since it — neither the
+ * counter, where the trigger is a bonus, nor games from the AT to a bonus
+ * that put the counter after it.
  */
-export const huntSeatsOf = (normalized: NormalizedSpecDto, afterReset: boolean, misses: number, ending?: string, sinceSideBonus?: number, mode?: string): readonly AtStanding[] => {
+export const huntsJustAfterMissed = (normalized: NormalizedSpecDto, misses: number, atToBonus: number | undefined): boolean =>
+  missedBeforeCounter(normalized, misses, atToBonus) > 0 && !counterIsSinceTrigger(normalized) && counterShiftOf(normalized, atToBonus) === 0
+
+/**
+ * The seats 天井狙い is weighed at down a table, by the games the data
+ * counter shows: from none, every 50 games — every 100 past a 500-game
+ * ceiling — short of the deepest ceiling play may be under, the AT間天井 —
+ * or the one counted from the AT across bonuses, where it comes sooner —
+ * or, where the AT is won directly, its 天井; up to 1000 games without one.
+ * Where a bonus that misses the AT starts the counter again, the games
+ * from the AT to the last such bonus may be said (`atToBonus`): every seat
+ * is then so many games further from the AT than its counter, and a
+ * ceiling counted from the AT so much nearer; and, where they count
+ * toward the games since the AT, at least one trigger was missed. Where the
+ * trigger is that bonus, the counter is the games since it, and no seat is
+ * past its own ceiling. Otherwise, with CZs missed, each seat is just after
+ * the last of them; without, the CZ has come no sooner than the AT, so no
+ * seat is past the CZ's own ceiling, where one would have come. Where the
+ * CZ a ceiling counted from the AT forces certainly succeeds, no seat is
+ * at or past it in every mode play may be in, whatever was missed: that CZ
+ * ends the count. Where the last AT is said to have ended a given way, the
+ * seats say so and reach only the modes an AT that ended so allots play
+ * to; after a setting change, how it ended is of no account. Where the
+ * machine has a side bonus with a ceiling and the games since the last of
+ * it are said, every seat says them — never past that ceiling, which
+ * brings it on the next game at the latest; unsaid, it is as likely on any
+ * game as in the long run. Where the mode play is in is said, the seats
+ * say so and reach that mode alone.
+ */
+export const huntSeatsOf = (
+  normalized: NormalizedSpecDto,
+  afterReset: boolean,
+  misses: number,
+  ending?: string,
+  sinceSideBonus?: number,
+  mode?: string,
+  atToBonus?: number,
+): readonly AtStanding[] => {
   const rules = normalized.atRules
   if (rules === undefined) return []
   const ended = afterReset || ending === undefined || !(rules.endings ?? []).includes(ending) ? undefined : ending
   const said = rules.modes.find((each) => each.id === mode)?.id
   const modes = saidOr(normalized, said, reachableModes(normalized, afterReset, ended))
-  const atCeiling = sooner(deepest(modes.map((mode) => (rules.trigger === undefined ? mode.ceiling : atCeilingOf(rules, mode)))), rules.ceilingAcrossBonuses) ?? 1000
-  const czCeiling = rules.trigger === undefined || misses > 0 ? undefined : deepest(modes.map((mode) => (mode.ceiling === undefined ? mode.sinceAtCeiling : mode.sinceAtCeiling === undefined ? mode.ceiling : Math.min(mode.ceiling, mode.sinceAtCeiling))))
-  const sure = rules.forcedCz === "wins" ? deepest(modes.map((mode) => mode.sinceAtCeiling)) : undefined
-  const ceiling = Math.min(atCeiling, czCeiling ?? atCeiling, sure ?? atCeiling)
+  const counting = atToBonusOf(normalized)
+  const before = counting === undefined ? 0 : (atToBonus ?? 0)
+  const shift = counterShiftOf(normalized, atToBonus)
+  const missed = missedBeforeCounter(normalized, misses, atToBonus)
+  const sinceTrigger = counterIsSinceTrigger(normalized)
+  const justAfter = huntsJustAfterMissed(normalized, misses, atToBonus)
+  const fromAt = (ceiling: number | undefined): number | undefined => (ceiling === undefined ? undefined : Math.max(0, ceiling - shift))
+  const across = rules.ceilingAcrossBonuses === undefined ? undefined : Math.max(0, rules.ceilingAcrossBonuses - before)
+  const atCeiling = sooner(fromAt(deepest(modes.map((mode) => (rules.trigger === undefined ? mode.ceiling : atCeilingOf(rules, mode))))), across) ?? 1000
+  const czCeiling =
+    rules.trigger === undefined
+      ? undefined
+      : sinceTrigger
+        ? deepest(modes.map((mode) => sooner(mode.ceiling, fromAt(mode.sinceAtCeiling))))
+        : missed > 0
+          ? undefined
+          : deepest(modes.map((mode) => sooner(mode.ceiling, mode.sinceAtCeiling)))
+  const sure = rules.forcedCz === "wins" ? fromAt(deepest(modes.map((mode) => mode.sinceAtCeiling))) : undefined
+  const ceiling = Math.max(1, Math.min(atCeiling, czCeiling ?? atCeiling, sure ?? atCeiling))
   const step = ceiling > 500 ? 100 : 50
   const sideCeiling = rules.sideBonus?.ceiling
-  return Array.from({ length: Math.ceil(ceiling / step) }, (_, index) => index * step).map((sinceAt) => ({
-    sinceTrigger: misses > 0 ? 0 : sinceAt,
-    sinceAt,
-    misses,
+  return Array.from({ length: Math.ceil(ceiling / step) }, (_, index) => index * step).map((counter) => ({
+    sinceTrigger: justAfter ? 0 : counter,
+    sinceAt: shift + counter,
+    misses: missed,
     afterReset,
+    ...(counting === "across" && atToBonus !== undefined ? { sinceAtAcrossBonuses: before + counter } : {}),
     ...(ended === undefined ? {} : { ending: ended }),
     ...(said === undefined ? {} : { mode: said }),
     ...(sinceSideBonus === undefined || sideCeiling === undefined ? {} : { sinceSideBonus: Math.min(sinceSideBonus, sideCeiling - 1) }),
