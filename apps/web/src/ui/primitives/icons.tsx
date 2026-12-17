@@ -217,10 +217,10 @@ export const SlidersIcon = () => (
   </Icon>
 )
 
-/** A pachislot machine's AT, as one letter: an A and a T run together, the T's bar drawn on from the A's head. */
+/** A pachislot machine's AT, as its two letters side by side. */
 export const AtIcon = () => (
   <Icon>
-    <path d="M3 20 L8.5 4 L14 20 M5.2 14 H11.8 M8.5 4 H21 M17 4 V20" />
+    <path d="M2.5 18 L6.5 6 L10.5 18 M4 14 H9 M13 6 H21.5 M17.25 6 V18" />
   </Icon>
 )
 
