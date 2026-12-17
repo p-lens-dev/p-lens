@@ -95,7 +95,7 @@ function ExchangeFeeCalculator(props: { readonly exchange: string; readonly onEn
 }
 
 /** What is said under the terms where they point to no rate. */
-const RATE_UNKNOWN = "レート不明です。ご確認ください。"
+const RATE_UNKNOWN = "レート不明。ご確認ください。"
 
 /** What is said under the terms where they point to a rate: `4円コーナーとして記録します。`. */
 const recordedAs = (tier: string): string => `${tier}コーナーとして記録します。`
