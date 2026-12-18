@@ -26,7 +26,7 @@ export const JOINED_BOOK = "帳簿をこの端末に追加しました"
 /** The dialog the code is shown in: its title, what to do with it, and the warning it carries. */
 export const SYNC_CODE_TITLE = "同期コード"
 export const SYNC_CODE_HOW = "もう一台の端末で「設定 → 端末の同期」を開き、このQRコードを読み取ってください。カメラのない端末には、コードをコピーして貼り付けます。"
-export const SYNC_CODE_WARNING = "このコードがあれば、だれでもこの帳簿を読み書きできます。人に見せたり送ったりしないでください。"
+export const SYNC_CODE_WARNING = "このコードがあれば、だれでもこの帳簿を読み書きできます。人にもAIにも、見せたり送ったりしないでください。AIに収支を記録してもらうときは、コードは要りません。"
 export const COPY_SYNC_CODE = "コードをコピー"
 export const SYNC_CODE_COPIED = "同期コードをコピーしました"
 export const SYNC_CODE_NOT_COPIED = "コピーできませんでした"

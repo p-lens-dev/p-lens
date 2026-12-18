@@ -49,7 +49,7 @@ export const SHOW_INVITATION = "コード"
 export const invitationTitle = (name: string): string => `${name}さんの招待コード`
 export const INVITATION_HOW = "相手に「設定 → 帳簿の共有」を開いてもらい、このQRコードを読み取ってもらってください。離れているときは、文面をコピーして送ってください。"
 export const invitationWarning = (role: InvitedRole): string =>
-  `このコードは、この人専用です。持っている人はだれでも、この人としてこの帳簿${({ editor: "を見て、記録できます", viewer: "を見られます", sender: "に稼働を送れます" })[role]}。`
+  `このコードは、この人専用です。持っている人はだれでも、この人としてこの帳簿${({ editor: "を見て、記録できます", viewer: "を見られます", sender: "に稼働を送れます" })[role]}。AIにも渡さないでください。AIに収支を記録してもらうときは、コードは要りません。`
 export const COPY_INVITATION = "文面をコピー"
 export const INVITATION_COPIED = "招待の文面をコピーしました"
 export const INVITATION_NOT_COPIED = "コピーできませんでした"
@@ -72,7 +72,7 @@ export const invitationMessage = (app: string, title: string, role: InvitedRole,
     "",
     code,
     "",
-    "このコードはあなた専用です。ほかの人に渡さないでください。",
+    "このコードはあなた専用です。ほかの人にもAIにも渡さないでください。",
   ].join("\n")
 
 /** The words of taking a person out of a book: the question, what it is told will happen, and the buttons. */

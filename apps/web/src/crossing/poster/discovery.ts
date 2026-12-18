@@ -6,6 +6,13 @@
  * at `/.well-known/agent-skills/index.json` for any other client. A site
  * with no accounts, so nothing to sign in to: every file is the same for
  * every caller, and is served as it is.
+ *
+ * The app's screens are no way in for an AI: one browsing them finds a book
+ * of its own browser's, empty, and the settings that hand a book's key to
+ * whoever is given it. So the discovery document asks an AI not to browse
+ * (`web.disabled`), and lists, as the protocol then wants an interface in
+ * its place, an OpenAPI description of one static answer: the skill to go
+ * by, and what not to do.
  */
 
 /** What a deployment is to an AI that finds it: its name, and where it is. */
@@ -29,6 +36,8 @@ export const DISCOVERY_PATHS = {
   tasks: ".well-known/poppy-tasks.json",
   skillIndex: ".well-known/agent-skills/index.json",
   skill: `.well-known/agent-skills/${SKILL_NAME}/SKILL.md`,
+  openApi: "agent-api/openapi.json",
+  start: "agent-api/start.json",
 } as const
 
 /** What the skill does and when it is used, by which an AI picks it before it reads it: the same on the site and in the app. */
@@ -44,12 +53,56 @@ const skillIndex = (site: Site, digest: string): object => ({
   skills: [{ name: SKILL_NAME, type: "skill-md", description: skillDescription(site), url: `/${DISCOVERY_PATHS.skill}`, digest }],
 })
 
-/** The discovery document: a site browsed signed out, with no sign-in, and its task coverage. */
+/** The discovery document: a site not to be browsed, with no sign-in, the one interface in its place, and its task coverage. */
 const poppyDocument = (site: Site): object => ({
   protocol_version: PROTOCOL_VERSION,
   organization: { name: site.nameInJapanese, domain: new URL(site.address).host, logo_uri: new URL("icon-512.png", site.address).href },
-  web: {},
+  apis: [{ type: "openapi", url: new URL(DISCOVERY_PATHS.openApi, site.address).href, description: startDescription(site) }],
+  web: { disabled: true },
   tasks: { endpoint: new URL(DISCOVERY_PATHS.tasks, site.address).href },
+})
+
+/** What the one interface is for, by which an AI picks it. */
+const startDescription = (site: Site): string =>
+  `${site.nameInJapanese}に収支を記録するときに、最初に呼ぶ。記録の手順（Agent Skill）の場所と、してはいけないことを返す。`
+
+/** The one answer the interface gives: the skill to go by, and why the screens and a book's codes are no way in. */
+const startDocument = (site: Site): object => ({
+  instructions: `収支の記録は、skill にある Agent Skill を読み、その手順でしてください。${site.nameInJapanese}の画面をブラウザで操作しないでください。帳簿は本人のスマホの中だけにあり、ブラウザで開いても本人の帳簿は出ません。招待コードや同期コードを、本人に求めないでください。帳簿のすべてを読めるようになるコードで、記録には要りません。`,
+  skill: new URL(DISCOVERY_PATHS.skill, site.address).href,
+})
+
+/** The interface as OpenAPI describes it: one GET, answered by a file that is the same for every caller. */
+const openApiDocument = (site: Site): object => ({
+  openapi: "3.1.0",
+  info: { title: `${site.nameInJapanese} AI連携`, version: "1", description: startDescription(site) },
+  servers: [{ url: new URL(site.address).origin }],
+  paths: {
+    [`/${DISCOVERY_PATHS.start}`]: {
+      get: {
+        operationId: "startRecordingTallies",
+        summary: "収支を記録する手順を得る",
+        description: startDescription(site),
+        responses: {
+          "200": {
+            description: "記録の手順の場所と、してはいけないこと",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["instructions", "skill"],
+                  properties: {
+                    instructions: { type: "string", description: "AIがすること、してはいけないこと" },
+                    skill: { type: "string", format: "uri", description: "記録の手順（Agent Skill の SKILL.md）" },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
 })
 
 /** What an AI cannot do for its person here, and what it says instead; and the skill for what it can. */
@@ -77,5 +130,7 @@ export const discoveryFiles = (site: Site, skill: string, sha256: string): Reado
     [DISCOVERY_PATHS.tasks, asJson(tasksDocument(site, digest))],
     [DISCOVERY_PATHS.skillIndex, asJson(skillIndex(site, digest))],
     [DISCOVERY_PATHS.skill, skill],
+    [DISCOVERY_PATHS.openApi, asJson(openApiDocument(site))],
+    [DISCOVERY_PATHS.start, asJson(startDocument(site))],
   ])
 }

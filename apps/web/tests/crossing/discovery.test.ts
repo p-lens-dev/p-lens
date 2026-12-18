@@ -10,13 +10,25 @@ const files = discoveryFiles(SITE, skill, sha256)
 const json = (path: string): Record<string, unknown> => JSON.parse(files.get(path) ?? "null") as Record<string, unknown>
 
 describe("what lets an AI find the guide on the site", () => {
-  test("is a discovery document naming the host it is served from, with no sign-in, and its task coverage beside it", () => {
-    expect(json(DISCOVERY_PATHS.poppy)).toEqual({
-      protocol_version: "1.0",
-      organization: { name: "Pレンズ", domain: "app.p-lens.jp", logo_uri: "https://app.p-lens.jp/icon-512.png" },
-      web: {},
-      tasks: { endpoint: "https://app.p-lens.jp/.well-known/poppy-tasks.json" },
-    })
+  test("is a discovery document naming the host it is served from, with no sign-in, asking not to be browsed, its one interface and its task coverage beside it", () => {
+    const poppy = json(DISCOVERY_PATHS.poppy)
+    expect(poppy["organization"]).toEqual({ name: "Pレンズ", domain: "app.p-lens.jp", logo_uri: "https://app.p-lens.jp/icon-512.png" })
+    expect(poppy["protocol_version"]).toBe("1.0")
+    expect(poppy["web"]).toEqual({ disabled: true })
+    expect(poppy["auth"]).toBeUndefined()
+    expect((poppy["apis"] as readonly Record<string, unknown>[]).map(({ type, url }) => ({ type, url }))).toEqual([{ type: "openapi", url: "https://app.p-lens.jp/agent-api/openapi.json" }])
+    expect(poppy["tasks"]).toEqual({ endpoint: "https://app.p-lens.jp/.well-known/poppy-tasks.json" })
+  })
+
+  test("describes, as its one interface, a GET answered by the skill to go by and what not to do", () => {
+    const openApi = json(DISCOVERY_PATHS.openApi)
+    expect(openApi["openapi"]).toBe("3.1.0")
+    expect(openApi["servers"]).toEqual([{ url: "https://app.p-lens.jp" }])
+    expect(Object.keys(openApi["paths"] as object)).toEqual(["/agent-api/start.json"])
+    const start = json(DISCOVERY_PATHS.start)
+    expect(start["skill"]).toBe("https://app.p-lens.jp/.well-known/agent-skills/record-tallies/SKILL.md")
+    expect(start["instructions"]).toContain("ブラウザで操作しないでください")
+    expect(start["instructions"]).toContain("招待コードや同期コード")
   })
 
   test("lists the skill alike in the task coverage and the index, by its digest and its address from the root", () => {
