@@ -32,6 +32,10 @@ export type Ask =
   | { readonly about: "outlay" | "takings" | "gameKind" }
   | { readonly about: "machine"; readonly said: string; readonly candidates: readonly Pick<NamedMachine, "name" | "gameKind">[] }
   | { readonly about: "parlor"; readonly said: string; readonly candidates: readonly Pick<NamedParlor, "id" | "name" | "address">[] }
+  | { readonly about: "date"; readonly said: DayWord; readonly is: IsoDate }
+
+/** The words for a day counted from the business day: what a person means by them between midnight and five is the person's to say. */
+type DayWord = "today" | "yesterday"
 
 /** A form as a program filled it in: ready to post, posted under the id a form was given back once already; asking what was posted before, on a day or lately; or not one that can be. */
 export type Filled =
@@ -40,9 +44,10 @@ export type Filled =
   | { readonly type: "faulty"; readonly faults: readonly Fault[] }
   | { readonly type: "wanting"; readonly asks: readonly Ask[] }
 
-/** What filling in a form needs of the moment: the business day it is, and a fresh id for a tally of a day. */
+/** What filling in a form needs of the moment: the business day it is, whether the calendar's day has turned over before it, and a fresh id for a tally of a day. */
 export interface Moment {
   readonly businessDay: IsoDate
+  readonly beforeTurn: boolean
   readonly newIdOn: (date: IsoDate) => PlayId
 }
 
@@ -55,6 +60,22 @@ const TURNS_AFTER_MILLIS = 5 * 60 * 60 * 1000
 
 /** The business day it is in Japan at a moment, turning over at five in the morning, whatever clock and zone the program's machine keeps. */
 export const businessDayInJapan = (millis: number): IsoDate => new Date(millis + JAPAN_AHEAD_MILLIS - TURNS_AFTER_MILLIS).toISOString().slice(0, 10) as IsoDate
+
+/** Whether it is between midnight and five in the morning in Japan: the calendar's day is new, and the business day is still the one before. */
+export const beforeTurnInJapan = (millis: number): boolean => new Date(millis + JAPAN_AHEAD_MILLIS).toISOString().slice(0, 10) !== businessDayInJapan(millis)
+
+/** The word for a day a form says, in either language; none for a date or anything else. */
+const dayWordOf = (value: unknown): DayWord | undefined => {
+  if (value === "today" || value === "今日") return "today"
+  return value === "yesterday" || value === "昨日" ? "yesterday" : undefined
+}
+
+/** Between midnight and five, a day said as today or yesterday is asked of the person once, as the business day counts it, to be written as a date. */
+const dayAsked = (value: unknown, moment: Moment): readonly Ask[] => {
+  const said = dayWordOf(value)
+  if (!moment.beforeTurn || said === undefined) return []
+  return [{ about: "date", said, is: said === "today" ? moment.businessDay : previousDay(moment.businessDay) }]
+}
 
 /** A day as said: today where none is, the words for today and yesterday, and any other text as it stands for the posting's own reading to judge. */
 const dateSaid = (value: unknown, today: IsoDate): unknown => {
@@ -121,6 +142,7 @@ const tallyIn = (typed: Fields, lists: Lists, moment: Moment): Filled => {
   const read = readPosting({ ...fields, playId: typed["playId"] ?? moment.newIdOn(day?.ok === true ? day.value : moment.businessDay) })
   const asks: readonly Ask[] = [
     ...unsettled,
+    ...dayAsked(typed["date"] ?? "today", moment),
     ...(["outlay", "takings"] as const).filter((field) => typed[field] === undefined).map((about) => ({ about })),
     ...(typed["machine"] === undefined && typed["gameKind"] === undefined ? [{ about: "gameKind" } as const] : []),
   ]
@@ -131,7 +153,8 @@ const tallyIn = (typed: Fields, lists: Lists, moment: Moment): Filled => {
 
 /** A form of a correction: only what is other than was posted is said, and nothing left out is asked about. */
 const correctionIn = (typed: Fields, lists: Lists, moment: Moment): Filled => {
-  const { address, fields, asks, faults } = lookedOver({ ...typed, date: typed["date"] === undefined ? undefined : dateSaid(typed["date"], moment.businessDay) }, lists, moment)
+  const { address, fields, asks: namesAsked, faults } = lookedOver({ ...typed, date: typed["date"] === undefined ? undefined : dateSaid(typed["date"], moment.businessDay) }, lists, moment)
+  const asks = [...namesAsked, ...dayAsked(typed["date"], moment)]
   const read = readCorrection({ ...fields, correctionId: typed["correctionId"] ?? moment.newIdOn(moment.businessDay) })
   const unsettled = typeof typed["machine"] === "string" && fields["machine"] === undefined
   const nameless = unsettled || (typeof typed["parlor"] === "string" && fields["parlor"] === undefined)

@@ -92,6 +92,8 @@ export const askText = (ask: Ask): string => {
       return `${NONE_FITS} machine を外して gameKind を書き、呼び名は memo に書いてください。`
     case "parlor":
       return `${NONE_FITS} parlor を外し、店の呼び名は memo に書いてください。決まったら、その id を parlor に書きます。`
+    case "date":
+      return `日本時間の0時から5時までは、日付はまだ前の日です。${ask.said === "today" ? "今日" : "昨日"}は ${ask.is} になります。本人に「${ask.said === "today" ? "今日" : "昨日"}というのは、${ask.is} のことですね？」と曜日も添えて一度だけ確かめてください。そうなら date に ${ask.is} と書き、違えば言われた日を YYYY-MM-DD で書いて、もう一度実行してください。`
   }
 }
 

@@ -317,6 +317,30 @@ describe("the business day in Japan", () => {
     const dayOf = async (date: string | undefined): Promise<unknown> => ((answer) => tallyIn(answer)["date"])(await post({ ...LOST, ...(date === undefined ? {} : { date }) }))
     expect([await dayOf(undefined), await dayOf("today"), await dayOf("昨日")]).toEqual(["2026-12-17", "2026-12-17", "2026-12-16"])
   })
+  describe("between midnight and five", () => {
+    /** One in the morning in Japan, on the 18th by the calendar and still the 17th by the business day. */
+    const NIGHT = Date.parse("2026-12-17T16:00:00Z")
+    const dateAsked = async (typed: object): Promise<unknown> => {
+      const answer = await post(typed, { clock: () => NIGHT })
+      return answer.answer === "ask" ? answer.asks.filter((ask) => ask["about"] === "date").map(({ said, is }) => ({ said, is })) : answer.answer
+    }
+
+    test("asks the person once which day today or yesterday is, as the business day counts it", async () => {
+      expect(await dateAsked(LOST)).toEqual([{ said: "today", is: "2026-12-17" }])
+      expect(await dateAsked({ ...LOST, date: "今日" })).toEqual([{ said: "today", is: "2026-12-17" }])
+      expect(await dateAsked({ ...LOST, date: "yesterday" })).toEqual([{ said: "yesterday", is: "2026-12-16" }])
+    })
+
+    test("takes a day written as a date, and asks nothing of it", async () => {
+      expect(await dateAsked({ ...LOST, date: "2026-12-17" })).toBe("ready")
+    })
+
+    test("asks of a correction only where it says a day in words", async () => {
+      const id = "019a4e5c-7b10-7000-8000-000000000001"
+      expect(await dateAsked({ corrects: id, date: "昨日", outlay: 1 })).toEqual([{ said: "yesterday", is: "2026-12-16" }])
+      expect(await dateAsked({ corrects: id, outlay: 1 })).toBe("ready")
+    })
+  })
 })
 
 describe("the lists as they are fetched", () => {

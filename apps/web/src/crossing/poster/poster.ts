@@ -4,7 +4,7 @@ import { correctionJson } from "../core/correction"
 import { postboxAddressText } from "../core/postbox"
 import { isRecord, postingJson, type Fields, type Posting } from "../core/posting"
 import { connect, connectionIn, disconnect, type Connecting, type ConnectingPorts } from "./connecting"
-import { businessDayInJapan, filledIn, type Ask, type Fault, type Filled, type Lists, type Moment } from "./form"
+import { beforeTurnInJapan, businessDayInJapan, filledIn, type Ask, type Fault, type Filled, type Lists, type Moment } from "./form"
 import { notedIn, noteOf, type Notebook, type NotedTally, type Posted } from "./notebook"
 import { askText, faultText, NEXT, type Sources } from "./wording"
 
@@ -108,7 +108,7 @@ const addressedIn = async (ports: PosterPorts, typed: unknown): Promise<unknown>
 export const posted = async (ports: PosterPorts, typed: unknown, waitedMs: number = WAITED_MS): Promise<Answer> => {
   if (isRecord(typed) && typed["connect"] !== undefined) return connectingAnswer(await connect(ports, typed["connect"], waitedMs), ports.sources)
   if (isRecord(typed) && typed["disconnect"] !== undefined) return connectingAnswer(await disconnect(ports, waitedMs), ports.sources)
-  const filled = filledIn(await addressedIn(ports, typed), ports.lists, { businessDay: businessDayInJapan(ports.clock()), newIdOn: ports.newIdOn })
+  const filled = filledIn(await addressedIn(ports, typed), ports.lists, { businessDay: businessDayInJapan(ports.clock()), beforeTurn: beforeTurnInJapan(ports.clock()), newIdOn: ports.newIdOn })
   if (filled.type === "faulty") return faulted(filled.faults, ports.sources)
   if (filled.type === "wanting") return asking(filled.asks)
   const noted = notedIn(await ports.notebook.read())
