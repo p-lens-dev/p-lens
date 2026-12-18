@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
-import { extname, join, sep } from "node:path"
+import { basename, extname, join, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import tailwindcss from "@tailwindcss/vite"
@@ -57,6 +57,9 @@ const VERSION = (JSON.parse(readFileSync(new URL("./package.json", import.meta.u
 
 const SERVED_TYPES: Readonly<Record<string, string>> = { ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8" }
 
+/** Files served with no extension to be typed by, by name: the protected resource metadata, as `_headers` types it where the app is served. */
+const SERVED_TYPES_BY_NAME: Readonly<Record<string, string>> = { "oauth-protected-resource": "application/json; charset=utf-8" }
+
 /**
  * The branding's files served at the root, by name: those in its `served/`,
  * and its documents (`terms.md`, `privacy.md`) as they are written, so that
@@ -81,7 +84,7 @@ const servedAtRoot = (name: string, served: ReadonlyMap<string, string>): Plugin
         next()
         return
       }
-      response.setHeader("Content-Type", SERVED_TYPES[extname(asked)] ?? "application/octet-stream")
+      response.setHeader("Content-Type", SERVED_TYPES[extname(asked)] ?? SERVED_TYPES_BY_NAME[basename(asked)] ?? "application/octet-stream")
       response.end(readFileSync(path))
     })
   },

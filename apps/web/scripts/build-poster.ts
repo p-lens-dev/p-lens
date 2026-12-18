@@ -5,6 +5,10 @@
  * on the site (`src/crossing/poster/discovery.ts`). All are written to
  * `src/generated/poster/`, and vite puts them at the app's root.
  *
+ * The protected resource metadata has no extension to be typed by, so a
+ * `_headers` beside them gives it its type where the site is served by
+ * Cloudflare Pages, and is a file nobody reads anywhere else.
+ *
  * A build that names no relay, no catalog or no parlor list has no postbox
  * to post to or no names to settle, and is given neither.
  *
@@ -21,7 +25,7 @@ import { loadEnv } from "vite"
 
 import { given, givenAddress } from "../src/app/composition/build-environment"
 import { brandingOf } from "../src/branding/brandings"
-import { discoveryFiles, skillMarkdown } from "../src/crossing/poster/discovery"
+import { DISCOVERY_PATHS, discoveryFiles, skillMarkdown } from "../src/crossing/poster/discovery"
 
 const WEB = fileURLToPath(new URL("../", import.meta.url))
 const OUT = `${WEB}src/generated/poster/`
@@ -109,4 +113,5 @@ discoveryFiles(deployment, skill, createHash("sha256").update(skill).digest("hex
   mkdirSync(dirname(`${OUT}${path}`), { recursive: true })
   writeFileSync(`${OUT}${path}`, text)
 })
+writeFileSync(`${OUT}_headers`, `/${DISCOVERY_PATHS.protectedResource}\n  Content-Type: application/json; charset=utf-8\n`)
 console.log(`poster -> ${OUT} (${[...packagesIn(modules)].toSorted().join(", ")})`)

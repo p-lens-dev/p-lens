@@ -13,6 +13,11 @@
  * (`web.disabled`), and lists, as the protocol then wants an interface in
  * its place, an OpenAPI description of one static answer: the skill to go
  * by, and what not to do.
+ *
+ * An AI asks every site for its protected resource metadata (RFC 9728),
+ * to find who signs a person in. The app has nobody to: its metadata names
+ * the site and no authorization server, which the protocol reads as no
+ * issuer, rather than leaving the address to the app's own page.
  */
 
 /** What a deployment is to an AI that finds it: its name, and where it is. */
@@ -36,6 +41,7 @@ export const DISCOVERY_PATHS = {
   tasks: ".well-known/poppy-tasks.json",
   skillIndex: ".well-known/agent-skills/index.json",
   skill: `.well-known/agent-skills/${SKILL_NAME}/SKILL.md`,
+  protectedResource: ".well-known/oauth-protected-resource",
   openApi: "agent-api/openapi.json",
   start: "agent-api/start.json",
 } as const
@@ -61,6 +67,9 @@ const poppyDocument = (site: Site): object => ({
   web: { disabled: true },
   tasks: { endpoint: new URL(DISCOVERY_PATHS.tasks, site.address).href },
 })
+
+/** The site as a protected resource with no authorization server: nobody to sign in with. */
+const protectedResourceDocument = (site: Site): object => ({ resource: new URL(site.address).origin, authorization_servers: [] })
 
 /** What the one interface is for, by which an AI picks it. */
 const startDescription = (site: Site): string =>
@@ -130,6 +139,7 @@ export const discoveryFiles = (site: Site, skill: string, sha256: string): Reado
     [DISCOVERY_PATHS.tasks, asJson(tasksDocument(site, digest))],
     [DISCOVERY_PATHS.skillIndex, asJson(skillIndex(site, digest))],
     [DISCOVERY_PATHS.skill, skill],
+    [DISCOVERY_PATHS.protectedResource, asJson(protectedResourceDocument(site))],
     [DISCOVERY_PATHS.openApi, asJson(openApiDocument(site))],
     [DISCOVERY_PATHS.start, asJson(startDocument(site))],
   ])

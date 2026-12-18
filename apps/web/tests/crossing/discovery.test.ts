@@ -20,6 +20,10 @@ describe("what lets an AI find the guide on the site", () => {
     expect(poppy["tasks"]).toEqual({ endpoint: "https://app.p-lens.jp/.well-known/poppy-tasks.json" })
   })
 
+  test("answers for the protected resource it is with no authorization server, so no issuer to sign in with", () => {
+    expect(json(DISCOVERY_PATHS.protectedResource)).toEqual({ resource: "https://app.p-lens.jp", authorization_servers: [] })
+  })
+
   test("describes, as its one interface, a GET answered by the skill to go by and what not to do", () => {
     const openApi = json(DISCOVERY_PATHS.openApi)
     expect(openApi["openapi"]).toBe("3.1.0")
