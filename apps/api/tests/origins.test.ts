@@ -45,6 +45,25 @@ describe("the pages a deployment serves the app from", () => {
     expect((await client.call("GET", "/catalog")).status).toBe(403)
   })
 
+  test("are not asked of for the machines' names, which anyone may read: the names and the game, and nothing of how a machine plays", async () => {
+    const client = await api({ origins: originPolicyOf(APP) })
+    expect((await client.call("POST", "/machines", { as: ALICE, origin: APP, body: register("名前") })).status).toBe(201)
+    const named = await client.call("GET", "/names")
+    expect(named.status).toBe(200)
+    expect(named.headers.get("Access-Control-Allow-Origin")).toBe("*")
+    expect(named.body.machines).toEqual([{ gameKind: "pachinko", name: "名前", modelName: "型式名前", keywords: [] }])
+    expect((await client.call("GET", "/names", { origin: "https://copy.example" })).body).toEqual(named.body)
+    expect((await client.call("POST", "/names", { as: ALICE, origin: "https://copy.example", body: {} })).status).toBe(403)
+  })
+
+  test("are told the names afresh once a machine is registered", async () => {
+    const client = await api({ origins: originPolicyOf(APP) })
+    expect((await client.call("GET", "/names")).body.machines).toEqual([])
+    await client.call("POST", "/machines", { as: ALICE, origin: APP, body: register("あと") })
+    expect((await client.call("GET", "/names")).body.machines).toHaveLength(1)
+    expect((await client.call("GET", "/catalog", { origin: APP })).body.machines).toHaveLength(1)
+  })
+
   test("name the deployment's terms of use to a request refused for coming from elsewhere, where it names them", async () => {
     const client = await api({ origins: originPolicyOf(APP), terms: "https://app.example/terms.md" })
     expect((await client.call("GET", "/catalog")).body.error).toEqual({ type: "forbidden-origin", terms: "https://app.example/terms.md" })

@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { extname, join } from "node:path"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { extname, join, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import tailwindcss from "@tailwindcss/vite"
@@ -55,7 +55,7 @@ const PACHISLOT_ASSETS = "**/pachislot*"
  */
 const VERSION = (JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { readonly version: string }).version
 
-const SERVED_TYPES: Readonly<Record<string, string>> = { ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8" }
+const SERVED_TYPES: Readonly<Record<string, string>> = { ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".md": "text/markdown; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8" }
 
 /**
  * The branding's files served at the root, by name: those in its `served/`,
@@ -70,6 +70,39 @@ const servedFiles = (folder: string): ReadonlyMap<string, string> =>
       .map((name) => [name, join(folder, name)] as const),
   ])
 
+/** Files served at the root by name, read from where they are: while the app is developed, and put there in what is built. */
+const servedAtRoot = (name: string, served: ReadonlyMap<string, string>): Plugin => ({
+  name,
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      const asked = decodeURIComponent((request.url ?? "").split("?")[0] ?? "").slice(1)
+      const path = served.get(asked)
+      if (path === undefined) {
+        next()
+        return
+      }
+      response.setHeader("Content-Type", SERVED_TYPES[extname(asked)] ?? "application/octet-stream")
+      response.end(readFileSync(path))
+    })
+  },
+  generateBundle() {
+    served.forEach((path, fileName) => this.emitFile({ type: "asset", fileName, source: readFileSync(path) }))
+  },
+})
+
+/** Where `scripts/build-poster.ts` writes what an AI posts a tally with, and nothing where the build has no postbox. */
+const POSTER = fileURLToPath(new URL("./src/generated/poster/", import.meta.url))
+
+/** Every file written there, by its path from there: the discovery files under `.well-known/` too. */
+const posterFiles = (): ReadonlyMap<string, string> =>
+  new Map(
+    existsSync(POSTER)
+      ? readdirSync(POSTER, { recursive: true, encoding: "utf8" })
+          .filter((path) => statSync(join(POSTER, path)).isFile())
+          .map((path) => [path.split(sep).join("/"), join(POSTER, path)] as const)
+      : [],
+  )
+
 /**
  * Serves the branding's own files — its icons, the card a link to it is
  * shown as and its robots.txt, kept in its `served/`, and its documents — at
@@ -78,37 +111,19 @@ const servedFiles = (folder: string): ReadonlyMap<string, string> =>
  * address and whether it is to be indexed into the page where the page
  * names them.
  */
-const branding = (folder: string, deployment: Deployment): Plugin => {
-  const served = servedFiles(folder)
-  return {
-    name: "p-lens-branding",
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        const name = decodeURIComponent((request.url ?? "").split("?")[0] ?? "").slice(1)
-        const path = served.get(name)
-        if (path === undefined) {
-          next()
-          return
-        }
-        response.setHeader("Content-Type", SERVED_TYPES[extname(name)] ?? "application/octet-stream")
-        response.end(readFileSync(path))
-      })
-    },
-    generateBundle() {
-      served.forEach((path, name) => this.emitFile({ type: "asset", fileName: name, source: readFileSync(path) }))
-    },
-    transformIndexHtml: (html) =>
-      html
-        .replaceAll("%DEPLOYMENT_PAGE_TITLE%", deployment.pageTitle)
-        .replaceAll("%DEPLOYMENT_NAME_IN_JAPANESE%", deployment.nameInJapanese)
-        .replaceAll("%DEPLOYMENT_NAME%", deployment.name)
-        .replaceAll("%DEPLOYMENT_DESCRIPTION%", deployment.description)
-        .replaceAll("%DEPLOYMENT_TAGLINE%", deployment.tagline)
-        .replaceAll("%DEPLOYMENT_ROBOTS%", deployment.indexed ? "index, follow" : "noindex, nofollow")
-        .replaceAll("%DEPLOYMENT_THEME_COLOR%", deployment.themeColor)
-        .replaceAll("%DEPLOYMENT_ADDRESS%", deployment.address),
-  }
-}
+const branding = (folder: string, deployment: Deployment): Plugin => ({
+  ...servedAtRoot("p-lens-branding", servedFiles(folder)),
+  transformIndexHtml: (html) =>
+    html
+      .replaceAll("%DEPLOYMENT_PAGE_TITLE%", deployment.pageTitle)
+      .replaceAll("%DEPLOYMENT_NAME_IN_JAPANESE%", deployment.nameInJapanese)
+      .replaceAll("%DEPLOYMENT_NAME%", deployment.name)
+      .replaceAll("%DEPLOYMENT_DESCRIPTION%", deployment.description)
+      .replaceAll("%DEPLOYMENT_TAGLINE%", deployment.tagline)
+      .replaceAll("%DEPLOYMENT_ROBOTS%", deployment.indexed ? "index, follow" : "noindex, nofollow")
+      .replaceAll("%DEPLOYMENT_THEME_COLOR%", deployment.themeColor)
+      .replaceAll("%DEPLOYMENT_ADDRESS%", deployment.address),
+})
 
 /**
  * The version built, put beside the app as `version.json` for an app already
@@ -151,6 +166,7 @@ export default defineConfig(({ mode }) => {
       solid(),
       tailwindcss(),
       branding(folder, DEPLOYMENT),
+      servedAtRoot("p-lens-poster", posterFiles()),
       publishedVersion(),
       VitePWA({
         registerType: "prompt",
@@ -182,7 +198,7 @@ export default defineConfig(({ mode }) => {
           ],
           importScripts: ["/push-worker.js"],
           navigateFallback: "/index.html",
-          navigateFallbackDenylist: [/\.(md|txt)$/],
+          navigateFallbackDenylist: [/\.(md|txt|mjs)$/],
           clientsClaim: true,
         },
       }),

@@ -4,16 +4,10 @@ import type { BookId } from "../../../core/book/book"
 import { Ok } from "../../../core/result/result"
 import { isOwnersLink, openBookLine, openInboxLine, openPlaysLine, openSendingLine, stopSync, type BookLink, type CrossingServices, type Destination } from "../../../crossing"
 import { useApp } from "../../context"
-import { onShownAgain } from "../../primitives/shown-again"
+import { away, whileInSight } from "../../primitives/in-sight"
 import { toast } from "../../primitives/toast"
 import { lostReadingsText, YIELDED } from "../../wording/play-line"
 import { REMOVED_FROM_BOOK, removedFromSendingText } from "../../wording/sharing"
-
-/** How long the lines' sockets are kept open after the page goes out of sight, in milliseconds: long enough for what waits in an outbox to go (PROTOCOL.md §11). */
-const RESTED_AFTER = 3_000
-
-/** Whether the page is out of sight: another app or tab before it, or the screen off. */
-const away = (): boolean => document.visibilityState === "hidden"
 
 /**
  * Every book this device keeps on a line, kept there for as long as the app
@@ -34,7 +28,6 @@ export function BookSyncRunner(props: { readonly crossing: CrossingServices }): 
   const app = useApp()
   const lines = app.bookLines
   const held = lines.held
-  const timers: { closing: ReturnType<typeof setTimeout> | undefined } = { closing: undefined }
 
   const gone = async (bookId: BookId): Promise<void> => {
     lines.letGo(bookId)
@@ -141,33 +134,22 @@ export function BookSyncRunner(props: { readonly crossing: CrossingServices }): 
   )
   createEffect(on(app.written, () => held.lines.forEach((line) => line.inbox?.sendersChanged()), { defer: true }))
 
-  /** Back in sight: the lines opened again. */
-  const back = (): void => {
-    if (away()) return
-    clearTimeout(timers.closing)
-    held.lines.forEach((line) => line.connection.reopen())
-    held.sendings.forEach((open) => open.connection.reopen())
-    void keepUp()
-  }
-  /** Gone from sight: what changed sent at once, and the sockets let rest a moment after, so that a phone's radio rests. */
-  const hidden = (): void => {
-    if (!away()) return
-    clearTimeout(timers.closing)
-    held.lines.forEach((line) => line.plays?.copyNow())
-    held.sendings.forEach((open) => open.line.sendNow())
-    timers.closing = setTimeout(() => {
+  whileInSight({
+    back: () => {
+      held.lines.forEach((line) => line.connection.reopen())
+      held.sendings.forEach((open) => open.connection.reopen())
+      void keepUp()
+    },
+    gone: () => {
+      held.lines.forEach((line) => line.plays?.copyNow())
+      held.sendings.forEach((open) => open.line.sendNow())
+    },
+    rested: () => {
       held.lines.forEach((line) => line.connection.pause())
       held.sendings.forEach((open) => open.connection.pause())
-    }, RESTED_AFTER)
-  }
-  const stopListening = onShownAgain(back)
-  document.addEventListener("visibilitychange", hidden)
-  window.addEventListener("online", back)
+    },
+  })
   onCleanup(() => {
-    stopListening()
-    document.removeEventListener("visibilitychange", hidden)
-    window.removeEventListener("online", back)
-    clearTimeout(timers.closing)
     Array.from(held.lines.keys()).forEach(lines.letGo)
     Array.from(held.sendings.keys()).forEach(lines.letSendingGo)
   })

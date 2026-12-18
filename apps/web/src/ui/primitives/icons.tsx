@@ -620,6 +620,16 @@ export const MaskIcon = () => (
   </Icon>
 )
 
+/** Where something is posted: a pillar box, its mouth and its door. */
+export const PostboxIcon = () => (
+  <Icon>
+    <path d="M6 20V8a6 6 0 0 1 12 0v12" />
+    <path d="M4 20h16" />
+    <path d="M9 9h6" />
+    <path d="M9.500 13h5v4h-5z" />
+  </Icon>
+)
+
 /** Sent on its way to someone: a paper plane. */
 export const SendIcon = (props: { readonly label?: string }) => (
   <Icon label={props.label}>

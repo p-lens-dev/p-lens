@@ -19,6 +19,7 @@ import { savingsShownAfterWrites, type SavingsShown } from "./features/holdings/
 import { createShownMonths, type ShownMonths } from "./features/result-calendar/shown-month"
 import { createHuddleLine, type HuddleLine } from "./features/huddle/huddle-line"
 import { createRoomChoices, type RoomChoices } from "./features/huddle/room-choices"
+import { createPostboxLines, type PostboxLines } from "./features/postbox/postbox-lines"
 import { createBookLines, type BookLines } from "./features/sync/book-lines"
 
 /** Where the installed app stands against the newest published; supplied by the PWA layer. */
@@ -130,6 +131,8 @@ interface AppContext {
   readonly huddle: HuddleJoined
   /** The lines the device's books are on, as the page has them; none open where the build names no relay. */
   readonly bookLines: BookLines
+  /** The postboxes the device opened, as the page has them. */
+  readonly postboxLines: PostboxLines
 }
 
 const Context = createContext<AppContext>()
@@ -164,6 +167,7 @@ export function AppProvider(props: {
   const huddleLine = createHuddleLine()
   const roomChoices = createRoomChoices()
   const bookLines = createBookLines()
+  const postboxLines = createPostboxLines()
   const huddle = (): Huddle | undefined => {
     huddleChanges()
     return huddleNow(props.services.preferences, props.services.businessDay())
@@ -252,6 +256,7 @@ export function AppProvider(props: {
         backups: { count: backupsMade, made: backupMade },
         huddle: { now: huddle, changed: () => setHuddleChanges((count) => count + 1), line: huddleLine, chosen: roomChoices, others: huddleOthers, idle: huddleIdle, here: huddleHere },
         bookLines,
+        postboxLines,
       }}>
       {props.children}
     </Context.Provider>

@@ -7,6 +7,8 @@ export const KIND = {
   playCopy: 34739,
   sentPlay: 34740,
   huddleState: 34741,
+  postbox: 34744,
+  posting: 4739,
   redemption: 28934,
   deletion: 5,
 } as const

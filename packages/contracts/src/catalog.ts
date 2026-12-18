@@ -85,6 +85,19 @@ export interface CatalogVersionDto {
   readonly version: string
 }
 
+/** A machine's names and the game it is, and nothing of how it plays. */
+export type MachineNamesDto = Pick<MachineSummaryDto, "gameKind" | "name" | "modelName" | "otherModelNames" | "keywords">
+
+/**
+ * Every machine's names alone, for a program settling what a machine a person
+ * named is (p-lens-relay's PROTOCOL.md §13): the one part of the catalog given
+ * to anyone, from anywhere.
+ */
+export interface NamesDto {
+  readonly version: string
+  readonly machines: readonly MachineNamesDto[]
+}
+
 /**
  * A machine registered with its first formula, together, in its game's
  * shape. It carries no 大当り確率: only an administrator gives one, by

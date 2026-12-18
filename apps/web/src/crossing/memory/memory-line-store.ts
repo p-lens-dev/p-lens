@@ -2,7 +2,7 @@ import type { BookId } from "../../core/book/book"
 import type { BookFiles } from "../../core/journal/layout"
 import { Ok } from "../../core/result/result"
 import type { NostrEvent } from "../core/event"
-import type { BookLink, Destination, HeldChange, KeptPlay, LineStore, SentPlay } from "../port/line-store"
+import type { BookLink, Destination, HeldChange, KeptPlay, LineStore, Postbox, SentPlay } from "../port/line-store"
 
 /** What one book's line keeps. */
 interface Kept {
@@ -20,6 +20,8 @@ export const createMemoryLineStore = (): LineStore => {
   const books = new Map<BookId, Kept>()
   const destinations = new Map<string, Destination>()
   const sentPlays = new Map<string, SentPlay>()
+  const postboxes = new Map<BookId, Postbox>()
+  const refusedCorrections = new Set<string>()
   const of = (bookId: BookId): Kept => {
     const found = books.get(bookId)
     if (found !== undefined) return found
@@ -97,6 +99,20 @@ export const createMemoryLineStore = (): LineStore => {
     },
     dropSentPlay: async (playId) => {
       sentPlays.delete(playId)
+      return done
+    },
+    postboxes: async () => Ok([...postboxes.values()]),
+    putPostbox: async (postbox) => {
+      postboxes.set(postbox.bookId, postbox)
+      return done
+    },
+    dropPostbox: async (bookId) => {
+      postboxes.delete(bookId)
+      return done
+    },
+    refusedCorrections: async () => Ok([...refusedCorrections]),
+    refuseCorrection: async (id) => {
+      refusedCorrections.add(id)
       return done
     },
   }

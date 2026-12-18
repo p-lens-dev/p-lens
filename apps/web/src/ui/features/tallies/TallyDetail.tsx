@@ -13,6 +13,7 @@ import type { PlayId } from "../../../core/play/play"
 import type { TallySummary } from "../../../core/report/tallies"
 import { decimalOfQuantity } from "../../../core/report/figures"
 import { userMemoIn } from "../../../core/tally/user-memo"
+import { isPosted } from "../../../core/tally/aside"
 import { userTagsIn } from "../../../core/tally/user-tags"
 import type { Posting, Transaction } from "../../../hledger/protocol/wire"
 import { useApp } from "../../context"
@@ -30,6 +31,7 @@ import { formatDay } from "../../wording/dates"
 import { describeError, describePlayLogError } from "../../wording/errors"
 import { formatCommodityAmount, formatTheoreticalYen } from "../../wording/numbers"
 import { parlorNameText, rateText } from "../../wording/parlor"
+import { POSTED_BY } from "../../wording/postbox"
 import { actualCaptions, NO_MACHINE, NO_PARLOR, shownDescription, spentCaptions, tallyTitle, wonCaptions, workCaptions } from "../../wording/tallies"
 import { Figure } from "./Figure"
 import { SaveAsImage } from "./SaveAsImage"
@@ -95,7 +97,7 @@ const asRead = (account: string, quantity: Decimal): Decimal => (isWrittenRevers
 const GAME_KINDS = { pachinko: "パチンコ", pachislot: "スロット" } as const
 
 /** What a tally was, under its machine's name: the model name the book keeps it under, when, where and at which cabinet, then its game and the rate its play was on, as its play's log says it in its head. Each is said even where the tally names none: no parlor in words, the rest as dashes. */
-function Facts(props: { readonly tally: TallySummary; readonly parlorName: string | undefined; readonly modelName: string | undefined; readonly terms: PlayTerms | undefined }): JSX.Element {
+function Facts(props: { readonly tally: TallySummary; readonly parlorName: string | undefined; readonly modelName: string | undefined; readonly terms: PlayTerms | undefined; readonly posted: boolean }): JSX.Element {
   const facts = (): readonly (readonly [string, string])[] => [
     ["型式", props.modelName ?? "--"],
     ["日付", formatDay(props.tally.date)],
@@ -103,6 +105,7 @@ function Facts(props: { readonly tally: TallySummary; readonly parlorName: strin
     ["台番号", props.tally.cabinetNumber === undefined ? "--" : cabinetNumberText(seal.cabinet(props.tally.cabinetNumber))],
     ["種別", props.tally.gameKind === undefined ? "--" : GAME_KINDS[props.tally.gameKind]],
     ["レート", props.tally.gameKind === undefined || props.terms === undefined ? "--" : rateText(props.tally.gameKind, props.terms)],
+    ...(props.posted ? [[POSTED_BY.label, POSTED_BY.value] as const] : []),
   ]
   return (
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -238,6 +241,7 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
               parlorName={found.names.parlorName}
               modelName={found.names.machineName === undefined ? undefined : modelNameOf(app.machineNames(), found.names.machineName)}
               terms={found.terms}
+              posted={isPosted(found.transaction.ttags)}
             />
             <dl data-image-part="amounts" class="grid grid-cols-2 gap-2">
               <Figure label="投資" value={found.sides.spent} kind="sum" captions={captionsFor(found.log, spentCaptions(found.summary.gameKind, found.outlay, found.paidInCash))} />

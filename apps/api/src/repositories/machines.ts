@@ -1,4 +1,4 @@
-import { comparableName, type GameKindDto, type MachineDetailDto, type MachineSummaryDto, type RegisteredDto } from "@p-lens/contracts"
+import { comparableName, type GameKindDto, type MachineDetailDto, type MachineNamesDto, type MachineSummaryDto, type RegisteredDto } from "@p-lens/contracts"
 import type * as PachislotContract from "@p-lens/contracts/pachislot"
 
 import type { ApiError } from "../domain/errors"
@@ -39,6 +39,15 @@ const summaryOf = (row: MachineRow): MachineSummaryDto => ({
   ...(row.hit_chance === null ? {} : { hitChance: row.hit_chance }),
   releasedOn: row.released_on,
   formulaCount: row.formula_count,
+})
+
+/** What a machine is called, its other descriptions left out. */
+const namesOf = (row: MachineRow): MachineNamesDto => ({
+  gameKind: row.game_kind,
+  name: row.name,
+  ...(row.model_name === null ? {} : { modelName: row.model_name }),
+  ...otherModelNamesOf(row),
+  keywords: JSON.parse(row.keywords) as readonly string[],
 })
 
 /** How a machine is described as it is written down: by everything but its game, its date and who registered it. */
@@ -97,6 +106,12 @@ export const searchMachines = async (database: Database, term: string, gameKind:
       .bind(wanted, containing(wanted), gameKind ?? null),
   )
   return rows.ok ? Ok(rows.value.map(summaryOf)) : Err(unexpected(rows.error))
+}
+
+/** Every machine's names, newest release first, and nothing else of it. */
+export const readNames = async (database: Database): Promise<Result<readonly MachineNamesDto[], ApiError>> => {
+  const rows = await allRows<MachineRow>(database.prepare(`SELECT ${MACHINE} FROM machines m WHERE m.hidden_at IS NULL ORDER BY m.released_on DESC, m.created_at DESC, m.id DESC`))
+  return rows.ok ? Ok(rows.value.map(namesOf)) : Err(unexpected(rows.error))
 }
 
 /** The game a machine is, or none where there is no such machine. */

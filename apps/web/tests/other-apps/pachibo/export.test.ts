@@ -14,7 +14,7 @@ import { dec } from "../../support/values"
 const yen = (amount: number): Decimal => decimal(BigInt(amount), 0)
 
 const NO_NOTES: TallyNotes = {
-  aside: { clock: undefined, spinPerformance: undefined, realBorder: undefined, sender: undefined, netCounts: undefined },
+  aside: { clock: undefined, spinPerformance: undefined, realBorder: undefined, sender: undefined, netCounts: undefined, posted: undefined },
   playSeconds: undefined,
   netJackpots: undefined,
   netSpins: undefined,

@@ -19,6 +19,8 @@ import { HuddleSettlementView } from "../huddle/HuddleSettlementView"
 import { HuddleSide } from "../huddle/HuddleSide"
 import { HuddleTotalView } from "../huddle/HuddleTotalView"
 import { HuddleRunner } from "../huddle/HuddleRunner"
+import { PostboxRunner } from "../postbox/PostboxRunner"
+import { ConnectDialog } from "../postbox/ConnectDialog"
 import { BookSyncRunner } from "../sync/BookSyncRunner"
 import { LivePlayView } from "../live/LivePlayView"
 import { LiveSide } from "../live/LiveSide"
@@ -52,6 +54,7 @@ import { ConsolidationSettings } from "../settings/ConsolidationSettings"
 import { ExportSettings, ImportSettings } from "../../../other-apps"
 import { BooksSettings } from "../settings/BooksSettings"
 import { BusinessDaySettings } from "../settings/BusinessDaySettings"
+import { PostboxSettings } from "../settings/PostboxSettings"
 import { SharingSettings } from "../settings/SharingSettings"
 import { SyncSettings } from "../settings/SyncSettings"
 import { LicensesView } from "../settings/LicensesView"
@@ -65,6 +68,7 @@ import { BookSpaceSide } from "./BookSpaceSide"
 import { SettingsSide } from "./SettingsSide"
 import { StoppedNotice } from "../consolidated/StoppedNotice"
 import { SpacesRail } from "./SpacesRail"
+import { StandingDetail, StandingMain } from "./Standing"
 import { OutsideTap } from "../../primitives/outside-tap"
 import { ToastRegion } from "../../primitives/toast"
 import { ViewHeader } from "./ViewHeader"
@@ -121,6 +125,7 @@ const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Elem
   switch (place.kind) {
     case "live":
     case "huddle-join":
+    case "connect":
       return <ChooseFromList place={place} title="ライブ計測" hint="本日の稼働を選ぶか、新しく始めてください。" />
     case "live-new":
       return <StartPlayView place={place} game={place.game} />
@@ -258,6 +263,8 @@ const settingsFor = (place: Extract<Place, { kind: "settings-section" }>): JSX.E
       return <SyncSettings place={place} />
     case "sharing":
       return <SharingSettings place={place} />
+    case "postbox":
+      return <PostboxSettings place={place} />
     case "backup":
       return <BackupSettings place={place} />
     case "export":
@@ -359,7 +366,7 @@ export function PLensScreen(): JSX.Element {
 
   return (
     <StartFormProvider>
-      <WelcomeProvider onSample={sampleBook.open} held={welcomeHeld(place())} greetedElsewhere={place().kind === "huddle-join"}>
+      <WelcomeProvider onSample={sampleBook.open} held={welcomeHeld(place())} greetedElsewhere={place().kind === "huddle-join" || place().kind === "connect"}>
         <GatheringShell
           arrangement={arrangement()}
           onBesideContent={followed.besideContent}
@@ -381,10 +388,14 @@ export function PLensScreen(): JSX.Element {
           }
           rail={<SpacesRail place={place()} books={books()} sampleBook={sampleBook.item()} />}
           side={sideFor(place(), books())}
-          aux={auxFor(place(), query)}
+          aux={
+            <StandingDetail place={place()} query={query()}>
+              {auxFor(place(), query)}
+            </StandingDetail>
+          }
         >
           <Show when={screenOf(place())} keyed>
-            {(_screen) => mainFor(untrack(place), query, place)}
+            {(_screen) => <StandingMain place={place()}>{mainFor(untrack(place), query, place)}</StandingMain>}
           </Show>
         </GatheringShell>
         {sampleBook.view()}
@@ -397,6 +408,14 @@ export function PLensScreen(): JSX.Element {
           <>
             <HuddleRunner place={place()} crossing={crossing} />
             <BookSyncRunner crossing={crossing} />
+            <Show when={crossing.postboxes} keyed>
+              {(postboxes) => (
+                <>
+                  <PostboxRunner postboxes={postboxes} />
+                  <ConnectDialog place={place()} postboxes={postboxes} />
+                </>
+              )}
+            </Show>
           </>
         )}
       </Show>

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.poster.tsbuildinfo",
+    "lib": ["ES2023", "DOM"],
+    "types": ["bun"]
+  },
+  /* What an AI's machine runs under Node, apart from the app that ships it. */
+  "include": ["src/crossing/poster"]
+}

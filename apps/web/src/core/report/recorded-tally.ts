@@ -7,7 +7,7 @@ import { TALLY_TAGS, type InferredWorth, type Settlement, type TallyHead, type T
 import { savingsTermsRead, savingsYenOf } from "../tally/savings"
 import { readGameKind, tokenKindOf } from "../play/play"
 import { SOURCE_TAGS } from "../tally/source-tags"
-import { asideOf, withAside } from "../tally/aside"
+import { asideOf, BY_POSTBOX, withAside } from "../tally/aside"
 import { readClockText } from "../tally/clock"
 import { decimalOfQuantity } from "./figures"
 import { tallySummaryOf } from "./tallies"
@@ -280,6 +280,7 @@ const TAG_READS: Readonly<Record<string, (text: string) => boolean>> = {
   [TALLY_TAGS.inferredSpinPerformance]: isAmount,
   [TALLY_TAGS.senderId]: isSaid,
   [TALLY_TAGS.sender]: () => true,
+  [TALLY_TAGS.posted]: (text) => text === BY_POSTBOX,
   [TALLY_TAGS.savingsDrawn]: isAmount,
   [TALLY_TAGS.savingsDeposited]: isAmount,
   [TALLY_TAGS.savingsRedeemed]: isAmount,

@@ -13,7 +13,7 @@ import type { Limits } from "./infrastructure/limits"
 import { fromOurPages, type OriginPolicy, readableFrom, routedPath } from "./infrastructure/origins"
 import type * as PachislotEngine from "./infrastructure/pachislot/engine"
 import { ADMIN_ROUTES } from "./routes/admin"
-import { type Handler, ROUTES } from "./routes/handlers"
+import { type Handler, OPEN_ROUTES, ROUTES } from "./routes/handlers"
 import { type Route, match } from "./routes/router"
 
 export interface Ports {
@@ -86,7 +86,8 @@ const answered = async (routes: readonly Route<Handler>[], request: Request, url
 
 /**
  * One request, answered. The administrator's go by the admin token alone,
- * from anywhere, and are never readable in a browser. Anyone else's must come
+ * from anywhere, and are never readable in a browser. What is open to anyone
+ * (`OPEN_ROUTES`) is answered from anywhere. Everything else must come
  * from a page the deployment serves the app from — refused before anything
  * else is looked at — and get past the limits and the check on registering.
  */
@@ -96,6 +97,7 @@ export const handle = async (request: Request, ports: Ports): Promise<Response> 
   if (path?.startsWith("/admin/") === true) {
     return isAdmin(ports.adminToken, request) ? answered(ADMIN_ROUTES, request, url, path, ports, undefined) : errorResponse({ type: "not-found", what: "route" }, undefined)
   }
+  if (path !== undefined && match(OPEN_ROUTES, request.method, path).ok) return answered(OPEN_ROUTES, request, url, path, ports, "*")
   const corsOrigin = readableFrom(ports.origins, request)
   if (request.method === "OPTIONS") return preflightResponse(corsOrigin)
   if (!fromOurPages(ports.origins, request)) return errorResponse(ports.terms === undefined ? { type: "forbidden-origin" } : { type: "forbidden-origin", terms: ports.terms }, corsOrigin)

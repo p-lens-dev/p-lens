@@ -21,7 +21,7 @@ type WholeBookView = Exclude<BookView, "holdings" | "result-calendar" | "pasture
 /** The address segment a book's pasture is laid out as a list under. */
 const PASTURE_LIST = "list"
 
-const SETTINGS_SECTIONS = ["appearance", "mummer", "business-day", "sync", "sharing", "backup", "export", "import", "books", "consolidation", "pasture", "clear-data", "first-touch", "licenses", "under-the-hood"] as const
+const SETTINGS_SECTIONS = ["appearance", "mummer", "business-day", "sync", "sharing", "postbox", "backup", "export", "import", "books", "consolidation", "pasture", "clear-data", "first-touch", "licenses", "under-the-hood"] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
@@ -77,6 +77,9 @@ const isFormulaTab = (segment: string): segment is FormulaTab => (FORMULA_TABS a
  * who they are in it and its id: only to be looked at. `huddle-join` is
  * where a huddle's QR code read by a phone's own camera opens the app: the
  * live space, with the huddle the address's `#` names offered to join.
+ * `connect` is where a program a person talks to sends them to let it post
+ * tallies to a book: the live space, with what the program asks laid over
+ * it. Nothing in the app leads there.
  *
  * `odd-prize-calculator` is the space where tokens are reckoned at a
  * counter, `odd-prize-calculator-game` the calculator of one game: what
@@ -111,6 +114,7 @@ export type Place =
   | { readonly kind: "live-cabinet"; readonly playId: PlayId }
   | { readonly kind: "huddle" }
   | { readonly kind: "huddle-join" }
+  | { readonly kind: "connect" }
   | { readonly kind: "huddle-total" }
   | { readonly kind: "huddle-settlement" }
   | { readonly kind: "huddle-play"; readonly member: string; readonly playId: PlayId }
@@ -284,6 +288,7 @@ const placeOfSegments = (segments: readonly string[], path: string): Place => {
   if (first === "play" && second === undefined) return { kind: "live" }
   if (first === "huddle" && second === undefined) return { kind: "huddle" }
   if (first === "huddle" && second === "join" && third === undefined) return { kind: "huddle-join" }
+  if (first === "connect" && second === undefined) return { kind: "connect" }
   if (first === "huddle" && second === "total" && third === undefined) return { kind: "huddle-total" }
   if (first === "huddle" && second === "settlement" && third === undefined) return { kind: "huddle-settlement" }
   if (first === "huddle" && second !== undefined && third !== undefined && fourth === undefined) return { kind: "huddle-play", member: second, playId: third as PlayId }
@@ -369,6 +374,8 @@ export const pathOf = (place: Place): string => {
       return "/huddle"
     case "huddle-join":
       return "/huddle/join"
+    case "connect":
+      return "/connect"
     case "huddle-total":
       return "/huddle/total"
     case "huddle-settlement":
@@ -479,6 +486,7 @@ export const focusOf = (place: Place): Focus => {
   switch (place.kind) {
     case "live":
     case "huddle-join":
+    case "connect":
     case "huddle":
     case "book":
     case "odd-prize-calculator":
@@ -626,6 +634,7 @@ export const parentOf = (place: Place): Place | undefined => {
       return { kind: "odd-prize-calculator" }
     case "live":
     case "huddle-join":
+    case "connect":
     case "huddle":
     case "book":
     case "odd-prize-calculator":
@@ -648,6 +657,7 @@ export const inLiveSpace = (place: Place): boolean =>
   [
     "live",
     "huddle-join",
+    "connect",
     "live-new",
     "live-play",
     "live-record",

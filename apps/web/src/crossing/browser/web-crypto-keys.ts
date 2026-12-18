@@ -75,6 +75,15 @@ const parsed = (bytes: Uint8Array): Result<unknown, OpenFailure> => {
   }
 }
 
+/** The x coordinate of a key times a pubkey lifted to its even `y`: the same from either side. */
+const shared = (key: SigningKey, pubkey: string): Uint8Array | undefined => {
+  try {
+    return secp256k1.getSharedSecret(key.secret, hexToBytes(`02${pubkey}`)).slice(1)
+  } catch {
+    return undefined
+  }
+}
+
 /** PLN-1's keys by the browser's WebCrypto, and secp256k1 by @noble/curves, which WebCrypto lacks. */
 export const createWebCryptoKeys = (): Keys => ({
   newSecret: () => crypto.getRandomValues(new Uint8Array(32)),
@@ -86,6 +95,7 @@ export const createWebCryptoKeys = (): Keys => ({
     const key = await crypto.subtle.importKey("raw", await derive(secret, LABEL.address), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
     return bytesToHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(name))).subarray(0, 16))
   },
+  shared,
   sealJson: async (key, place, value) =>
     sealBytesWith(key, crypto.getRandomValues(new Uint8Array(NONCE_BYTES)), place, await through(encoder.encode(JSON.stringify(value)), new CompressionStream("deflate-raw"))),
   openJson: async (key, place, content) => {

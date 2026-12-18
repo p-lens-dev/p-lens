@@ -781,7 +781,7 @@ core ──► hledger/protocol/wire (types only)
 | `sunk/` | ハマり台の投資額: what a cabinet took in cash on the day its data counter shows, played out by the machine's formula on the device — `core/` (the counter as typed, what a run says), `application/` (the run asked of the pachinko engine), `ui/` (its card and its words); play for fun, to be taken out whole, reached only through its index, by a formula's card on a machine's page, above 「これを使う」 on a phone and to its left wider. The engine keeps its side in `sunk` files of their own (`pachinko-simulator/src/sunk.rs`, `pachinko-wasm/src/sunk.rs`, `contracts/src/pachinko/sunk.ts`) | `core`, `application`, `ui`, the pachinko engine's client, `mummer` |
 | `first-touch/` | 操作の手引き: the first time a person touches a field or a button hard to read at a glance — a running total typed live, a button that does more when held, where a play's tokens go — a loud yellow bubble says what it is, once on the device and never again on any screen — `core/` (the notes, and which thing on which screen each is about, by the names those things already go by), `port/` and `local/` (the notes shown, under a `p-lens.` key), `ui/` (the bubble, its own stylesheet and words, and the settings' screen that forgets the notes). It reads the screens from outside — the address, the names fields and buttons go by for a screen reader — and no screen carries anything for it: a screen that no longer reads as it did is a note no longer shown. Reached only through its index, by the services, the composition, `App` (the bubble, put on the page once) and the settings (its screen); its colours are `first-touch-…` in the theme. May be taken out whole | `core`, `ui`, port types |
 | `presence/` | 利用者数: how many devices open the app, by a HyperLogLog sketch the API keeps for each business day — `browser/` (once a business day, as the page opens and as it comes back into view, the bucket and rank a SHA-256 of an id kept for this alone sets, sent to the API's `/presence` and let go silently on failure; the day said last under a `p-lens.` key). Never the id, and nothing of a book or a play. Said only where the build names a catalog; read by the administrator at `/admin/presence`. Reached only through its index, by the composition and the entry | `@p-lens/contracts` |
-| `crossing/` | what crosses devices, over Nostr by PLN-1 (p-lens-relay's `PROTOCOL.md`) — huddles, a book between one's own devices and their plays, a book shared with others, and plays sent to a book's owner (see *What crosses devices*): `core/` (events and their ids, relays' messages, the names keys are derived under, a seal's padding and what binds it, `book/`: changes, states, the graph, merging, the roster and which changes are taken, invitations and mailboxes, what a line carries, and `plays`: a play's copy, its pieces and who holds it, and `sending`: a play as it is sent), `port/` (the keys, the relays, what the device keeps of its lines), `browser/` (keys by WebCrypto and `@noble/curves`, relays by WebSocket, lines in an IndexedDB database of its own), `memory/` (lines in memory, for the tests). Reached only through its index, and never by anything that plays alone: a person with one device starts, follows, records and reads with every relay down (PROTOCOL.md §1.1) | `core`, ports of its own |
+| `crossing/` | what crosses devices, over Nostr by PLN-1 (p-lens-relay's `PROTOCOL.md`) — huddles, a book between one's own devices and their plays, a book shared with others, plays sent to a book's owner, and tallies a program posts to a book (see *What crosses devices*): `core/` (events and their ids, relays' messages, the names keys are derived under, a seal's padding and what binds it, `book/`: changes, states, the graph, merging, the roster and which changes are taken, invitations and mailboxes, what a line carries, and `plays`: a play's copy, its pieces and who holds it, and `sending`: a play as it is sent), `port/` (the keys, the relays, what the device keeps of its lines), `browser/` (keys by WebCrypto and `@noble/curves`, relays by WebSocket, lines in an IndexedDB database of its own), `memory/` (lines in memory, for the tests). Reached only through its index, and never by anything that plays alone: a person with one device starts, follows, records and reads with every relay down (PROTOCOL.md §1.1) | `core`, ports of its own |
 | `other-apps/` | 他アプリ連携: the other apps a book's tallies are taken in from and written out for (設定 → インポート, エクスポート), a folder each — `general/` (汎用形式: a person's own CSV, the single journal, the table of tallies and the zip), `precord/`, `pachibo/`, `maxbet/`, `mypachi/`, `manekuru/`, `pachifolio/` — holding all of that app's: its files read and written, by kind and way (`csv-import`, `csv-export`, `pcb-import`, `pcb-export`, `json-import`, `json-export`, as pure as `core`), its `use-cases` (knowing no screen), its `tabs` and `wording`. A change an app makes to its files is a change to its folder alone. Beside them, what they share: `core/` (a tally as another app kept it, a CSV read and written, Shift_JIS written, the names files go by), `application/` (taking a file in, generic over why each app's reading of it does not read, and writing one out), `ui/` (the two screens, which list the apps' tabs in order, and their words). Reached only through its index, by the services, the screen and the activity's words; `tests/boundary.test.ts` holds each app's folder to its layers | `core`, `application`, `ui`, ports |
 | `catalog/` | `port/` (the shared catalog as delivered, and the API it comes from), `delivered/` (the delivered catalog in IndexedDB, with the outbox), `http/` (the API by URL), `absent/` (no catalog) | `core`, contracts |
 | `parlors/` | `port/` (the parlor list and its cache, and what players reported of parlors' rates), `jsonl/` (the list by URL, and the reports by URL: p-lens-parlors' `tiers.jsonl` and p-lens-brokers' `observations.jsonl`, kept and looked at again as the list is, so rates are filled in offline as well), `absent/` (no list, and no reports), `local/` (the IndexedDB caches of both, side by side in one store) | `core` |
@@ -2659,6 +2659,65 @@ wherever its player records it, as it would be without the huddle.
   push was sent, and when, is a win the relay and the push service can
   read, and PROTOCOL.md §1.2 lists it.
 
+### A postbox
+
+A person may have a program of theirs — an AI they talk to — write their
+tallies: what was said is the program's to understand, and P-Lens only takes
+a form (PROTOCOL.md §13). The app reads no speech and no prose, asks no
+model, and never guesses what was meant: whatever is in doubt is settled
+on the program's side, before anything is posted.
+
+- **What a program is handed** is an address: a public key and where its
+  relay is. With it a program adds tallies to one book, sets right the ones it
+  added, and does nothing else: it reads none of the book, and removes
+  nothing. The
+  secret that opens what is posted stays on the device
+  (`Postbox`, in `crossing`'s database).
+- **What a program posts with** is one file run by Node, served at the app's
+  root beside the page that tells a program how to use it
+  (`crossing/poster`, built by `scripts/build-poster.ts`). It checks the
+  form by the same `readPosting` the app reads a posting by, settles the
+  machine and the parlor among the published names, works out 今日 by the
+  business day in Japan, and answers within a minute with what to do next:
+  a form is checked first, writing nothing, and written when posted again
+  with the `playId` it was given. A build that names no relay, no catalog
+  or no parlor list carries none, and has no postbox.
+- **Taken in by the device that opened it alone** (`PostboxRunner`,
+  `crossing/application/postbox`), as the app is opened and while it is:
+  the owner's other devices have the tally by the book's own line. It is
+  written as one typed in by hand is, in yen (`recordPostedTally`), with no
+  press asked for, and is marked (`posted: postbox`), shown as AIから at
+  収支の詳細.
+- **Once, and for good.** A tally goes by its posting's `playId`, looked for
+  in the book at the moment of writing, its activity included: so one
+  posted twice, read twice or read by two pages is written once, and one a
+  person has removed is not put back. What does not open, or is not exactly a
+  posting, is passed over. What could not be written is said, and tried
+  again at the next reading, the relay keeping it for 31 days.
+- **Set right by what is different alone.** A correction (`Correction`,
+  `core/tally/correction`) names a tally by the `playId` it was posted
+  under, which only the program that posted it knows: whoever else has the
+  address can set nothing right. It says the fields that are other than was
+  said, and they are put into the entry as the book has it at that moment
+  (`correctPostedTally`), so a person's own hand since is kept; only an
+  inferred theoretical value goes with the figures it was weighed from. The
+  book's activity names the correction (`correction`, the line read as
+  （AIから）), written in the same commit, so it is made once and never over
+  what a person did after it. One whose tally is gone, was not posted, or
+  holds tokens a correction cannot set right is said once, its id kept on
+  the device (`refusedCorrections`), and not tried again.
+- **Found again in the poster's own notebook.** A postbox gives nothing
+  back, so the poster notes what it posted beside itself
+  (`crossing/poster/notebook`, `p-lens-posted.jsonl`) and looks there for a
+  day's tallies. Where that file is gone, the tally is set right in the app.
+- **Said to be open** again each day the app is opened. One not heard from
+  for 31 days is closed to a program, so that none is told a tally is
+  written that nobody will take in. A postbox is closed on the relay first,
+  and its secret let go of only then; one whose book is gone from the
+  device is closed; and データの消去 closes every one before it empties the
+  device, waiting eight seconds at most, so that a device out of reach is
+  emptied all the same.
+
 ## The unhatched egg
 
 新機能実験モード, the unhatched egg (`unhatched-egg/`), is what is tried
@@ -2687,7 +2746,8 @@ It is kept nowhere: loading the page again closes it.
   What the egg says is styled by the same sheet, borrowing none of the
   app's styles; its colours are written in the folder and match no theme
   on purpose: a device with the egg open is never taken for one without.
-- **In it now**: nothing. ノリ打ち hatched from it on 2026-10-23 (0.9.44)
+- **In it now**: the way to 設定 → 記帳ポスト (see *A postbox*), and the
+  entries' postings at 収支の詳細. ノリ打ち hatched from it on 2026-10-23 (0.9.44)
   and is everyone's; the egg, `<Unhatched>` and all, is kept as it is for
   the next feature to be tried out before it is anyone's.
 

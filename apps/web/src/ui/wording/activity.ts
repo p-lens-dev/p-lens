@@ -20,7 +20,7 @@ const tallyName = (description: string): string => ((shown) => (shown === "" ? "
  * other apps' own words are theirs, and given by the screen.
  */
 export const describeActivity = (line: ActivityLine, sourceName: (from: string) => string): string => {
-  const { book, file, pool, parlors, play: tally, imported, entered, savings, prizes, rate } = line.parts
+  const { book, file, pool, parlors, play: tally, correction, imported, entered, savings, prizes, rate } = line.parts
   const tokens = savings === undefined ? undefined : formatTokens(seal.savings(savings.tokens), savings.kind)
   switch (line.did) {
     case "book-created":
@@ -58,7 +58,7 @@ export const describeActivity = (line: ActivityLine, sourceName: (from: string) 
     case "play-recorded":
       return tally === undefined ? SOMETHING_DONE : `${tallyName(tally.description)}の収支を追加`
     case "play-revised":
-      return tally === undefined ? SOMETHING_DONE : `${tallyName(tally.description)}の収支を修正`
+      return tally === undefined ? SOMETHING_DONE : `${tallyName(tally.description)}の収支を修正${correction === undefined ? "" : "（AIから）"}`
     case "plays-imported":
       return imported === undefined ? SOMETHING_DONE : `${sourceName(imported.from)}から${formatCount(imported.count)}件の収支を取り込み`
     case "imported-weighed":

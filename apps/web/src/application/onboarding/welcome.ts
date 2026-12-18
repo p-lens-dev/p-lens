@@ -11,7 +11,7 @@ import type { BookSession } from "../book-session"
  * (`isUntouched`), and no play. Whatever cannot be read is taken to hold
  * something: a device greeted wrongly is worse than one left alone.
  */
-const holdsAnything = async (session: BookSession, drafts: DraftStorage, fresh: StoredBook): Promise<boolean> => {
+export const deviceHoldsAnything = async (session: BookSession, drafts: DraftStorage, fresh: StoredBook): Promise<boolean> => {
   const [books, plays] = await Promise.all([session.books(), drafts.listDrafts()])
   if (!books.ok || !plays.ok || plays.value.length > 0) return true
   const stored = await Promise.all(books.value.map((book) => session.stored(book.id)))
@@ -21,5 +21,5 @@ const holdsAnything = async (session: BookSession, drafts: DraftStorage, fresh: 
 /** Whether the device is welcomed as it opens (`welcomeDue`), its books weighed against a fresh one. */
 export const loadWelcomeDue = async (session: BookSession, drafts: DraftStorage, store: WelcomeStore, fresh: StoredBook): Promise<boolean> => {
   if (store.welcomed()) return false
-  return welcomeDue({ firstOpened: store.firstOpened(), welcomed: false, holdsAnything: await holdsAnything(session, drafts, fresh) })
+  return welcomeDue({ firstOpened: store.firstOpened(), welcomed: false, holdsAnything: await deviceHoldsAnything(session, drafts, fresh) })
 }

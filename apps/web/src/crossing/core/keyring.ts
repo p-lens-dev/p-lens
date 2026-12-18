@@ -16,6 +16,8 @@ export const NAMES = {
   sender: "sender",
   sharing: "sharing",
   sending: "sending",
+  postbox: "postbox",
+  posting: "posting",
   plays: (day: IsoDate): string => `plays:${day}`,
   huddle: (day: IsoDate): string => `huddle:${day}`,
   participant: (day: IsoDate): string => `participant:${day}`,

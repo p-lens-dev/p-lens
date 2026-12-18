@@ -262,6 +262,7 @@ export function FinishPlayView(props: { readonly place: Place; readonly playId: 
                 spinPerformance: played.spinPerformance === undefined ? undefined : keptSpinPerformance(played.spinPerformance),
                 realBorder: played.realBorder === undefined || !Number.isFinite(played.realBorder) ? undefined : keptSpinPerformance(played.realBorder),
                 sender,
+                posted: undefined,
                 netCounts: netCountsAtFinish(draft, readFinishForm(finish(), draft.startedAt)),
               })
               const words = draft.recorded === undefined ? RECORDING : RECORDING_AGAIN

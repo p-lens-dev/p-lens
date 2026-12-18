@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { renderEntry } from "../../src/core/journal/entry"
-import { asideOf, asideTags, keptSpinPerformance } from "../../src/core/tally/aside"
+import { asideOf, asideTags, isPosted, keptSpinPerformance } from "../../src/core/tally/aside"
 import { appendCheckpoint } from "../../src/core/play-log/checkpoint"
 import { composeTokenTallyEntry, composeYenTallyEntry } from "../../src/core/tally/compose"
 import { netCountsOf } from "../../src/core/tally/net-counts"
@@ -27,6 +27,13 @@ describe("what is written beside a tally", () => {
     const tags: Readonly<Record<string, string>> = { "sender-id": "grant-1", sender: "ハンマ" }
     expect(asideOf((name) => tags[name]).sender).toEqual({ id: "grant-1", name: "ハンマ" })
     expect(asideOf((name) => (name === "sender" ? "ハンマ" : undefined)).sender).toBeUndefined()
+  })
+
+  test("is that a program posted it, where one did, and nothing else is taken for it", () => {
+    expect(asideTags({ ...RENTED_PLAY, posted: true })).toEqual([["posted", "postbox"]])
+    expect(asideOf((name) => (name === "posted" ? "postbox" : undefined)).posted).toBe(true)
+    expect(asideOf((name) => (name === "posted" ? "letter" : undefined)).posted).toBeUndefined()
+    expect([isPosted([["posted", "postbox"]]), isPosted([["posted", "letter"]]), isPosted([])]).toEqual([true, false, false])
   })
 
   test("is read back from tags, a time that is no time read as none", () => {

@@ -3,6 +3,7 @@ import { parseIsoDate } from "../../src/core/calendar/calendar"
 import { createWebCryptoKeys, sealBytesWith } from "../../src/crossing/browser/web-crypto-keys"
 import { isSignedEvent } from "../../src/crossing/core/event"
 import { NAMES } from "../../src/crossing/core/keyring"
+import { postboxLineOf } from "../../src/crossing/core/postbox"
 import { MOST_UNPADDED, pad, paddedLength, piecesOf, unpad } from "../../src/crossing/core/seal"
 import vectors from "./fixtures/pln-1.json"
 
@@ -55,6 +56,17 @@ describe("what a device derives, against PLN-1's vectors", () => {
     expect(await keys.locator(sync, NAMES.access)).toBe(vectors.lines.access)
     expect(await keys.locator(invitation, NAMES.mailbox)).toBe(vectors.lines.mailbox)
     expect(await keys.locator(huddle, NAMES.huddle(day))).toBe(vectors.lines.huddle)
+  })
+
+  test("a postbox's key and line, and what it and a poster seal a posting by, the same from either side", async () => {
+    const postbox = await keys.signingKey(hex(vectors.inputs.postbox), NAMES.postbox)
+    expect(postbox.pubkey).toBe(vectors.keys.postbox.pubkey)
+    expect(postboxLineOf(postbox.pubkey)).toBe(vectors.lines.postbox)
+    const shared = keys.shared({ secret: hex(vectors.posting.poster), pubkey: vectors.posting.pubkey }, postbox.pubkey)
+    expect(hexOf(shared ?? new Uint8Array())).toBe(vectors.posting.shared)
+    expect(hexOf(keys.shared(postbox, vectors.posting.pubkey) ?? new Uint8Array())).toBe(vectors.posting.shared)
+    expect(hexOf(await keys.sealKey(shared ?? new Uint8Array(), NAMES.posting))).toBe(vectors.sealKeys.posting)
+    expect(keys.shared(postbox, "f".repeat(64))).toBeUndefined()
   })
 
   test("addresses", async () => {

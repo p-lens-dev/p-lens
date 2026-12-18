@@ -15,7 +15,7 @@ import type { PricePoint } from "../../../src/core/valuation/valuation"
 const yen = (amount: number) => decimal(BigInt(amount), 0)
 
 const NO_NOTES: TallyNotes = {
-  aside: { clock: undefined, spinPerformance: undefined, realBorder: undefined, sender: undefined, netCounts: undefined },
+  aside: { clock: undefined, spinPerformance: undefined, realBorder: undefined, sender: undefined, netCounts: undefined, posted: undefined },
   playSeconds: undefined,
   netJackpots: undefined,
   netSpins: undefined,
@@ -121,7 +121,7 @@ describe("tallies as a table", () => {
             labels: [],
             tokenCommodity: "玉(4円・ジーステーション第3新東京市店)",
             notes: {
-              aside: { clock: { started: { hour: 22, minute: 30 }, finished: { hour: 1, minute: 5 } }, spinPerformance: decimal(185n, 1), realBorder: decimal(165n, 1), sender: { id: "s-1", name: "ハンマ" }, netCounts: undefined },
+              aside: { clock: { started: { hour: 22, minute: 30 }, finished: { hour: 1, minute: 5 } }, spinPerformance: decimal(185n, 1), realBorder: decimal(165n, 1), sender: { id: "s-1", name: "ハンマ" }, netCounts: undefined, posted: undefined },
               playSeconds: yen(9300),
               netJackpots: 3,
               netSpins: undefined,

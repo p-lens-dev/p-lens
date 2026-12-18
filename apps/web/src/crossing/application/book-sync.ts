@@ -13,6 +13,7 @@ import type { StateProblem } from "../core/book/state"
 import type { MemberRole } from "../core/book/roster"
 import { lineMessageJson, readLineMessage, syncCodeText, type LineMessage } from "../core/book/wire"
 import type { NostrEvent } from "../core/event"
+import { newAddressOn } from "../core/relay-address"
 import { NAMES } from "../core/keyring"
 import { KIND } from "../core/kinds"
 import type { Refusal } from "../core/messages"
@@ -195,12 +196,6 @@ export const assembled = async (keys: Keys, line: BookLineKeys, manifest: NostrE
   }
 }
 
-const LABEL_DIGITS = 2
-
-/** A relay's address for a new line: followed by a label drawn at random where the relay gives lines labels (PROTOCOL.md §10). */
-const addressFor = (relayUrl: string, labels: number): string =>
-  labels === 0 ? relayUrl : `${relayUrl.replace(/\/+$/, "")}/${Math.floor(Math.random() * labels).toString(16).padStart(LABEL_DIGITS, "0")}`
-
 /** 32 lowercase hex digits: a device's name on a line. */
 export const deviceName = (keys: Keys): string => bytesToHex(keys.newSecret().subarray(0, 16))
 
@@ -234,7 +229,7 @@ export const startSync = async (ports: BookSyncPorts, bookId: BookId): Promise<R
   const [line, owners] = [await bookLineKeysOf(ports.keys, secrets), await ownersKeysOf(ports.keys, secrets.access.sync)]
   const base = baseOf(bookId, stored.value.files, owners.owner.pubkey, now, [])
   const id = changeIdOf(base)
-  const link: BookLink = { bookId, ...secrets, epochNumber: 0, floor: { type: "joined" }, relay: addressFor(ports.relayUrl, labels.value), device: deviceName(ports.keys), head: id, mark: now, stamp: 0, tipAt: 0 }
+  const link: BookLink = { bookId, ...secrets, epochNumber: 0, floor: { type: "joined" }, relay: newAddressOn(ports.relayUrl, labels.value), device: deviceName(ports.keys), head: id, mark: now, stamp: 0, tipAt: 0 }
   const events = await eventsOfChange(ports.keys, line, owners.owner, base, now)
   if (!events.ok) return Err({ type: "too-large" })
   const settled = kept(await ports.lines.settle({ link, changes: [{ id, change: base, createdAt: now }], events: events.value, shadow: stored.value.files }))

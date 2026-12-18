@@ -75,7 +75,7 @@ export type ApplicationError =
   /** A write that found nothing to write: what it would have written, the book has already. */
   | { readonly type: "nothing-written" }
   | { readonly type: "tally-missing" }
-  /** A tally moved into a book that has a tally of its play already. */
+  /** A tally moved into a book that has a tally of its play already, or one posted to a book that has it, or had it once. */
   | { readonly type: "tally-in-book" }
   /** A removal to be taken back that cannot be read back from the book's activity: no such line, or its changes pruned. */
   | { readonly type: "removal-unrestorable" }
@@ -88,6 +88,8 @@ export type ApplicationError =
   /** A play's tally written into its book, and the play then not marked recorded on the device: the book has it, and it is not to be recorded again. */
   | { readonly type: "recorded-unmarked"; readonly error: DraftError }
   | { readonly type: "tally-unreadable" }
+  /** A correction a program posted to a tally holding what it cannot set right: tokens, or savings. */
+  | { readonly type: "tally-uncorrectable" }
   | SettingsUnreadable
   | { readonly type: "opening-balance-registered"; readonly parlor: string; readonly tier: string }
   | { readonly type: "catalog"; readonly error: CatalogError }

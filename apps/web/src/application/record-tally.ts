@@ -1,15 +1,17 @@
 import { memberCan, type BookId, type MemberId } from "../core/book/book"
 import type { KeptInferenceTerms } from "../core/book/settings"
 import { withEntryFiled } from "../core/journal/filing"
-import { appendEntry, BOOK_FILES } from "../core/journal/layout"
+import { appendEntry, BOOK_FILES, type BookFiles } from "../core/journal/layout"
 import { renderEntry, type Entry } from "../core/journal/entry"
+import { keptIn } from "../core/parlor/kept"
 import { parlorDeclaration } from "../core/parlor/opening"
 import { parlorsFromDeclarations, sameIdentity, type Parlor } from "../core/parlor/parlor"
 import { composeTokenTallyEntry, composeYenTallyEntry, rateToWriteWith } from "../core/tally/compose"
+import type { ParlorList } from "../core/parlor/shared"
 import type { TallyError, TallyHead, TokenTally, YenTally } from "../core/tally/tally"
 import { playLogPath } from "../core/play-log/checkpoint"
 import { pricePointsOf } from "../core/report/holdings"
-import { Ok, andThen, mapOk, type Result } from "../core/result/result"
+import { Err, Ok, andThen, mapOk, type Result } from "../core/result/result"
 import { savingsRateOf } from "../core/tally/savings"
 import { openPool } from "./parlors"
 import { withHandedDeclaredFor } from "../core/tally/handed"
@@ -26,7 +28,9 @@ import { sum, type Decimal } from "../core/decimal/decimal"
 import { offBookSavingsAccount } from "../core/journal/accounts"
 import { tokenKindOf, type PlayId } from "../core/play/play"
 import { decimalOfQuantity } from "../core/report/figures"
+import type { JournalAccess } from "../hledger/client/client"
 import type { CommitId } from "../history/port/history-port"
+import type { StoredBook } from "../storage/port/book-storage"
 import type { BookSession, ProposedChange } from "./book-session"
 import type { Outcome } from "./errors"
 import { keptInferenceTermsOf } from "./inference-terms"
@@ -109,21 +113,34 @@ export const withParlorDeclaredFor = (files: ProposedChange["files"], kept: read
     ? files
     : { ...files, [BOOK_FILES.accounts]: appendEntry(files[BOOK_FILES.accounts] ?? "", parlorDeclaration(parlor, tokenKindOf(head.gameKind))) }
 
+/** A tally as it is about to be written: its head, the parlor it was at, how its entry is composed, and its play's log where it has one. */
+interface Writing {
+  readonly head: TallyHead
+  readonly parlor: Parlor | undefined
+  readonly compose: Composer
+  readonly log: string | undefined
+}
+
+/** What writing a tally does to a book, as the book stands at the moment of writing; the tally is asked for once the parlors the book keeps are known. */
+const changeWriting = async (journal: JournalAccess, stored: StoredBook, writingAmong: (kept: readonly Parlor[]) => Writing): Promise<Outcome<ProposedChange>> => {
+  const [accounts, prices] = await Promise.all([journal.ask(accountsRequest), journal.ask(pricesRequest(""))])
+  return andThen(fromHledger(accounts), (declared) =>
+    andThen(fromHledger(prices), (directives) => {
+      const kept = parlorsFromDeclarations(declared)
+      const { head, parlor, compose, log } = writingAmong(kept)
+      return mapOk(fromTally(compose(pricePointsOf(directives))), ({ entry, price }): ProposedChange => ({
+        files: {
+          ...withEntryFiled(withPrice(withAccountsFor(withParlorDeclaredFor(stored.files, kept, head, parlor), entry), price), entry.date, renderEntry(entry)),
+          ...(log === undefined ? {} : { [playLogPath(head.gameKind, head.id)]: log }),
+        },
+        intent: { type: "play-recorded", playId: head.id, description: entry.description, theoreticalValue: head.theoreticalValue },
+      }))
+    }),
+  )
+}
+
 const writeTally = (session: BookSession, bookId: BookId, head: TallyHead, parlor: Parlor | undefined, compose: Composer, log: string | undefined): Promise<Outcome<CommitId>> =>
-  session.write(bookId, async (journal, stored) => {
-    const [accounts, prices] = await Promise.all([journal.ask(accountsRequest), journal.ask(pricesRequest(""))])
-    return andThen(fromHledger(accounts), (declared) =>
-      andThen(fromHledger(prices), (directives) =>
-        mapOk(fromTally(compose(pricePointsOf(directives))), ({ entry, price }): ProposedChange => ({
-          files: {
-            ...withEntryFiled(withPrice(withAccountsFor(withParlorDeclaredFor(stored.files, parlorsFromDeclarations(declared), head, parlor), entry), price), entry.date, renderEntry(entry)),
-            ...(log === undefined ? {} : { [playLogPath(head.gameKind, head.id)]: log }),
-          },
-          intent: { type: "play-recorded", playId: head.id, description: entry.description, theoreticalValue: head.theoreticalValue },
-        })),
-      ),
-    )
-  })
+  session.write(bookId, (journal, stored) => changeWriting(journal, stored, () => ({ head, parlor, compose, log })))
 
 /**
  * Write one tally in tokens into the book as one entry and one commit, with its play's log
@@ -151,6 +168,49 @@ export const withSavingsPoolOpened = async (session: BookSession, bookId: BookId
 export const recordYenTally = async (session: BookSession, bookId: BookId, tally: YenTally, log?: string): Promise<Outcome<CommitId>> => {
   const ready = await withSavingsPoolOpened(session, bookId, tally)
   return ready.ok ? writeTally(session, bookId, ready.value, ready.value.parlor, composedInYen(ready.value), log) : ready
+}
+
+/** Whether a book has a tally, or ever had it, or had a correction made: its activity names every tally recorded in it for good, one since taken out included, and every correction a program posted. */
+export const hasEverHad = (files: BookFiles, id: string): boolean => Object.values(files).some((text) => text.includes(id))
+
+/** Which of some tallies, and corrections to them, a book has or has ever had, by their ids. */
+export const everHad = async (session: Pick<BookSession, "stored">, bookId: BookId, ids: readonly string[]): Promise<Outcome<ReadonlySet<string>>> =>
+  mapOk(await session.stored(bookId), (stored) => new Set(ids.filter((id) => hasEverHad(stored.files, id))))
+
+/**
+ * Write a tally a program posted, as one typed in by hand is written, unless
+ * the book has it or has ever had it: looked for as the book stands at the
+ * moment of writing, so that no tally is written twice. It is at the parlor
+ * as the book keeps it, under whatever name that is (`keptIn`).
+ */
+export const recordPostedTally = async (session: BookSession, bookId: BookId, posted: YenTally, list: Pick<ParlorList, "parlors" | "merged">): Promise<Outcome<CommitId>> => {
+  const ready = await withPostedPoolOpened(session, bookId, posted, list)
+  if (!ready.ok) return ready
+  const tally = ready.value
+  return session.write(bookId, async (journal, stored) =>
+    hasEverHad(stored.files, tally.id)
+      ? Err({ type: "tally-in-book" })
+      : changeWriting(journal, stored, (kept) => {
+          const parlor = tally.parlor === undefined ? undefined : keptIn(kept, list)(tally.parlor, tally.savings?.pool)
+          return { head: tally, parlor, compose: composedInYen({ ...tally, parlor }), log: undefined }
+        }),
+  )
+}
+
+/**
+ * A posted tally made ready to be written: where it moves a parlor's
+ * savings, their pool is opened first at the parlor as the book keeps it,
+ * as a tally typed in by hand opens its own — unless the book has the tally
+ * or ever had it, which the writing is left to say.
+ */
+const withPostedPoolOpened = async (session: BookSession, bookId: BookId, tally: YenTally, list: Pick<ParlorList, "parlors" | "merged">): Promise<Outcome<YenTally>> => {
+  const [pool, parlor] = [tally.savings?.pool, tally.parlor]
+  if (pool === undefined || parlor === undefined) return Ok(tally)
+  const kept = await session.read(bookId, async (journal, stored) =>
+    hasEverHad(stored.files, tally.id) ? Ok(undefined) : mapOk(fromHledger(await journal.ask(accountsRequest)), (declared) => keptIn(parlorsFromDeclarations(declared), list)(parlor, pool)),
+  )
+  if (!kept.ok) return kept
+  return kept.value === undefined ? Ok(tally) : withSavingsPoolOpened(session, bookId, { ...tally, parlor: kept.value })
 }
 
 /** The savings a day's tallies are asked about: the day, the kind of tokens, the parlor whose savings they are — none for savings the book does not keep — and the tally left out, the one being typed. */

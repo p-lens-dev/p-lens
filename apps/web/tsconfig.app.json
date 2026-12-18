@@ -9,5 +9,5 @@
     "paths": { "@branding/*": ["./src/branding/default/*"] }
   },
   "include": ["src"],
-  "exclude": ["src/branding/brandings.ts"]
+  "exclude": ["src/branding/brandings.ts", "src/crossing/poster"]
 }

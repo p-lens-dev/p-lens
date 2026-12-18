@@ -33,7 +33,7 @@ export type ActivityId = string & { readonly __brand: "ActivityId" }
  * What a line may say a thing done was about, each a part of its own that
  * is there or not: the book's title, a file, several files, a parlor's
  * pool of savings, parlors, a tally — under `play`, the word written
- * already — a theoretical value, tallies taken in from another app, what a thing done to savings said — the day and the
+ * already — the correction a program posted of it, a theoretical value, tallies taken in from another app, what a thing done to savings said — the day and the
  * tokens it named, the prizes they were exchanged for, the rate a pool was
  * made ready at: what was asked, never what it came to, so the asking can
  * be done again — the line of this activity it undid, and the changes it made to the book's files — every
@@ -49,6 +49,8 @@ export interface Parts {
   readonly pool?: { readonly parlor: string; readonly tier: string }
   readonly parlors?: { readonly names: readonly string[] }
   readonly play?: { readonly id: PlayId; readonly description: string }
+  /** The correction a program posted to the book's postbox that this made: by its id, looked for so that none is made twice. */
+  readonly correction?: { readonly id: string }
   readonly theoretical?: { readonly value: Decimal }
   readonly imported?: { readonly from: string; readonly count: number }
   /** How many days' 収支 were typed in a month at a time. */
@@ -145,6 +147,7 @@ const saidOf = (intent: ChangeIntent): Pick<ActivityLine, "did" | "parts"> | und
         did: intent.type,
         parts: {
           play: { id: intent.playId, description: intent.description },
+          ...(intent.type === "play-recorded" || intent.correctionId === undefined ? {} : { correction: { id: intent.correctionId } }),
           ...(intent.theoreticalValue === undefined ? {} : { theoretical: { value: intent.theoreticalValue } }),
         },
       }
@@ -206,6 +209,7 @@ const partsOf = (line: Readonly<Record<string, unknown>>): Parts => ({
   ...part("pool", ({ parlor, tier }) => (typeof parlor === "string" && typeof tier === "string" ? { parlor, tier } : undefined), line),
   ...part("parlors", ({ names }) => (isNames(names) ? { names } : undefined), line),
   ...part("play", ({ id, description }) => (typeof id === "string" && typeof description === "string" ? { id: id as PlayId, description } : undefined), line),
+  ...part("correction", ({ id }) => (typeof id === "string" && id !== "" ? { id } : undefined), line),
   ...part("imported", ({ from, count }) => (typeof from === "string" && typeof count === "number" ? { from, count } : undefined), line),
   ...part("entered", ({ count }) => (typeof count === "number" ? { count } : undefined), line),
   ...part("theoretical", ({ value }) => ((found) => (found === undefined ? undefined : { value: found }))(decimalOf(value)), line),

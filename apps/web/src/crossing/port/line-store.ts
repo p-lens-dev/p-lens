@@ -170,6 +170,25 @@ export interface SentPlay {
   readonly waiting: readonly NostrEvent[]
 }
 
+/**
+ * A postbox this device opened for a book (PROTOCOL.md §13): its secret `p`,
+ * which never leaves the device, the relay it is on, and when it was last
+ * said to be open. No other device reads what is posted to it.
+ */
+export interface Postbox {
+  readonly bookId: BookId
+  /** The secret `p`, base64url. */
+  readonly secret: string
+  /** The relay's address, its label included. */
+  readonly relay: string
+  /** Seconds: when the event that says it is open was last made. */
+  readonly openedAt: number
+  /** The name the program it was last handed to gave itself (PROTOCOL.md §13.6): none where it was opened before programs were. */
+  readonly program?: string | undefined
+  /** Seconds: when it was last handed to a program. A program's asking to close it from before then is one from before it was handed anew, and is passed over. */
+  readonly connectedAt?: number | undefined
+}
+
 export type LineStoreError = { readonly type: "unavailable"; readonly detail: string } | { readonly type: "unreadable" }
 
 /**
@@ -210,4 +229,11 @@ export interface LineStore {
   readonly sentPlays: () => Promise<Result<readonly SentPlay[], LineStoreError>>
   readonly putSentPlay: (play: SentPlay) => Promise<Result<void, LineStoreError>>
   readonly dropSentPlay: (playId: PlayId) => Promise<Result<void, LineStoreError>>
+  /** The postboxes this device opened, one to a book at most. */
+  readonly postboxes: () => Promise<Result<readonly Postbox[], LineStoreError>>
+  readonly putPostbox: (postbox: Postbox) => Promise<Result<void, LineStoreError>>
+  readonly dropPostbox: (bookId: BookId) => Promise<Result<void, LineStoreError>>
+  /** The corrections posted to this device that its books cannot take, by their ids: a person was told of each, and is told no more. */
+  readonly refusedCorrections: () => Promise<Result<readonly string[], LineStoreError>>
+  readonly refuseCorrection: (id: string) => Promise<Result<void, LineStoreError>>
 }

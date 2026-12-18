@@ -1,13 +1,14 @@
-import type { JSX } from "solid-js"
+import { createResource, Show, type JSX } from "solid-js"
 import { SidePanel } from "solid-gathering-shell"
 
-import { BackupIcon, BooksIcon, ClosingIcon, ConsolidatedIcon, ExportIcon, FileIcon, ImportIcon, MaskIcon, NotepadIcon, PaletteIcon, PeopleIcon, RefreshIcon, TrashIcon } from "../../primitives/icons"
+import { BackupIcon, BooksIcon, ClosingIcon, ConsolidatedIcon, ExportIcon, FileIcon, ImportIcon, MaskIcon, NotepadIcon, PaletteIcon, PeopleIcon, PostboxIcon, RefreshIcon, TrashIcon } from "../../primitives/icons"
 import { DOCUMENT_KINDS } from "../../../core/document/document"
 import { useApp } from "../../context"
 import { useMoves } from "../../navigation/moves"
 import { documentTitle, OPERATOR_PAGE } from "../../wording/documents"
 import { UNDER_THE_HOOD_TITLE } from "../../wording/under-the-hood"
 import { MUMMER_HEADING } from "../../wording/mummer"
+import { POSTBOX_HEADING } from "../../wording/postbox"
 import type { Place } from "../../navigation/place"
 import { SideList } from "./SideList"
 import { UnhatchedEgg } from "../../../unhatched-egg"
@@ -27,6 +28,12 @@ const RULE = "mx-4 mt-2 -mb-2 border-border sm:mt-4 sm:mb-0"
 export function SettingsSide(props: { readonly place: Place }): JSX.Element {
   const moves = useMoves()
   const app = useApp()
+  /** Whether any program is connected to the device: the way to cut one off is listed only then, and nothing leads to connecting one. */
+  const [connected] = createResource(
+    () => app.postboxLines.listed(),
+    async () => ((found) => found?.ok === true && found.value.length > 0)(await app.crossing?.postboxes?.lines.postboxes()),
+  )
+  const programsConnected = (): boolean => connected() === true
   return (
     <SidePanel header={<span class="font-semibold text-text-primary">設定</span>} resizeLabel="サイドパネルの幅を変える">
       <SideList
@@ -118,6 +125,22 @@ export function SettingsSide(props: { readonly place: Place }): JSX.Element {
           },
         ]}
       />
+      <Show when={programsConnected() || (props.place.kind === "settings-section" && props.place.section === "postbox")}>
+        <>
+          <hr class={RULE} />
+          <SideList
+            items={[
+              {
+                id: "postbox",
+                label: POSTBOX_HEADING,
+                icon: <PostboxIcon />,
+                selected: props.place.kind === "settings-section" && props.place.section === "postbox",
+                onSelect: () => moves.go({ kind: "settings-section", section: "postbox" }),
+              },
+            ]}
+          />
+        </>
+      </Show>
       <hr class={RULE} />
       <SideList
         items={[

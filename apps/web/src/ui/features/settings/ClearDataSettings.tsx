@@ -4,10 +4,12 @@ import { MainContent } from "solid-gathering-shell"
 import { bookStandings, type BookStanding } from "../../../application/backup"
 import { clearDevice } from "../../../application/clear-device"
 import type { ApplicationError } from "../../../application/errors"
+import { closeEveryPostbox } from "../../../crossing"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import type { Place } from "../../navigation/place"
 import { describeError } from "../../wording/errors"
+import { CLEARED_WITH_POSTBOX } from "../../wording/postbox"
 import { ViewHeader } from "../shell/ViewHeader"
 import { showClearedFlourish } from "./cleared-flourish/ClearedFlourish"
 
@@ -23,6 +25,7 @@ const unsavedIn = (standings: readonly BookStanding[]): number => standings.filt
 /**
  * Emptying the device: what will go and what stays, a press that asks and
  * a second that does it, then the app opened afresh onto a first book.
+ * The postboxes the device opened are closed first, while it still can.
  * Nothing it removes can be brought back but from a backup or another
  * device. It stands on its screen in the settings, and wherever the app
  * cannot open for what the device keeps being broken.
@@ -32,9 +35,14 @@ export function ClearData(): JSX.Element {
   const [state, setState] = createSignal<Clearing>({ type: "resting" })
   const [standings] = createResource(() => app.revision(), () => bookStandings(app.services.backup))
   const unsaved = (): number => ((found) => (found?.ok === true ? unsavedIn(found.value) : 0))(standings())
+  const [postboxes] = createResource(
+    () => app.postboxLines.listed(),
+    async () => ((found) => (found?.ok === true ? found.value.length : 0))(await app.crossing?.postboxes?.lines.postboxes()),
+  )
   const clear = async (): Promise<void> => {
     if (state().type === "clearing") return
     setState({ type: "clearing" })
+    if (app.crossing?.postboxes !== undefined) await closeEveryPostbox(app.crossing.postboxes, app.postboxLines.whileClosing)
     const cleared = await clearDevice(app.services.deviceData)
     if (!cleared.ok) {
       setState({ type: "failed", error: cleared.error })
@@ -63,6 +71,7 @@ export function ClearData(): JSX.Element {
               <Show when={unsaved() > 0}>
                 <span class="font-semibold">バックアップしていない帳簿が{unsaved()}冊あり、その記録は失われます。</span>
               </Show>
+              <Show when={(postboxes() ?? 0) > 0}>{CLEARED_WITH_POSTBOX}</Show>
             </p>
             <div class="flex flex-wrap gap-2">
               <Button variant="secondary" class="text-negative" onClick={() => void clear()}>

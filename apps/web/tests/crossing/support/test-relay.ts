@@ -3,16 +3,18 @@ import type { NostrEvent } from "../../../src/crossing/core/event"
 
 const ACCESS_LIST = 34742
 const MAILBOX = 34743
+const DELETION = 5
 
 type Socket = ServerWebSocket<{ readonly id: number }>
 
 const dOf = (event: NostrEvent): string => event.tags.find((tag) => tag[0] === "d")?.[1] ?? ""
 
-type Filter = { readonly kinds?: number[]; readonly "#v"?: string[]; readonly since?: number; readonly until?: number; readonly limit?: number }
+type Filter = { readonly kinds?: number[]; readonly authors?: string[]; readonly "#v"?: string[]; readonly since?: number; readonly until?: number; readonly limit?: number }
 
 /**
- * A relay for the tests: NIP-01 at its plainest (keeps every event, gives
- * what a REQ's kinds and `#v` match, an addressable one's latest alone, passes new ones on), with what a test
+ * A relay for the tests: NIP-01 at its plainest (keeps every event but one
+ * its author deleted, gives what a REQ's kinds, authors and `#v` match, an
+ * addressable one's latest alone, passes new ones on), with what a test
  * needs to count what it handed out and was asked for, and to make it
  * misbehave: drop every socket, forget every event, refuse
  * with a reason, keep quiet, or hand on an event its author never signed;
@@ -37,6 +39,7 @@ export const startTestRelay = () => {
     filters.some(
       (filter) =>
         (filter.kinds === undefined || filter.kinds.includes(event.kind)) &&
+        (filter.authors === undefined || filter.authors.includes(event.pubkey)) &&
         (filter["#v"] === undefined || event.tags.some((tag) => tag[0] === "v" && filter["#v"]?.includes(tag[1] ?? ""))) &&
         (filter.since === undefined || event.created_at >= filter.since) &&
         (filter.until === undefined || event.created_at <= filter.until),
@@ -84,6 +87,7 @@ export const startTestRelay = () => {
             socket.send(JSON.stringify(["OK", event.id, false, refusal]))
             return
           }
+          if (event.kind === DELETION) held.events = held.events.filter((other) => other.pubkey !== event.pubkey || !event.tags.some((tag) => tag[0] === "e" && tag[1] === other.id))
           held.events.push(event)
           socket.send(JSON.stringify(["OK", event.id, true, ""]))
           held.subscriptions.forEach((subscriptions, other) =>

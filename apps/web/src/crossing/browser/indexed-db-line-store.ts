@@ -2,7 +2,7 @@ import type { BookId } from "../../core/book/book"
 import type { BookFiles } from "../../core/journal/layout"
 import { Err, Ok, type Result } from "../../core/result/result"
 import type { NostrEvent } from "../core/event"
-import type { BookLink, Destination, HeldChange, KeptPlay, LineStore, LineStoreError, SentPlay } from "../port/line-store"
+import type { BookLink, Destination, HeldChange, KeptPlay, LineStore, LineStoreError, Postbox, SentPlay } from "../port/line-store"
 
 /**
  * The database what crosses devices keeps, apart from the app's own, so
@@ -17,9 +17,11 @@ import type { BookLink, Destination, HeldChange, KeptPlay, LineStore, LineStoreE
  * - `plays`: the plays each line carries that the device holds or follows, keyed by `[bookId, key]`, the key the play's id.
  * - `destinations`: the books the device sends plays to, keyed by their invitation.
  * - `sent-plays`: the plays the device sends, keyed by the play's id.
+ * - `postboxes`: the postboxes the device opened, keyed by their book.
+ * - `refused-corrections`: the corrections posted to them that no book here could take, keyed by their id.
  */
 export const CROSSING_DATABASE = "p-lens-crossing"
-const VERSION = 3
+const VERSION = 5
 const LINKS = "links"
 const CHANGES = "changes"
 const SHADOW = "shadow"
@@ -28,9 +30,11 @@ const LOOSE = "loose"
 const PLAYS = "plays"
 const DESTINATIONS = "destinations"
 const SENT_PLAYS = "sent-plays"
+const POSTBOXES = "postboxes"
+const REFUSED_CORRECTIONS = "refused-corrections"
 const BY_BOOK = "by-book"
 const BOOK_STORES = [CHANGES, SHADOW, OUTBOX, LOOSE, PLAYS] as const
-const EVERY_STORE = [LINKS, ...BOOK_STORES, DESTINATIONS, SENT_PLAYS] as const
+const EVERY_STORE = [LINKS, ...BOOK_STORES, DESTINATIONS, SENT_PLAYS, POSTBOXES, REFUSED_CORRECTIONS] as const
 
 type Stored<T> = T & { readonly bookId: BookId }
 
@@ -59,6 +63,8 @@ const opened = (): Promise<Result<IDBDatabase, LineStoreError>> =>
         BOOK_STORES.filter((name) => !database.objectStoreNames.contains(name)).forEach((name) => database.createObjectStore(name, { keyPath: ["bookId", "key"] }).createIndex(BY_BOOK, "bookId"))
         if (!database.objectStoreNames.contains(DESTINATIONS)) database.createObjectStore(DESTINATIONS, { keyPath: "invitation" })
         if (!database.objectStoreNames.contains(SENT_PLAYS)) database.createObjectStore(SENT_PLAYS, { keyPath: "playId" })
+        if (!database.objectStoreNames.contains(POSTBOXES)) database.createObjectStore(POSTBOXES, { keyPath: "bookId" })
+        if (!database.objectStoreNames.contains(REFUSED_CORRECTIONS)) database.createObjectStore(REFUSED_CORRECTIONS, { keyPath: "id" })
       }
       request.onsuccess = () => resolve(Ok(request.result))
       request.onerror = () => resolve(Err(unavailable(request.error)))
@@ -220,6 +226,14 @@ export const createIndexedDbLineStore = (): LineStore => {
     sentPlays: () => everything<SentPlay>(SENT_PLAYS),
     putSentPlay: (play) => putOne(SENT_PLAYS, play),
     dropSentPlay: (playId) => withDatabase((database) => written(database, [SENT_PLAYS], (transaction) => transaction.objectStore(SENT_PLAYS).delete(playId))),
+    postboxes: () => everything<Postbox>(POSTBOXES),
+    putPostbox: (postbox) => putOne(POSTBOXES, postbox),
+    dropPostbox: (bookId) => withDatabase((database) => written(database, [POSTBOXES], (transaction) => transaction.objectStore(POSTBOXES).delete(bookId))),
+    refusedCorrections: async () => {
+      const found = await everything<{ readonly id: string }>(REFUSED_CORRECTIONS)
+      return found.ok ? Ok(found.value.map(({ id }) => id)) : found
+    },
+    refuseCorrection: (id) => putOne(REFUSED_CORRECTIONS, { id }),
   }
 }
 

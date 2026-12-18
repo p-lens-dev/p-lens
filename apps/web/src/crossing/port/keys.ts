@@ -27,6 +27,8 @@ export interface Keys {
   readonly locator: (secret: Uint8Array, name: string) => Promise<string>
   /** An addressable event's `d`. */
   readonly address: (secret: Uint8Array, name: string) => Promise<string>
+  /** What a key and another's pubkey make together, either way round (PROTOCOL.md §13.2): none where the pubkey is no point of the curve. */
+  readonly shared: (key: SigningKey, pubkey: string) => Uint8Array | undefined
   /** A value sealed as JSON, deflated, with a nonce drawn at random. */
   readonly sealJson: (key: Uint8Array, place: Place, value: unknown) => Promise<Result<string, PadFailure>>
   readonly openJson: (key: Uint8Array, place: Place, content: string) => Promise<Result<unknown, OpenFailure>>

@@ -7,10 +7,10 @@ import { TALLY_TAGS, type NetCounts, type Sender, type TallyAside, type TallyHea
 export const keptSpinPerformance = (perThousand: number): Decimal => decimal(BigInt(Math.round(perThousand * 10)), 1)
 
 /** Nothing written beside a tally. */
-export const NOTHING_ASIDE: TallyAside = { clock: undefined, spinPerformance: undefined, realBorder: undefined, sender: undefined, netCounts: undefined }
+export const NOTHING_ASIDE: TallyAside = { clock: undefined, spinPerformance: undefined, realBorder: undefined, sender: undefined, netCounts: undefined, posted: undefined }
 
 /** What a recorded tally has written beside it, to keep as it is set right. */
-export const asideOfTally = (tally: TallyHead): TallyAside => ({ clock: tally.clock, spinPerformance: tally.spinPerformance, realBorder: tally.realBorder, sender: tally.sender, netCounts: tally.netCounts })
+export const asideOfTally = (tally: TallyHead): TallyAside => ({ clock: tally.clock, spinPerformance: tally.spinPerformance, realBorder: tally.realBorder, sender: tally.sender, netCounts: tally.netCounts, posted: tally.posted })
 
 /** What an entry says of who sent its play, where someone did. */
 const senderTags = (sender: Sender | undefined): Entry["tags"] =>
@@ -21,6 +21,14 @@ const senderOf = (tagged: (name: string) => string | undefined): Sender | undefi
   const id = tagged(TALLY_TAGS.senderId)?.trim() ?? ""
   return id === "" ? undefined : { id, name: tagged(TALLY_TAGS.sender)?.trim() ?? "" }
 }
+
+/** What a tally's `posted` tag says: that it came by the postbox. */
+export const BY_POSTBOX = "postbox"
+
+const saysPosted = (text: string | undefined): boolean => text?.trim() === BY_POSTBOX
+
+/** Whether an entry's tags say a program posted its tally. */
+export const isPosted = (ttags: readonly (readonly [string, string])[]): boolean => saysPosted(ttags.find(([name]) => name === TALLY_TAGS.posted)?.[1])
 
 /** What a play's log counted, as an entry's tags say it. */
 const netCountTags = (counts: NetCounts | undefined): Entry["tags"] => {
@@ -59,6 +67,7 @@ export const asideTags = (tally: TallyHead): Entry["tags"] => [
   ...(tally.realBorder === undefined ? [] : [[TALLY_TAGS.realBorder, toPlainString(tally.realBorder)] as const]),
   ...senderTags(tally.sender),
   ...netCountTags(tally.netCounts),
+  ...(tally.posted === undefined ? [] : [[TALLY_TAGS.posted, BY_POSTBOX] as const]),
 ]
 
 const amountOf = (text: string | undefined): Decimal | undefined => ((read) => (read?.ok === true ? read.value : undefined))(text === undefined ? undefined : parseDecimal(text))
@@ -70,6 +79,7 @@ export const asideOf = (tagged: (name: string) => string | undefined): TallyAsid
   realBorder: amountOf(tagged(TALLY_TAGS.realBorder)),
   sender: senderOf(tagged),
   netCounts: netCountsOf(tagged),
+  posted: saysPosted(tagged(TALLY_TAGS.posted)) ? true : undefined,
 })
 
 /** A tally with what is written beside it, each part where there is any. */
@@ -80,4 +90,5 @@ export const withAside = <T extends TallyHead>(tally: T, aside: TallyAside): T =
   ...(aside.realBorder === undefined ? {} : { realBorder: aside.realBorder }),
   ...(aside.sender === undefined ? {} : { sender: aside.sender }),
   ...(aside.netCounts === undefined ? {} : { netCounts: aside.netCounts }),
+  ...(aside.posted === undefined ? {} : { posted: aside.posted }),
 })

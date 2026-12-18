@@ -1,4 +1,4 @@
-import type { CatalogDto, CatalogVersionDto, CreatedDto, GameKindDto, QuotaDto } from "@p-lens/contracts"
+import type { CatalogDto, CatalogVersionDto, CreatedDto, GameKindDto, NamesDto, QuotaDto } from "@p-lens/contracts"
 
 import { all, decentName, id, isBody, keywords, machineName, object, oneOf, optionalHitChance, optionalModelName, otherModelNames, presence, releaseDay, type Body } from "../domain/body"
 import type { ApiError } from "../domain/errors"
@@ -17,7 +17,7 @@ import type * as PachinkoEngine from "../infrastructure/pachinko/engine"
 import type * as PachislotEngine from "../infrastructure/pachislot/engine"
 import { addDistribution } from "../repositories/pachislot/distributions"
 import { addFormula, type Mark, type MarkTarget, recordUse, setMark } from "../repositories/formulas"
-import { catalogVersion, favoriteMachine, gameOfMachine, type MachineDescription, readCatalog, readMachine, registerMachine, searchMachines } from "../repositories/machines"
+import { catalogVersion, favoriteMachine, gameOfMachine, type MachineDescription, readCatalog, readMachine, readNames, registerMachine, searchMachines } from "../repositories/machines"
 import { recordPresence } from "../repositories/presence"
 import { recordRegistration, registeredLately } from "../repositories/registrations"
 import { createTag, createTagging, deleteTagging, tagExists, targetExists } from "../repositories/tags"
@@ -140,18 +140,38 @@ const getCatalogVersion: Handler = async (context) => {
   return version.ok ? ok({ version: version.value } satisfies CatalogVersionDto) : version
 }
 
-/** The whole catalog with the version it is: the version read first, so it is never newer than what it is sent with, and the catalog read only if that version is not kept already. */
-const getCatalog: Handler = async (context) => {
-  const version = await catalogVersion(context.database)
-  if (!version.ok) return version
-  const kept = await context.catalogCache.read(version.value)
-  if (kept !== undefined) return Ok({ status: 200, written: kept })
-  const machines = await readCatalog(context.database)
-  if (!machines.ok) return machines
-  const written = JSON.stringify({ version: version.value, machines: machines.value } satisfies CatalogDto)
-  await context.catalogCache.keep(version.value, written)
-  return Ok({ status: 200, written })
-}
+/** What is delivered whole with the catalog's version: the version read first, so it is never newer than what it is sent with, and the rest read only if that version of it is not kept already. */
+const deliveredByVersion =
+  (keptAs: (version: string) => string, read: (database: Database, version: string) => Promise<Result<unknown, ApiError>>): Handler =>
+  async (context) => {
+    const version = await catalogVersion(context.database)
+    if (!version.ok) return version
+    const kept = await context.catalogCache.read(keptAs(version.value))
+    if (kept !== undefined) return Ok({ status: 200, written: kept })
+    const delivered = await read(context.database, version.value)
+    if (!delivered.ok) return delivered
+    const written = JSON.stringify(delivered.value)
+    await context.catalogCache.keep(keptAs(version.value), written)
+    return Ok({ status: 200, written })
+  }
+
+/** The whole catalog. */
+const getCatalog: Handler = deliveredByVersion(
+  (version) => version,
+  async (database, version) => {
+    const machines = await readCatalog(database)
+    return machines.ok ? Ok({ version, machines: machines.value } satisfies CatalogDto) : machines
+  },
+)
+
+/** Every machine's names, kept as the catalog is and beside it. */
+const getNames: Handler = deliveredByVersion(
+  (version) => `names-${version}`,
+  async (database, version) => {
+    const machines = await readNames(database)
+    return machines.ok ? Ok({ version, machines: machines.value } satisfies NamesDto) : machines
+  },
+)
 
 /** The game a search is narrowed to, if one is named: `?game=pachislot`. */
 const gameAsked = (context: Context): Result<GameKindDto | undefined, ApiError> => {
@@ -308,7 +328,10 @@ const postPresence: Handler = async (context) => {
   return read.ok ? noContent(await recordPresence(context.statistics, presenceDayOf(context.effects.now()), read.value)) : read
 }
 
-/** Every route the API has. Reads are open; writes name their device, but for a presence, which names none. None calculates. */
+/** What anyone may read from anywhere, and the only such: the machines' names, for a program that settles which one a person named. */
+export const OPEN_ROUTES: readonly Route<Handler>[] = [{ method: "GET", path: "/names", handler: getNames }]
+
+/** Every route the API has for the app's pages. Reads are open; writes name their device, but for a presence, which names none. None calculates. */
 export const ROUTES: readonly Route<Handler>[] = [
   { method: "GET", path: "/catalog", handler: getCatalog },
   { method: "GET", path: "/catalog/version", handler: getCatalogVersion },

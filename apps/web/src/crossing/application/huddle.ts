@@ -4,6 +4,7 @@ import { Err, Ok, type Result } from "../../core/result/result"
 import type { Preferences } from "../../preferences/port/preferences"
 import { fromBase64Url, toBase64Url } from "../core/bytes"
 import { readHuddleCode } from "../core/huddle"
+import { newAddressOn } from "../core/relay-address"
 import { LABEL, NAMES } from "../core/keyring"
 import type { Refusal } from "../core/messages"
 import type { Keys, SigningKey } from "../port/keys"
@@ -68,12 +69,6 @@ const kept = (ports: Pick<HuddlePorts, "preferences">, huddle: Huddle): Result<H
   return Ok(huddle)
 }
 
-const LABEL_DIGITS = 2
-
-/** A relay's address for a new line: followed by a label drawn at random where the relay gives lines labels (PROTOCOL.md §10). */
-const addressFor = (relayUrl: string, labels: number): string =>
-  labels === 0 ? relayUrl : `${relayUrl.replace(/\/+$/, "")}/${Math.floor(Math.random() * labels).toString(16).padStart(LABEL_DIGITS, "0")}`
-
 const memberOf = async (keys: Keys, secret: string, seed: string, day: IsoDate): Promise<string> => (await participantOf(keys, bytesOf(secret), bytesOf(seed), day)).pubkey
 
 /** Begin a huddle, under a name: a fresh secret on the relay this build names, whose code the others read to join it. */
@@ -83,7 +78,7 @@ export const startHuddle = async (ports: HuddlePorts, name: string, day: IsoDate
   if (!labels.ok) return Err({ type: "unreachable" })
   const secret = toBase64Url(ports.keys.newSecret())
   const seed = toBase64Url(ports.keys.newSecret())
-  return kept(ports, { secret, businessDay: day, relay: addressFor(ports.relayUrl, labels.value), seed, member: await memberOf(ports.keys, secret, seed, day), name })
+  return kept(ports, { secret, businessDay: day, relay: newAddressOn(ports.relayUrl, labels.value), seed, member: await memberOf(ports.keys, secret, seed, day), name })
 }
 
 /**

@@ -11,6 +11,7 @@ import { createZipArchiver } from "../../backup/zip/zip-archiver"
 import type { Services } from "../../application/services"
 import type { BookId, Member, MemberId } from "../../core/book/book"
 import { unnamedTitle } from "../../core/book/unnamed-title"
+import { given, givenAddress } from "./build-environment"
 import { firstBook } from "./first-book"
 import { businessDayOf, localDayOf } from "../../core/calendar/calendar"
 import type { PlayId } from "../../core/play/play"
@@ -71,13 +72,13 @@ const LOCAL_MEMBER = "local" as MemberId
  * Google Cloud for the app's own origin and named at build time. A build
  * that names none backs a book up to a file only.
  */
-const GOOGLE_CLIENT_ID: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID
+const GOOGLE_CLIENT_ID: string | undefined = given(import.meta.env.VITE_GOOGLE_CLIENT_ID)
 
 /**
  * The browser key the Google Picker is shown with, made in the same Google
  * Cloud project as the OAuth client, with the Picker API enabled there.
  */
-const GOOGLE_API_KEY: string | undefined = import.meta.env.VITE_GOOGLE_API_KEY
+const GOOGLE_API_KEY: string | undefined = given(import.meta.env.VITE_GOOGLE_API_KEY)
 
 /** The folder, in a person's Google Drive, their backups are put in. */
 const BACKUP_FOLDER = `${DEPLOYMENT.name} バックアップ`
@@ -94,10 +95,10 @@ const DRIVE_ANSWERS_WITHIN = 120_000
  * parlors to choose: someone setting P-Lens up for themselves needs no list
  * for it to work.
  */
-const PARLORS_URL: string | undefined = import.meta.env.VITE_PARLORS_URL
+const PARLORS_URL: string | undefined = givenAddress(import.meta.env.VITE_PARLORS_URL)
 
 /** Where a parlor not on the list is submitted — survey.p-lens.jp for app.p-lens.jp — named at build time. */
-const SURVEY_URL: string | undefined = import.meta.env.VITE_SURVEY_URL
+const SURVEY_URL: string | undefined = givenAddress(import.meta.env.VITE_SURVEY_URL)
 
 /**
  * Where what players saw special prizes come to is published —
@@ -105,7 +106,7 @@ const SURVEY_URL: string | undefined = import.meta.env.VITE_SURVEY_URL
  * slash: the exchange a parlor's corner is reported at comes from there.
  * A build that names none fills in a reported rental alone.
  */
-const BROKERS_URL: string | undefined = import.meta.env.VITE_BROKERS_URL
+const BROKERS_URL: string | undefined = givenAddress(import.meta.env.VITE_BROKERS_URL)
 
 /**
  * Where the shared catalog of machines and formulas answers, named at build
@@ -113,10 +114,10 @@ const BROKERS_URL: string | undefined = import.meta.env.VITE_BROKERS_URL
  * A build that names none has no catalog delivered: plays are still
  * recorded, by their result.
  */
-const CATALOG_URL: string | undefined = import.meta.env.VITE_CATALOG_URL
+const CATALOG_URL: string | undefined = given(import.meta.env.VITE_CATALOG_URL)
 
 /** The deployment's Turnstile site key, named at build time; with none, registering carries no check. */
-const TURNSTILE_SITE_KEY: string | undefined = import.meta.env.VITE_TURNSTILE_SITE_KEY
+const TURNSTILE_SITE_KEY: string | undefined = given(import.meta.env.VITE_TURNSTILE_SITE_KEY)
 
 /** How long the parlor list, or the shared catalog, is waited for before the device makes do with its copy. */
 const ANSWER_WITHIN = 8000
@@ -249,7 +250,7 @@ export const createServices = (): Services => {
             request: (url, init) => fetch(url, init),
             answerWithin: ANSWER_WITHIN,
             device: createIndexedDbDevice(database, "catalog", freshUuidV7),
-            humanCheck: TURNSTILE_SITE_KEY === undefined || TURNSTILE_SITE_KEY === "" ? undefined : createTurnstileCheck(TURNSTILE_SITE_KEY),
+            humanCheck: TURNSTILE_SITE_KEY === undefined ? undefined : createTurnstileCheck(TURNSTILE_SITE_KEY),
           }),
       { newId: freshUuidV7, now: () => clock().toISOString() },
     ),
@@ -274,7 +275,7 @@ export const createServices = (): Services => {
         ? createAbsentRateReports()
         : createJsonlRateReports({
             parlorsBase: withSlash(PARLORS_URL),
-            brokersBase: BROKERS_URL === undefined || BROKERS_URL === "" ? undefined : withSlash(BROKERS_URL),
+            brokersBase: BROKERS_URL === undefined ? undefined : withSlash(BROKERS_URL),
             request: (url, init) => fetch(url, init),
             answerWithin: ANSWER_WITHIN,
             freshFor: PARLORS_FRESH_FOR,

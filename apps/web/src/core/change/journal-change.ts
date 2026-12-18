@@ -60,6 +60,8 @@ export type ChangeIntent =
       readonly playId: PlayId
       readonly description: string
       readonly theoreticalValue: Decimal | undefined
+      /** The correction a program posted that set it right, where one did. */
+      readonly correctionId?: string
     }
   | { readonly type: "play-removed"; readonly playId: PlayId; readonly description: string }
   /** A tally taken out of the book put back as it was, from the lines its removal took away. */

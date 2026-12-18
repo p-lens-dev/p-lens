@@ -39,6 +39,8 @@ export interface TallyHead {
   readonly sender?: Sender
   /** What the log of a play followed live counted of the person's own playing: absent from a tally typed in by hand. */
   readonly netCounts?: NetCounts
+  /** That a program posted it to the book's postbox, where one did: kept as it is set right. */
+  readonly posted?: true
   /** The words the person tagged it with, each once, in the order they were put on — イベント, 朝一 — for the breakdown to be cut and narrowed by: absent where there are none. */
   readonly userTags?: readonly string[]
   /** What the person wrote down of it in their own words, on one line: absent where they wrote nothing. */
@@ -64,13 +66,14 @@ export type NetCounts =
   | { readonly type: "bonus-machine"; readonly games: number; readonly bonuses: number }
   | { readonly type: "games"; readonly games: number }
 
-/** What is written beside a tally that its form does not ask: when its play began and finished, the spin performance the play's log measured and the border it broke even at, who sent it, and what its log counted. */
+/** What is written beside a tally that its form does not ask: when its play began and finished, the spin performance the play's log measured and the border it broke even at, who sent it, what its log counted, and that a program posted it. */
 export interface TallyAside {
   readonly clock: PlayClock | undefined
   readonly spinPerformance: Decimal | undefined
   readonly realBorder: Decimal | undefined
   readonly sender: Sender | undefined
   readonly netCounts: NetCounts | undefined
+  readonly posted: true | undefined
 }
 
 /**
@@ -273,6 +276,7 @@ export const TALLY_TAGS = {
   inferredSpinPerformance: "inferred-spin-performance",
   senderId: "sender-id",
   sender: "sender",
+  posted: "posted",
   savingsDrawn: "savings-drawn",
   savingsDeposited: "savings-deposited",
   savingsRedeemed: "savings-redeemed",
