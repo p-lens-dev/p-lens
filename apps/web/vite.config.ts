@@ -201,7 +201,7 @@ export default defineConfig(({ mode }) => {
           ],
           importScripts: ["/push-worker.js"],
           navigateFallback: "/index.html",
-          navigateFallbackDenylist: [/\.(md|txt|mjs)$/],
+          navigateFallbackDenylist: [/\.(md|txt|mjs)$/, /^\/(\.well-known|agent-api|api)\//],
           clientsClaim: true,
         },
       }),
