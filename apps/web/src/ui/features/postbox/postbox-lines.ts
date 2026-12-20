@@ -15,12 +15,16 @@ export interface OpenPostbox {
  *
  * - `listed`: counts the times a postbox was opened or closed, so that the
  *   runner reads it or lets go of it as it is told.
+ * - `pasted`: what follows the `#` of a program's link a person pasted into
+ *   the app, until what it asks is answered (`ConnectDialog`).
  * - `held.lines`: each postbox read, by its book; `held.opening` those about
  *   to be, and `held.closing` those being closed, which are not read again.
  */
 export interface PostboxLines {
   readonly listed: Accessor<number>
   readonly relisted: () => void
+  readonly pasted: Accessor<string | undefined>
+  readonly paste: (hash: string | undefined) => void
   readonly held: { readonly lines: Map<BookId, OpenPostbox>; readonly opening: Map<BookId, Promise<void>>; readonly closing: Set<BookId> }
   /** A postbox read no more, what is under way on it done first. */
   readonly letGo: (bookId: BookId) => Promise<void>
@@ -30,6 +34,7 @@ export interface PostboxLines {
 
 export const createPostboxLines = (): PostboxLines => {
   const [listed, setListed] = createSignal(0)
+  const [pasted, setPasted] = createSignal<string | undefined>(undefined)
   const held: PostboxLines["held"] = { lines: new Map(), opening: new Map(), closing: new Set() }
   const letGo = async (bookId: BookId): Promise<void> => {
     await held.opening.get(bookId)
@@ -41,6 +46,8 @@ export const createPostboxLines = (): PostboxLines => {
   return {
     listed,
     relisted: () => void setListed((count) => count + 1),
+    pasted,
+    paste: (hash) => void setPasted(hash),
     held,
     letGo,
     whileClosing: async (bookId, work) => {

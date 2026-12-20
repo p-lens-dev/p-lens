@@ -21,6 +21,19 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>%DEPLOYMENT_PAGE_TITLE%</title>
     <!--
+      On an iPhone no link opens the app on the home screen: a program's link
+      opens in a browser, whose books are not that app's. There the page is
+      left for one that has the link copied, before the app begins
+      (`copy-link.html`; `data-leaving` is read by `src/app/index.tsx`). Only
+      a browser on an iPhone or an iPad says it is not `standalone`.
+    -->
+    <script>
+      if (/^\/connect\/?$/.test(location.pathname) && navigator.standalone === false) {
+        document.documentElement.dataset.leaving = ""
+        location.replace("/copy-link" + location.hash)
+      }
+    </script>
+    <!--
       When the stylesheet never arrived — an update caught halfway, or the
       phone dropping part of what the service worker kept, so that the
       address of an old stylesheet comes back as this page — the body keeps

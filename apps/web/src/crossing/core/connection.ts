@@ -25,12 +25,18 @@ export const readProgramName = (value: unknown): string | undefined => {
   return name !== "" && !CONTROL.test(name) && [...name].length <= NAME_MOST ? name : undefined
 }
 
+/** How long a reply box waits to be handed a postbox, in seconds: a link opened later is used up, its program having given it up (PROTOCOL.md §13.6). */
+export const REPLY_BOX_KEPT_SECONDS = 86_400
+
 /** The path of the app a request is opened at. */
 export const CONNECT_PATH = "connect"
 
 /** A request as the link a person opens it by: the app's address, and the request after its `#`, which is never sent to a server. */
 export const connectionLinkOf = (app: string, request: ConnectionRequest): string =>
   `${app.replace(/\/*$/, "/")}${CONNECT_PATH}#${new URLSearchParams({ to: request.replyBox.pubkey, relay: request.replyBox.relay, name: request.name }).toString()}`
+
+/** What follows the `#` of a program's link in a text a person pasted or a code they read, the request it carries whole or not; none where the text is no such link. */
+export const connectionHashIn = (text: string): string | undefined => new RegExp(`^https?://[^\\s#]+/${CONNECT_PATH}/?(#\\S*)$`).exec(text.trim())?.[1]
 
 /** A request read off what follows a link's `#`, or none where it is not one. */
 export const readConnectionRequest = (hash: string): ConnectionRequest | undefined => {

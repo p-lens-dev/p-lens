@@ -2673,6 +2673,15 @@ on the program's side, before anything is posted.
   nothing. The
   secret that opens what is posted stays on the device
   (`Postbox`, in `crossing`'s database).
+- **Connected by a link** a program gives (`/connect`, `ConnectDialog`),
+  good for a day, as long as its program waits. On an iPhone or an iPad no
+  link opens the app on the home screen, and a browser's books are not that
+  app's: `index.html` leaves for `copy-link.html` there before the app
+  begins, a page with nothing of the app in it, where the link is copied.
+  It is pasted at 設定 → 端末の同期, whose field tells it from a book's code
+  (`connectionHashIn`) and has the same question asked over that screen.
+  The link carries no key of a book: it is the program's reply box, and
+  saying yes hands the program a postbox, however the link came.
 - **What a program posts with** is one file run by Node, served at the app's
   root beside the page that tells a program how to use it
   (`crossing/poster`, built by `scripts/build-poster.ts`). It checks the

@@ -26,13 +26,14 @@ import {
   CONNECTED,
   connectedText,
   connectElsewhereText,
+  connectOnIosText,
   CONNECTING,
   connectQuestion,
   DECLINE_CONNECTING,
   describeConnectionProblem,
   NOT_CONNECTED,
 } from "../../wording/postbox"
-import { isInstalled } from "../mummer/installed"
+import { inBrowserOnIos, isInstalled } from "../mummer/installed"
 
 /**
  * What a program's link comes to where it is opened: unreadable; opened
@@ -113,6 +114,9 @@ function Asking(props: { readonly asked: Extract<Asked, { type: "asking" }>; rea
  * or, where the link was answered already or has expired, only that.
  * Opened anywhere that does not hold their books, it says to open it in
  * the app instead; nothing is connected there, where nobody would read it.
+ * On an iPhone the link never opens the app, so it is pasted into it
+ * (設定 → 端末の同期), and asks there the same, over the screen it was
+ * pasted at.
  */
 export function ConnectDialog(props: { readonly place: Place; readonly postboxes: PostboxServices }): JSX.Element {
   const app = useApp()
@@ -120,9 +124,11 @@ export function ConnectDialog(props: { readonly place: Place; readonly postboxes
   /** The link's request, held from the moment the link is opened until the dialog is closed, while the screen behind it moves to a book. */
   const [held, setHeld] = createSignal<string | undefined>(undefined)
   createEffect(on(() => props.place.kind, (kind) => (kind === "connect" ? setHeld(window.location.hash) : undefined)))
+  createEffect(on(app.postboxLines.pasted, (pasted) => (pasted === undefined ? undefined : setHeld(pasted))))
   const [asked] = createResource(held, async (opened): Promise<Asked> => {
     const request = readConnectionRequest(opened)
     if (request === undefined) return { type: "unreadable" }
+    if (inBrowserOnIos()) return { type: "elsewhere" }
     if (!isInstalled() && !(await deviceHoldsAnything(app.services.session, app.services.drafts, app.services.firstBook()))) return { type: "elsewhere" }
     const books = await app.services.session.books()
     const listed = books.ok ? books.value : []
@@ -135,9 +141,10 @@ export function ConnectDialog(props: { readonly place: Place; readonly postboxes
   createEffect(on(asked, (now) => (now !== undefined && "home" in now && props.place.kind === "connect" ? moves.refine(now.home, "") : undefined)))
   const closed = (): void => {
     setHeld(undefined)
+    app.postboxLines.paste(undefined)
     if (props.place.kind === "connect") moves.refine({ kind: "live" }, "")
   }
-  const connected = (bookId: BookId): void => moves.refine({ kind: "book", bookId }, "")
+  const connected = (bookId: BookId): void => (app.postboxLines.pasted() === undefined ? moves.refine({ kind: "book", bookId }, "") : undefined)
   return (
     <PanelDialog open={held() !== undefined && asked() !== undefined} title={CONNECT_HEADING} onClosed={closed}>
       <div class="flex flex-col gap-3 text-sm leading-relaxed text-text-secondary">
@@ -147,7 +154,7 @@ export function ConnectDialog(props: { readonly place: Place; readonly postboxes
           </Match>
           <Match when={asked()?.type === "elsewhere"}>
             <p class="font-semibold text-text-primary">{CONNECT_ELSEWHERE}</p>
-            {connectElsewhereText(app.services.name).map((line) => (
+            {(inBrowserOnIos() ? connectOnIosText : connectElsewhereText)(app.services.name).map((line) => (
               <p>{line}</p>
             ))}
           </Match>

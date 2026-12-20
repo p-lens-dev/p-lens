@@ -4,7 +4,7 @@ import { MainContent } from "solid-gathering-shell"
 import type { Outcome } from "../../../application/errors"
 import { roleIn, type BookId, type ListedBook } from "../../../core/book/book"
 import { Ok } from "../../../core/result/result"
-import { isOwnersLink, startSync, stopSync, syncCodeOf, type CrossingServices, type OwnersLink } from "../../../crossing"
+import { connectionHashIn, isOwnersLink, startSync, stopSync, syncCodeOf, type CrossingServices, type OwnersLink } from "../../../crossing"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { copyText } from "../../primitives/clipboard"
@@ -182,6 +182,12 @@ function OwnDevices(props: { readonly place: Place; readonly crossing: CrossingS
   /** The books as last read, kept while they are read again, so that no row is drawn anew — and no code shown, or choice being made, let go of — as a book is written. */
   const rows = createMemo((): readonly Listed[] => ((found) => (found?.ok === true ? found.value : []))(listed.latest))
   const ids = createMemo((): readonly BookId[] => rows().map((row) => row.book.id), [], { equals: (one, other) => one.length === other.length && one.every((id, index) => id === other[index]) })
+  /** A program's link, pasted here where no link opens the app, as on an iPhone: what it asks is asked over this screen, which says nothing of it. */
+  const takesLink = (code: string): boolean => {
+    const hash = props.crossing.postboxes === undefined ? undefined : connectionHashIn(code)
+    if (hash !== undefined) app.postboxLines.paste(hash)
+    return hash !== undefined
+  }
   const changedHere = (): void => {
     setChanged((count) => count + 1)
   }
@@ -204,7 +210,7 @@ function OwnDevices(props: { readonly place: Place; readonly crossing: CrossingS
             </section>
             <section class="flex flex-col gap-2">
               <h2 class="text-xs font-bold uppercase tracking-wide text-text-muted">{JOIN_HEADING}</h2>
-              <JoinByCode crossing={props.crossing} wording={JOIN_OWN} onJoined={changedHere} />
+              <JoinByCode crossing={props.crossing} wording={JOIN_OWN} onJoined={changedHere} takes={takesLink} />
             </section>
           </div>
         </div>

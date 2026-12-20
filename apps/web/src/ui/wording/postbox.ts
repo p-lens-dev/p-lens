@@ -53,6 +53,9 @@ export const connectElsewhereText = (app: string): string[] => [
   `ホーム画面の${app}をもう使っているなら、このリンクをChromeで開き直してください。`,
 ]
 
+/** The same on an iPhone, where the link is to be pasted into the app on the home screen. */
+export const connectOnIosText = (app: string): string[] => [`ホーム画面の${app}を開いて、設定の「端末の同期」にリンクを貼り付けてください。`]
+
 export const CONNECT_UNREADABLE = "このリンクは読み取れませんでした。AIに、もう一度接続を頼んでください。"
 export const CONNECT_NO_BOOK = "AIが収支を足せる帳簿がありません。自分の帳簿を作ってから、AIにもう一度接続を頼んでください。"
 

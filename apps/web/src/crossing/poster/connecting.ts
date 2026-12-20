@@ -1,6 +1,6 @@
 import { closeReplyBox, handedIn, openReplyBox, type ReplyBox } from "../application/connecting"
 import { postTo, type PostingPorts } from "../application/posting"
-import { CLOSING, connectionLinkOf, readProgramName } from "../core/connection"
+import { CLOSING, connectionLinkOf, readProgramName, REPLY_BOX_KEPT_SECONDS } from "../core/connection"
 import { postboxAddressText, readPostboxAddress } from "../core/postbox"
 import { isRecord, type Fields } from "../core/posting"
 
@@ -32,9 +32,6 @@ export interface Connected {
   readonly address: string
   readonly name: string
 }
-
-/** How long a reply box waits to be handed a postbox: a link opened later than this is asked for again. */
-const REQUEST_KEPT_MS = 86_400_000
 
 const parsed = (text: string | undefined): Fields => {
   try {
@@ -79,17 +76,18 @@ const asked = async (ports: ConnectingPorts, name: string, waitedMs: number): Pr
 /**
  * A program asking to be let post (PROTOCOL.md §13.6): a reply box opened
  * and the link to it given, the first time; the postbox it was handed kept,
- * once a person has opened the link and said yes; and the same link again
- * while they have not.
+ * once a person has opened the link and said yes; the same link again
+ * while they have not; and, once a link is too old to be answered, another
+ * — unless it was answered in time, and only this comes late.
  */
 export const connect = async (ports: ConnectingPorts, said: unknown, waitedMs: number): Promise<Connecting> => {
   const name = readProgramName(said)
   if (name === undefined) return { type: "unnamed" }
   const request = requestIn(await ports.request.read())
-  if (request === undefined || request.at < ports.clock() - REQUEST_KEPT_MS) return asked(ports, name, waitedMs)
+  if (request === undefined) return asked(ports, name, waitedMs)
   const handed = await handedIn(ports, request.box, waitedMs)
   if (!handed.ok) return { type: "again" }
-  if (handed.value === undefined) return { type: "waiting", link: linkOf(ports, request) }
+  if (handed.value === undefined) return request.at < ports.clock() - REPLY_BOX_KEPT_SECONDS * 1000 ? asked(ports, name, waitedMs) : { type: "waiting", link: linkOf(ports, request) }
   await ports.connection.write(JSON.stringify({ address: postboxAddressText(handed.value), name: request.name }))
   await ports.request.remove()
   await closeReplyBox(ports, request.box)

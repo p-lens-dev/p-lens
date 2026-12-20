@@ -11,7 +11,7 @@ import { EMPTY_PARLOR_LIST } from "../../src/core/parlor/shared"
 import type { PlayId } from "../../src/core/play/play"
 import { Err, Ok } from "../../src/core/result/result"
 import type { HledgerClient } from "../../src/hledger/client/client"
-import { closeEveryPostbox, closePostbox, connectPostbox, openPostbox, openPostboxLine, postboxAddressOf, tallyOfPosting, type PostboxLine, type PostboxPorts } from "../../src/crossing/application/postbox"
+import { answerable, closeEveryPostbox, closePostbox, connectPostbox, openPostbox, openPostboxLine, postboxAddressOf, tallyOfPosting, type PostboxLine, type PostboxPorts } from "../../src/crossing/application/postbox"
 import { NAMES } from "../../src/crossing/core/keyring"
 import { KIND } from "../../src/crossing/core/kinds"
 import { postboxLineOf, readPostboxAddress } from "../../src/crossing/core/postbox"
@@ -700,6 +700,31 @@ describe("a program connected by a link", () => {
     relayOf()?.events().splice(0, Infinity, ...(relayOf()?.events().filter((event) => event.pubkey !== key.pubkey) ?? []))
     expect(await connectPostbox(ports, BOOK, request)).toEqual(Err({ type: "gone" }))
     expect(await device.lines.postboxes()).toEqual(Ok([]))
+  })
+
+  test("whose link is over a day old is gone, opens no postbox, and is asked for again", async () => {
+    const device = await oneDevice()
+    const clock = { now: Date.now() }
+    const ports = portsOf(device, { clock: () => clock.now })
+    const poster = posterOf(ports)
+    const first = await posted(poster, { connect: "Muse" }, 1_000)
+    clock.now += 86_401_000
+    expect(await answerable(ports, requestIn(first))).toEqual(Err({ type: "gone" }))
+    expect(await connectPostbox(ports, BOOK, requestIn(first))).toEqual(Err({ type: "gone" }))
+    expect(await device.lines.postboxes()).toEqual(Ok([]))
+    const second = await posted(poster, { connect: "Muse" }, 100)
+    expect(second.answer).toBe("link")
+    expect(await connectPostbox(ports, BOOK, requestIn(second))).toMatchObject({ ok: true })
+  })
+
+  test("answered in time is connected however late its program looks", async () => {
+    const device = await oneDevice()
+    const clock = { now: Date.now() }
+    const ports = portsOf(device, { clock: () => clock.now })
+    const poster = posterOf(ports)
+    expect(await connectPostbox(ports, BOOK, requestIn(await posted(poster, { connect: "Muse" }, 1_000)))).toMatchObject({ ok: true })
+    clock.now += 2 * 86_400_000
+    expect(await posted(poster, { connect: "Muse" }, 1_000)).toMatchObject({ answer: "connected" })
   })
 
   test("asking to be cut off is told once what it posted is in the book, and the program forgets the postbox", async () => {

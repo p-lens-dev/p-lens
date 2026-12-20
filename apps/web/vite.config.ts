@@ -206,6 +206,7 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
+    build: { rollupOptions: { input: ["index.html", "copy-link.html"].map((page) => fileURLToPath(new URL(`./${page}`, import.meta.url))) } },
     worker: { format: "es" },
     optimizeDeps: { exclude: ["@p-lens/pachinko-engine", "@p-lens/pachislot-engine"] },
   }

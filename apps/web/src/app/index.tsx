@@ -14,7 +14,11 @@ const services = createServices()
 const crossing = crossingOf(services)
 
 const root = document.getElementById("root")
-if (root !== null) {
+
+/** Whether the page is being left for the one a program's link is copied at (`index.html`): the app is not begun in a browser it is not used in. */
+const leaving = document.documentElement.dataset["leaving"] !== undefined
+
+if (root !== null && !leaving) {
   // The heading the page is served with, for crawlers, goes before the app's own.
   root.replaceChildren()
   render(() => <App services={services} crossing={crossing} />, root)

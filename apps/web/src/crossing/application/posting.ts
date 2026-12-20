@@ -29,8 +29,10 @@ const DAY_SECONDS = 86_400
 /** How many days after the day it was made a posting waits on the relay (PROTOCOL.md §13.2). */
 const KEPT_DAYS = 31
 
-/** Whether an event says a postbox is open still: its device says so again about once a day, and one not heard from for as long as a posting waits is read by nobody (PROTOCOL.md §13.1). */
-const saysOpen = (event: NostrEvent, pubkey: string, seconds: number): boolean => event.kind === KIND.postbox && event.pubkey === pubkey && event.created_at > seconds - KEPT_DAYS * DAY_SECONDS
+const KEPT_SECONDS = KEPT_DAYS * DAY_SECONDS
+
+/** Whether an event says a postbox is open still: its device says so again about once a day, and one not heard from for as long as a posting waits is read by nobody (PROTOCOL.md §13.1); a reply box is read for less (§13.6). */
+const saysOpen = (event: NostrEvent, pubkey: string, seconds: number, keptSeconds: number): boolean => event.kind === KIND.postbox && event.pubkey === pubkey && event.created_at > seconds - keptSeconds
 
 const expirationFrom = (seconds: number): number => (Math.floor(seconds / DAY_SECONDS) + KEPT_DAYS) * DAY_SECONDS
 
@@ -48,7 +50,7 @@ const postingEvent = async (ports: PostingPorts, address: PostboxAddress, writte
 }
 
 /** Whether a postbox is open at an address, as its relay says. */
-const openAt = (ports: Pick<PostingPorts, "clock">, connection: Connection, address: PostboxAddress, timeoutMs: number): Promise<Result<void, PostingProblem>> =>
+const openAt = (ports: Pick<PostingPorts, "clock">, connection: Connection, address: PostboxAddress, timeoutMs: number, keptSeconds: number): Promise<Result<void, PostingProblem>> =>
   new Promise((resolve) => {
     const line = postboxLineOf(address.pubkey)
     const held: { found: boolean } = { found: false }
@@ -60,7 +62,7 @@ const openAt = (ports: Pick<PostingPorts, "clock">, connection: Connection, addr
     const timer = setTimeout(() => answered(Err({ type: "no-answer" })), timeoutMs)
     const asking = connection.subscribe(() => [{ kinds: [KIND.postbox], authors: [address.pubkey], "#v": [line] }], {
       onEvent: (event) => {
-        held.found = held.found || saysOpen(event, address.pubkey, ports.clock() / 1000)
+        held.found = held.found || saysOpen(event, address.pubkey, ports.clock() / 1000, keptSeconds)
       },
       onCaughtUp: () => answered(held.found ? Ok(undefined) : Err({ type: "closed" })),
       onEnded: () => answered(Err({ type: "refused" })),
@@ -83,14 +85,14 @@ const connected = async <T>(ports: PostingPorts, address: PostboxAddress, work: 
   return done
 }
 
-/** Whether a postbox is open, asked and nothing written. */
-export const findPostbox = (ports: PostingPorts, address: PostboxAddress, timeoutMs: number): Promise<Result<void, PostingProblem>> =>
-  connected(ports, address, (connection) => openAt(ports, connection, address, timeoutMs))
+/** Whether a postbox is open, said to be so within the seconds it is kept for, asked and nothing written. */
+export const findPostbox = (ports: PostingPorts, address: PostboxAddress, timeoutMs: number, keptSeconds = KEPT_SECONDS): Promise<Result<void, PostingProblem>> =>
+  connected(ports, address, (connection) => openAt(ports, connection, address, timeoutMs, keptSeconds))
 
 /** A tally, or a correction to one, posted to a postbox as it is written (PROTOCOL.md §13.4): the postbox asked for first, then the posting written and its answer waited for. */
-export const postTo = (ports: PostingPorts, address: PostboxAddress, written: Fields, timeoutMs: number): Promise<Result<void, PostingProblem>> =>
+export const postTo = (ports: PostingPorts, address: PostboxAddress, written: Fields, timeoutMs: number, keptSeconds = KEPT_SECONDS): Promise<Result<void, PostingProblem>> =>
   connected(ports, address, async (connection) => {
-    const open = await openAt(ports, connection, address, timeoutMs)
+    const open = await openAt(ports, connection, address, timeoutMs, keptSeconds)
     if (!open.ok) return open
     const event = await postingEvent(ports, address, written)
     return event === undefined ? Err({ type: "refused" }) : published(connection, event, timeoutMs)

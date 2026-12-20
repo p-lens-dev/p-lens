@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Where a program's link is copied on an iPhone, to be pasted into the app on
+  the home screen, which no link opens. A page of its own, with nothing of
+  the app in it and no way into it: the app opened here, in the browser,
+  would be another one, with none of the person's books.
+-->
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>%DEPLOYMENT_NAME_IN_JAPANESE%との接続</title>
+    <style>
+      body { max-width: 26rem; margin: 0 auto; padding: 2.5rem 1.25rem; font: 1rem/1.7 system-ui, sans-serif; }
+      h1 { margin: 0 0 1.5rem; font-size: 1.25rem; }
+      ol { margin: 0; padding-left: 1.5rem; }
+      li { margin-bottom: 1.25rem; }
+      button { display: block; margin-top: 0.5rem; padding: 0.6rem 1.5rem; border: 0; border-radius: 0.4rem; background: #1a6dd6; color: #fff; font: inherit; font-weight: bold; }
+      #link { margin-top: 0.5rem; font-size: 0.75rem; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+      .aside { margin-top: 2rem; font-size: 0.875rem; opacity: 0.75; }
+    </style>
+  </head>
+  <body>
+    <h1>%DEPLOYMENT_NAME_IN_JAPANESE%との接続</h1>
+    <noscript>JavaScript を有効にしてください。</noscript>
+    <p id="unreadable" hidden>このリンクは読み取れませんでした。AIに、もう一度接続を頼んでください。</p>
+    <main id="steps" hidden>
+      <ol>
+        <li>
+          接続用のリンクをコピーします。
+          <button type="button" id="copy">コピー</button>
+          <div id="said" role="status"></div>
+          <div id="link" hidden></div>
+        </li>
+        <li>ホーム画面の%DEPLOYMENT_NAME_IN_JAPANESE%を開きます。</li>
+        <li>「設定」→「端末の同期」を開き、「貼り付ける」を押します。</li>
+      </ol>
+      <p class="aside">ホーム画面に%DEPLOYMENT_NAME_IN_JAPANESE%がない方は、先にホーム画面に追加して、使い始めてからお試しください。</p>
+    </main>
+    <script>
+      ;(() => {
+        const part = (id) => document.getElementById(id)
+        const carries = new URLSearchParams(location.hash.slice(1)).has("to")
+        const link = location.origin + "/connect" + location.hash
+        part(carries ? "steps" : "unreadable").hidden = false
+        part("copy").addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(link)
+            part("link").hidden = true
+            part("said").textContent = "コピーしました。"
+          } catch {
+            part("link").textContent = link
+            part("link").hidden = false
+            part("said").textContent = "コピーできませんでした。下のリンクを長押しして、コピーしてください。"
+          }
+        })
+      })()
+    </script>
+  </body>
+</html>

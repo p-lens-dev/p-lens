@@ -15,7 +15,7 @@ import { KIND } from "../core/kinds"
 import type { Refusal } from "../core/messages"
 import { postboxAddressText, postboxLineOf } from "../core/postbox"
 import { readCorrection, type Correction } from "../core/correction"
-import { handoverJson, isClosing, isOnRelay, type ConnectionRequest } from "../core/connection"
+import { handoverJson, isClosing, isOnRelay, REPLY_BOX_KEPT_SECONDS, type ConnectionRequest } from "../core/connection"
 import { readPosting, type PostedParlor, type Posting, type Said } from "../core/posting"
 import { newAddressOn } from "../core/relay-address"
 import type { Keys, SigningKey } from "../port/keys"
@@ -149,10 +149,10 @@ const handoverProblem = (problem: PostingProblem): ConnectionProblem => {
   }
 }
 
-/** Whether a program's request may be answered still: its reply box on this build's relay and open, and not handed a postbox already, which closes it. */
+/** Whether a program's request may be answered still: its reply box on this build's relay and open, opened within the day its program waits, and not handed a postbox already, which closes it. */
 export const answerable = async (ports: PostboxPorts, request: ConnectionRequest): Promise<Result<void, ConnectionProblem>> => {
   if (!isOnRelay(request.replyBox, ports.relayUrl)) return Err({ type: "elsewhere" })
-  const open = await findPostbox(ports, request.replyBox, WAITED_MS)
+  const open = await findPostbox(ports, request.replyBox, WAITED_MS, REPLY_BOX_KEPT_SECONDS)
   return open.ok ? open : Err(handoverProblem(open.error))
 }
 
@@ -168,7 +168,7 @@ export const connectPostbox = async (ports: PostboxPorts, bookId: BookId, reques
   if (!before.ok) return before
   const opened = await openPostbox(ports, bookId)
   if (!opened.ok) return opened
-  const handed = await postTo(ports, request.replyBox, handoverJson(await postboxAddressOf(ports, opened.value)), WAITED_MS)
+  const handed = await postTo(ports, request.replyBox, handoverJson(await postboxAddressOf(ports, opened.value)), WAITED_MS, REPLY_BOX_KEPT_SECONDS)
   if (!handed.ok) {
     if (!before.value.some((postbox) => postbox.bookId === bookId)) await closePostbox(ports, opened.value)
     return Err(handoverProblem(handed.error))
