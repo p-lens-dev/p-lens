@@ -1,5 +1,5 @@
 import { asParlorId, keptIn } from "../../../core/parlor/kept"
-import { identityKey, sameIdentity, type Parlor } from "../../../core/parlor/parlor"
+import { identityKey, sameIdentity, type Parlor, type ParlorIdentity } from "../../../core/parlor/parlor"
 import { parlorMatches } from "../../../core/parlor/search"
 import { nearestFirst, whereabouts, type NearParlor } from "../../../core/parlor/distance"
 import type { Coordinates, ParlorList, SharedParlor, SharedParlorId } from "../../../core/parlor/shared"
@@ -33,6 +33,9 @@ const named = (name: string) => (typed: string) => foundBy([name], typed)
 
 /** What a list to choose from says of a listed parlor: where it is, and the name the book keeps it under where that is another. */
 const noteOf = (shared: SharedParlor, metres: number | undefined, parlor: Parlor): string => (parlor.name === shared.name ? parlorNote(shared, metres) : `${parlorNote(shared, metres)}・${bookNameText(seal.parlor(parlor.name))}`)
+
+/** Who an offered parlor is now: as the list has it where it is listed, whatever a book still names it by. */
+export const offeredIdentity = (offer: ParlorOffer): ParlorIdentity => (offer.listedId === undefined ? offer.parlor.identity : { type: "listed", id: asParlorId(offer.listedId) })
 
 /** A listed parlor as it is offered, found by any name the book keeps it under as by the list's. */
 const listedOffer = (shared: SharedParlor, metres: number | undefined, parlor: Parlor, names: readonly string[]): ParlorOffer => ({

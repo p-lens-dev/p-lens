@@ -1,6 +1,7 @@
 import { rentalOfCorner, type ReportedRate } from "../../../core/parlor/reported-rates"
 import { compare, decimal, parseDecimal, type Decimal } from "../../../core/decimal/decimal"
 import { exchangeLessFee, exchangeOfStated, statedExchangeOf, type PlayTerms } from "../../../core/parlor/terms"
+import type { LastTerms } from "../../../core/parlor/last-terms"
 import type { PlayGameKind } from "../../../core/play/play"
 import { Err, Ok, type Result } from "../../../core/result/result"
 import { tidyTyped } from "../../../core/text/tidy"
@@ -59,6 +60,14 @@ export const withCorner = (form: TermsForm, rate: ReportedRate | undefined, game
   exchange: rate?.exchange === undefined ? form.exchange : statedExchangeOf(gameKind, rate.exchange),
   replayPaidOut: rate?.replay === undefined ? form.replayPaidOut : String(rate.replay.paidOut),
   replayDeducted: rate?.replay === undefined ? form.replayDeducted : String(rate.replay.deducted),
+})
+
+/** The form with the terms a game was last on at a parlor put over what it held: a replay's counts only where they are known. */
+export const withLastTerms = (form: TermsForm, last: LastTerms): TermsForm => ({
+  rentalTokens: String(last.terms.rentedPerThousand),
+  exchange: String(last.terms.exchangedPerHundred),
+  replayPaidOut: last.replay === undefined ? form.replayPaidOut : String(last.replay.paidOut),
+  replayDeducted: last.replay === undefined ? form.replayDeducted : String(last.replay.deducted),
 })
 
 /** Whether the counts typed say a replay takes a fee: it does unless it takes exactly what it pays out. */

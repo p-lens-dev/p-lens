@@ -1,8 +1,10 @@
 import { createEffect, createMemo, createContext, createResource, createSignal, useContext, type Accessor, type JSX } from "solid-js"
 
+import { recalledTermsAt } from "../../../application/last-terms"
 import type * as Pachinko from "../../../core/pachinko"
 import type { MachineId } from "../../../core/machine/machine"
 import type * as Pachislot from "../../../core/pachislot"
+import type { LastTermsByGame } from "../../../core/parlor/last-terms"
 import type { ParlorId, ParlorIdentity, SubmissionId } from "../../../core/parlor/parlor"
 import { exchangedCorners, rateUnreported, reportedRateAt, REPORTED_TIER, type ReportedRates } from "../../../core/parlor/reported-rates"
 import type { ParlorList, SharedParlorId } from "../../../core/parlor/shared"
@@ -12,7 +14,7 @@ import type { PlayGameKind, PlayId } from "../../../core/play/play"
 import { useApp } from "../../context"
 import * as PachislotChoice from "../pachislot/start/choice"
 import { recalledParlorSetting, writtenParlorSetting } from "./parlor-setting"
-import { readTerms, termsAsOpened, withCorner, type TermsForm } from "./start-terms"
+import { readTerms, termsAsOpened, withCorner, withLastTerms, type TermsForm } from "./start-terms"
 import { tokensStillInHand } from "./tokens-in-hand"
 
 /**
@@ -32,6 +34,18 @@ export const chosenParlorOf = (choice: ParlorChoice, list: ParlorList, submissio
   }
   const kept = choice.type === "submitted" ? submissions.find((candidate) => candidate.submission === choice.submission) : undefined
   return kept === undefined ? undefined : { identity: { type: "submitted", submission: kept.submission }, name: kept.name }
+}
+
+/** The parlor a choice names; none where none was chosen. */
+const identityOfChoice = (choice: ParlorChoice): ParlorIdentity | undefined => {
+  switch (choice.type) {
+    case "none":
+      return undefined
+    case "listed":
+      return { type: "listed", id: choice.id as string as ParlorId }
+    case "submitted":
+      return { type: "submitted", submission: choice.submission }
+  }
 }
 
 /** The choice that names a parlor a play is at, to be chosen again. */
@@ -203,7 +217,7 @@ const recalledTerms = (recalled: Readonly<Record<PlayGameKind, TermsForm>>): Rea
 export interface StartFormState {
   readonly form: Accessor<StartForm>
   readonly update: (change: Partial<StartForm>) => void
-  /** Choose the parlor; a listed one has what players reported of its corners put into both games' terms, once, to be typed over. */
+  /** Choose the parlor: each game's terms become those it was last on there, else what players reported of a listed one's corners, once, to be typed over. */
   readonly chooseParlor: (parlor: ParlorChoice) => void
   /** Whether the listed parlor chosen has the corner of a game its terms are at not wholly reported, once the reports are read: what the terms ask the person to report. */
   readonly rateUnreported: (gameKind: PlayGameKind) => boolean
@@ -243,20 +257,23 @@ export function StartFormProvider(props: { readonly children: JSX.Element }): JS
   }
   const [ratesWanted, setRatesWanted] = createSignal(recalled?.parlor.type === "listed")
   const [rates] = createResource(ratesWanted, async () => ((read) => (read.ok ? read.value : undefined))(await app.services.rateReports.rates(app.services.businessDay())))
-  const [filling, setFilling] = createSignal<SharedParlorId | undefined>()
+  const [filling, setFilling] = createSignal<Filling | undefined>()
   createEffect(() => {
-    const parlor = filling()
-    if (parlor === undefined || rates.loading) return
+    const waiting = filling()
+    if (waiting === undefined || rates.loading) return
     const read = rates()
     setFilling(undefined)
     const chosen = form().parlor
-    if (read !== undefined && chosen.type === "listed" && chosen.id === parlor) update({ terms: withReportedRates(form().terms, read, parlor) })
+    if (read !== undefined && chosen.type === "listed" && chosen.id === waiting.parlor) update({ terms: withReportedRates(form().terms, read, waiting) })
   })
   const chooseParlor = (parlor: ParlorChoice): void => {
-    update({ parlor })
+    const identity = identityOfChoice(parlor)
+    const last = identity === undefined ? {} : recalledTermsAt(app.services.preferences, identity)
+    const terms = withLastTermsOfEach(form().terms, last)
+    update({ parlor, terms })
     if (parlor.type !== "listed") return
     setRatesWanted(true)
-    setFilling(parlor.id)
+    setFilling({ parlor: parlor.id, last, terms })
   }
   /** The reports and the listed parlor chosen, once the reports are read. */
   const reported = (): { readonly rates: ReportedRates; readonly parlor: SharedParlorId } | undefined => {
@@ -290,10 +307,23 @@ export function StartFormProvider(props: { readonly children: JSX.Element }): JS
   )
 }
 
-/** Both games' terms with what players reported of a parlor's corners put over them. */
-const withReportedRates = (terms: StartForm["terms"], rates: ReportedRates, parlor: SharedParlorId): StartForm["terms"] => ({
-  pachinko: withFirstCorner(terms.pachinko, rates, parlor, "pachinko"),
-  pachislot: withFirstCorner(terms.pachislot, rates, parlor, "pachislot"),
+/** A listed parlor just chosen, waiting for what players reported of it: the last terms recalled there, and the terms as they stood once it was chosen. */
+interface Filling {
+  readonly parlor: SharedParlorId
+  readonly last: LastTermsByGame
+  readonly terms: StartForm["terms"]
+}
+
+/** Both games' terms with those each was last on at a parlor put over them; a game never on any there as it was. */
+const withLastTermsOfEach = (terms: StartForm["terms"], last: LastTermsByGame): StartForm["terms"] => ({
+  pachinko: last.pachinko === undefined ? terms.pachinko : withLastTerms(terms.pachinko, last.pachinko),
+  pachislot: last.pachislot === undefined ? terms.pachislot : withLastTerms(terms.pachislot, last.pachislot),
+})
+
+/** Both games' terms with what players reported of a parlor's corners put over them, but a game's last terms there, and those typed over since it was chosen, left standing. */
+const withReportedRates = (terms: StartForm["terms"], rates: ReportedRates, { parlor, last, terms: before }: Filling): StartForm["terms"] => ({
+  pachinko: last.pachinko !== undefined || terms.pachinko !== before.pachinko ? terms.pachinko : withFirstCorner(terms.pachinko, rates, parlor, "pachinko"),
+  pachislot: last.pachislot !== undefined || terms.pachislot !== before.pachislot ? terms.pachislot : withFirstCorner(terms.pachislot, rates, parlor, "pachislot"),
 })
 
 /** A game's terms with the parlor's 4-yen or 20-yen corner put over them, where any of it was reported; left as they are where none was. */

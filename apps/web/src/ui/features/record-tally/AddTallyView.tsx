@@ -20,6 +20,7 @@ import type { Place } from "../../navigation/place"
 import type { Submission as KeptSubmission } from "../../../parlors/port/submission-store"
 import { bookNameOf } from "../../../core/catalog/catalog"
 import type { MachineId } from "../../../core/machine/machine"
+import { recalledTermsAt } from "../../../application/last-terms"
 import { rememberPlayed } from "../../../application/recently-played"
 import { BorrowedMachineChooser } from "./BorrowedMachineChooser"
 import { machineChoosingAt, TallyHeader, type MachineChoosing } from "./MachineChoosing"
@@ -29,9 +30,9 @@ import { createOffered } from "../parlor-offers/offered"
 import { ParlorListNote } from "../parlor-offers/ParlorListNote"
 import { createYenTallyEditing } from "./yen-tally-editing"
 import { DayAndHours, EntryAndSubmit, GameKindField, HALF_ON_A_WIDE_SCREEN, MachineField, ParlorField, Weighing, SidesFields } from "./YenTallyFields"
-import { emptyYenTallyForm, type YenTallyForm } from "./yen-tally-form"
+import { emptyYenTallyForm, withLastTerms, type YenTallyForm } from "./yen-tally-form"
 import { recalledTallyParlor, writtenTallyParlor } from "./tally-parlor"
-import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
+import { offeredIdentity, offersByKey, parlorOffers, type ParlorOffer } from "../parlor-offers/parlor-offers"
 
 /**
  * The form a tally is typed into a book by hand with, by its totals, added
@@ -127,9 +128,18 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
     (source) => loadRecordingContext(app.services.session, source.bookId, app.services.member),
   )
   const offered = createOffered()
-  /** The parlor the day's last tally typed in by hand was said to be at, where it is among those offered now: none otherwise, and none the day after. */
-  const recalledParlorKey = (found: RecordingContext): string =>
-    ((key) => (key !== undefined && offersByKey(parlorOffers(found.parlors, offered.list(), offered.submissions(), undefined)).has(key) ? key : ""))(recalledTallyParlor(app.services.preferences.tallyParlor(), app.services.businessDay()))
+  /** The parlor the day's last tally typed in by hand was said to be at, by its key, where it is among those offered now: none otherwise, and none the day after. */
+  const recalledParlor = (found: RecordingContext): { readonly key: string; readonly offer: ParlorOffer } | undefined => {
+    const key = recalledTallyParlor(app.services.preferences.tallyParlor(), app.services.businessDay())
+    const offer = key === undefined ? undefined : offersByKey(parlorOffers(found.parlors, offered.list(), offered.submissions(), undefined)).get(key)
+    return key === undefined || offer === undefined ? undefined : { key, offer }
+  }
+  /** The form as it opens: at the day's parlor, on the terms each game was last on there. */
+  const opened = (found: RecordingContext): YenTallyForm => {
+    const form = { ...emptyYenTallyForm(app.services.businessDay(), found.inferenceTerms), gameKind: app.services.preferences.tallyGame() }
+    const at = recalledParlor(found)
+    return at === undefined ? form : withLastTerms({ ...form, parlorKey: at.key }, recalledTermsAt(app.services.preferences, offeredIdentity(at.offer)))
+  }
   return (
     <MainContent header={<TallyHeader place={props.place} machines={machines} title="収支を追加" choosing={choosing} />}>
       <Withheld kind="tally">
@@ -145,7 +155,7 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
                   list={offered.list()}
                   submissions={offered.submissions()}
                   bookId={props.bookId}
-                  initial={{ ...emptyYenTallyForm(app.services.businessDay(), found.inferenceTerms), gameKind: app.services.preferences.tallyGame(), parlorKey: recalledParlorKey(found) }}
+                  initial={opened(found)}
                   playIdOn={(date) => app.services.playIdOn(fresh, date)}
                   aside={NOTHING_ASIDE}
                   words={RECORDING}

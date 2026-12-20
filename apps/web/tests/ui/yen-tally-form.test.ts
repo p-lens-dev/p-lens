@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test"
 
 import type { IsoDate } from "../../src/core/calendar/calendar"
+import type { ReportedRates } from "../../src/core/parlor/reported-rates"
+import type { SharedParlorId } from "../../src/core/parlor/shared"
 import type { PlayId } from "../../src/core/play/play"
 import * as Pachinko from "../../src/core/pachinko"
 import * as Pachislot from "../../src/core/pachislot"
 import type { YenTally } from "../../src/core/tally/tally"
-import { atToldOf, emptyYenTallyForm, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, termsTypedOf, withInferred, yenTallyFormOf, HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, readYenTallyForm, resultOfYenTally, savingsLeftOver, cameOfNothing } from "../../src/ui/features/record-tally/yen-tally-form"
+import { atToldOf, emptyYenTallyForm, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, termsTypedOf, termsTypedOver, withInferred, withLastTerms, withReportedRates, yenTallyFormOf, HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, readYenTallyForm, resultOfYenTally, savingsLeftOver, cameOfNothing } from "../../src/ui/features/record-tally/yen-tally-form"
 import { MALEHAN, dec } from "../support/values"
 
 const ID = "new" as PlayId
@@ -170,6 +172,22 @@ describe("the tally form", () => {
     expect(termsTypedOf(kept)).toEqual({ rentedPerThousand: 240, exchangedPerHundred: 27.5 })
     expect(termsTypedOf({ ...kept, gameKind: "pachislot" })).toEqual({ rentedPerThousand: 47, exchangedPerHundred: 5.6 })
     expect(termsTypedOf({ ...kept, weighingTerms: { rentedPerThousand: "x", exchangedPerHundred: "28" } })).toBeUndefined()
+  })
+
+  test("at a parlor, has its last terms ahead of those reported, and those typed over ahead of both", () => {
+    const usual = emptyYenTallyForm("2026-10-04", {})
+    const parlor = "here" as SharedParlorId
+    const corner = (rentalTokens: number) => ({ rentalTokens, exchange: undefined, replay: undefined })
+    const reported: ReportedRates = new Map([[parlor, { pachinko: new Map([["4円", corner(240)]]), pachislot: new Map([["20円", corner(47)]]) }]])
+    const last = { pachinko: { on: "2026-10-03" as IsoDate, terms: { rentedPerThousand: 1000, exchangedPerHundred: 114.285714 }, replay: undefined } }
+    const recalled = withLastTerms(usual, last)
+    expect(recalled.weighingTerms).toEqual({ rentedPerThousand: "1000", exchangedPerHundred: "114.285714" })
+    expect(recalled.medalTerms).toBe(usual.medalTerms)
+    expect(withReportedRates(recalled, reported, parlor, last, recalled).weighingTerms).toBe(recalled.weighingTerms)
+    expect(withReportedRates(recalled, reported, parlor, last, recalled).medalTerms).toEqual({ rentedPerThousand: "47", exchangedPerHundred: "5.6" })
+    const typed = { ...recalled, gameKind: "pachislot" as const, medalTerms: { rentedPerThousand: "200", exchangedPerHundred: "25" } }
+    expect(withReportedRates(typed, reported, parlor, last, recalled).medalTerms).toBe(typed.medalTerms)
+    expect([termsTypedOver(recalled, recalled), termsTypedOver(typed, recalled)]).toEqual([false, true])
   })
 
   test("set right, opens on the terms a tally was weighed on, else those the book keeps", () => {

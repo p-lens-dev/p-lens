@@ -128,7 +128,7 @@ export const headOf = (draft: PlayDraft, entry: TallyHead & { readonly parlor: P
 })
 
 /** The parlor a play is at, if it is at one. */
-export const parlorOf = (draft: PlayDraft): Parlor | undefined => (draft.venue.type === "parlor" ? draft.venue.parlor : undefined)
+export const parlorOf = (draft: Pick<PlayDraft, "venue">): Parlor | undefined => (draft.venue.type === "parlor" ? draft.venue.parlor : undefined)
 
 /** Yen a token of the play is worth by its terms, when it has terms. */
 export const tokenValueOfDraft = (draft: PlayDraft): number | undefined =>

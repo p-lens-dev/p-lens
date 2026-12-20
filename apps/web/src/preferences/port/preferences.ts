@@ -17,6 +17,9 @@ export interface Preferences {
   /** The day's parlor setting, as the start form and a reading's buttons wrote it, or none yet. */
   readonly parlorSetting: () => string | undefined
   readonly setParlorSetting: (written: string) => void
+  /** The terms each game was last on at each parlor, followed live or typed in by hand, as written (`core/parlor/last-terms`), or none yet. */
+  readonly lastTerms: () => string | undefined
+  readonly setLastTerms: (written: string) => void
   /** What a press of a live play's buttons adds at each corner, as written (`core/live-play/presses`), or none yet. */
   readonly presses: () => string | undefined
   readonly setPresses: (written: string) => void

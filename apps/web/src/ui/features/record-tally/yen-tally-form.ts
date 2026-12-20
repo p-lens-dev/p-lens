@@ -1,6 +1,7 @@
 import { parseIsoDate, type IsoDate } from "../../../core/calendar/calendar"
 import { ZERO, add, decimal, isNegative, isZero, multiply, parseDecimal, quotient, rounded, subtract, toPlainString, type Decimal } from "../../../core/decimal/decimal"
 import type { InferenceTerms, KeptInferenceTerms } from "../../../core/book/settings"
+import type { LastTermsByGame } from "../../../core/parlor/last-terms"
 import { identityKey, type Parlor } from "../../../core/parlor/parlor"
 import { rentalOfCorner, reportedRateAt, REPORTED_TIER, type ReportedRate, type ReportedRates } from "../../../core/parlor/reported-rates"
 import type { SharedParlorId } from "../../../core/parlor/shared"
@@ -330,12 +331,26 @@ const withFirstCorner = <T extends WeighingTermsForm | MedalTermsForm>(terms: T,
         exchangedPerHundred: rate.exchange === undefined ? terms.exchangedPerHundred : statedExchangeOf(gameKind, rate.exchange),
       }
 
-/** The form with what players reported of a parlor's corners put into both games' terms, to be typed over. */
-export const withReportedRates = (form: YenTallyForm, rates: ReportedRates, parlor: SharedParlorId): YenTallyForm => ({
+/** Both games' terms as a form holds them. */
+export type TermsHeld = Pick<YenTallyForm, "weighingTerms" | "medalTerms">
+
+/** The form with the terms each game was last on at a parlor put into it, to be typed over; a game never on any there as it was. */
+export const withLastTerms = (form: YenTallyForm, last: LastTermsByGame): YenTallyForm => ({
   ...form,
-  weighingTerms: withFirstCorner(form.weighingTerms, reportedRateAt(rates, parlor, "pachinko", REPORTED_TIER.pachinko), "pachinko"),
-  medalTerms: withFirstCorner(form.medalTerms, reportedRateAt(rates, parlor, "pachislot", REPORTED_TIER.pachislot), "pachislot"),
+  weighingTerms: last.pachinko === undefined ? form.weighingTerms : weighingTermsFormOf(last.pachinko.terms),
+  medalTerms: last.pachislot === undefined ? form.medalTerms : medalTermsFormOf(last.pachislot.terms),
 })
+
+/** The form with what players reported of a parlor's corners put into both games' terms, to be typed over, but a game's last terms there, and those typed over what the app had put in, left standing. */
+export const withReportedRates = (form: YenTallyForm, rates: ReportedRates, parlor: SharedParlorId, last: LastTermsByGame, putIn: TermsHeld): YenTallyForm => ({
+  ...form,
+  weighingTerms: last.pachinko !== undefined || form.weighingTerms !== putIn.weighingTerms ? form.weighingTerms : withFirstCorner(form.weighingTerms, reportedRateAt(rates, parlor, "pachinko", REPORTED_TIER.pachinko), "pachinko"),
+  medalTerms: last.pachislot !== undefined || form.medalTerms !== putIn.medalTerms ? form.medalTerms : withFirstCorner(form.medalTerms, reportedRateAt(rates, parlor, "pachislot", REPORTED_TIER.pachislot), "pachislot"),
+})
+
+/** Whether the terms of the form's own game were typed over what the app had put in. */
+export const termsTypedOver = (form: Pick<YenTallyForm, "gameKind"> & TermsHeld, putIn: TermsHeld): boolean =>
+  form.gameKind === "pachinko" ? form.weighingTerms !== putIn.weighingTerms : form.medalTerms !== putIn.medalTerms
 
 /** The terms a form says for the game it is of, where they read. */
 export const termsTypedOf = (form: Pick<YenTallyForm, "gameKind" | "weighingTerms" | "medalTerms">): InferenceTerms | undefined =>

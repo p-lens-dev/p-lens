@@ -158,7 +158,7 @@ describe("a pRecord file taken into a book", () => {
       "2019/02/03,S1,駅前ホール,メーカーA,M1,ピエロット,9,5000,0,-5000,,2,,",
       "",
     ].join("\r\n")
-    const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { normalized: {}, conditions: {} } }
+    const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { spec: { v: 1, entities: [], components: {} }, normalized: {}, conditions: {} } }
     const catalog = {
       search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", otherModelNames: [], keywords: [] }] : [{ id: "clown", gameKind, name: "ピエロット", otherModelNames: [], keywords: [] }]),
       read: async (id: string) => Ok({ gameKind: "pachinko", machine: { id }, formulas: [{ formula, standing: { adoptions: 0, rejections: 0, uses: 0 } }] }),
@@ -209,7 +209,7 @@ describe("a pRecord file taken into a book", () => {
       "2019/04/03,駅前ホール,森物語,9,5000,0,3",
       "",
     ].join("\r\n")
-    const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { normalized: {}, conditions: {} } }
+    const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { spec: { v: 1, entities: [], components: {} }, normalized: {}, conditions: {} } }
     const catalog = {
       search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", otherModelNames: [], keywords: [] }] : []),
       read: async (id: string) => Ok({ gameKind: "pachinko", machine: { id }, formulas: [{ formula, standing: { adoptions: 0, rejections: 0, uses: 0 } }] }),
@@ -255,7 +255,7 @@ describe("a pRecord file taken into a book", () => {
   test("taken in again, weighs neither a tally whose weighing was not read nor one whose entry had changed, and says nothing is new; one the engine failed on is weighed again", async () => {
     const { ports } = await setUp()
     const file = ["日付,店舗,機種,台番号,投資額,回収額,稼働時間", "2019/04/01,駅前ホール,森物語,7,20000,0,1.5", "2019/04/02,駅前ホール,知らない台,8,20000,0,2", "2019/04/03,駅前ホール,森物語,9,20000,0,3", ""].join("\r\n")
-    const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { normalized: {}, conditions: {} } }
+    const formula = { id: "formula-1", figures: { roundChanceOneIn: 30, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { spec: { v: 1, entities: [], components: {} }, normalized: {}, conditions: {} } }
     const catalog = {
       search: async (_query: string, gameKind: "pachinko" | "pachislot") => Ok(gameKind === "pachinko" ? [{ id: "forest", gameKind, name: "森物語", otherModelNames: [], keywords: [] }] : []),
       read: async (id: string) => Ok({ gameKind: "pachinko", machine: { id }, formulas: [{ formula, standing: { adoptions: 0, rejections: 0, uses: 0 } }] }),

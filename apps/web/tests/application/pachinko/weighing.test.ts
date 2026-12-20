@@ -5,7 +5,7 @@ import { TERMS_BY_DEFAULT, TRIALS_BEYOND, TRIALS_BY_HAND } from "../../../src/co
 import type { PlayId } from "../../../src/core/play/play"
 import { Ok } from "../../../src/core/result/result"
 
-const FORMULA = { id: "formula-1", figures: { roundChanceOneIn: 10, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { normalized: {}, conditions: {} } }
+const FORMULA = { id: "formula-1", figures: { roundChanceOneIn: 10, payoutPerRound: 140, totalChanceOneIn: undefined, spinsPerHour: undefined }, kind: "simulated", basis: { spec: { v: 1, entities: [], components: {} }, normalized: {}, conditions: {} } }
 
 const catalog = (formulas: readonly unknown[]) => ({ read: async (id: string) => Ok({ gameKind: "pachinko", machine: { id }, formulas: formulas.map((formula) => ({ formula, standing: { adoptions: 0, rejections: 0, uses: 0 } })) }) })
 

@@ -1,6 +1,7 @@
 import { createResource, createSignal, Show, type JSX } from "solid-js"
 
 import type { ApplicationError } from "../../../../application/errors"
+import { rememberPlayTerms } from "../../../../application/last-terms"
 import { changeVenue } from "../../../../application/live-play"
 import { parlorOf, type PlayDraft, type PlayVenue } from "../../../../core/live-play/draft"
 import { poolOf } from "../../../../core/parlor/terms"
@@ -89,6 +90,7 @@ function VenueChange(props: { readonly draft: PlayDraft; readonly before: Parlor
       setFailure(changed.error)
       return
     }
+    rememberPlayTerms(app.services.preferences, { ...props.draft, venue })
     props.onDone()
     app.played()
   }

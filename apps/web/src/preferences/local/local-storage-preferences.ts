@@ -8,6 +8,7 @@ import type { Preferences } from "../port/preferences"
 
 const BUSINESS_DAY_TURN = "p-lens.business-day-turn"
 const PARLOR_SETTING = "p-lens.parlor-setting"
+const LAST_TERMS = "p-lens.last-terms"
 const TOKENS_IN_HAND = "p-lens.tokens-in-hand"
 const HUDDLE = "p-lens.huddle"
 const CONSOLIDATION_SHOWN = "p-lens.consolidation-shown"
@@ -75,9 +76,10 @@ const forget = (key: string): void => {
 export const createLocalStoragePreferences = (): Preferences => {
   const weighedUnwritten = new Map<BookId, ReadonlySet<PlayId>>()
   const weighedUnwrittenOf = (bookId: BookId): ReadonlySet<PlayId> => weighedUnwritten.get(bookId) ?? idsIn(stored(weighedUnwrittenKey(bookId)))
-  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; tallyGame: PlayGameKind; tallyParlor: string | undefined; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
+  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; lastTerms: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; tallyGame: PlayGameKind; tallyParlor: string | undefined; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
     businessDayTurn: readBusinessDayTurn(stored(BUSINESS_DAY_TURN)),
     parlorSetting: stored(PARLOR_SETTING),
+    lastTerms: stored(LAST_TERMS),
     tokensInHand: stored(TOKENS_IN_HAND),
     huddle: stored(HUDDLE),
     consolidationShown: stored(CONSOLIDATION_SHOWN) === ON,
@@ -101,6 +103,11 @@ export const createLocalStoragePreferences = (): Preferences => {
     setParlorSetting: (written) => {
       held.parlorSetting = written
       keep(PARLOR_SETTING, written)
+    },
+    lastTerms: () => held.lastTerms,
+    setLastTerms: (written) => {
+      held.lastTerms = written
+      keep(LAST_TERMS, written)
     },
     presses: () => held.presses,
     setPresses: (written) => {

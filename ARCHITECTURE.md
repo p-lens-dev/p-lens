@@ -3056,6 +3056,18 @@ books, and is never written over until it is put right by hand.
   tally was weighed on, else the book's. They are read from the book
   whoever adds to it, and have nothing to do with a live play's terms
   (the start form and the day's parlor setting).
+- **The terms a game was last on at a parlor** are the device's, not the
+  book's (`Preferences.lastTerms`; `core/parlor/last-terms`,
+  `application/last-terms`), and are one memory for a play followed live
+  and a tally typed in by hand, since a person goes from one to the other
+  by the machine. Choosing a parlor in either puts them in ahead of what
+  players reported of its corners, which comes ahead of the book's. They
+  are kept as a live play starts or is moved, and as a tally typed in is
+  written where its terms were typed over what the app had put in: a
+  reported rate nobody looked at is nobody's word. A tally of an earlier
+  day never takes the place of a later one's, and a change of exchange
+  rate keeps nothing here. No journal and no log is read for them, so
+  they cost the same however long a book grows.
 - **What a book notes of a parlor** (店舗メモ) is kept in the book by
   the name the book has the parlor under (`parlorNotes`;
   `application/parlor-note`), in a field of its own for each parlor at the

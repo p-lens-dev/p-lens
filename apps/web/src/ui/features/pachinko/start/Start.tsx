@@ -4,6 +4,7 @@ import { createMemo, createResource, createSignal, Match, Show, Switch, type JSX
 import type { ApplicationError } from "../../../../application/errors"
 import { startPlay } from "../../../../application/live-play"
 import { recordUse } from "../../../../application/catalog"
+import { rememberPlayTerms } from "../../../../application/last-terms"
 import { rememberPlayed } from "../../../../application/recently-played"
 import { loadMachine, playSnapshotOf } from "../../../../application/pachinko/formulas"
 import { reliefDriveOf } from "../../../../application/pachinko/hyena-hunt"
@@ -586,6 +587,7 @@ export function Start(props: {
       setFailure(started.error)
       return
     }
+    rememberPlayTerms(app.services.preferences, draft)
     if (kept !== undefined) app.services.preferences.setTokensInHand(undefined)
     if (formula !== undefined) await recordUse(app.services.catalog, { type: "formula", id: formula.id })
     const played = chosenMachine()

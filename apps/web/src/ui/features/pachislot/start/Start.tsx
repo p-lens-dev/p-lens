@@ -3,6 +3,7 @@ import { createMemo, createResource, createSignal, Show, type JSX } from "solid-
 import type { ApplicationError } from "../../../../application/errors"
 import { startPlay } from "../../../../application/live-play"
 import { recordUse } from "../../../../application/catalog"
+import { rememberPlayTerms } from "../../../../application/last-terms"
 import { rememberPlayed } from "../../../../application/recently-played"
 import { shownNameOf } from "../../../../core/catalog/catalog"
 import type { PlayDraft, PlayVenue } from "../../../../core/live-play/draft"
@@ -399,6 +400,7 @@ export function Start(props: {
       setFailure(started.error)
       return
     }
+    rememberPlayTerms(app.services.preferences, draft)
     if (kept !== undefined) app.services.preferences.setTokensInHand(undefined)
     if (weighing !== undefined) await recordUses(weighing)
     const played = chosenMachine()
