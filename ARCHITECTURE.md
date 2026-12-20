@@ -999,7 +999,10 @@ Picking a machine picks a formula (`core/formula/standing.ts`):
      their chance a trial, a moment's trials one a first hit; in points out
      of a hundred, 100 × (1 − e^−it), S from 85, A 70, B 50, C 30, D 10,
      E below), shown on its card; one refuted more than verified ranks below every grade. A
-     pachinko formula and a 設定配分 have one tier for all;
+     pachinko formula's is the setting level it is calculated at
+     (`assumedSettingLevel`), the lowest first, so a machine lists its
+     setting levels in order and opens with 設定1; one that says none ranks
+     beside 設定1. A 設定配分 has one tier for all;
    - then by score: how it was made, verifications less refutations, and
      adoptions less rejections, each by its weight, summed (`scoreOf`: a
      check is worth five adoptions; worked out from a basis sixteen points,
