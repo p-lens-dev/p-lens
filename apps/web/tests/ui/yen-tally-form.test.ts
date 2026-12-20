@@ -179,7 +179,7 @@ describe("the tally form", () => {
     const parlor = "here" as SharedParlorId
     const corner = (rentalTokens: number) => ({ rentalTokens, exchange: undefined, replay: undefined })
     const reported: ReportedRates = new Map([[parlor, { pachinko: new Map([["4円", corner(240)]]), pachislot: new Map([["20円", corner(47)]]) }]])
-    const last = { pachinko: { on: "2026-10-03" as IsoDate, terms: { rentedPerThousand: 1000, exchangedPerHundred: 114.285714 }, replay: undefined } }
+    const last = { pachinko: { on: "2026-10-03" as IsoDate, terms: { rentedPerThousand: 1000, exchangedPerHundred: 114.285714 }, replay: undefined, reported: undefined } }
     const recalled = withLastTerms(usual, last)
     expect(recalled.weighingTerms).toEqual({ rentedPerThousand: "1000", exchangedPerHundred: "114.285714" })
     expect(recalled.medalTerms).toBe(usual.medalTerms)

@@ -1,7 +1,7 @@
 import { rentalOfCorner, type ReportedRate } from "../../../core/parlor/reported-rates"
 import { compare, decimal, parseDecimal, type Decimal } from "../../../core/decimal/decimal"
 import { exchangeLessFee, exchangeOfStated, statedExchangeOf, type PlayTerms } from "../../../core/parlor/terms"
-import type { LastTerms } from "../../../core/parlor/last-terms"
+import type { LastTerms, ReportMoved } from "../../../core/parlor/last-terms"
 import type { PlayGameKind } from "../../../core/play/play"
 import { Err, Ok, type Result } from "../../../core/result/result"
 import { tidyTyped } from "../../../core/text/tidy"
@@ -68,6 +68,13 @@ export const withLastTerms = (form: TermsForm, last: LastTerms): TermsForm => ({
   exchange: String(last.terms.exchangedPerHundred),
   replayPaidOut: last.replay === undefined ? form.replayPaidOut : String(last.replay.paidOut),
   replayDeducted: last.replay === undefined ? form.replayDeducted : String(last.replay.deducted),
+})
+
+/** The form with what players report otherwise than when it was last used put in, the rest as it was. */
+export const withReportMoved = (form: TermsForm, moved: ReportMoved): TermsForm => ({
+  ...form,
+  rentalTokens: moved.rentedPerThousand === undefined ? form.rentalTokens : String(moved.rentedPerThousand.to),
+  exchange: moved.exchangedPerHundred === undefined ? form.exchange : String(moved.exchangedPerHundred.to),
 })
 
 /** Whether the counts typed say a replay takes a fee: it does unless it takes exactly what it pays out. */

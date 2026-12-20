@@ -1,7 +1,7 @@
 import { parseIsoDate, type IsoDate } from "../../../core/calendar/calendar"
 import { ZERO, add, decimal, isNegative, isZero, multiply, parseDecimal, quotient, rounded, subtract, toPlainString, type Decimal } from "../../../core/decimal/decimal"
 import type { InferenceTerms, KeptInferenceTerms } from "../../../core/book/settings"
-import type { LastTermsByGame } from "../../../core/parlor/last-terms"
+import type { LastTermsByGame, ReportMoved } from "../../../core/parlor/last-terms"
 import { identityKey, type Parlor } from "../../../core/parlor/parlor"
 import { rentalOfCorner, reportedRateAt, REPORTED_TIER, type ReportedRate, type ReportedRates } from "../../../core/parlor/reported-rates"
 import type { SharedParlorId } from "../../../core/parlor/shared"
@@ -347,6 +347,13 @@ export const withReportedRates = (form: YenTallyForm, rates: ReportedRates, parl
   weighingTerms: last.pachinko !== undefined || form.weighingTerms !== putIn.weighingTerms ? form.weighingTerms : withFirstCorner(form.weighingTerms, reportedRateAt(rates, parlor, "pachinko", REPORTED_TIER.pachinko), "pachinko"),
   medalTerms: last.pachislot !== undefined || form.medalTerms !== putIn.medalTerms ? form.medalTerms : withFirstCorner(form.medalTerms, reportedRateAt(rates, parlor, "pachislot", REPORTED_TIER.pachislot), "pachislot"),
 })
+
+/** The form with what players report otherwise than when its game's terms were last used put into them, the rest as it was. */
+export const withReportMoved = (form: YenTallyForm, moved: ReportMoved): YenTallyForm => {
+  const [rental, exchange] = [moved.rentedPerThousand?.to, moved.exchangedPerHundred?.to]
+  const put = <T extends WeighingTermsForm | MedalTermsForm>(terms: T): T => ({ ...terms, ...(rental === undefined ? {} : { rentedPerThousand: String(rental) }), ...(exchange === undefined ? {} : { exchangedPerHundred: String(exchange) }) })
+  return form.gameKind === "pachinko" ? { ...form, weighingTerms: put(form.weighingTerms) } : { ...form, medalTerms: put(form.medalTerms) }
+}
 
 /** Whether the terms of the form's own game were typed over what the app had put in. */
 export const termsTypedOver = (form: Pick<YenTallyForm, "gameKind"> & TermsHeld, putIn: TermsHeld): boolean =>

@@ -25,6 +25,7 @@ import * as PachislotViews from "../pachislot"
 import * as PachislotWording from "../../wording/pachislot/inference"
 import { triggerWordsOf } from "../../wording/pachislot/trigger"
 import type { SubmitWords } from "./form"
+import { ReportMovedNote } from "../parlor-offers/ReportMovedNote"
 import type { YenTallyEditing } from "./yen-tally-editing"
 import { ChosenMachineField, type MachineChoosing } from "./MachineChoosing"
 import { HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, NEW_AT_WON, returnedOf, savingsTypedAny, yenSidesOf, type AtHistoryForm, type AtWonForm, type YenSides } from "./yen-tally-form"
@@ -123,6 +124,7 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
           )}
         </Show>
       </div>
+      <ReportMovedNote gameKind={editing.form().gameKind} moved={editing.reportMoved()} onApply={editing.applyReportMoved} />
       <Show when={editing.locateFailure()} keyed>
         {(error) => <p class="text-xs text-text-muted">{locateFailedText(error)}</p>}
       </Show>

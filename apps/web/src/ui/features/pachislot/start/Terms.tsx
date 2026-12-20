@@ -1,5 +1,6 @@
 import { createSignal, Show, type JSX } from "solid-js"
 
+import type { ReportMoved } from "../../../../core/parlor/last-terms"
 import { REPORTED_TIER } from "../../../../core/parlor/reported-rates"
 import { tierOf, UNKNOWN_TIER } from "../../../../core/parlor/terms"
 import { Button } from "../../../primitives/button"
@@ -11,6 +12,7 @@ import { TextField } from "../../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
 import { stayWhileOffline } from "../../../primitives/leaving"
 import { RATE_REQUEST, SURVEY_OFFLINE } from "../../../wording/parlor"
+import { ReportMovedNote } from "../../parlor-offers/ReportMovedNote"
 import { exchangeLessFeeTyped, readTerms, USUAL_EXCHANGE_FEE, replayFeeOf, replayPaysMoreThanItTakes, type TermsField, type TermsForm } from "../../live/start-terms"
 
 /** How a name over one of the terms is written: a size under the app's small one and never broken, so that six characters stay on one line over a cell a quarter of the narrowest phone wide. */
@@ -130,6 +132,9 @@ export function Terms(props: {
   readonly onFocus: () => void
   /** Where to report the chosen parlor's rates, where its corner's are not wholly reported. */
   readonly asking: string | undefined
+  /** What players report otherwise of the corner than when it was last used, and the press that puts it in. */
+  readonly moved: ReportMoved | undefined
+  readonly onApplyMoved: () => void
   /** The chosen parlor's corners to put into the terms instead, each a press; none where reports give none. */
   readonly corners: readonly MenuChoice[]
 }): JSX.Element {
@@ -216,6 +221,7 @@ export function Terms(props: {
             </div>
             <ExchangeFeeCalculator exchange={props.form.exchange} onEnter={(exchange) => change("exchange", exchange)} />
           </div>
+          <ReportMovedNote gameKind="pachislot" moved={props.moved} onApply={props.onApplyMoved} />
           <Show when={props.asking} keyed>
             {(address) => (
               <a href={address} onClick={(event) => stayWhileOffline(event, SURVEY_OFFLINE)} class="animate-[emerge_1.6s_ease-out] text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary">

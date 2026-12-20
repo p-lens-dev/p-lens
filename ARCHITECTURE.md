@@ -3067,7 +3067,13 @@ books, and is never written over until it is put right by hand.
   reported rate nobody looked at is nobody's word. A tally of an earlier
   day never takes the place of a later one's, and a change of exchange
   rate keeps nothing here. No journal and no log is read for them, so
-  they cost the same however long a book grows.
+  they cost the same however long a book grows. What players reported of
+  the corner then is kept beside them, and where they report it otherwise
+  once the parlor is chosen again a line says so (`reportMoved`,
+  `ReportMovedNote`), with a press that puts it in: report against
+  report, never terms against a report, since a broker's fee in the terms
+  differs for good. Said until the terms are used again, and nothing is
+  put in unasked. A tally typed in is never where a report is asked for.
 - **What a book notes of a parlor** (店舗メモ) is kept in the book by
   the name the book has the parlor under (`parlorNotes`;
   `application/parlor-note`), in a field of its own for each parlor at the

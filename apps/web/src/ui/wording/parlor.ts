@@ -1,5 +1,6 @@
 import type { SharedParlor } from "../../core/parlor/shared"
 import type { Parlor } from "../../core/parlor/parlor"
+import type { ReportMoved, TermMoved } from "../../core/parlor/last-terms"
 import { statedExchangeOf, tierOf, type PlayTerms } from "../../core/parlor/terms"
 import { formatMoment } from "./dates"
 import type { PlayGameKind } from "../../core/play/play"
@@ -39,6 +40,15 @@ const TOKENS: Readonly<Record<PlayGameKind, string>> = { pachinko: "玉", pachis
 /** A corner's terms in a line: what ¥1,000 rents, the exchange as the game states it, and what a replay pays out and takes. */
 const termsText = (gameKind: PlayGameKind, terms: PlayTerms): string =>
   `貸${TOKENS[gameKind]} ${String(terms.rental.tokens)}・交換 ${statedExchangeOf(gameKind, terms.exchange)}・再プレイ ${String(terms.replay.paidOut)}/${String(terms.replay.deducted)}`
+
+/** Said where players report a corner otherwise than when it was last used: the exchange alone by its counts, a rental by its name. */
+export const reportMovedText = (gameKind: PlayGameKind, moved: ReportMoved): string => {
+  const token = TOKENS[gameKind]
+  const text = ({ from, to }: TermMoved): string => `${String(from)}${token} → ${String(to)}${token}`
+  const [rental, exchange] = [moved.rentedPerThousand, moved.exchangedPerHundred]
+  const parts = [...(rental === undefined ? [] : [`貸${token} ${text(rental)}`]), ...(exchange === undefined ? [] : [rental === undefined ? text(exchange) : `交換 ${text(exchange)}`])]
+  return `報告レートが変わりました（${parts.join("・")}）`
+}
 
 /** The rate a play was on, as one fact of it: the corner's advertised rate, then its terms. */
 export const rateText = (gameKind: PlayGameKind, terms: PlayTerms): string => `${tierOf(gameKind, terms)}（${termsText(gameKind, terms)}）`

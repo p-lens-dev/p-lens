@@ -1,7 +1,6 @@
 import { createResource, createSignal, Show, type JSX } from "solid-js"
 
 import type { ApplicationError } from "../../../../application/errors"
-import { rememberPlayTerms } from "../../../../application/last-terms"
 import { changeVenue } from "../../../../application/live-play"
 import { parlorOf, type PlayDraft, type PlayVenue } from "../../../../core/live-play/draft"
 import { poolOf } from "../../../../core/parlor/terms"
@@ -90,7 +89,7 @@ function VenueChange(props: { readonly draft: PlayDraft; readonly before: Parlor
       setFailure(changed.error)
       return
     }
-    rememberPlayTerms(app.services.preferences, { ...props.draft, venue })
+    start.keepTerms({ ...props.draft, venue })
     props.onDone()
     app.played()
   }
@@ -122,6 +121,8 @@ function VenueChange(props: { readonly draft: PlayDraft; readonly before: Parlor
             onFocus={nudge.settle}
             onChange={(form) => start.update({ terms: { ...start.form().terms, pachislot: form } })}
             asking={undefined}
+            moved={start.reportMoved("pachislot")}
+            onApplyMoved={() => start.applyReportMoved("pachislot")}
             corners={start.corners("pachislot").map((tier) => ({ label: tier, onPress: () => start.chooseCorner("pachislot", tier) }))}
           />
           <Show when={failure()} keyed>

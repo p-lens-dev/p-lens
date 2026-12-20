@@ -7,7 +7,7 @@ import { loadSavingsLeftOn, type RecordingContext, type SavingsDay } from "../..
 import type { BookId } from "../../../core/book/book"
 import { parseIsoDate } from "../../../core/calendar/calendar"
 import type { Decimal } from "../../../core/decimal/decimal"
-import type { LastTermsByGame } from "../../../core/parlor/last-terms"
+import { reportedTermsAt, reportMoved, type LastTermsByGame, type ReportMoved } from "../../../core/parlor/last-terms"
 import { identityKey } from "../../../core/parlor/parlor"
 import { tokenKindOf } from "../../../core/play/play"
 import { findMachines } from "../../../application/catalog"
@@ -17,6 +17,7 @@ import { bookNameOf, type MachineSummary } from "../../../core/catalog/catalog"
 import type { MachineId } from "../../../core/machine/machine"
 import * as Pachinko from "../../../core/pachinko"
 import * as Pachislot from "../../../core/pachislot"
+import type { ReportedRates } from "../../../core/parlor/reported-rates"
 import type { ParlorList, SharedParlorId } from "../../../core/parlor/shared"
 import { renderEntry } from "../../../core/journal/entry"
 import { composeYenTallyEntry } from "../../../core/tally/compose"
@@ -41,7 +42,7 @@ import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import { offeredIdentity, offersByKey, parlorOffers, type ParlorOffer } from "../parlor-offers/parlor-offers"
 import type { FieldProblem, FormField } from "./form"
-import { atToldOf, cameOfNothing, savingsLeftOver, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, readYenTallyForm, resultOfYenTally, termsTypedOf, termsTypedOver, toldFiguresOf, weighingTermsFormOf, withInferred, withLastTerms, withReportedRates, type TermsHeld, type YenTallyForm } from "./yen-tally-form"
+import { atToldOf, cameOfNothing, savingsLeftOver, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, readYenTallyForm, resultOfYenTally, termsTypedOf, termsTypedOver, toldFiguresOf, weighingTermsFormOf, withInferred, withLastTerms, withReportedRates, withReportMoved, type TermsHeld, type YenTallyForm } from "./yen-tally-form"
 import { seal } from "../../../mummer"
 import { chosenParlorText } from "../../wording/parlor"
 import type { LocateError } from "../../../location/port/locator"
@@ -88,6 +89,10 @@ export interface YenTallyEditing {
   readonly set: <K extends keyof YenTallyForm>(key: K) => (value: YenTallyForm[K]) => void
   /** Choose the parlor by its key: each game's terms become those it was last on there, else what players reported of a listed one's corners, once, to be typed over. */
   readonly chooseParlor: (key: string) => void
+  /** What players report otherwise of the parlor chosen than when the form's game was last on the terms recalled there, while those stand untouched; none until the reports are read. */
+  readonly reportMoved: Accessor<ReportMoved | undefined>
+  /** Put what moved into the terms, to be typed over. */
+  readonly applyReportMoved: () => void
   readonly offers: Accessor<readonly ParlorOffer[]>
   readonly offerOf: Accessor<ReadonlyMap<string, ParlorOffer>>
   readonly setParlorTyped: (typed: string) => void
@@ -175,7 +180,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     return unplaced === undefined || app.services.surveyUrl === undefined ? undefined : locateAddress(app.services.surveyUrl, window.location.origin, given.leftFrom(form().gameKind), unplaced)
   }
   const typedOnly = (): boolean => holdsTypedOnly(parlorTyped(), chosenParlorText(chosenName()))
-  const [ratesWanted, setRatesWanted] = createSignal(false)
+  const [ratesWanted, setRatesWanted] = createSignal(given.initial.parlorKey !== "")
   const [rates] = createResource(ratesWanted, async () => ((read) => (read.ok ? read.value : undefined))(await app.services.rateReports.rates(app.services.businessDay())))
   /** Both games' terms as the app last put them in: the form's are others once a person types over them. */
   const [putIn, setPutIn] = createSignal<TermsHeld>(given.initial)
@@ -198,11 +203,24 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     setFilling(undefined)
     if (read !== undefined && form().parlorKey === chosen.key) fillTerms((current) => withReportedRates(current, read, chosen.parlor, chosen.last, putIn()))
   })
+  /** The last terms recalled as the parlor was chosen; none of a parlor the form opened at. */
+  const [recalledHere, setRecalledHere] = createSignal<LastTermsByGame>({})
+  const ratesRead = (): ReportedRates | undefined => (rates.loading ? undefined : rates())
+  const moved = createMemo((): ReportMoved | undefined => {
+    const { gameKind, parlorKey } = form()
+    const [offer, read, last] = [offerOf().get(parlorKey), ratesRead(), recalledHere()[gameKind]]
+    return offer === undefined || read === undefined || last === undefined || termsTypedOver(form(), putIn()) ? undefined : reportMoved(last, reportedTermsAt(read, offeredIdentity(offer), gameKind, last.terms))
+  })
+  const applyReportMoved = (): void => {
+    const found = moved()
+    if (found !== undefined) setForm((current) => withReportMoved(current, found))
+  }
   const chooseParlor = (key: string): void => {
     set("parlorKey")(key)
     given.onParlorChosen?.(key)
     const offer = offerOf().get(key)
     const last = offer === undefined ? {} : recalledTermsAt(app.services.preferences, offeredIdentity(offer))
+    setRecalledHere(last)
     setPutIn(form())
     fillTerms((current) => withLastTerms(current, last))
     if (offer?.listedId === undefined) return
@@ -234,7 +252,10 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   const switchGame = (gameKind: PlayGameKind): void => {
     const begunAgain = form().machine !== ""
     setForm((current) => (begunAgain ? { ...given.initial, gameKind, machine: "" } : { ...current, gameKind }))
-    if (begunAgain) setPutIn(given.initial)
+    if (begunAgain) {
+      setPutIn(given.initial)
+      setRecalledHere({})
+    }
     given.onGameSwitched?.(gameKind)
   }
   const offeredParlors = createMemo(() => offers().map((offer) => offer.parlor))
@@ -386,12 +407,12 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     return current.type === "failed" ? current.error : undefined
   }
 
-  /** Keep the terms typed as the last of the parlor the tally is at; those the app put in itself are nobody's word, and are not kept. */
+  /** Keep the terms typed, or recalled there and left as they were, as the last of the parlor the tally is at, with what players report of them now; any others the app put in itself are nobody's word, and are not kept. */
   const rememberTermsTyped = (tally: YenTally): void => {
     const offer = offerOf().get(form().parlorKey)
     const terms = termsTypedOf(form())
-    if (offer === undefined || terms === undefined || !termsTypedOver(form(), putIn())) return
-    rememberTallyTerms(app.services.preferences, app.services.businessDay(), { parlor: offeredIdentity(offer), gameKind: tally.gameKind, date: tally.date, terms })
+    if (offer === undefined || terms === undefined || (!termsTypedOver(form(), putIn()) && recalledHere()[tally.gameKind] === undefined)) return
+    rememberTallyTerms(app.services.preferences, ratesRead(), app.services.businessDay(), { parlor: offeredIdentity(offer), gameKind: tally.gameKind, date: tally.date, terms })
   }
 
   const submit = async (event: SubmitEvent): Promise<void> => {
@@ -418,6 +439,8 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     setForm,
     set,
     chooseParlor,
+    reportMoved: moved,
+    applyReportMoved,
     offers,
     offerOf,
     setParlorTyped,

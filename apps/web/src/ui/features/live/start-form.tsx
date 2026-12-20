@@ -1,10 +1,11 @@
 import { createEffect, createMemo, createContext, createResource, createSignal, useContext, type Accessor, type JSX } from "solid-js"
 
-import { recalledTermsAt } from "../../../application/last-terms"
+import { recalledTermsAt, rememberPlayTerms } from "../../../application/last-terms"
 import type * as Pachinko from "../../../core/pachinko"
 import type { MachineId } from "../../../core/machine/machine"
 import type * as Pachislot from "../../../core/pachislot"
-import type { LastTermsByGame } from "../../../core/parlor/last-terms"
+import type { PlayDraft } from "../../../core/live-play/draft"
+import { reportedTermsAt, reportMoved, type LastTermsByGame, type ReportMoved } from "../../../core/parlor/last-terms"
 import type { ParlorId, ParlorIdentity, SubmissionId } from "../../../core/parlor/parlor"
 import { exchangedCorners, rateUnreported, reportedRateAt, REPORTED_TIER, type ReportedRates } from "../../../core/parlor/reported-rates"
 import type { ParlorList, SharedParlorId } from "../../../core/parlor/shared"
@@ -14,7 +15,7 @@ import type { PlayGameKind, PlayId } from "../../../core/play/play"
 import { useApp } from "../../context"
 import * as PachislotChoice from "../pachislot/start/choice"
 import { recalledParlorSetting, writtenParlorSetting } from "./parlor-setting"
-import { readTerms, termsAsOpened, withCorner, withLastTerms, type TermsForm } from "./start-terms"
+import { readTerms, termsAsOpened, withCorner, withLastTerms, withReportMoved, type TermsForm } from "./start-terms"
 import { tokensStillInHand } from "./tokens-in-hand"
 
 /**
@@ -225,6 +226,12 @@ export interface StartFormState {
   readonly corners: (gameKind: PlayGameKind) => readonly string[]
   /** Put one of those corners into a game's terms, to be typed over. */
   readonly chooseCorner: (gameKind: PlayGameKind, tier: string) => void
+  /** What players report otherwise of the parlor chosen than when a game was last on the terms recalled there, while those stand untouched; none until the reports are read. */
+  readonly reportMoved: (gameKind: PlayGameKind) => ReportMoved | undefined
+  /** Put what moved into a game's terms, to be typed over. */
+  readonly applyReportMoved: (gameKind: PlayGameKind) => void
+  /** Keep the terms a play begins on, or is moved to, as its parlor's last, with what players report of them now: nothing has moved since. */
+  readonly keepTerms: (play: Pick<PlayDraft, "venue" | "gameKind" | "date">) => void
   /** Change what starting a pachinko play has chosen, leaving the rest. */
   readonly updatePachinko: (change: Partial<PachinkoStart>) => void
   /** Change what starting a pachislot play has chosen, leaving the rest. */
@@ -258,6 +265,8 @@ export function StartFormProvider(props: { readonly children: JSX.Element }): JS
   const [ratesWanted, setRatesWanted] = createSignal(recalled?.parlor.type === "listed")
   const [rates] = createResource(ratesWanted, async () => ((read) => (read.ok ? read.value : undefined))(await app.services.rateReports.rates(app.services.businessDay())))
   const [filling, setFilling] = createSignal<Filling | undefined>()
+  /** The last terms recalled as the parlor was chosen, with both games' terms as they stood then; none once a play has begun on them. */
+  const [recalledHere, setRecalledHere] = createSignal<Pick<Filling, "last" | "terms"> | undefined>()
   createEffect(() => {
     const waiting = filling()
     if (waiting === undefined || rates.loading) return
@@ -271,6 +280,7 @@ export function StartFormProvider(props: { readonly children: JSX.Element }): JS
     const last = identity === undefined ? {} : recalledTermsAt(app.services.preferences, identity)
     const terms = withLastTermsOfEach(form().terms, last)
     update({ parlor, terms })
+    setRecalledHere({ last, terms })
     if (parlor.type !== "listed") return
     setRatesWanted(true)
     setFilling({ parlor: parlor.id, last, terms })
@@ -289,6 +299,19 @@ export function StartFormProvider(props: { readonly children: JSX.Element }): JS
     if (found === undefined) return
     update({ terms: { ...form().terms, [gameKind]: withCorner(form().terms[gameKind], reportedRateAt(found.rates, found.parlor, gameKind, tier), gameKind, tier) } })
   }
+  const moved = (gameKind: PlayGameKind): ReportMoved | undefined => {
+    const [found, here] = [reported(), recalledHere()]
+    const last = here?.last[gameKind]
+    return found === undefined || last === undefined || form().terms[gameKind] !== here?.terms[gameKind] ? undefined : reportMoved(last, reportedTermsAt(found.rates, { type: "listed", id: found.parlor as string as ParlorId }, gameKind, last.terms))
+  }
+  const applyReportMoved = (gameKind: PlayGameKind): void => {
+    const found = moved(gameKind)
+    if (found !== undefined) update({ terms: { ...form().terms, [gameKind]: withReportMoved(form().terms[gameKind], found) } })
+  }
+  const keepTerms = (play: Pick<PlayDraft, "venue" | "gameKind" | "date">): void => {
+    rememberPlayTerms(app.services.preferences, rates.loading ? undefined : rates(), play)
+    setRecalledHere(undefined)
+  }
   return (
     <Context.Provider
       value={{
@@ -298,6 +321,9 @@ export function StartFormProvider(props: { readonly children: JSX.Element }): JS
         rateUnreported: unreported,
         corners,
         chooseCorner,
+        reportMoved: moved,
+        applyReportMoved,
+        keepTerms,
         updatePachinko: (change) => setHeld((current) => ({ ...current, pachinko: { ...current.pachinko, ...change } })),
         updatePachislot: (change) => setHeld((current) => ({ ...current, pachislot: PachislotChoice.withChange(current.pachislot, change) })),
       }}
