@@ -67,7 +67,7 @@ export const describeSyncRefusal = (refusal: Refusal): string => {
 export const describeBookSyncProblem = (problem: BookSyncProblem): string => {
   switch (problem.type) {
     case "no-relay":
-      return "この版のPレンズでは、端末の同期を使えません。"
+      return "この版のアプリでは、端末の同期を使えません。"
     case "not-a-code":
       return "同期コードとしても招待コードとしても読めません。出ているコードを、そのまま読み取るか貼り付けてください。"
     case "unreachable":
@@ -113,7 +113,7 @@ export const standingText = (standing: LineStanding): string => {
     case "awaiting":
       return "ほかの端末の変更が届くのを待っています…"
     case "lacking":
-      return "途中の変更がひとつ以上届いておらず、その先の変更を取り込めません。変更を書いた端末で、Pレンズを開いてみてください。"
+      return "途中の変更がひとつ以上届いておらず、その先の変更を取り込めません。変更を書いた端末で、アプリを開いてみてください。"
     case "sending":
       return `送っています（${standing.waiting}件）`
     case "unreachable":

@@ -919,8 +919,9 @@ A fork makes `default/` its own, or adds a folder beside it and names it in
 
 What is in `branding/p-lens/` is not the software and is not under its
 licence: the names, the logo and the texts are the operator's, all rights
-reserved, and the GPL's section 7(e) is used to grant no right to the marks
-(`branding/p-lens/LICENSE`). `default/` is the software's, under its licence. The names of the formats the software writes — a
+reserved, and by the GPL's section 7(e) the GPL grants no right to the marks.
+Permission to use them is given one by one, and takes effect by being published
+on the official site (`branding/p-lens/LICENSE`). `default/` is the software's, under its licence. The names of the formats the software writes — a
 P-Lens book's opening comment, a play log's header, the header a device is
 named in — are the software's, and stay whatever a fork is called, so that
 what one copy writes another reads.

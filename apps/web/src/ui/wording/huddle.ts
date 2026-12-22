@@ -151,7 +151,7 @@ const describeHuddleRefusal = (refusal: Refusal): string => {
 export const describeHuddleProblem = (problem: HuddleProblem): string => {
   switch (problem.type) {
     case "no-relay":
-      return "この版のPレンズでは、ノリ打ちを使えません。"
+      return "この版のアプリでは、ノリ打ちを使えません。"
     case "not-a-huddle-code":
       return "ノリ打ちのQRコードではありません。仲間の画面のQRコードを読み取ってください。"
     case "huddle-over":

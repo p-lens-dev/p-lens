@@ -131,7 +131,7 @@ URL やアカウントの値はリポジトリに入れず、git に無視され
 | なし（初期設定） | `default/` | 名前は「マイレンズ」。汎用のロゴ、規約なし、検索エンジンには載せない（`noindex`） |
 | `p-lens` | `p-lens/` | app.p-lens.jp の「Pレンズ」。**運営者専用です。フォークでは使わないでください** |
 
-**フォークでは `default/` を自分のものにします。** 何もしなければ「マイレンズ」の名前で、検索に出ない状態で配信されます。名前とロゴは `p-lens/` のものを使う権利を許諾していません（[`apps/web/src/branding/p-lens/LICENSE`](apps/web/src/branding/p-lens/LICENSE)）。
+**フォークでは `default/` を自分のものにします。** 何もしなければ「マイレンズ」の名前で、検索に出ない状態で配信されます。`p-lens/` に含まれる名称やロゴの使用権は GPL には含まれません。個別の使用許諾については [`apps/web/src/branding/p-lens/LICENSE`](apps/web/src/branding/p-lens/LICENSE) をご覧ください。
 
 | `default/` のファイル | 置き換えるもの |
 |---|---|
@@ -319,3 +319,13 @@ curl -X PUT -H "$AUTH" -d '{"name":"e星都幻鬼","modelName":"e星都幻鬼W",
 GPL-3.0-or-later です。`packages/solid-gathering-shell` は MIT です。
 
 `apps/web/src/branding/p-lens/` にあるもの（名称「P-Lens」「Pレンズ」、ロゴとアイコン、利用規約とプライバシーポリシーの文章、配信先のアドレス）は、ソフトウェア本体ではなく app.p-lens.jp の運営者のもので、GPL の対象ではありません。フォークして配信するときはこのフォルダを使わず、`default/` を自分のものにしてください（「自分で立てる」の 0）。詳しくは [`apps/web/src/branding/p-lens/LICENSE`](apps/web/src/branding/p-lens/LICENSE) にあります。
+
+### P-Lens を使ったアプリの開発・販売
+
+P-Lens を基盤としたアプリの開発・販売も歓迎します。
+
+GPL-3.0-or-later の条件を守る限り、ソフトウェア本体の商用利用に運営者の個別の許可は必要ありません。
+
+「P-Lens」「Pレンズ」の名称やロゴを、ご自身の製品やサービスのブランドとして使用したい場合は、[公式サイト](https://p-lens.jp/)よりお気軽にご相談ください。
+
+詳しくは [`apps/web/src/branding/p-lens/LICENSE`](apps/web/src/branding/p-lens/LICENSE) をご覧ください。

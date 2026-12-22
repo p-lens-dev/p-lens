@@ -1,11 +1,10 @@
 このフォルダについて / About this folder
 ==========================================
 
-このフォルダにあるのは、P-Lens というソフトウェアではなく、それを app.p-lens.jp
-で配信している運営者（https://github.com/p-lens-dev）のものです。ソフトウェア本体
-とは別のもので、GNU General Public License の対象ではありません。
-
-対象外のもの:
+このフォルダにあるものは、P-Lens というソフトウェアを app.p-lens.jp
+で配信している運営者（https://github.com/p-lens-dev）のものです。
+以下に挙げるものはソフトウェア本体とは別のもので、GNU General Public
+License の対象ではありません。
 
 - 名称「P-Lens」「Pレンズ」と、ロゴ・アイコン（icon.png、served/ の画像）
 - 利用規約とプライバシーポリシーの文章（terms.md、privacy.md）
@@ -13,42 +12,147 @@
 
 © P-Lens contributors. All rights reserved.
 
-名称とロゴは運営者の標章です。GPL 第 7 条 (e) にもとづき、これらを使う権利は
-許諾しません。
 
-このソフトウェアをフォークして配信するときは、このフォルダは使わず、隣の
-default/ を自分のものにしてください。BRANDING を付けずにビルドすると default/
-が使われます（README の「自分で立てる」の 0）。このフォルダを使わなければ、
-ソフトウェア本体は GPL-3.0-or-later のもとで自由に使い、変更し、再配布できます。
+名称とロゴの使用
+----------------
 
-このフォルダの deployment.ts は値を書き並べるコードの形をしていて、その形は
-ソフトウェア本体と同じ GPL-3.0-or-later です。そこに書かれている名称と
-アドレスそのものは、上のとおり運営者のものです。
+名称「P-Lens」「Pレンズ」と、ロゴ・アイコンは運営者の標章です。
+GPL 第 7 条 (e) にもとづき、GPL によってこれらの標章を使用する
+商標法上の権利は許諾しません。
+
+ただし、運営者は、名称やロゴ・アイコンの使用を個別に許諾することが
+あります。
+
+個別の使用許諾は、運営者が公式サイト（https://p-lens.jp/）に
+許諾先、対象となる製品またはサービス、および使用を許諾する範囲を
+明示し、掲載することによって効力を生じます。
+
+口頭、電子メール、SNS その他の手段によるやり取りのみでは、
+使用許諾は効力を生じません。
+
+使用許諾は、公式サイトに明示された許諾先および使用範囲に限られ、
+第三者への譲渡や再許諾はできません。
+
+個別に明示されていない限り、使用許諾は、運営者による製品や
+サービスの開発、販売、運営、品質保証または推奨を意味しません。
+
+使用許諾の有無およびその終了は、GPL にもとづくソフトウェア本体の
+利用、変更および再配布の権利に影響しません。
+
+また、法令上、権利者の許諾を必要としない使用を制限するものでは
+ありません。
+
+名称やロゴの使用をご希望の方は、公式サイトよりお気軽に
+ご相談ください。
+
+
+フォークして配信するとき
+------------------------
+
+このソフトウェアをフォークして配信するときは、このフォルダは使わず、
+隣の default/ を自分のものにしてください。どちらのフォルダを使うかは、
+ビルドするときの環境変数 BRANDING で決まります（apps/web の .env
+ファイルに書くこともできます）。BRANDING を指定しなければ default/ が
+使われます。詳しくは README の「自分で立てる」の 0 をご覧ください。
+
+ソフトウェア本体は GPL-3.0-or-later のもとで自由に使い、変更し、
+再配布できます。派生アプリの販売を含め、商用での配布も歓迎します。
+
+名称やロゴの使用を個別に許諾された場合も、その許諾は明示された
+範囲に限られ、このフォルダ全体の使用を許諾するものではありません。
+
+
+deployment.ts について
+-----------------------
+
+このフォルダの deployment.ts は値を書き並べるコードの形をしていて、
+その形はソフトウェア本体と同じ GPL-3.0-or-later です。
+そこに書かれている名称とアドレスそのものは、上のとおり
+運営者のものです。
+
+
+日本語版と英語版の内容に相違がある場合は、日本語版を優先します。
 
 ------------------------------------------------------------------------
 
-What is in this folder is not the software P-Lens. It belongs to the operator
-who serves that software at app.p-lens.jp (https://github.com/p-lens-dev). It is
-separate from the software and is not covered by the GNU General Public
-License.
+The materials in this folder belong to the operator who serves the
+P-Lens software at app.p-lens.jp (https://github.com/p-lens-dev).
+The following materials are separate from the software itself and
+are not covered by the GNU General Public License.
 
-Not covered:
-
-- the names "P-Lens" and "Pレンズ", the logo and the icons (icon.png and the
-  images in served/)
-- the text of the terms of use and the privacy policy (terms.md, privacy.md)
-- the address the deployment is served at, and its landing page's
+- the names "P-Lens" and "Pレンズ", the logo and the icons
+  (icon.png and the images in served/)
+- the text of the terms of use and the privacy policy
+  (terms.md and privacy.md)
+- the addresses of the deployment and its official website
 
 © P-Lens contributors. All rights reserved.
 
-The names and the logo are the operator's marks. Under section 7(e) of the
-GPL, no right to use them is granted.
 
-To serve a fork of this software, leave this folder out and make default/,
-beside it, your own: a build given no BRANDING takes default/ (step 0 of
-"Hosting your own" in the README). With this folder left out, the software
-itself is yours to use, change and redistribute under GPL-3.0-or-later.
+Use of names and logos
+----------------------
 
-The shape of deployment.ts in this folder, code setting out values, is
-under GPL-3.0-or-later like the rest of the software. The names and
-addresses written in it are the operator's, as above.
+The names "P-Lens" and "Pレンズ", the logo and the icons are marks
+of the operator. Under section 7(e) of the GPL, the GPL grants no
+rights under trademark law to use these marks.
+
+The operator may grant individual permission to use the names,
+logo or icons.
+
+Individual permission takes effect when the operator publishes
+the identity of the recipient, the product or service concerned,
+and the permitted scope of use on the official website
+(https://p-lens.jp/).
+
+Communications alone, whether verbal, by email, through social
+media or by any other means, do not grant permission.
+
+Permission is limited to the recipient and scope of use specified
+on the official website. It may not be transferred or sublicensed
+to any third party.
+
+Unless expressly stated otherwise, permission does not imply
+that the operator develops, sells, operates, warrants or
+endorses the product or service.
+
+The granting, withholding or termination of permission does not
+affect anyone's rights to use, modify or redistribute the software
+itself under the GPL.
+
+Nothing in this notice restricts uses that do not require the
+rights holder's permission under applicable law.
+
+If you would like to use our names or logo, please feel free to
+contact us through the official website.
+
+
+Distributing a fork
+-------------------
+
+To distribute a fork of this software, leave this folder out and
+make the adjacent default/ folder your own. Which folder is used
+is decided at build time by the environment variable BRANDING,
+which may also be set in a .env file in apps/web. If BRANDING is
+not set, default/ is used. See step 0 of "Hosting your own" in
+the README for details.
+
+You are free to use, modify and redistribute the software itself
+under GPL-3.0-or-later. We welcome commercial distribution,
+including the sale of derived applications.
+
+Individual permission to use the names or logo is limited to
+the expressly permitted scope. It does not grant permission
+to use this folder in its entirety.
+
+
+About deployment.ts
+-------------------
+
+The code structure of deployment.ts, which sets out configuration
+values, is covered by GPL-3.0-or-later, like the rest of the
+software. The names and addresses it contains belong to the
+operator as described above.
+
+
+In the event of any discrepancy between the Japanese and English
+versions, the Japanese version takes precedence.

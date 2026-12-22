@@ -151,7 +151,7 @@ The name, the logo, the page's title and whether search engines index it are set
 | unset (the default) | `default/` | the name "My Lens" (マイレンズ), a plain logo, no terms, and not indexed by search engines (`noindex`) |
 | `p-lens` | `p-lens/` | "P-Lens" at app.p-lens.jp. **For its operator alone; a fork does not use it** |
 
-**A fork makes `default/` its own.** Left alone, it is served as "マイレンズ" and kept out of search results. No right to use the names and the logo in `p-lens/` is granted ([`apps/web/src/branding/p-lens/LICENSE`](apps/web/src/branding/p-lens/LICENSE)).
+**A fork makes `default/` its own.** Left alone, it is served as "マイレンズ" and kept out of search results. The GPL does not include the right to use the names and the logo in `p-lens/`. For individual permission to use them, see [`apps/web/src/branding/p-lens/LICENSE`](apps/web/src/branding/p-lens/LICENSE).
 
 | File in `default/` | What to replace |
 |---|---|
@@ -383,3 +383,17 @@ the address the deployment is served at — is not the software. It belongs to
 the operator of app.p-lens.jp and is not covered by the GPL. To serve a fork,
 leave that folder out and make `default/` your own (step 0 of "Hosting your
 own"). See [`apps/web/src/branding/p-lens/LICENSE`](apps/web/src/branding/p-lens/LICENSE).
+
+### Building and selling apps based on P-Lens
+
+You are welcome to build and sell apps based on P-Lens.
+
+As long as you comply with GPL-3.0-or-later, you need no individual permission
+from the operator to use the software itself commercially.
+
+If you would like to use the names "P-Lens" or "Pレンズ" or the logo as branding
+for your own product or service, please feel free to contact us through the
+[official website](https://p-lens.jp/).
+
+See [`apps/web/src/branding/p-lens/LICENSE`](apps/web/src/branding/p-lens/LICENSE)
+for details.
