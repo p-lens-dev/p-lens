@@ -341,6 +341,17 @@ export const withLastTerms = (form: YenTallyForm, last: LastTermsByGame): YenTal
   medalTerms: last.pachislot === undefined ? form.medalTerms : medalTermsFormOf(last.pachislot.terms),
 })
 
+/** The form at the day's parlor, on the terms each game was last on there: a game's terms typed over what the app had put in left standing. */
+export const withDayParlor = (form: YenTallyForm, parlorKey: string, last: LastTermsByGame, putIn: TermsHeld): YenTallyForm => {
+  const recalled = withLastTerms(form, last)
+  return {
+    ...form,
+    parlorKey,
+    weighingTerms: form.weighingTerms === putIn.weighingTerms ? recalled.weighingTerms : form.weighingTerms,
+    medalTerms: form.medalTerms === putIn.medalTerms ? recalled.medalTerms : form.medalTerms,
+  }
+}
+
 /** The form with what players reported of a parlor's corners put into both games' terms, to be typed over, but a game's last terms there, and those typed over what the app had put in, left standing. */
 export const withReportedRates = (form: YenTallyForm, rates: ReportedRates, parlor: SharedParlorId, last: LastTermsByGame, putIn: TermsHeld): YenTallyForm => ({
   ...form,

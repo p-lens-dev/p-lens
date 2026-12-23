@@ -11,7 +11,7 @@ import type { PlayGameKind } from "../../../core/play/play"
 import type { Submission } from "../../../parlors/port/submission-store"
 import { useApp } from "../../context"
 import { EmptyState, Loaded, Loading } from "../../primitives/states"
-import { createWait } from "../../primitives/wait"
+import { createWait, STAYS_TO_BE_READ } from "../../primitives/waiting"
 import type { Place } from "../../navigation/place"
 import { describeError } from "../../wording/errors"
 import { ViewHeader } from "../shell/ViewHeader"
@@ -54,7 +54,7 @@ export function StartPlayView(props: { readonly place: Place; readonly game: Pla
     return found?.ok === false ? found.error : undefined
   }
   /** The wait for the lists a start is chosen from, shown only where it is long enough to notice. */
-  const listsWait = createWait(() => parlors() === undefined || submissions() === undefined)
+  const listsWait = createWait(() => parlors() === undefined || submissions() === undefined, STAYS_TO_BE_READ)
   const [linked] = createResource(
     () => {
       const all = books()

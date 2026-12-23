@@ -12,6 +12,7 @@ import { createLongPress } from "../../primitives/long-press"
 import { NearEnd } from "../../primitives/near-end"
 import { CloseIcon, PlusIcon } from "../../primitives/icons"
 import { EmptyState, Loaded } from "../../primitives/states"
+import { GIVES_WAY_AT_ONCE } from "../../primitives/waiting"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { formatDay } from "../../wording/dates"
@@ -228,7 +229,7 @@ export function TalliesView(props: { readonly place: Place; readonly bookId: Boo
               </div>
             </section>
           </Show>
-          <Loaded outcome={firstRead()?.outcome}>
+          <Loaded outcome={firstRead()?.outcome} pace={GIVES_WAY_AT_ONCE}>
             {(found) => (
               <Show
                 when={found.tallies.length > 0}

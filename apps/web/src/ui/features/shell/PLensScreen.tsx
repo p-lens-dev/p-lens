@@ -36,6 +36,7 @@ import { WelcomeProvider } from "../onboarding/welcome"
 import { useSampleBook } from "../../../sample-book"
 import { FirstTouchSettings } from "../../../first-touch"
 import * as PachislotViews from "../pachislot"
+import { readAhead } from "../read-ahead/read-ahead"
 import { TallyDetail } from "../tallies/TallyDetail"
 import { TalliesView } from "../tallies/TalliesView"
 import { ReviseTallyView } from "../record-tally/ReviseTallyView"
@@ -347,7 +348,8 @@ const welcomeHeld = (place: Place): boolean =>
  * The whole screen, read off the address: which place, which hledger query,
  * and from those which panes show what. The books are asked for once here,
  * since the rail and a book's side panel both name them. Making a sample book is held here too, since
- * both the rail and the welcome open it. Once past `/`, the tab is called
+ * both the rail and the welcome open it. As it first stands, once what the
+ * screen itself asks is asked, the first book's screens are read ahead. Once past `/`, the tab is called
  * by the app's name alone: the page's title is for the way in a search finds.
  */
 export function PLensScreen(): JSX.Element {
@@ -361,6 +363,7 @@ export function PLensScreen(): JSX.Element {
   const [books] = createResource(() => app.revision(), () => app.services.session.books())
   onMount(() => {
     document.title = app.services.screenTitle
+    void readAhead(app.services)
   })
   const sampleBook = useSampleBook()
 

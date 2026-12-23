@@ -840,6 +840,13 @@ listed on 設定 → 帳簿の共有, and a play goes to it from the paper plane
 the play's row in the live list. A book's side panel
 lists its tallies first, with a ＋ beside them to add one by hand.
 
+As the app opens, the screens of the book it is entered at are asked of
+hledger ahead (`ui/features/read-ahead`), once and for that book alone: the
+calendar and the savings first, which are glanced at in a parlor, then the
+breakdown and the tallies. They are asked one at a time on the hledger every
+screen reads on, so a screen opened meanwhile waits for one answer at most;
+a second hledger would parse the book again, and gains next to nothing.
+
 The place is read off the address (`ui/navigation/place.ts`):
 
 | Address | Place | Narrow focus |

@@ -64,6 +64,23 @@ export const loadRecordingContext = (session: BookSession, bookId: BookId, membe
     )
   })
 
+/** What the form a tally is typed in on opens with: whether the member may write in the book, and the terms it keeps. */
+export type TallyOpening = Pick<RecordingContext, "canWrite" | "inferenceTerms">
+
+/** What the form a tally is typed in on opens with, read from the book as it is stored: hledger, which may still have the book to parse or other questions before this one, is not waited for. */
+export const loadTallyOpening = async (session: Pick<BookSession, "stored">, bookId: BookId, member: MemberId): Promise<Outcome<TallyOpening>> =>
+  mapOk(await session.stored(bookId), (stored) => ({ canWrite: memberCan(stored.book, member, "write"), inferenceTerms: keptInferenceTermsOf(stored.files) }))
+
+/** What a book offers a tally being typed in: the parlors it keeps, and the words its tallies are tagged with. */
+export type TallyOffers = Pick<RecordingContext, "parlors" | "userTags">
+
+/** What a book offers a tally being typed in, asked of hledger: it comes to a form already open. */
+export const loadTallyOffers = (session: Pick<BookSession, "read">, bookId: BookId): Promise<Outcome<TallyOffers>> =>
+  session.read(bookId, async (journal) => {
+    const [accounts, userTags] = await Promise.all([journal.ask(accountsRequest), askUserTags(journal)])
+    return andThen(fromHledger(accounts), (declared) => mapOk(userTags, (tags) => ({ parlors: parlorsFromDeclarations(declared), userTags: tags })))
+  })
+
 /** A tally's entry as composed from the book's prices at the moment of writing, and the rate to be written with it where the book has none for its day. */
 export interface ComposedTally {
   readonly entry: Entry

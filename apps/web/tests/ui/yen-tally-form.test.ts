@@ -7,7 +7,7 @@ import type { PlayId } from "../../src/core/play/play"
 import * as Pachinko from "../../src/core/pachinko"
 import * as Pachislot from "../../src/core/pachislot"
 import type { YenTally } from "../../src/core/tally/tally"
-import { atToldOf, emptyYenTallyForm, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, termsTypedOf, termsTypedOver, withInferred, withLastTerms, withReportedRates, yenTallyFormOf, HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, readYenTallyForm, resultOfYenTally, savingsLeftOver, cameOfNothing } from "../../src/ui/features/record-tally/yen-tally-form"
+import { atToldOf, emptyYenTallyForm, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, termsTypedOf, termsTypedOver, withDayParlor, withInferred, withLastTerms, withReportedRates, yenTallyFormOf, HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, readYenTallyForm, resultOfYenTally, savingsLeftOver, cameOfNothing } from "../../src/ui/features/record-tally/yen-tally-form"
 import { MALEHAN, dec } from "../support/values"
 
 const ID = "new" as PlayId
@@ -188,6 +188,15 @@ describe("the tally form", () => {
     const typed = { ...recalled, gameKind: "pachislot" as const, medalTerms: { rentedPerThousand: "200", exchangedPerHundred: "25" } }
     expect(withReportedRates(typed, reported, parlor, last, recalled).medalTerms).toBe(typed.medalTerms)
     expect([termsTypedOver(recalled, recalled), termsTypedOver(typed, recalled)]).toEqual([false, true])
+  })
+
+  test("is put at the day's parlor on its last terms, with what was typed before the parlor came left standing", () => {
+    const opened = emptyYenTallyForm("2026-10-04", {})
+    const last = { pachinko: { on: "2026-10-03" as IsoDate, terms: { rentedPerThousand: 1000, exchangedPerHundred: 112 }, replay: undefined, reported: undefined }, pachislot: { on: "2026-10-03" as IsoDate, terms: { rentedPerThousand: 200, exchangedPerHundred: 25 }, replay: undefined, reported: undefined } }
+    const typed = { ...opened, outlay: "12000", medalTerms: { rentedPerThousand: "47", exchangedPerHundred: "5.6" } }
+    const put = withDayParlor(typed, "listed:a", last, opened)
+    expect(put).toEqual({ ...typed, parlorKey: "listed:a", weighingTerms: { rentedPerThousand: "1000", exchangedPerHundred: "112" } })
+    expect(put.medalTerms).toBe(typed.medalTerms)
   })
 
   test("set right, opens on the terms a tally was weighed on, else those the book keeps", () => {

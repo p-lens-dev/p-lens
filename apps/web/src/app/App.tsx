@@ -17,7 +17,8 @@ import { createThemeState } from "../ui/theme/theme"
 /**
  * The app: services and theme provided once, a first book put on the
  * device where it has none, and every address handed to one screen that reads
- * the place off it — but `/`, which is only the way in. Where the books
+ * the place off it — but `/`, which is only the way in. The moment the
+ * device's books are looked for shows nothing, and says nothing. Where they
  * cannot even be listed, nothing else opens, and the way out is emptying
  * the device, offered beside why.
  */
@@ -33,11 +34,6 @@ export function App(props: { readonly services: Services; readonly crossing: Cro
   return (
     <AppProvider services={props.services} crossing={props.crossing} theme={theme} updates={updates}>
       <Switch>
-        <Match when={seeded() === undefined}>
-          <p class="p-6 text-sm text-text-muted" role="status">
-            帳簿を準備しています…
-          </p>
-        </Match>
         <Match when={seedFailure()} keyed>
           {(error) => (
             <div class="max-w-5xl">

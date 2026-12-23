@@ -22,6 +22,7 @@ import { ConfirmDialog } from "../../primitives/dialog"
 import { BooksIcon, ChevronDownIcon, CloseIcon, EditIcon, TrashIcon } from "../../primitives/icons"
 import { Select } from "../../primitives/select"
 import { Loaded } from "../../primitives/states"
+import { GIVES_WAY_AT_ONCE } from "../../primitives/waiting"
 import { toast } from "../../primitives/toast"
 import { Unfolding } from "../../primitives/unfolding"
 import { useMoves } from "../../navigation/moves"
@@ -107,9 +108,14 @@ function Facts(props: { readonly tally: TallySummary; readonly parlorName: strin
     ["レート", props.tally.gameKind === undefined || props.terms === undefined ? "--" : rateText(props.tally.gameKind, props.terms)],
     ...(props.posted ? [[POSTED_BY.label, POSTED_BY.value] as const] : []),
   ]
+  return <FactLines facts={facts()} />
+}
+
+/** Facts, a line each: what it is, and what is said of it. */
+function FactLines(props: { readonly facts: readonly (readonly [string, string])[] }): JSX.Element {
   return (
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-      <For each={facts()}>
+      <For each={props.facts}>
         {([label, value]) => (
           <>
             <dt class="text-text-muted">{label}</dt>
@@ -118,6 +124,22 @@ function Facts(props: { readonly tally: TallySummary; readonly parlorName: strin
         )}
       </For>
     </dl>
+  )
+}
+
+/** A tally's detail before hledger has said what it was: the screen in its shape, everything not known yet as dashes, with no sign of waiting. */
+function AwaitedTally(): JSX.Element {
+  return (
+    <div class="flex flex-col gap-4 p-4" aria-busy="true">
+      <p class="text-lg font-semibold text-text-primary">--</p>
+      <FactLines facts={["型式", "日付", "店舗", "台番号", "種別", "レート"].map((label) => [label, "--"] as const)} />
+      <dl class="grid grid-cols-2 gap-2">
+        <Figure label="投資" value={undefined} kind="sum" captions={[]} />
+        <Figure label="回収" value={undefined} kind="sum" captions={[]} />
+        <Figure label="実収支" value={undefined} kind="actual" captions={[]} />
+        <Figure label="期待値" value={undefined} kind="theoretical" captions={[]} />
+      </dl>
+    </div>
   )
 }
 
@@ -232,7 +254,7 @@ export function TallyDetail(props: { readonly place: Place; readonly bookId: Boo
       }
       resizeLabel="詳細パネルの幅を変える"
     >
-      <Loaded outcome={tally()}>
+      <Loaded outcome={tally()} pace={GIVES_WAY_AT_ONCE} meanwhile={<AwaitedTally />}>
         {(found) => (
           <div ref={(element) => (held.screen = element)} class="flex flex-col gap-4 p-4">
             <p data-image-part="machine" class="break-words text-lg font-semibold text-text-primary">{found.names.machineName === undefined ? NO_MACHINE : shownNameOf(app.machineNames(), found.names.machineName)}</p>

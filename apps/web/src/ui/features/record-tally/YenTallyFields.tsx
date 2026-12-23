@@ -103,7 +103,7 @@ export function ParlorField(props: { readonly editing: YenTallyEditing }): JSX.E
             allFoundUpTo={ALL_PARLORS_FOUND_UP_TO}
             matches={(key, typed) => editing.offerOf().get(key)?.matches(typed) ?? false}
             invalid={refused() || editing.nudged("parlor")}
-            onFocus={editing.nudge.settle}
+            onFocus={editing.parlorFocused}
             onTyped={editing.setParlorTyped}
             onSearching={setSearching}
           />

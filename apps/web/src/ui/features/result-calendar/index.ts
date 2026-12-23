@@ -8,6 +8,7 @@
  *   and `tally-days`, its まとめて入力, with its path and parent there;
  * - its case in `bookViewFor`, and `tally-days`'s, in `ui/features/shell/PLensScreen.tsx`;
  * - its line in `VIEWS`, in `ui/features/shell/BookSpaceSide.tsx`;
+ * - `calendarAsks` in `ui/features/read-ahead/read-ahead.ts`;
  *
  * and several books' together, which is this calendar given their results
  * added (`ui/features/consolidated/ConsolidatedResultCalendarView.tsx`,

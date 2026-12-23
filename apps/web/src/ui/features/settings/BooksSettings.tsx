@@ -16,7 +16,7 @@ import { DiceIcon, SwapIcon } from "../../primitives/icons"
 import { Loaded } from "../../primitives/states"
 import { settleTyping, TextField } from "../../primitives/text-field"
 import { toast } from "../../primitives/toast"
-import { createWait } from "../../primitives/wait"
+import { createWait, STAYS_TO_BE_READ } from "../../primitives/waiting"
 import type { Place } from "../../navigation/place"
 import { lastBackupText, standingText } from "../../wording/backup"
 import { LONGEST_TITLE } from "../../../core/journal/title"
@@ -56,7 +56,7 @@ function BookRow(props: { readonly listed: BookStanding; readonly motion: Motion
   const warned = (): boolean => ((current) => current.type === "asking" || ((current.type === "deleting" || current.type === "deleted") && current.asked))(state())
   const going = (): boolean => state().type === "deleting" || state().type === "deleted"
   /** The deletion as the screen waits on it: a book gone within the quiet never says it was going, and one that says so says it long enough to be read. */
-  const wait = createWait(() => state().type === "deleting")
+  const wait = createWait(() => state().type === "deleting", STAYS_TO_BE_READ)
   const waited = (): boolean => wait().type === "shown"
   createEffect(
     on(wait, (current) => {
@@ -257,7 +257,7 @@ function AddBook(props: { readonly titles: readonly string[] }): JSX.Element {
   const app = useApp()
   const [title, setTitle] = createSignal("")
   const [adding, setAdding] = createSignal<Adding>({ type: "typing" })
-  const wait = createWait(() => adding().type === "adding")
+  const wait = createWait(() => adding().type === "adding", STAYS_TO_BE_READ)
   const [unnamed, setUnnamed] = createSignal(app.services.unnamedTitle(props.titles))
   createEffect(
     on(

@@ -11,11 +11,13 @@ import type { RecordedTally } from "../../../core/report/recorded-tally"
 import { asideOfTally } from "../../../core/tally/aside"
 import type { PlayId } from "../../../core/play/play"
 import type { TallyAside, TallyHead, TokenTally } from "../../../core/tally/tally"
+import { Ok } from "../../../core/result/result"
 import { useApp } from "../../context"
 import { seal } from "../../../mummer"
 import { Combobox } from "../../primitives/combobox"
 import { parlorChoiceText } from "../../wording/parlor"
 import { EmptyState, Loaded } from "../../primitives/states"
+import { GIVES_WAY_AT_ONCE } from "../../primitives/waiting"
 import { toast } from "../../primitives/toast"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
@@ -111,7 +113,7 @@ export function ReviseTallyView(props: { readonly place: Place; readonly bookId:
           <Show when={!choosing.shown()}>
             <ParlorListNote failure={offered.failure()} age={offered.age()} onRefreshed={offered.readAgain} />
           </Show>
-          <Loaded outcome={revising()}>
+          <Loaded outcome={revising()} pace={GIVES_WAY_AT_ONCE}>
             {(found) => {
               const tally: TallyHead = found.recorded.tally
               const [clock, setClock] = createSignal(tally.clock)
@@ -130,7 +132,8 @@ export function ReviseTallyView(props: { readonly place: Place; readonly bookId:
                     <Match when={found.recorded.type === "yen" && found.recorded} keyed>
                       {(recorded) => (
                         <YenTallyEditor
-                          context={found.context}
+                          bookParlors={Ok(found.context.parlors)}
+                          usedTags={found.context.userTags}
                           list={offered.list()}
                           submissions={offered.submissions()}
                           bookId={props.bookId}

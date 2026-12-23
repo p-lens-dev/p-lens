@@ -5,22 +5,24 @@ import { Unfolding } from "../../primitives/unfolding"
 
 import type { Outcome } from "../../../application/errors"
 import { writtenKeepingTerms, type TermsUsed } from "../../../application/inference-terms"
-import { loadRecordingContext, recordYenTally, type RecordingContext } from "../../../application/record-tally"
+import { loadTallyOffers, loadTallyOpening, recordYenTally, type TallyOpening } from "../../../application/record-tally"
 import type { BookId } from "../../../core/book/book"
+import type { Parlor } from "../../../core/parlor/parlor"
 import type { ParlorList } from "../../../core/parlor/shared"
 import type { IsoDate } from "../../../core/calendar/calendar"
 import { NOTHING_ASIDE } from "../../../core/tally/aside"
 import type { TallyAside, YenTally } from "../../../core/tally/tally"
 import type { PlayGameKind, PlayId } from "../../../core/play/play"
+import { mapOk } from "../../../core/result/result"
 import { useApp } from "../../context"
 import { EmptyState, Loaded } from "../../primitives/states"
+import { GIVES_WAY_AT_ONCE } from "../../primitives/waiting"
 import { enterLeavesField } from "../../primitives/enter-leaves"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import type { Submission as KeptSubmission } from "../../../parlors/port/submission-store"
 import { bookNameOf } from "../../../core/catalog/catalog"
 import type { MachineId } from "../../../core/machine/machine"
-import { recalledTermsAt } from "../../../application/last-terms"
 import { rememberPlayed } from "../../../application/recently-played"
 import { BorrowedMachineChooser } from "./BorrowedMachineChooser"
 import { machineChoosingAt, TallyHeader, type MachineChoosing } from "./MachineChoosing"
@@ -28,11 +30,10 @@ import { Withheld } from "../mummer/Withheld"
 import { RECORDING, type SubmitWords } from "./form"
 import { createOffered } from "../parlor-offers/offered"
 import { ParlorListNote } from "../parlor-offers/ParlorListNote"
-import { createYenTallyEditing } from "./yen-tally-editing"
+import { createYenTallyEditing, type DayParlor } from "./yen-tally-editing"
 import { DayAndHours, EntryAndSubmit, GameKindField, HALF_ON_A_WIDE_SCREEN, MachineField, ParlorField, Weighing, SidesFields } from "./YenTallyFields"
-import { emptyYenTallyForm, withLastTerms, type YenTallyForm } from "./yen-tally-form"
+import { emptyYenTallyForm, type YenTallyForm } from "./yen-tally-form"
 import { recalledTallyParlor, writtenTallyParlor } from "./tally-parlor"
-import { offeredIdentity, offersByKey, parlorOffers, type ParlorOffer } from "../parlor-offers/parlor-offers"
 
 /**
  * The form a tally is typed into a book by hand with, by its totals, added
@@ -41,13 +42,17 @@ import { offeredIdentity, offersByKey, parlorOffers, type ParlorOffer } from "..
  * kept, the machine search shown in its place.
  */
 export function YenTallyEditor(props: {
-  readonly context: RecordingContext
+  /** The parlors the book keeps, none until hledger has said. */
+  readonly bookParlors: Outcome<readonly Parlor[]> | undefined
+  /** The words the book's tallies are tagged with, those used most first: none until hledger has said. */
+  readonly usedTags: readonly string[]
   /** The parlor list and this device's submissions: with the book's own parlors, all a tally may be said to be at. */
   readonly list: ParlorList
   readonly submissions: readonly KeptSubmission[]
   /** The book the tally is typed into, which the survey brings the person back to. */
   readonly bookId: BookId
   readonly initial: YenTallyForm
+  readonly dayParlor?: DayParlor
   /** The id of the tally, given the day its play is said to have been played. */
   readonly playIdOn: (date: IsoDate) => PlayId
   /** What is written beside the tally, as its entry says where it is set right; nothing for a tally added. */
@@ -62,16 +67,17 @@ export function YenTallyEditor(props: {
   readonly choosing: MachineChoosing
 }): JSX.Element {
   const editing = createYenTallyEditing({
-    context: props.context,
+    bookParlors: () => props.bookParlors,
     bookId: props.bookId,
-    list: props.list,
-    submissions: props.submissions,
+    list: () => props.list,
+    submissions: () => props.submissions,
     initial: props.initial,
     playIdOn: props.playIdOn,
     aside: () => props.aside,
     leftFrom: (game) => ({ type: "entry", game, bookId: props.bookId }),
     submit: props.submit,
     onRecorded: props.onRecorded,
+    ...(props.dayParlor === undefined ? {} : { dayParlor: props.dayParlor }),
     ...(props.onGameSwitched === undefined ? {} : { onGameSwitched: props.onGameSwitched }),
     ...(props.onParlorChosen === undefined ? {} : { onParlorChosen: props.onParlorChosen }),
   })
@@ -89,7 +95,7 @@ export function YenTallyEditor(props: {
         <SidesFields editing={editing} notes={<NotesButton tags={editing.form().userTags} memo={editing.form().userMemo} invalid={editing.problemAt("user-memo") !== undefined} open={notesOpen()} onToggle={() => setNotesOpen((open) => !open)} />} />
         <Unfolding open={notesOpen()} gap="-mt-5">
           <div class={HALF_ON_A_WIDE_SCREEN}>
-            <NotesRow tags={editing.form().userTags} onTagsChange={editing.set("userTags")} used={props.context.userTags} memo={editing.form().userMemo} onMemoChange={editing.set("userMemo")} memoError={editing.problemOf("user-memo")} />
+            <NotesRow tags={editing.form().userTags} onTagsChange={editing.set("userTags")} used={props.usedTags} memo={editing.form().userMemo} onMemoChange={editing.set("userMemo")} memoError={editing.problemOf("user-memo")} />
           </div>
         </Unfolding>
         <Weighing editing={editing} />
@@ -115,7 +121,9 @@ export function YenTallyEditor(props: {
  * expected to be worth, and how much of that it earned. A machine of the
  * catalog it names is put at the head of the machines played lately once
  * it is recorded, as starting a play puts one; setting a tally right does
- * not, a tally of long ago being no machine played lately.
+ * not, a tally of long ago being no machine played lately. The form is
+ * there to be typed in at once: what hledger is asked, the parlors the book
+ * keeps and the words its tallies are tagged with, comes to it as it stands.
  */
 export function AddTallyView(props: { readonly place: Place; readonly bookId: BookId; readonly choosingMachine: boolean; readonly query: string }): JSX.Element {
   const app = useApp()
@@ -123,23 +131,23 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
   const machines: Place = { kind: "tally-new-machines", bookId: props.bookId }
   const choosing = machineChoosingAt(moves, machines, () => props.choosingMachine, () => props.query)
   const fresh = app.services.newPlayId()
-  const [context] = createResource(
+  const [opening] = createResource(
+    () => props.bookId,
+    (bookId) => loadTallyOpening(app.services.session, bookId, app.services.member),
+  )
+  const [offers] = createResource(
     () => ({ bookId: props.bookId, revision: app.revision() }),
-    (source) => loadRecordingContext(app.services.session, source.bookId, app.services.member),
+    (source) => loadTallyOffers(app.services.session, source.bookId),
   )
   const offered = createOffered()
-  /** The parlor the day's last tally typed in by hand was said to be at, by its key, where it is among those offered now: none otherwise, and none the day after. */
-  const recalledParlor = (found: RecordingContext): { readonly key: string; readonly offer: ParlorOffer } | undefined => {
+  const usedTags = (): readonly string[] => ((found) => (found?.ok === true ? found.value.userTags : []))(offers())
+  const bookParlors = (): Outcome<readonly Parlor[]> | undefined => ((found) => (found === undefined ? undefined : mapOk(found, ({ parlors }) => parlors)))(offers())
+  /** The parlor the day's last tally typed in by hand was said to be at: none the day after. */
+  const recalledParlor = (): { readonly dayParlor?: DayParlor } => {
     const key = recalledTallyParlor(app.services.preferences.tallyParlor(), app.services.businessDay())
-    const offer = key === undefined ? undefined : offersByKey(parlorOffers(found.parlors, offered.list(), offered.submissions(), undefined)).get(key)
-    return key === undefined || offer === undefined ? undefined : { key, offer }
+    return key === undefined || key === "" ? {} : { dayParlor: { key, listRead: offered.read } }
   }
-  /** The form as it opens: at the day's parlor, on the terms each game was last on there. */
-  const opened = (found: RecordingContext): YenTallyForm => {
-    const form = { ...emptyYenTallyForm(app.services.businessDay(), found.inferenceTerms), gameKind: app.services.preferences.tallyGame() }
-    const at = recalledParlor(found)
-    return at === undefined ? form : withLastTerms({ ...form, parlorKey: at.key }, recalledTermsAt(app.services.preferences, offeredIdentity(at.offer)))
-  }
+  const openedOn = (found: TallyOpening): YenTallyForm => ({ ...emptyYenTallyForm(app.services.businessDay(), found.inferenceTerms), gameKind: app.services.preferences.tallyGame() })
   return (
     <MainContent header={<TallyHeader place={props.place} machines={machines} title="収支を追加" choosing={choosing} />}>
       <Withheld kind="tally">
@@ -147,15 +155,17 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
           <Show when={!choosing.shown()}>
             <ParlorListNote failure={offered.failure()} age={offered.age()} onRefreshed={offered.readAgain} />
           </Show>
-          <Loaded outcome={context()}>
+          <Loaded outcome={opening()} pace={GIVES_WAY_AT_ONCE}>
             {(found) => (
               <Show when={found.canWrite} fallback={<EmptyState title="この帳簿は閲覧のみです">記録するには、帳簿の所有者から編集者の権限を受け取ってください。</EmptyState>}>
                 <YenTallyEditor
-                  context={found}
+                  bookParlors={bookParlors()}
+                  usedTags={usedTags()}
                   list={offered.list()}
                   submissions={offered.submissions()}
                   bookId={props.bookId}
-                  initial={opened(found)}
+                  initial={openedOn(found)}
+                  {...recalledParlor()}
                   playIdOn={(date) => app.services.playIdOn(fresh, date)}
                   aside={NOTHING_ASIDE}
                   words={RECORDING}

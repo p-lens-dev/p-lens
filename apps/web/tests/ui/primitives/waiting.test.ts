@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { waitAfter, type Wait, type WaitEvent } from "../../../src/ui/primitives/wait"
+import { waitAfter, type Wait, type WaitEvent } from "../../../src/ui/primitives/waiting/wait"
 
 const after = (events: readonly WaitEvent[], from: Wait = { type: "over" }): Wait => events.reduce(waitAfter, from)
 

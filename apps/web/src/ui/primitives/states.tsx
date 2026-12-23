@@ -2,7 +2,7 @@ import { Match, Show, Switch, type JSX } from "solid-js"
 
 import type { Outcome } from "../../application/errors"
 import { describeError } from "../wording/errors"
-import { createWait } from "./wait"
+import { createWait, STAYS_TO_BE_READ, type Pace } from "./waiting"
 
 /** What is shown while something is on its way. */
 export function Loading(): JSX.Element {
@@ -15,21 +15,22 @@ export function Loading(): JSX.Element {
 
 /**
  * An answer that may not have arrived yet, drawn in each of its three states:
- * waiting, failed with what went wrong, or ready. A wait too short to
- * notice is passed over in silence, and one that is shown stays long enough
- * to be read, so an answer a moment away does not flash a sign on its way.
+ * waiting, failed with what went wrong, or ready. A wait too short to notice
+ * is passed over in silence, and a sign that is shown comes down at the
+ * place's `pace`: once it has been up long enough to be read, where none is
+ * given. Where the screen can stand in its shape before the answer is there,
+ * `meanwhile` is that, in place of silence and sign alike.
  */
 export function Loaded<T>(props: {
   readonly outcome: Outcome<T> | undefined
+  readonly pace?: Pace
+  readonly meanwhile?: JSX.Element
   readonly children: (value: T) => JSX.Element
 }): JSX.Element {
-  const wait = createWait(() => props.outcome === undefined)
+  const wait = createWait(() => props.outcome === undefined, props.pace ?? STAYS_TO_BE_READ)
   return (
     <Switch>
-      <Match when={wait().type === "shown"}>
-        <Loading />
-      </Match>
-      <Match when={wait().type === "quiet"}>{undefined}</Match>
+      <Match when={wait().type !== "over"}>{props.meanwhile ?? <Show when={wait().type === "shown"}><Loading /></Show>}</Match>
       <Match when={props.outcome?.ok === false && props.outcome.error} keyed>
         {(error) => (
           <div role="alert" class="m-4 rounded-md border border-negative/40 bg-negative/10 px-4 py-3 text-sm text-text-primary">
@@ -51,7 +52,7 @@ export function Loaded<T>(props: {
  * going blank. A wait too short to notice is passed over in silence.
  */
 export function Refreshing(props: { readonly loading: boolean; readonly children: JSX.Element }): JSX.Element {
-  const wait = createWait(() => props.loading)
+  const wait = createWait(() => props.loading, STAYS_TO_BE_READ)
   return (
     <div class="relative">
       <div class="transition-opacity" classList={{ "opacity-40": wait().type === "shown" }}>

@@ -13,7 +13,7 @@ import { Button } from "../../ui/primitives/button"
 import { Combobox } from "../../ui/primitives/combobox"
 import { Loaded } from "../../ui/primitives/states"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/primitives/tabs"
-import { createWait } from "../../ui/primitives/wait"
+import { createWait, STAYS_TO_BE_READ } from "../../ui/primitives/waiting"
 import { bookTitle } from "../../ui/wording/book"
 import { formatCount } from "../../ui/wording/numbers"
 import { parlorChoiceText, parlorNameText, parlorNote } from "../../ui/wording/parlor"
@@ -88,7 +88,7 @@ const takingText = (taking: Taking<unknown>): string => {
  * enough to be read, with the last it said.
  */
 function TakingLine(props: { readonly taking: Taking<unknown>; readonly onStop: () => void }): JSX.Element {
-  const wait = createWait(() => isBusy(props.taking))
+  const wait = createWait(() => isBusy(props.taking), STAYS_TO_BE_READ)
   const lastBusy = createMemo<Taking<unknown>>((before) => (isBusy(props.taking) ? props.taking : before), props.taking)
   const beyond = (): boolean => ((taking) => taking.type === "weighing" && taking.beyond)(lastBusy())
   return (

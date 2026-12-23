@@ -5,7 +5,7 @@ import type { HandedFile } from "../../backup/port/handover"
 import type { BookId } from "../../core/book/book"
 import { Ok } from "../../core/result/result"
 import { Button } from "../../ui/primitives/button"
-import { createWait } from "../../ui/primitives/wait"
+import { createWait, STAYS_TO_BE_READ } from "../../ui/primitives/waiting"
 import { describeError } from "../../ui/wording/errors"
 import { handOver, type ExportPorts, type ExportReport, type ExportWatch, type Made } from "../application/export"
 import { EXPORT_BEGUN, EXPORT_BROKEN, EXPORT_HANDING, EXPORT_READY, EXPORT_SAVE, EXPORT_STOP, exportReportText } from "./export-wording"
@@ -134,7 +134,7 @@ const isBusy = (working: Working): boolean => working.type === "making" || worki
  */
 export function WritingLine(props: { readonly writing: Writing }): JSX.Element {
   const working = (): Working => props.writing.working()
-  const wait = createWait(() => isBusy(working()))
+  const wait = createWait(() => isBusy(working()), STAYS_TO_BE_READ)
   const lastBusy = createMemo<Working>((before) => (isBusy(working()) ? working() : before), IDLE)
   const shown = (): Working => (working().type === "ready" ? working() : wait().type === "shown" ? lastBusy() : IDLE)
   return (
