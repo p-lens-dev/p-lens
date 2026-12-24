@@ -14,7 +14,7 @@ Pレンズ遊技会計基準 (PLAS)
 
 - Edition: 1.0.4
 - Enacted: 13 October 2026
-- Amended: 21 October 2026
+- Amended: 6 November 2026
 - Scope: P-Lens and those who use its accounting model
 - Base currencies: Japanese yen, and the balls and medals particular to each parlor
 - Basic principles: debits equal credits, honesty of the record, silence after the prize exchange
