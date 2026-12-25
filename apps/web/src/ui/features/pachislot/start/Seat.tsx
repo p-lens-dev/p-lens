@@ -1,4 +1,4 @@
-import { createMemo, createResource, Index, Show, type Accessor, type JSX } from "solid-js"
+import { createMemo, createResource, For, Index, Show, type Accessor, type JSX } from "solid-js"
 
 import { loadMachine } from "../../../../application/pachislot/formulas"
 import { weighPlay } from "../../../../application/pachislot/weighing"
@@ -7,6 +7,7 @@ import { type Formula } from "../../../../core/pachislot/formula"
 import { snapshotOf } from "../../../../core/pachislot/snapshot"
 import { selectPrior, type PriorSelection } from "../../../../core/pachislot/prior"
 import { atModesOf, hasCz, resetMatters, type AtMode } from "../../../../core/pachislot/path"
+import { isAfterReset, SETTING_CHANGES, settingChangeOf } from "../../../../core/pachislot/setting-change"
 import { atToBonusOf, counterIsSinceTrigger, type AtToBonus } from "../../../../core/pachislot/at-counter"
 import { counterBonusesOf, type Countable, type Weighing } from "../../../../core/pachislot/weighing"
 import type { PlayTerms } from "../../../../core/parlor/terms"
@@ -19,6 +20,7 @@ import { Loaded } from "../../../primitives/states"
 import { TextField } from "../../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
 import { priorName } from "../../../wording/pachislot/formula"
+import { SETTING_CHANGE, SETTING_CHANGE_TEXT, UNKNOWN_CHANGE_SAYS } from "../../../wording/pachislot/setting-change"
 import { SEAT_PROBLEM_TEXT } from "../../../wording/pachislot/play"
 import { triggerWordsOf } from "../../../wording/pachislot/trigger"
 import { useBookFavorites } from "../../live/book-favorites"
@@ -123,27 +125,28 @@ export const useSeat = (): SeatState => {
   const seat = createMemo(() => readSeat(seatForm(), counterBonuses().map((bonus) => bonus.id), weighing()?.formula.normalized))
   const firstLine = (at: string): Checkpoint | undefined => {
     const read = seat()
-    return read.ok ? seatLineOf(weighing()?.formula.normalized, read.value, start.form().pachislot.seatAfterReset, at) : undefined
+    return read.ok ? seatLineOf(weighing()?.formula.normalized, read.value, isAfterReset(start.form().pachislot.seatSettingChange), at) : undefined
   }
   return { detail, formulaSelection, priorSelection, weighing, counterBonuses, seat, atMachine, atToBonus, counterIsSinceTrigger: sinceTrigger, modes, firstLine }
 }
 
 /**
  * Whether the cabinet's settings were changed before the play, for an AT
- * machine whose ceiling is then shorter: 朝イチ after a reset, or not.
+ * machine whose ceiling is then shorter: not known until it is said.
  */
 function ResetChoice(): JSX.Element {
   const start = useStartForm()
   return (
     <div class="flex flex-col gap-1.5">
-      <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">設定変更</span>
-      <ToggleGroup
-        value={start.form().pachislot.seatAfterReset ? "reset" : "kept"}
-        onChange={(value: string | null) => value !== null && start.updatePachislot({ seatAfterReset: value === "reset" })}
+      <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">{SETTING_CHANGE}</span>
+      <ToggleGroup class="flex-nowrap gap-0"
+        value={start.form().pachislot.seatSettingChange}
+        onChange={(value: string | null) => ((said) => said !== undefined && start.updatePachislot({ seatSettingChange: said }))(settingChangeOf(value))}
+        aria-label={SETTING_CHANGE}
       >
-        <ToggleGroupItem value="kept">なし（据え置き）</ToggleGroupItem>
-        <ToggleGroupItem value="reset">あり（リセット）</ToggleGroupItem>
+        <For each={SETTING_CHANGES}>{(change) => <ToggleGroupItem value={change} class="px-2.5">{SETTING_CHANGE_TEXT[change]}</ToggleGroupItem>}</For>
       </ToggleGroup>
+      <p class="text-xs text-text-muted">{UNKNOWN_CHANGE_SAYS}</p>
     </div>
   )
 }

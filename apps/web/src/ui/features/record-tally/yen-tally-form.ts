@@ -416,7 +416,7 @@ export const pachislotToldOf = (form: YenTallyForm, bonusIds: readonly string[])
 /** An AT machine's history as typed. */
 export interface AtHistoryForm {
   readonly sinceAt: string
-  readonly afterReset: boolean
+  readonly settingChange: Pachislot.SettingChange
   /** Each AT won, in order: its games, and the triggers missed in them where counted. */
   readonly ats: readonly AtWonForm[]
   readonly since: string
@@ -427,7 +427,7 @@ export interface AtWonForm {
   readonly misses: string
 }
 
-const EMPTY_AT_HISTORY: AtHistoryForm = { sinceAt: "", afterReset: false, ats: [], since: "" }
+const EMPTY_AT_HISTORY: AtHistoryForm = { sinceAt: "", settingChange: "unknown", ats: [], since: "" }
 
 /** An AT row as it is added: nothing typed in it. */
 export const NEW_AT_WON: AtWonForm = { games: "", misses: "" }
@@ -454,7 +454,7 @@ export const atToldOf = (form: YenTallyForm): Pachislot.AtTold | undefined => {
   const outlay = Number(tidyTyped(form.outlay).replaceAll(",", "") || "0")
   const read = ats.filter((at) => at !== undefined)
   if (sinceAt === undefined || since === undefined || !Number.isFinite(outlay) || read.length < ats.length) return undefined
-  return read.length === 0 && since === 0 ? undefined : { sinceAt, afterReset: history.afterReset, ats: read, since, outlay }
+  return read.length === 0 && since === 0 ? undefined : { sinceAt, afterReset: Pachislot.isAfterReset(history.settingChange), ats: read, since, outlay }
 }
 
 /** A tally with what its play was taken to be worth; one whose hours were not said is told of by that alone. */

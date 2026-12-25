@@ -2,6 +2,7 @@ import { createMemo, createResource, createSignal, For, Show, type JSX } from "s
 
 import { firstGainingRow, huntTable } from "../../../../application/pachislot/hunt"
 import type { Basis } from "../../../../core/pachislot/formula"
+import { isAfterReset, SETTING_CHANGES, settingChangeOf, type SettingChange } from "../../../../core/pachislot/setting-change"
 import { atEndingsOf, atModesOf, deepestMisses, huntSeatsOf, huntsJustAfterMissed, resetMatters } from "../../../../core/pachislot/path"
 import { atToBonusOf, atToBonusWithoutMisses, counterShiftOf } from "../../../../core/pachislot/at-counter"
 import type { ChosenPrior, Prior } from "../../../../core/pachislot/prior"
@@ -12,6 +13,7 @@ import { Select } from "../../../primitives/select"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
 import { formatCount, theoreticalFigureText } from "../../../wording/numbers"
 import { aboutText, priorName, shareText } from "../../../wording/pachislot/formula"
+import { SETTING_CHANGE, SETTING_CHANGE_TEXT, UNKNOWN_CHANGE_SAYS } from "../../../wording/pachislot/setting-change"
 import { missedName, sinceAtName, triggerWordsOf } from "../../../wording/pachislot/trigger"
 import { TextField } from "../../../primitives/text-field"
 import { readTerms } from "../../live/start-terms"
@@ -68,7 +70,8 @@ export function HuntTable(props: {
 }): JSX.Element {
   const app = useApp()
   const start = useStartForm()
-  const [afterReset, setAfterReset] = createSignal(false)
+  const [settingChange, setSettingChange] = createSignal<SettingChange>("unknown")
+  const afterReset = (): boolean => isAfterReset(settingChange())
   const [misses, setMisses] = createSignal(0)
   const [ending, setEnding] = createSignal<string | undefined>(undefined)
   const [sinceSide, setSinceSide] = createSignal("")
@@ -108,10 +111,12 @@ export function HuntTable(props: {
       <h2 class="text-xs font-bold uppercase tracking-wide text-text-muted">天井狙い（AT終了まで）</h2>
       <div class="flex flex-wrap items-end gap-3">
         <Show when={resetMatters(props.basis.normalized)}>
-          <ToggleGroup value={afterReset() ? "reset" : "kept"} onChange={(value: string | null) => value !== null && setAfterReset(value === "reset")} aria-label="設定変更">
-            <ToggleGroupItem value="kept">設定変更なし</ToggleGroupItem>
-            <ToggleGroupItem value="reset">設定変更後</ToggleGroupItem>
-          </ToggleGroup>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-xs text-text-muted">{SETTING_CHANGE}</span>
+            <ToggleGroup class="flex-nowrap gap-0" value={settingChange()} onChange={(value: string | null) => ((said) => said !== undefined && setSettingChange(said))(settingChangeOf(value))} aria-label={SETTING_CHANGE}>
+              <For each={SETTING_CHANGES}>{(change) => <ToggleGroupItem value={change} class="px-2.5">{SETTING_CHANGE_TEXT[change]}</ToggleGroupItem>}</For>
+            </ToggleGroup>
+          </div>
         </Show>
         <Show when={endings().length > 0 && !afterReset()}>
           <div class="flex flex-col gap-1.5">
@@ -209,6 +214,7 @@ export function HuntTable(props: {
       </Show>
       <p class="text-xs text-text-muted">
         設定配分「{((weighed) => (weighed === undefined ? "--" : priorName(weighed)))(prior())}」のもとで、通常時は現金で打ち、次のATが終わるまでの平均です。
+        {resetMatters(props.basis.normalized) ? UNKNOWN_CHANGE_SAYS : ""}
         {justAfterMissed() ? ((trigger) => `${trigger.name}スルーは、${missedName("cz-missed", trigger)}の直後として出しています。`)(triggerWordsOf(props.basis.normalized)) : ""}
         {((label) => (label === undefined ? "" : `前のATが${label}だった場合の値です。`))(endingLabel())}
         {((label) => (label === undefined ? "" : `モードが「${label}」と分かっている場合の値です。`))(modeLabel())}

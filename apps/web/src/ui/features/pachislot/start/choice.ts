@@ -8,7 +8,7 @@ const FORGOTTEN_SEAT = {
   formulaId: undefined,
   prior: undefined,
   seatBonuses: {},
-  seatAfterReset: false,
+  seatSettingChange: "unknown",
   seatSinceCz: "",
   seatMisses: "",
   seatHeld: "",

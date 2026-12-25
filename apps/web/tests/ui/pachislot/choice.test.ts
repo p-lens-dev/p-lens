@@ -15,7 +15,7 @@ const nothingChosen: PachislotStart = {
   newMachineReleasedOn: "",
   seatTotal: "",
   seatBonuses: {},
-  seatAfterReset: false,
+  seatSettingChange: "unknown",
   seatSinceCz: "",
   seatMisses: "",
   seatHeld: "",

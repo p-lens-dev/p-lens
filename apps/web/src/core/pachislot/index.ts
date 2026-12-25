@@ -7,3 +7,4 @@ export { MEDAL_TERMS_BY_DEFAULT, inferredWorthOf, medalTermsOf, type AtTold, typ
 export { counterBonusesOf, type Countable } from "./weighing"
 export { lastBonusWonOf } from "./bonus-won"
 export { discriminationOf } from "./discrimination"
+export { isAfterReset, SETTING_CHANGES, settingChangeOf, type SettingChange } from "./setting-change"

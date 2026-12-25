@@ -119,7 +119,7 @@ export interface PachislotStart {
   readonly seatTotal: string
   readonly seatBonuses: Readonly<Record<string, string>>
   /** The cabinet's settings were changed before the play, for an AT machine whose ceiling is then shorter. */
-  readonly seatAfterReset: boolean
+  readonly seatSettingChange: Pachislot.SettingChange
   /** On an AT machine a CZ brings: the games since the last CZ, and the CZs missed since the last AT. */
   readonly seatSinceCz: string
   readonly seatMisses: string
@@ -142,7 +142,7 @@ export const EMPTY_PACHISLOT_START: PachislotStart = {
   newMachineReleasedOn: "",
   seatTotal: "",
   seatBonuses: {},
-  seatAfterReset: false,
+  seatSettingChange: "unknown",
   seatSinceCz: "",
   seatMisses: "",
   seatHeld: "",

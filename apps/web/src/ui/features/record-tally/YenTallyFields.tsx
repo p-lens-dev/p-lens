@@ -1,6 +1,7 @@
-import { createSignal, Index, Show, type JSX } from "solid-js"
+import { createSignal, For, Index, Show, type JSX } from "solid-js"
 
 import { identityKey } from "../../../core/parlor/parlor"
+import * as Pachislot from "../../../core/pachislot"
 import type { PlayGameKind } from "../../../core/play/play"
 import { Button } from "../../primitives/button"
 import { Combobox } from "../../primitives/combobox"
@@ -23,6 +24,7 @@ import { locateFailedText, PARLOR_DETAIL_OFFLINE, parlorChoiceText, SHOW_LISTED_
 import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import * as PachislotWording from "../../wording/pachislot/inference"
+import { SETTING_CHANGE, SETTING_CHANGE_TEXT, UNKNOWN_CHANGE_SAYS } from "../../wording/pachislot/setting-change"
 import { triggerWordsOf } from "../../wording/pachislot/trigger"
 import type { SubmitWords } from "./form"
 import { ReportMovedNote } from "../parlor-offers/ReportMovedNote"
@@ -498,10 +500,13 @@ function AtHistoryFields(props: { readonly editing: YenTallyEditing }): JSX.Elem
   return (
     <>
       <p class="text-xs text-text-muted">データカウンターの履歴</p>
-      <ToggleGroup value={history().afterReset ? "changed" : "kept"} onChange={(value: string | null) => value !== null && put({ afterReset: value === "changed" })} aria-label="着席前の設定変更">
-        <ToggleGroupItem value="kept">設定変更なし</ToggleGroupItem>
-        <ToggleGroupItem value="changed">朝イチ設定変更</ToggleGroupItem>
-      </ToggleGroup>
+      <div class="flex flex-col gap-1.5">
+        <span class="text-xs text-text-muted">着席前の{SETTING_CHANGE}</span>
+        <ToggleGroup class="flex-nowrap gap-0" value={history().settingChange} onChange={(value: string | null) => ((said) => said !== undefined && put({ settingChange: said }))(Pachislot.settingChangeOf(value))} aria-label={`着席前の${SETTING_CHANGE}`}>
+          <For each={Pachislot.SETTING_CHANGES}>{(change) => <ToggleGroupItem value={change} class="px-2.5">{SETTING_CHANGE_TEXT[change]}</ToggleGroupItem>}</For>
+        </ToggleGroup>
+        <p class="w-0 min-w-full text-xs text-text-muted">{UNKNOWN_CHANGE_SAYS}</p>
+      </div>
       <TextField label="着席時のAT間ゲーム数" value={history().sinceAt} onChange={(sinceAt) => put({ sinceAt })} inputMode="numeric" suffix="G" invalid={editing.lacked("counter")} onFocus={editing.weighNudge.settle} compact />
       <Index each={history().ats}>
         {(at, index) => (

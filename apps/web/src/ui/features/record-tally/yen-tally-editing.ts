@@ -412,7 +412,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   )
   const counterSet = (): boolean =>
     form().atHistory.sinceAt.trim() !== "" ||
-    form().atHistory.afterReset ||
+    form().atHistory.settingChange !== "unknown" ||
     form().atHistory.ats.length > 0 ||
     form().atHistory.since.trim() !== "" ||
     form().counterGames.trim() !== "" ||

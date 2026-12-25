@@ -2233,9 +2233,9 @@ only the primitives, the core and the application.
 - **An AT machine's play** keeps pachinko's log: `spins` are its regular
   games, the counter shows the games since the last AT, an AT is a jackpot
   and the counter starts over at it, and a CZ that missed is a `cz-missed`
-  event. The first line may say the settings were changed (`afterReset`)
-  and, where a CZ brings the AT, give the games since the last CZ and the
-  CZs missed (`counter.sinceCz`, `counter.misses`), and what a 有利区間 still
+  event. The first line may say the settings were changed (`afterReset`;
+  a change not known of is taken for none, `SettingChange`) and, where a CZ
+  brings the AT, give the games since the last CZ and the CZs missed (`counter.sinceCz`, `counter.misses`), and what a 有利区間 still
   carrying on held (`counter.held`). An AT's end is an `at-ended` event on
   the games it was won on — completed, its sets, its medals, each optional —
   asked for once an AT is won on a machine where it tells the engine
@@ -4003,7 +4003,7 @@ is not written out here a second time.
 | 液晶ゲーム数の加算 | LCD rate (`lcdRate`) |
 | 実ゲーム数で数える天井 | a CZ's or side bonus's games (`games`) |
 | pt・周期で数える天井 | ceiling unit (`ceilingUnit`: a name and `perGame`) |
-| 設定変更（リセット） | setting change (`afterReset`) |
+| 設定変更（リセット） | setting change (`SettingChange`, `afterReset`) |
 | 有利区間 / 有利区間の上限 | 有利区間 / cap (`cap`), counted from its lowest point |
 | 引き戻し | window (`window`) |
 | 完走 / 完走率 | completion (`completed`, `completion`) |

@@ -139,17 +139,19 @@ describe("the tally form", () => {
   test("tells an AT machine's setting level its history: every AT typed, its CZs missed where counted, and the games since sitting and since the last AT", () => {
     const form = { ...emptyYenTallyForm("2026-10-04", {}), gameKind: "pachislot" as const, outlay: "15,000" }
     const history = (atHistory: typeof form.atHistory) => atToldOf({ ...form, atHistory })
-    expect(history({ sinceAt: "120", afterReset: false, ats: [{ games: "300", misses: "" }, { games: "", misses: "" }, { games: "88", misses: "２" }], since: "40" })).toEqual({
+    expect(history({ sinceAt: "120", settingChange: "unknown", ats: [{ games: "300", misses: "" }, { games: "", misses: "" }, { games: "88", misses: "２" }], since: "40" })).toEqual({
       sinceAt: 120,
       afterReset: false,
       ats: [{ games: 300, misses: undefined }, { games: 88, misses: 2 }],
       since: 40,
       outlay: 15000,
     })
-    expect(history({ sinceAt: "", afterReset: true, ats: [], since: "" })).toBeUndefined()
-    expect(history({ sinceAt: "", afterReset: true, ats: [{ games: "0", misses: "" }], since: "" })).toBeUndefined()
-    expect(history({ sinceAt: "", afterReset: true, ats: [{ games: "300", misses: "x" }], since: "" })).toBeUndefined()
-    expect(history({ sinceAt: "", afterReset: true, ats: [], since: "250" })?.since).toBe(250)
+    expect(history({ sinceAt: "", settingChange: "changed", ats: [], since: "" })).toBeUndefined()
+    expect(history({ sinceAt: "", settingChange: "changed", ats: [{ games: "0", misses: "" }], since: "" })).toBeUndefined()
+    expect(history({ sinceAt: "", settingChange: "changed", ats: [{ games: "300", misses: "x" }], since: "" })).toBeUndefined()
+    expect(history({ sinceAt: "", settingChange: "changed", ats: [], since: "250" })?.since).toBe(250)
+    const afterReset = (["unknown", "none", "changed"] as const).map((settingChange) => history({ sinceAt: "", settingChange, ats: [], since: "250" })?.afterReset)
+    expect(afterReset).toEqual([false, false, true])
   })
   test("reads a pachinko play's terms as typed: whole balls rented, an exchange to six places, each more than none", () => {
     expect(readWeighingTerms({ rentedPerThousand: "250", exchangedPerHundred: "28" })).toEqual({ rentedPerThousand: 250, exchangedPerHundred: 28 })
