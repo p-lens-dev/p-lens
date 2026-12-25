@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test"
 
-import { czMissedAt } from "../../../src/core/pachislot/path"
+import { startsOverAtBonus } from "../../../src/core/pachislot/at-counter"
+import { czMissedAt, missedOn, pathOf, standingOf } from "../../../src/core/pachislot/path"
 import { checkpointForReading, countCheckpoint } from "../../../src/core/pachislot/reading"
 import { stepsOf, withStepRemoved, withStepRevised, type Step } from "../../../src/core/pachislot/revision"
-import type { Checkpoint } from "../../../src/core/play-log/checkpoint"
-import { checkpointsForReading } from "../../../src/core/play-log/live"
+import { appendCheckpoint, parsePlayLog, type Checkpoint } from "../../../src/core/play-log/checkpoint"
+import { checkpointsForReading, liveSummary } from "../../../src/core/play-log/live"
 
 const AT = "2026-10-08T12:00:00.000Z"
 
@@ -95,7 +96,7 @@ describe("an AT machine's log", () => {
 
   test("drops an AT's result with the AT it told of, and counts the readings after on from the seat again", () => {
     const log = atLog()
-    const revised = withStepRevised(log, 2, { type: "at-reading", input: { sinceAt: 610, outlay: 9000, replay: undefined, at: AT }, ended: "going", afterMissedAt: false })
+    const revised = withStepRevised(log, 2, { type: "at-reading", input: { sinceAt: 610, outlay: 9000, replay: undefined, at: AT }, ended: "going", startsOver: false, afterMissedAt: false })
     expect(revised).toEqual({ ok: false, error: { type: "counter-went-back", expectedAtLeast: 610, index: 4 } })
     const withoutLast = withStepRemoved(log, 4)
     const removed = withStepRemoved(withoutLast.ok ? withoutLast.value : log, 2)
@@ -104,5 +105,57 @@ describe("an AT machine's log", () => {
       [100, undefined],
       [220, "cz-missed"],
     ])
+  })
+})
+
+describe("the games typed at a machine whose bonus short of the AT starts them again", () => {
+  const machine = { schemaVersion: 0, bet: 3, tables: [], atRules: { base: 40, at: "at", trigger: "cz", modes: [{ id: "cz", atCeiling: 999 }], bonusMiss: "restarts" as const } }
+  const seat: Checkpoint = { spins: 0, outlay: 0, at: AT, counter: { spins: 100 } }
+  const bonusAt = (sinceAt: number, log: readonly Checkpoint[], startsOver: boolean): readonly Checkpoint[] => {
+    const made = typedAt(sinceAt, log)
+    return made.ok ? [...log, ...missedOn(made.value, "bonus-missed", startsOver)] : log
+  }
+  const typedAt = (sinceAt: number, log: readonly Checkpoint[]) => checkpointsForReading(log, { counterSpins: sinceAt, outlay: undefined, replay: undefined, counterJackpots: undefined, at: AT, jackpot: false }, false)
+  const going = (sinceAt: number, log: readonly Checkpoint[]): readonly Checkpoint[] => {
+    const made = typedAt(sinceAt, log)
+    return made.ok ? [...log, ...made.value] : log
+  }
+  const sinceOf = (log: readonly Checkpoint[]): number | undefined => ((path) => (path === undefined ? undefined : standingOf(path, machine).sinceAt))(pathOf(log))
+
+  test("are none at the bonus, and go on from it as the play stands", () => {
+    const won = bonusAt(300, [seat], startsOverAtBonus(machine, [seat]))
+    expect(liveSummary(won).counterNow).toBe(0)
+    const on = going(50, won)
+    expect(on.at(-1)?.spins).toBe(250)
+    expect(liveSummary(on).counterNow).toBe(50)
+    expect(sinceOf(on)).toBe(50)
+  })
+
+  test("follow a revision before the bonus, and the bonus stays one that starts them again", () => {
+    const log = going(50, bonusAt(300, [seat], true))
+    const first = stepsOf(log)[0] as Extract<Step, { type: "at-reading" }>
+    expect(withStepRevised(log, 0, first)).toEqual({ ok: true, value: log })
+    const later = withStepRevised(log, 0, { ...first, input: { ...first.input, sinceAt: 320 } })
+    expect(later.ok && later.value.map((line) => line.spins)).toEqual([0, 220, 270])
+    expect(later.ok && sinceOf(later.value)).toBe(50)
+  })
+
+  test("run on past the bonus in a log that counted so, revised or gone on with", () => {
+    const old = going(350, bonusAt(300, [seat], false))
+    expect(old.at(-1)?.spins).toBe(250)
+    expect(startsOverAtBonus(machine, old)).toBe(false)
+    expect(withStepRevised(old, 0, stepsOf(old)[0] as Step)).toEqual({ ok: true, value: old })
+    expect(liveSummary(old).counterNow).toBe(350)
+  })
+
+  test("start again only at a bonus on such a machine, never at a CZ missed", () => {
+    expect(missedOn([seat], "cz-missed", true)[0]?.event).toEqual({ kind: "cz-missed" })
+    expect(startsOverAtBonus(undefined, [seat])).toBe(false)
+    expect(startsOverAtBonus({ ...machine, atRules: { ...machine.atRules, bonusMiss: "counted" } }, [seat])).toBe(false)
+  })
+
+  test("are kept as they were counted when the log is written and read back", () => {
+    const log = going(50, bonusAt(300, [seat], true))
+    expect(parsePlayLog(log.reduce(appendCheckpoint, ""))).toEqual({ ok: true, value: log })
   })
 })

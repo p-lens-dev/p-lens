@@ -13,7 +13,7 @@ import { describeError } from "../../../wording/errors"
 import { FIELD_PROBLEM_TEXT } from "../../../wording/fields"
 import { describeStepRefusal } from "../../../wording/pachislot/formula"
 import { REMOVE_READING } from "../../../wording/pachislot/play"
-import type { TriggerWords } from "../../../wording/pachislot/trigger"
+import { missedName, typedSinceName, type TriggerWords } from "../../../wording/pachislot/trigger"
 import { readAtReadingForm, type AtReadingForm } from "./at-reading-form"
 import { HandedDetail } from "./HandedDetail"
 import type { Post } from "./NoticeBoard"
@@ -40,9 +40,8 @@ const endedName = (ended: Ended, trigger: TriggerWords | undefined): string => {
     case "going":
       return "通常"
     case "cz-missed":
-      return trigger?.missed ?? ""
     case "bonus-missed":
-      return trigger?.bonusMissed ?? ""
+      return missedName(ended, trigger)
     case "at":
       return "AT当選"
   }
@@ -78,6 +77,8 @@ export function StepReviser(props: {
   readonly bonuses: readonly Countable[]
   /** What brings the machine's AT where a CZ or a bonus does, so that a reading's games may have ended in one missed; none where the AT is won directly. */
   readonly trigger: TriggerWords | undefined
+  /** Whether a bonus that missed the AT starts the games typed after it again, as the play counts. */
+  readonly startsOver: boolean
   readonly rewrite: Write
   readonly post: Post
   readonly onRemove: () => Promise<Written<RevisionRefusal>>
@@ -103,7 +104,7 @@ export function StepReviser(props: {
       return read.ok ? { type: "reading", input: { ...withHeld(read.value), at: props.step.input.at } } : undefined
     }
     const read = readAtReadingForm(atReading())
-    return read.ok ? { type: "at-reading", input: { ...withHeld(read.value), at: props.step.input.at }, ended: ended(), afterMissedAt: props.step.afterMissedAt } : undefined
+    return read.ok ? { type: "at-reading", input: { ...withHeld(read.value), at: props.step.input.at }, ended: ended(), startsOver: props.startsOver, afterMissedAt: props.step.afterMissedAt } : undefined
   }
   const kept = async (written: Promise<Written<RevisionRefusal>>): Promise<boolean> => {
     setState({ type: "keeping" })
@@ -131,7 +132,7 @@ export function StepReviser(props: {
   const unread = (): boolean => nudge.red() && revised() === undefined
   props.post(() => {
     const current = state()
-    if (current.type === "refused") return { tone: "refused", said: describeStepRefusal(current.refusal, (id) => props.bonuses.find((bonus) => bonus.id === id)?.label ?? id) }
+    if (current.type === "refused") return { tone: "refused", said: describeStepRefusal(current.refusal, (id) => props.bonuses.find((bonus) => bonus.id === id)?.label ?? id, typedSinceName(props.startsOver)) }
     return current.type === "failed" ? { tone: "failed", said: describeError(current.error) } : undefined
   })
   return (
@@ -155,10 +156,10 @@ export function StepReviser(props: {
               }}
               aria-label="このゲーム数の終わり方"
             >
-              <Index each={ENDED.filter((each) => (each !== "cz-missed" || props.trigger !== undefined) && (each !== "bonus-missed" || props.trigger?.bonusMissed !== undefined))}>{(each) => <ToggleGroupItem value={each()}>{endedName(each(), props.trigger)}</ToggleGroupItem>}</Index>
+              <Index each={ENDED.filter((each) => (each !== "cz-missed" || props.trigger?.missed !== undefined) && (each !== "bonus-missed" || props.trigger?.bonusMissed !== undefined))}>{(each) => <ToggleGroupItem value={each()}>{endedName(each(), props.trigger)}</ToggleGroupItem>}</Index>
             </ToggleGroup>
             <div class="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-end gap-1.5">
-              <TextField label="AT間G" value={atReading().sinceAt} onChange={(sinceAt) => setAtReading({ ...atReading(), sinceAt })} inputMode="numeric" suffix="G" invalid={unread()} onFocus={nudge.settle} compact />
+              <TextField label={`${typedSinceName(props.startsOver)}G`} value={atReading().sinceAt} onChange={(sinceAt) => setAtReading({ ...atReading(), sinceAt })} inputMode="numeric" suffix="G" invalid={unread()} onFocus={nudge.settle} compact />
               <TextField label="投資" value={atReading().outlay} onChange={(outlay) => setAtReading({ ...atReading(), outlay })} inputMode="numeric" suffix="円" invalid={unread()} onFocus={nudge.settle} compact />
               <TextField label="貯メダル" value={atReading().replay} onChange={(replay) => setAtReading({ ...atReading(), replay })} inputMode="numeric" suffix="枚" invalid={unread()} onFocus={nudge.settle} compact />
               <TextField label="持ちメダル" value={atReading().held} onChange={(held) => setAtReading({ ...atReading(), held })} inputMode="numeric" suffix="枚" invalid={unread()} onFocus={nudge.settle} compact />

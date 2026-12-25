@@ -11,7 +11,7 @@ import type { IsoDate } from "../../../core/calendar/calendar"
 import { slashDay } from "../dates"
 import { amountText, formatCount, signedAmountText, UNSEEN_THEORETICAL, type Amount } from "../numbers"
 import { seal } from "../../../mummer"
-import type { TriggerWords } from "./trigger"
+import { missedName, type TriggerWords } from "./trigger"
 import { settingLevelMark, settingLevelText } from "./setting-level"
 import { discriminationGradeOf, discriminationPointsOf } from "../../../core/pachislot/discrimination"
 import type { TappableKind } from "../../../core/pachislot/weighing"
@@ -188,10 +188,10 @@ export const signedMedalsText = (medals: Amount<number>): string => `${signedAmo
 export const aboutText = (value: number, unit: "G" | "枚"): string => `約${formatCount(Math.round(value))}${unit}`
 
 /** Why an AT machine's reading cannot be kept as it stands. */
-export const describeAtReadingRefusal = (refusal: ReadingRefusal): string => {
+export const describeAtReadingRefusal = (refusal: ReadingRefusal, sinceName: string): string => {
   switch (refusal.type) {
     case "counter-went-back":
-      return `AT間のゲーム数は、少なくとも${formatCount(refusal.expectedAtLeast)}Gのはずです。記録していないATがあったなら、足して記録できます。`
+      return `${sinceName}のゲーム数は、少なくとも${formatCount(refusal.expectedAtLeast)}Gのはずです。記録していないATがあったなら、足して記録できます。`
     case "outlay-went-back":
       return `投資（累計）は、前に記録した¥${amountText(seal.play(refusal.atLeast))}より少なくはなりません。`
     case "replay-went-back":
@@ -210,9 +210,8 @@ const takenName = (taken: TakeBackRefusal["taken"], trigger: TriggerWords): stri
     case "at":
       return "AT当選"
     case "cz-missed":
-      return trigger.missed
     case "bonus-missed":
-      return trigger.bonusMissed ?? "ATなしボーナス"
+      return missedName(taken, trigger)
   }
 }
 
@@ -242,7 +241,7 @@ export const describeCounterRefusal = (refusal: CounterRefusal, bonusLabel: (id:
 }
 
 /** Why a reading cannot be set right or taken away as asked: that a later record could not follow, and what it would need. */
-export const describeStepRefusal = (refusal: RevisionRefusal, bonusLabel: (id: string) => string): string => {
+export const describeStepRefusal = (refusal: RevisionRefusal, bonusLabel: (id: string) => string, sinceName: string): string => {
   const where = "この変更だと、あとの記録と食い違います。"
   switch (refusal.type) {
     case "total-went-back":
@@ -250,7 +249,7 @@ export const describeStepRefusal = (refusal: RevisionRefusal, bonusLabel: (id: s
     case "bonus-went-back":
       return `${where}${bonusLabel(refusal.id)}の回数が、${formatCount(refusal.atLeast)}回より少なくなってしまいます。`
     case "counter-went-back":
-      return `${where}AT間のゲーム数が、少なくとも${formatCount(refusal.expectedAtLeast)}Gのはずになります。`
+      return `${where}${sinceName}のゲーム数が、少なくとも${formatCount(refusal.expectedAtLeast)}Gのはずになります。`
     case "outlay-went-back":
       return `${where}投資（累計）が、¥${amountText(seal.play(refusal.atLeast))}より少なくなってしまいます。`
     case "replay-went-back":

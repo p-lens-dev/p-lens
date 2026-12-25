@@ -1,6 +1,7 @@
 import { Show, type JSX } from "solid-js"
 
 import type { Play } from "../../../../core/live-play/draft-reading"
+import { startsOverAtBonus } from "../../../../core/pachislot/at-counter"
 import { daySeenOf } from "../../../../core/pachislot/observation"
 import { atEndingsOf, type AtEnding } from "../../../../core/pachislot/path"
 import { counterBonusesOf, counterBonusOf, type Countable } from "../../../../core/pachislot/weighing"
@@ -44,7 +45,7 @@ export function HuddlePlay(props: { readonly play: Shown }): JSX.Element {
     <Show when={checkpointsOf(props.play)} keyed>
       {(checkpoints) => (
         <div class="flex flex-col gap-3">
-          <Timeline checkpoints={checkpoints} bonuses={bonuses()} trigger={triggerWordsOf(weighing()?.formula.normalized)} endings={endings()} revising={undefined} onRevise={undefined} onMerge={undefined} strip />
+          <Timeline checkpoints={checkpoints} bonuses={bonuses()} trigger={triggerWordsOf(weighing()?.formula.normalized)} startsOver={startsOverAtBonus(weighing()?.formula.normalized, checkpoints)} endings={endings()} revising={undefined} onRevise={undefined} onMerge={undefined} strip />
           <Show when={atRules()} fallback={<PlayFigures ordered={checkpoints} terms={props.play.venue.terms} bonuses={bonuses()} day={daySeenOf(checkpoints, shownAs())} />}>
             <AtFigures ordered={checkpoints} terms={props.play.venue.terms} normalized={weighing()?.formula.normalized ?? NO_MACHINE} />
           </Show>

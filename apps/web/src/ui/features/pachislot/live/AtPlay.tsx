@@ -19,7 +19,7 @@ import { FIELD_PROBLEM_TEXT } from "../../../wording/fields"
 import { amountText, formatCount } from "../../../wording/numbers"
 import { seal } from "../../../../mummer"
 import { describeAtReadingRefusal, describeTakeBackRefusal } from "../../../wording/pachislot/formula"
-import { triggerWordsOf, type TriggerWords } from "../../../wording/pachislot/trigger"
+import { atCeilingName, missedName, sinceAtName, triggerWordsOf, typedSinceName, type TriggerWords } from "../../../wording/pachislot/trigger"
 import type { Post } from "./NoticeBoard"
 import { HandedDetail } from "./HandedDetail"
 import { type AtReadingForm, type AtReadingProblem, type AtStanding, atReadingFrom, readAtReadingForm } from "./at-reading-form"
@@ -54,7 +54,7 @@ export function AtFigures(props: { readonly ordered: readonly Checkpoint[]; read
     <dl class="grid grid-cols-3 gap-2">
       <Tile label="現金投資" value={summary().outlay === undefined ? "--" : `¥${amountText(seal.play(summary().outlay ?? 0))}`} />
       <Tile label="打ったゲーム数" value={formatCount(summary().spins)} note="G" />
-      <Tile label="AT間のゲーム数" value={formatCount(standing()?.sinceAt ?? 0)} note="G" />
+      <Tile label={`${sinceAtName(props.normalized)}のゲーム数`} value={formatCount(standing()?.sinceAt ?? 0)} note="G" />
       <Show when={cz()}>
         <Tile label={`${trigger().name}間のゲーム数`} value={formatCount(standing()?.sinceTrigger ?? 0)} note="G" />
       </Show>
@@ -72,7 +72,7 @@ export function AtFigures(props: { readonly ordered: readonly Checkpoint[]; read
         <Tile label={cz() ? `${trigger().name}天井まで` : "天井まで"} value={formatCount(ceilings()?.trigger ?? 0)} note="G" />
       </Show>
       <Show when={ceilings()?.at !== undefined}>
-        <Tile label="AT間天井まで" value={formatCount(ceilings()?.at ?? 0)} note="G" />
+        <Tile label={`${atCeilingName(props.normalized)}まで`} value={formatCount(ceilings()?.at ?? 0)} note="G" />
       </Show>
       <Show when={ceilings()?.zone} keyed>
         {(zone) => (
@@ -214,9 +214,8 @@ const keptAs = (ended: Ended, trigger: TriggerWords): string => {
     case "going":
       return "記録しました"
     case "cz-missed":
-      return `${trigger.missed}を記録しました`
     case "bonus-missed":
-      return `${trigger.bonusMissed ?? "ATなしボーナス"}を記録しました`
+      return `${missedName(ended, trigger)}を記録しました`
     case "at":
       return "AT当選を記録しました"
   }
@@ -242,6 +241,8 @@ export interface AtReading {
   readonly problemOf: (field: keyof AtReadingForm) => AtReadingProblem | undefined
   readonly red: Accessor<boolean>
   readonly settle: () => void
+  /** What the games typed are called, by what they are counted from. */
+  readonly sinceName: Accessor<string>
 }
 
 /**
@@ -251,9 +252,10 @@ export interface AtReading {
  * play until something is typed. Sent as a reading, as an AT won — the
  * moment the counter is about to start over — or, where a CZ brings the AT,
  * as a CZ that missed. A counter that went back means an AT came that was
- * not written down, which can be added.
+ * not written down, which can be added. Where the play counts from its last
+ * bonus too (`startsOver`), one that missed the AT starts the games again.
  */
-export const createAtReading = (standing: () => AtStanding, trigger: () => TriggerWords, write: Write, post: Post): AtReading => {
+export const createAtReading = (standing: () => AtStanding, trigger: () => TriggerWords, startsOver: () => boolean, write: Write, post: Post): AtReading => {
   const app = useApp()
   const standingForm = createMemo(() => atReadingFrom(standing()))
   const [form, setForm] = createSignal<AtReadingForm>(standingForm())
@@ -265,6 +267,7 @@ export const createAtReading = (standing: () => AtStanding, trigger: () => Trigg
   )
   const [sending, setSending] = createSignal<Sending>({ type: "typing" })
   const nudge = createNudge()
+  const sinceName = () => typedSinceName(startsOver())
   const read = () => readAtReadingForm(form())
   const problemOf = (field: keyof AtReadingForm): AtReadingProblem | undefined => {
     const found = read()
@@ -292,7 +295,7 @@ export const createAtReading = (standing: () => AtStanding, trigger: () => Trigg
           { counterSpins: reading.value.sinceAt, outlay: reading.value.outlay, replay: reading.value.replay, ...(reading.value.held === undefined ? {} : { held: reading.value.held }), handed: reading.value.handed, counterJackpots: undefined, at, jackpot: ended === "at" },
           missedAt,
         ),
-        (checkpoints) => (ended === "cz-missed" || ended === "bonus-missed" ? missedOn(checkpoints, ended) : checkpoints),
+        (checkpoints) => (ended === "cz-missed" || ended === "bonus-missed" ? missedOn(checkpoints, ended, startsOver()) : checkpoints),
       ),
     )
     setSending(sendingOf(written, ended))
@@ -314,13 +317,13 @@ export const createAtReading = (standing: () => AtStanding, trigger: () => Trigg
     if (found !== undefined)
       return {
         tone: "refused",
-        said: describeAtReadingRefusal(found.refusal),
+        said: describeAtReadingRefusal(found.refusal, sinceName()),
         ...(found.refusal.type === "counter-went-back" ? { action: { label: "記録漏れのATを足して記録", onPress: () => void send(found.ended, true) } } : {}),
       }
     const error = failure()
     return error === undefined ? undefined : { tone: "failed", said: describeError(error) }
   })
-  return { form, typed, send, problemOf, red: nudge.red, settle: nudge.settle }
+  return { form, typed, send, problemOf, red: nudge.red, settle: nudge.settle, sinceName }
 }
 
 /**
@@ -342,7 +345,7 @@ export function AtReadingComposer(props: { readonly reading: AtReading }): JSX.E
     >
       <div class="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-end gap-1.5">
         <TextField
-          label="AT間G"
+          label={`${props.reading.sinceName()}G`}
           value={props.reading.form().sinceAt}
           onChange={(sinceAt) => props.reading.typed({ sinceAt })}
           inputMode="numeric"
@@ -474,8 +477,8 @@ export function AtCounting(props: {
         <span class="ml-2 font-normal normal-case text-text-muted">長押しで1つ戻します</span>
       </h3>
       <div class="grid grid-cols-4 gap-2">
-        <Show when={hasCz(props.normalized)}>
-          <EventTile label={triggerWordsOf(props.normalized).missed} count={counted("cz-missed")} onPress={() => keep("cz-missed")} onLongPress={() => takeBack("cz-missed")} />
+        <Show when={hasCz(props.normalized) ? triggerWordsOf(props.normalized).missed : undefined} keyed>
+          {(label) => <EventTile label={label} count={counted("cz-missed")} onPress={() => keep("cz-missed")} onLongPress={() => takeBack("cz-missed")} />}
         </Show>
         <Show when={triggerWordsOf(props.normalized).bonusMissed} keyed>
           {(label) => <EventTile label={label} count={counted("bonus-missed")} onPress={() => keep("bonus-missed")} onLongPress={() => takeBack("bonus-missed")} />}

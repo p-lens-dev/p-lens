@@ -12,7 +12,7 @@ import { feelTap } from "../../../primitives/vibration"
 import { formatMoment } from "../../../wording/dates"
 import { amountText, formatCount } from "../../../wording/numbers"
 import { MERGE_READINGS, mergeSays } from "../../../wording/pachislot/play"
-import { triggerWordsOf, type TriggerWords } from "../../../wording/pachislot/trigger"
+import { missedName, triggerWordsOf, typedSinceName, type TriggerWords } from "../../../wording/pachislot/trigger"
 import { seal } from "../../../../mummer"
 
 /** A line worth a row: a reading of the counter, the outlay or the medals drawn from savings, or an AT won — not a tap on a tile. */
@@ -41,7 +41,7 @@ interface Row {
 /** What the seat as it was found is called, written small beside its moment — at a card's top right. */
 const SEAT_NAME = "着席"
 
-function ReadingRow(props: { readonly checkpoint: Checkpoint; readonly seat: boolean; readonly bonuses: readonly Countable[]; readonly trigger: TriggerWords; readonly endings: readonly AtEnding[]; readonly strip: boolean }): JSX.Element {
+function ReadingRow(props: { readonly checkpoint: Checkpoint; readonly seat: boolean; readonly bonuses: readonly Countable[]; readonly trigger: TriggerWords; readonly startsOver: boolean; readonly endings: readonly AtEnding[]; readonly strip: boolean }): JSX.Element {
   const counted = (): string =>
     props.bonuses
       .flatMap((bonus) => {
@@ -70,7 +70,7 @@ function ReadingRow(props: { readonly checkpoint: Checkpoint; readonly seat: boo
           {(total) => <span class="text-text-muted" classList={{ "ml-3": !props.strip }}>累計 {formatCount(total)}G</span>}
         </Show>
         <Show when={props.checkpoint.counter?.total === undefined ? props.checkpoint.counter?.spins : undefined} keyed>
-          {(sinceAt) => <span class="text-text-muted" classList={{ "ml-3": !props.strip }}>AT間 {formatCount(sinceAt)}G</span>}
+          {(sinceAt) => <span class="text-text-muted" classList={{ "ml-3": !props.strip }}>{typedSinceName(props.startsOver)} {formatCount(sinceAt)}G</span>}
         </Show>
         <Show when={counted() !== ""}>
           <span class="text-text-muted" classList={{ "ml-3": !props.strip }}>{counted()}</span>
@@ -83,10 +83,10 @@ function ReadingRow(props: { readonly checkpoint: Checkpoint; readonly seat: boo
         <span class="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-xs font-semibold text-text-secondary">終了</span>
       </Show>
       <Show when={props.checkpoint.event?.kind === "cz-missed"}>
-        <span class="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-xs font-semibold text-text-secondary">{props.trigger.missed}</span>
+        <span class="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-xs font-semibold text-text-secondary">{missedName("cz-missed", props.trigger)}</span>
       </Show>
       <Show when={props.checkpoint.event?.kind === "bonus-missed"}>
-        <span class="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-xs font-semibold text-text-secondary">{props.trigger.bonusMissed ?? "ATなしボーナス"}</span>
+        <span class="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-xs font-semibold text-text-secondary">{missedName("bonus-missed", props.trigger)}</span>
       </Show>
       <Show when={props.checkpoint.event?.kind === "jackpot"}>
         <span class="shrink-0 rounded bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-contrast">
@@ -134,6 +134,8 @@ export function Timeline(props: {
   readonly bonuses: readonly Countable[] | undefined
   /** What the machine's trigger is called, a CZ where no formula is at hand to say. */
   readonly trigger?: TriggerWords
+  /** Whether the play counts the games typed from its last bonus as from its last AT (`startsOverAtBonus`). */
+  readonly startsOver?: boolean
   /** The ways the machine's AT ends, by which an AT's end is named; none where no formula is at hand to say. */
   readonly endings?: readonly AtEnding[]
   readonly revising: number | undefined
@@ -193,7 +195,7 @@ export function Timeline(props: {
                 when={row.step !== undefined}
                 fallback={
                   <div class={shape()}>
-                    <ReadingRow checkpoint={row.checkpoint} seat={row.seat} bonuses={bonuses()} trigger={props.trigger ?? triggerWordsOf(undefined)} endings={props.endings ?? []} strip={strip()} />
+                    <ReadingRow checkpoint={row.checkpoint} seat={row.seat} bonuses={bonuses()} trigger={props.trigger ?? triggerWordsOf(undefined)} startsOver={props.startsOver ?? false} endings={props.endings ?? []} strip={strip()} />
                   </div>
                 }
               >
@@ -207,7 +209,7 @@ export function Timeline(props: {
                     props.onRevise(row.step)
                   }}
                 >
-                  <ReadingRow checkpoint={row.checkpoint} seat={row.seat} bonuses={bonuses()} trigger={props.trigger ?? triggerWordsOf(undefined)} endings={props.endings ?? []} strip={strip()} />
+                  <ReadingRow checkpoint={row.checkpoint} seat={row.seat} bonuses={bonuses()} trigger={props.trigger ?? triggerWordsOf(undefined)} startsOver={props.startsOver ?? false} endings={props.endings ?? []} strip={strip()} />
                 </button>
               </Show>
             </li>

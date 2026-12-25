@@ -5,6 +5,7 @@ import type { NormalizedSpecDto } from "@p-lens/contracts/pachislot"
 import { readAtReadingForm } from "../../../src/ui/features/pachislot/live/at-reading-form"
 import { atResultLine, awaitsAtResult, EMPTY_AT_RESULT, endingOfValue, endingValueOf, readAtResultForm } from "../../../src/ui/features/pachislot/live/at-result-form"
 import { readReadingForm } from "../../../src/ui/features/pachislot/live/reading-form"
+import { atCeilingName, missedName, sinceAtName, triggerWordsOf, typedSinceName } from "../../../src/ui/wording/pachislot/trigger"
 import { readSeat, seatLineOf } from "../../../src/ui/features/pachislot/start/seat-form"
 
 /** An AT machine won outright, with nothing short of the AT starting its counter again. */
@@ -15,6 +16,42 @@ const RESTARTING: NormalizedSpecDto = { ...AT_MACHINE, atRules: { base: 40, at: 
 
 /** An AT machine a bonus brings at a share, the bonus counted as a miss where it does not. */
 const BONUS_TRIGGERED: NormalizedSpecDto = { ...AT_MACHINE, atRules: { base: 40, at: "at", trigger: "bonus", modes: [{ id: "bonus" }], triggerIsBonus: true } }
+
+describe("a bonus that missed the AT", () => {
+  const paid = { ...AT_MACHINE, atRules: { base: 40, at: "at", trigger: "bonus", modes: [{ id: "bonus" }], triggerPayout: { medals: 113 } } }
+
+  test("is counted as missed where the bonus is the trigger, and starts play again where the machine says so", () => {
+    expect(triggerWordsOf(paid)).toEqual({ name: "ボーナス", missed: "ATなしボーナス", bonusMissed: undefined })
+    expect(triggerWordsOf({ ...paid, atRules: { ...paid.atRules, bonusMiss: "restarts" } })).toEqual({ name: "ボーナス", missed: undefined, bonusMissed: "ATなしボーナス" })
+  })
+
+  test("goes by its name in a log that kept it as a trigger missed", () => {
+    const restarting = triggerWordsOf({ ...paid, atRules: { ...paid.atRules, bonusMiss: "restarts" } })
+    expect(missedName("cz-missed", restarting)).toBe("ATなしボーナス")
+    expect(missedName("cz-missed", undefined)).toBe("CZ失敗")
+  })
+
+  test("names the field the games are typed in by what they are counted from", () => {
+    expect([typedSinceName(true), typedSinceName(false)]).toEqual(["ボ・AT間", "AT間"])
+  })
+})
+
+describe("what the games since the last AT are called", () => {
+  test("since the AT, where no bonus starts them again", () => {
+    expect(sinceAtName(AT_MACHINE)).toBe("AT間")
+    expect(sinceAtName(BONUS_TRIGGERED)).toBe("AT間")
+  })
+
+  test("since the bonus or the AT, where a bonus that misses the AT starts them again", () => {
+    expect(sinceAtName(RESTARTING)).toBe("ボーナス・AT間")
+  })
+
+  test("its ceiling goes by the same name, except one counted from the AT across those bonuses", () => {
+    expect(atCeilingName(AT_MACHINE)).toBe("AT間天井")
+    expect(atCeilingName({ ...AT_MACHINE, atRules: { base: 40, at: "at", trigger: "cz", modes: [{ id: "cz", atCeiling: 999 }], bonusMiss: "restarts" } })).toBe("ボーナス・AT間天井")
+    expect(atCeilingName(RESTARTING)).toBe("AT間天井")
+  })
+})
 
 describe("the seat's data counter as typed", () => {
   test("empty is a fresh cabinet: no games, no bonuses", () => {

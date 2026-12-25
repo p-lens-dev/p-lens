@@ -12,7 +12,7 @@ import { Select } from "../../../primitives/select"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
 import { formatCount, theoreticalFigureText } from "../../../wording/numbers"
 import { aboutText, priorName, shareText } from "../../../wording/pachislot/formula"
-import { triggerWordsOf } from "../../../wording/pachislot/trigger"
+import { missedName, sinceAtName, triggerWordsOf } from "../../../wording/pachislot/trigger"
 import { TextField } from "../../../primitives/text-field"
 import { readTerms } from "../../live/start-terms"
 import { useStartForm } from "../../live/start-form"
@@ -189,7 +189,7 @@ export function HuntTable(props: {
                   {(row) => (
                     <tr ref={(element) => line() === row.seat.sinceAt && bring.target(element)} class="border-t border-border">
                       <td class="py-1.5">
-                        <Show when={counting()} fallback={<>AT間 {formatCount(row.seat.sinceAt)}G</>}>
+                        <Show when={counting()} fallback={<>{sinceAtName(props.basis.normalized)} {formatCount(row.seat.sinceAt)}G</>}>
                           現在 {formatCount(row.counter)}G
                           <Show when={((fromAt) => (fromAt === row.counter ? undefined : fromAt))(row.seat.sinceAtAcrossBonuses ?? row.seat.sinceAt)}>
                             {(fromAt) => <span class="block text-xs text-text-muted">ATから{formatCount(fromAt())}G</span>}
@@ -209,7 +209,7 @@ export function HuntTable(props: {
       </Show>
       <p class="text-xs text-text-muted">
         設定配分「{((weighed) => (weighed === undefined ? "--" : priorName(weighed)))(prior())}」のもとで、通常時は現金で打ち、次のATが終わるまでの平均です。
-        {justAfterMissed() ? ((trigger) => `${trigger.name}スルーは、${trigger.missed}の直後として出しています。`)(triggerWordsOf(props.basis.normalized)) : ""}
+        {justAfterMissed() ? ((trigger) => `${trigger.name}スルーは、${missedName("cz-missed", trigger)}の直後として出しています。`)(triggerWordsOf(props.basis.normalized)) : ""}
         {((label) => (label === undefined ? "" : `前のATが${label}だった場合の値です。`))(endingLabel())}
         {((label) => (label === undefined ? "" : `モードが「${label}」と分かっている場合の値です。`))(modeLabel())}
         {((label) => (label === undefined || typedSince(sinceSide()) !== undefined ? "" : `${label}は、前回からのG数が分からないものとして平均の確率で入れています。`))(side())}

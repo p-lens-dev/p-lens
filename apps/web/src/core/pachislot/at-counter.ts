@@ -1,5 +1,6 @@
 import type { NormalizedSpecDto } from "@p-lens/contracts/pachislot"
 
+import type { Checkpoint } from "../play-log/checkpoint"
 import type { AtSeat } from "./path"
 
 /** Whether a CZ's success brings a bonus before the AT: some setting pays the trigger's medals on only some CZs. */
@@ -77,3 +78,14 @@ export const atToBonusWithoutMisses = (normalized: NormalizedSpecDto, atToBonus:
 
 /** The games since the AT a seat's data counter does not show: those from the AT to the last bonus, where they count toward the games since the AT; none otherwise. */
 export const counterShiftOf = (normalized: NormalizedSpecDto, atToBonus: number | undefined): number => (atToBonusOf(normalized) === "since-at" ? (atToBonus ?? 0) : 0)
+
+/**
+ * Whether the games typed at a play are counted from its last bonus as from
+ * its last AT. A play that has such a bonus goes on as it was counted at
+ * it, whatever its machine says since; one that has none goes by its
+ * machine, where a bonus that misses the AT starts play again.
+ */
+export const startsOverAtBonus = (normalized: NormalizedSpecDto | undefined, ordered: readonly Checkpoint[]): boolean => {
+  const bonuses = ordered.flatMap((checkpoint) => (checkpoint.event?.kind === "bonus-missed" ? [checkpoint.event] : []))
+  return bonuses.length > 0 ? bonuses.every((bonus) => bonus.restarted === true) : normalized?.atRules?.bonusMiss === "restarts"
+}

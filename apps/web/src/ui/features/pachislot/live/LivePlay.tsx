@@ -5,6 +5,7 @@ import type { ApplicationError } from "../../../../application/errors"
 import { addCheckpoints, reviseCheckpoints } from "../../../../application/live-play"
 import { weighPlay } from "../../../../application/pachislot/weighing"
 import type { PachislotDraft, PlayDraft } from "../../../../core/live-play/draft"
+import { startsOverAtBonus } from "../../../../core/pachislot/at-counter"
 import { daySeenOf } from "../../../../core/pachislot/observation"
 import { atEndingsOf, atResultMatters, type AtEnding, inAt } from "../../../../core/pachislot/path"
 import {
@@ -499,7 +500,8 @@ export function LivePlay(props: {
         >
           {(found) => {
             const day = () => daySeenOf(found(), shownAs())
-            const atReading = createAtReading(() => ({ sinceAt: liveSummary(found()).counterNow, outlay: liveSummary(found()).outlay, replay: replayOf(found()), held: heldNowOf(found()) }), () => triggerWordsOf(weighing()?.formula.normalized), write, board.post)
+            const startsOver = createMemo(() => startsOverAtBonus(weighing()?.formula.normalized, found()))
+            const atReading = createAtReading(() => ({ sinceAt: liveSummary(found()).counterNow, outlay: liveSummary(found()).outlay, replay: replayOf(found()), held: heldNowOf(found()) }), () => triggerWordsOf(weighing()?.formula.normalized), startsOver, write, board.post)
             const composers = (): JSX.Element => (
               <Show when={atRules() === undefined} fallback={<AtReadingComposer reading={atReading} />}>
                 <ReadingComposer bonuses={bonuses()} standing={{ total: day()?.games ?? totalNowOf(found()), bonuses: day()?.bonuses ?? {}, outlay: liveSummary(found()).outlay, replay: replayOf(found()), held: heldNowOf(found()) }} write={write} post={board.post} />
@@ -511,9 +513,9 @@ export function LivePlay(props: {
                   <div class="-mb-2 flex flex-col gap-2">
                     <Show
                       when={props.hold.type === "held"}
-                      fallback={<Timeline checkpoints={found()} bonuses={bonuses()} trigger={triggerWordsOf(weighing()?.formula.normalized)} endings={endings()} revising={undefined} onRevise={undefined} onMerge={undefined} strip />}
+                      fallback={<Timeline checkpoints={found()} bonuses={bonuses()} trigger={triggerWordsOf(weighing()?.formula.normalized)} startsOver={startsOver()} endings={endings()} revising={undefined} onRevise={undefined} onMerge={undefined} strip />}
                     >
-                      <Timeline checkpoints={found()} bonuses={bonuses()} trigger={triggerWordsOf(weighing()?.formula.normalized)} endings={endings()} revising={revising()?.index} onRevise={(index) => setRevising({ index })} onMerge={merge} strip />
+                      <Timeline checkpoints={found()} bonuses={bonuses()} trigger={triggerWordsOf(weighing()?.formula.normalized)} startsOver={startsOver()} endings={endings()} revising={revising()?.index} onRevise={(index) => setRevising({ index })} onMerge={merge} strip />
                     </Show>
                     <hr class="border-border" />
                   </div>
@@ -543,7 +545,7 @@ export function LivePlay(props: {
                         <Show when={revising()} keyed fallback={composers()}>
                           {(doing) => (
                             <Show when={revisedStepOf(found(), doing.index)} fallback={composers()}>
-                              {(step) => <StepReviser index={doing.index} step={step()} bonuses={bonuses()} trigger={atRules()?.trigger === undefined ? undefined : triggerWordsOf(weighing()?.formula.normalized)} rewrite={rewrite} post={board.post} onRemove={() => removeStep(doing.index)} onDone={() => setRevising(undefined)} />}
+                              {(step) => <StepReviser index={doing.index} step={step()} bonuses={bonuses()} trigger={atRules()?.trigger === undefined ? undefined : triggerWordsOf(weighing()?.formula.normalized)} startsOver={startsOver()} rewrite={rewrite} post={board.post} onRemove={() => removeStep(doing.index)} onDone={() => setRevising(undefined)} />}
                             </Show>
                           )}
                         </Show>

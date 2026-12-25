@@ -70,17 +70,22 @@ interface Anchor {
   readonly counter: number
 }
 
+/** Whether the games typed after a line are counted from it: a jackpot the counter takes, or a bonus short of the AT said to start them again. */
+const startsOver = (checkpoint: Checkpoint, counting: JackpotCounting): boolean =>
+  counterTakes(checkpoint, counting) || (checkpoint.event?.kind === "bonus-missed" && checkpoint.event.restarted === true)
+
 /**
  * Where counter readings count from. The counter starts over at every
- * jackpot it takes, so after one it is the last such jackpot, counter zero;
+ * jackpot it takes, and at a bonus short of the AT said to start it again,
+ * so after one it is the last of them, counter zero;
  * before any, it is the play's first point, whose counter still shows the
  * spins of whoever played the cabinet before.
  */
 const anchorOf = (ordered: readonly Checkpoint[], counting: JackpotCounting): Anchor => {
-  const jackpot = ordered.findLast((checkpoint) => counterTakes(checkpoint, counting))
+  const restart = ordered.findLast((checkpoint) => startsOver(checkpoint, counting))
   const first = ordered.at(0)
-  return jackpot !== undefined
-    ? { spins: jackpot.spins, counter: 0 }
+  return restart !== undefined
+    ? { spins: restart.spins, counter: 0 }
     : { spins: first?.spins ?? 0, counter: first?.counter?.spins ?? 0 }
 }
 

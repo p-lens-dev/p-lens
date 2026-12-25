@@ -24,13 +24,14 @@ export interface AtInput {
  *
  * - `reading`: a bonus machine's counter — the day's games, its bonuses, the outlay, the medals drawn from savings.
  * - `at-reading`: an AT machine's counter, with how its games ended; `afterMissedAt`
- *   says an AT nobody wrote down was admitted before it.
+ *   says an AT nobody wrote down was admitted before it, and `startsOver` whether a
+ *   bonus it ended in starts the games typed after it again.
  * - `kept`: anything else — a tap on a tile, an AT's result, the line an older log began counting at — which
  *   says nothing of the counter and stands on whatever games the log has reached.
  */
 export type Step =
   | { readonly type: "reading"; readonly input: CounterInput }
-  | { readonly type: "at-reading"; readonly input: AtInput; readonly ended: Ended; readonly afterMissedAt: boolean }
+  | { readonly type: "at-reading"; readonly input: AtInput; readonly ended: Ended; readonly startsOver: boolean; readonly afterMissedAt: boolean }
   | { readonly type: "kept"; readonly line: Checkpoint }
 
 /** Why a play's steps, changed, do not make a log: the one at `index` cannot follow those before it. */
@@ -50,7 +51,7 @@ const stepOf = (checkpoint: Checkpoint, afterMissedAt: boolean, handedBefore: nu
   const held = checkpoint.held === undefined ? {} : { held: checkpoint.held }
   const handed = checkpoint.handed === undefined || checkpoint.handed === handedBefore ? {} : { handed: checkpoint.handed - handedBefore }
   if (counter?.total !== undefined) return { type: "reading", input: { total: counter.total, bonuses: counter.bonuses ?? {}, outlay: checkpoint.outlay, replay: checkpoint.replay, ...held, ...handed, at } }
-  if (counter?.spins !== undefined) return { type: "at-reading", input: { sinceAt: counter.spins, outlay: checkpoint.outlay, replay: checkpoint.replay, ...held, ...handed, at }, ended: endedOf(checkpoint), afterMissedAt }
+  if (counter?.spins !== undefined) return { type: "at-reading", input: { sinceAt: counter.spins, outlay: checkpoint.outlay, replay: checkpoint.replay, ...held, ...handed, at }, ended: endedOf(checkpoint), startsOver: checkpoint.event?.kind === "bonus-missed" && checkpoint.event.restarted === true, afterMissedAt }
   return { type: "kept", line: checkpoint }
 }
 
@@ -92,7 +93,7 @@ const linesOf = (log: readonly Checkpoint[], step: Step): Result<readonly Checkp
     case "at-reading": {
       const made = checkpointsForReading(log, { counterSpins: step.input.sinceAt, outlay: step.input.outlay, replay: step.input.replay, ...(step.input.held === undefined ? {} : { held: step.input.held }), ...(step.input.handed === undefined ? {} : { handed: step.input.handed }), counterJackpots: undefined, at: step.input.at, jackpot: step.ended === "at" }, step.afterMissedAt)
       if (!made.ok) return made
-      return Ok(step.ended === "cz-missed" || step.ended === "bonus-missed" ? missedOn(made.value, step.ended) : made.value)
+      return Ok(step.ended === "cz-missed" || step.ended === "bonus-missed" ? missedOn(made.value, step.ended, step.startsOver) : made.value)
     }
     case "kept":
       return Ok(isOrphaned(log, step.line) ? [] : [{ ...step.line, spins: log.at(-1)?.spins ?? 0 }])
