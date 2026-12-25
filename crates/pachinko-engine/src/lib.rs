@@ -6,7 +6,7 @@ pub mod analysis;
 pub mod error;
 mod graph;
 pub mod hyena_hunt;
-mod linear;
+pub mod linear;
 pub mod normalize;
 pub mod query;
 pub mod relief_drive;

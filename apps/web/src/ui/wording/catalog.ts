@@ -26,6 +26,8 @@ const refusal = (reason: string): string => {
       return "入力に誤りがあるため、共有カタログが受け付けませんでした。機種名と導入開始日を確かめてください。"
     case "basis-rejected":
       return "共有カタログの計算エンジンが、この解析値を受け付けませんでした。"
+    case "written-otherwise":
+      return "確率は1/◯、継続率は%で書いてください。共有カタログは、ほかの書き方を受け付けません。"
     case "figures-disagree-with-basis":
       return "数値が解析値から計算した値と合わないため、共有カタログが受け付けませんでした。"
     case "storage":

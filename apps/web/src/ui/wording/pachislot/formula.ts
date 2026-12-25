@@ -46,6 +46,17 @@ export const formulaChoiceAmong = (formula: Formula, among: readonly Formula[]):
   return among.filter((other) => formulaChoiceText(other) === shown).length > 1 ? `${shown}（${formulaIdLabel(formula.id)}）` : shown
 }
 
+/**
+ * What tells a formula from its machine's others, whose 機械割 are mostly
+ * one: what it names that some of them do not — `違い：スルー6回・CZ` — or
+ * that it has nothing but what they all have.
+ */
+export const formulaDifferenceText = (formula: Formula, among: readonly Formula[]): string => {
+  const labelsOf = (each: Formula): readonly string[] => Object.values(each.basis.spec.components.label ?? {})
+  const own = labelsOf(formula).filter((label) => among.some((other) => !labelsOf(other).includes(label)))
+  return own.length === 0 ? "違い：なし（どれにもある項目だけ）" : `違い：${own.join("・")}`
+}
+
 /** A 設定配分's shares, the levels it gives any: `設定1 60%・設定6 10%`. */
 export const sharesText = (shares: readonly SettingLevelShare[]): string =>
   shares

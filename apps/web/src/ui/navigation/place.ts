@@ -153,6 +153,8 @@ export type Place =
   | { readonly kind: "pachinko-machine-value"; readonly machineId: string }
   | { readonly kind: "pachinko-formula-hunt"; readonly machineId: string; readonly formulaId: string }
   | { readonly kind: "pachinko-machine-hunt"; readonly machineId: string }
+  | { readonly kind: "pachinko-formula-lab"; readonly machineId: string; readonly formulaId: string }
+  | { readonly kind: "pachinko-machine-lab"; readonly machineId: string }
   | { readonly kind: "pachinko-formula-new"; readonly tab: FormulaTab }
   | { readonly kind: "pachislot-machine-search" }
   | { readonly kind: "pachislot-machine"; readonly machineId: string }
@@ -257,6 +259,7 @@ const pachinkoPlaceOf = (segments: readonly string[], path: string): Place => {
   if (first === "machines" && second !== undefined && third === undefined) return { kind: "pachinko-machine", machineId: second }
   if (first === "machines" && second !== undefined && third === "value" && fourth === undefined) return { kind: "pachinko-machine-value", machineId: second }
   if (first === "machines" && second !== undefined && third === "hunt" && fourth === undefined) return { kind: "pachinko-machine-hunt", machineId: second }
+  if (first === "machines" && second !== undefined && third === "lab" && fourth === undefined) return { kind: "pachinko-machine-lab", machineId: second }
   if (first === "machines" && second !== undefined && third === "lineage" && fourth === undefined) return { kind: "pachinko-machine-lineage", machineId: second }
   if (first === "machines" && second !== undefined && third === "formulas" && fourth !== undefined) {
     if (fifth === undefined) return { kind: "pachinko-formula", machineId: second, formulaId: fourth }
@@ -264,6 +267,7 @@ const pachinkoPlaceOf = (segments: readonly string[], path: string): Place => {
     if (fifth === "basis") return { kind: "pachinko-formula-basis", machineId: second, formulaId: fourth }
     if (fifth === "value") return { kind: "pachinko-formula-value", machineId: second, formulaId: fourth }
     if (fifth === "hunt") return { kind: "pachinko-formula-hunt", machineId: second, formulaId: fourth }
+    if (fifth === "lab") return { kind: "pachinko-formula-lab", machineId: second, formulaId: fourth }
   }
   if (first === "formulas" && second === "new" && third !== undefined && fourth === undefined && isFormulaTab(third))
     return { kind: "pachinko-formula-new", tab: third }
@@ -430,6 +434,10 @@ export const pathOf = (place: Place): string => {
       return `/pachinko/machines/${encode(place.machineId)}/formulas/${encode(place.formulaId)}/hunt`
     case "pachinko-machine-hunt":
       return `/pachinko/machines/${encode(place.machineId)}/hunt`
+    case "pachinko-formula-lab":
+      return `/pachinko/machines/${encode(place.machineId)}/formulas/${encode(place.formulaId)}/lab`
+    case "pachinko-machine-lab":
+      return `/pachinko/machines/${encode(place.machineId)}/lab`
     case "pachinko-machine-lineage":
       return `/pachinko/machines/${encode(place.machineId)}/lineage`
     case "pachinko-formula-new":
@@ -516,6 +524,8 @@ export const focusOf = (place: Place): Focus => {
     case "pachinko-machine-value":
     case "pachinko-formula-hunt":
     case "pachinko-machine-hunt":
+    case "pachinko-formula-lab":
+    case "pachinko-machine-lab":
     case "pachinko-machine-lineage":
     case "pachinko-formula-new":
     case "pachislot-machine-search":
@@ -602,9 +612,11 @@ export const parentOf = (place: Place): Place | undefined => {
     case "pachinko-formula-grounds":
     case "pachinko-formula-value":
     case "pachinko-formula-hunt":
+    case "pachinko-formula-lab":
       return { kind: "pachinko-formula", machineId: place.machineId, formulaId: place.formulaId }
     case "pachinko-machine-value":
     case "pachinko-machine-hunt":
+    case "pachinko-machine-lab":
     case "pachinko-machine-lineage":
       return { kind: "pachinko-machine", machineId: place.machineId }
     case "pachinko-formula-basis":
@@ -672,6 +684,8 @@ export const inLiveSpace = (place: Place): boolean =>
     "pachinko-machine-value",
     "pachinko-formula-hunt",
     "pachinko-machine-hunt",
+    "pachinko-formula-lab",
+    "pachinko-machine-lab",
     "pachinko-machine-lineage",
     "pachinko-formula-new",
     "pachislot-machine-search",

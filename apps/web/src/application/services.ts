@@ -27,6 +27,7 @@ import type { WelcomeStore } from "../onboarding/port/welcome-store"
 import type { Preferences } from "../preferences/port/preferences"
 import type { SaveImagePorts } from "./save-image"
 import type { SampleMaker } from "../sample-book"
+import type { SpecLab } from "../spec-lab"
 import type { FirstTouchStore } from "../first-touch"
 
 /**
@@ -70,6 +71,8 @@ export interface Services {
   readonly pachislotReasoner: ReasonerClient
   /** Where a sample book's days are played, a worker of their own each time one is made. */
   readonly sampleMaker: SampleMaker
+  /** Where a machine's 継続率 and chances are moved, its worker started the first time スペックラボ is opened. */
+  readonly specLab: SpecLab
   /** What backing a book up, and putting one back, reaches. */
   readonly backup: BackupPorts
   /** The store away from the device a book is backed up to; none in a build that names none, where a book is still backed up to a file. */

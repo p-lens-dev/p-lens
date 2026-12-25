@@ -63,6 +63,12 @@ describe("dependency direction", () => {
     expect(loaders).toEqual([])
   })
 
+  test("only the spec lab's worker loads its engine", async () => {
+    const loaders = (await sourcesUnder(`${WEB}src/`)).filter((file) => file !== `${WEB}src/spec-lab/worker/pachinko-lab-worker.ts`)
+    const naming = await Promise.all(loaders.map(async (file) => ({ file, names: (await importsOf(file)).some((name) => name.startsWith("@p-lens/pachinko-lab")) })))
+    expect(naming.filter(({ names }) => names).map(({ file }) => file)).toEqual([])
+  })
+
   test("only the reasoner's worker loads Prolog", async () => {
     const loaders = (await Promise.all(["app", "application", "core", "ui", "hledger", "catalog", "pachinko-engine", "pachislot-engine", "reasoning/client", "reasoning/protocol", "reasoning/pachinko", "reasoning/pachislot"].map((layer) => offending(`${WEB}src/${layer}/`, /^trealla/)))).flat()
     expect(loaders).toEqual([])
@@ -173,7 +179,7 @@ describe("dependency direction", () => {
   })
 
   test("playing alone reaches nothing that crosses devices: only the composition and the screens reach it", async () => {
-    const alone = ["core", "application", "storage", "history", "hledger", "backup", "consolidation", "preferences", "onboarding", "catalog", "parlors", "download", "pachinko-engine", "pachislot-engine", "reasoning", "mummer", "sample-book", "sunk", "first-touch", "unhatched-egg", "pwa", "other-apps", "presence"]
+    const alone = ["core", "application", "storage", "history", "hledger", "backup", "consolidation", "preferences", "onboarding", "catalog", "parlors", "download", "pachinko-engine", "pachislot-engine", "reasoning", "mummer", "sample-book", "sunk", "spec-lab", "first-touch", "unhatched-egg", "pwa", "other-apps", "presence"]
     const reaching = (await Promise.all(alone.map((layer) => offendingIfThere(`${WEB}src/${layer}/`, /(^|\/)crossing(\/|$)/)))).flat()
     expect(reaching).toEqual([])
   })

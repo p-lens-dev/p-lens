@@ -9,14 +9,20 @@ export interface PlayRate {
   readonly ballValue: number
 }
 
+/** The two figures a border is worked out from. */
+type RoundFigures = Pick<Figures, "roundChanceOneIn" | "payoutPerRound">
+
 /**
  * Balls a regular-game spin wins on average. The one place a theoretical
  * value starts from, for typed-in figures and simulated ones alike.
  */
-export const ballsPerSpin = (figures: Figures): number => figures.payoutPerRound / figures.roundChanceOneIn
+export const ballsPerSpin = (figures: RoundFigures): number => figures.payoutPerRound / figures.roundChanceOneIn
+
+/** The ball value of 等価: a ball exchanged at the 4 yen it is rented at. */
+export const EVEN_BALL_VALUE = 4
 
 /** Spins per ¥1,000 at which the balls a spin wins, exchanged, repay what it costs. */
-export const borderOf = (figures: Figures, ballValue: number): number => 1000 / (ballsPerSpin(figures) * ballValue)
+export const borderOf = (figures: RoundFigures, ballValue: number): number => 1000 / (ballsPerSpin(figures) * ballValue)
 
 /** Yen a spin is worth under play: what it wins, exchanged, less what it costs. */
 export const yenPerSpin = (figures: Figures, play: PlayRate): number =>

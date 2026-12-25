@@ -159,25 +159,43 @@ export interface ModeForm {
   readonly triggerTo: string
   /** Whether the mode is played without the 電サポ, a 潜確 at the heso: the support drift leaves its spins alone. */
   readonly withoutSupport: boolean
-  /** The early end, a c時短, of a mode whose spins run out: its chance on each spin as 1/x, empty where it has none, and where play goes then. */
-  readonly earlyEndChance: string
-  readonly earlyEndTo: readonly EarlyEndRow[]
-  /** Whether its spins count toward the 遊タイム where said otherwise than its kind counts them (`countsByKind`); undefined, as its kind does. */
-  readonly reliefCounted: boolean | undefined
+  /** The early end, a c時短, of a mode whose spins run out, undefined where it is said to have none; one it has is to be typed whole. */
+  readonly earlyEnd: EarlyEndForm | undefined
   /** Whether an ST's or a 時短's spins are queued already, drawn off the 電サポ at no cost as a leftover queue's are. */
   readonly queued: boolean
   /** The key of the mode its combo is counted as part of; empty, its own. */
   readonly comboOf: string
 }
 
-/** The kinds whose spins run out, which alone may end early, be queued, or count toward the 遊タイム otherwise than by kind. */
+/** The kinds whose spins run out, which alone may end early, be queued, or count toward the 遊タイム. */
 export const runsOut = (kind: ModeKindName): boolean => kind === "special-time" || kind === "rapid" || kind === "leftover-queue"
 
 /** The kinds that may be said to be queued: a leftover queue is so by kind. */
 export const mayBeQueued = (kind: ModeKindName): boolean => kind === "special-time" || kind === "rapid"
 
 /** Whether a kind's spins count toward the 遊タイム unless said otherwise: a 時短's and a leftover queue's do, an ST's do not. */
-export const countsByKind = (kind: ModeKindName): boolean => kind === "rapid" || kind === "leftover-queue"
+const countsByKind = (kind: ModeKindName): boolean => kind === "rapid" || kind === "leftover-queue"
+
+/**
+ * Which spins count toward the 遊タイム, as a spec sheet says it once of a
+ * machine: the regular game's alone, a 時短's and a leftover queue's too, as
+ * they do unless said otherwise, or an ST's as well.
+ */
+export type ReliefCounting = "regular-alone" | "by-kind" | "all"
+
+const RELIEF_COUNTINGS: readonly ReliefCounting[] = ["by-kind", "all", "regular-alone"]
+
+/** Whether the spins of a kind that runs out count toward a 遊タイム counted so. */
+export const countsToward = (counting: ReliefCounting, kind: ModeKindName): boolean => {
+  switch (counting) {
+    case "regular-alone":
+      return false
+    case "by-kind":
+      return countsByKind(kind)
+    case "all":
+      return true
+  }
+}
 
 /** One share of where a 時短 ended early goes, as text: its share in percent and where. */
 export interface EarlyEndRow {
@@ -185,23 +203,41 @@ export interface EarlyEndRow {
   readonly next: string
 }
 
-/** Where a 時短 ended early goes until said otherwise: all of it back to the regular game. */
-export const EARLY_END_ROW: EarlyEndRow = { share: "100", next: REGULAR }
+/** An early end, a c時短, as typed: its chance on each spin that is no jackpot as 1/x, and where play goes then. */
+export interface EarlyEndForm {
+  readonly chance: string
+  readonly to: readonly EarlyEndRow[]
+}
+
+/** An early end said to be there, with its chance not typed yet: all of it back to the regular game until said otherwise. */
+export const NEW_EARLY_END: EarlyEndForm = { chance: "", to: [{ share: "100", next: REGULAR }] }
+
+/**
+ * The 遊タイム as typed: its count in spins, the key of the mode it leads to,
+ * and which spins are counted — undefined where a basis read back counts one
+ * ST and not another, which is to be chosen again rather than taken for one
+ * of them.
+ */
+export interface ReliefDriveForm {
+  readonly gauge: string
+  readonly to: string
+  readonly counting: ReliefCounting | undefined
+}
+
+/** A 遊タイム said to be there, with nothing of it typed yet: its spins counted as they mostly are. */
+export const NEW_RELIEF_DRIVE: ReliefDriveForm = { gauge: "", to: "", counting: "by-kind" }
 
 /** A 期待値基礎値 being entered: the spec, and what a round really yields. */
 export interface BasisForm {
   readonly regularOneIn: string
   readonly firstHit: readonly AllotmentRow[]
   readonly modes: readonly ModeForm[]
-  /** The 遊タイム's count in regular-game spins; empty, the machine has none. */
-  readonly reliefDriveGauge: string
-  /** The key of the mode the 遊タイム leads to. */
-  readonly reliefDriveTo: string
+  /** The 遊タイム, undefined where the machine is said to have none; one it has is to be typed whole. */
+  readonly reliefDrive: ReliefDriveForm | undefined
   /** The setting level the formula's figures were read at, said by its toggle and kept through a remaking. Undefined where none is said. */
   readonly assumedSettingLevel: number | undefined
-  /** The regular game's c時短: its chance on a spin that is no jackpot as 1/x, empty where it has none, and where play goes then. */
-  readonly regularEarlyEndChance: string
-  readonly regularEarlyEndTo: readonly EarlyEndRow[]
+  /** The regular game's c時短, undefined where it is said to have none; one it has is to be typed whole. */
+  readonly regularEarlyEnd: EarlyEndForm | undefined
   readonly prizeBalls: string
   readonly count: string
   readonly measuredPayout: string
@@ -223,9 +259,7 @@ export const newMode = (key: string, label: string): ModeForm => ({
   triggerCombo: "",
   triggerTo: "",
   withoutSupport: false,
-  earlyEndChance: "",
-  earlyEndTo: [EARLY_END_ROW],
-  reliefCounted: undefined,
+  earlyEnd: undefined,
   queued: false,
   comboOf: "",
 })
@@ -238,11 +272,9 @@ export const STARTING_BASIS: BasisForm = {
     { ...EMPTY_ROW, share: "50", rounds: "3", next: "m1" },
   ],
   modes: [{ ...newMode("m1", "RUSH"), continuationRate: "80" }],
-  reliefDriveGauge: "",
-  reliefDriveTo: "",
+  reliefDrive: undefined,
   assumedSettingLevel: undefined,
-  regularEarlyEndChance: "",
-  regularEarlyEndTo: [EARLY_END_ROW],
+  regularEarlyEnd: undefined,
   prizeBalls: "15",
   count: "10",
   measuredPayout: "",
@@ -369,22 +401,26 @@ const kindOf = (mode: ModeForm): Read<ModeKind> => {
   }
 }
 
-/** An early end as typed: none where its chance is left empty; otherwise its chance and every share of where it goes. */
-const earlyEndRead = (typed: string, rows: readonly EarlyEndRow[], label: string): Result<EarlyEndDto | undefined, readonly FormProblem[]> => {
-  if (tidyTyped(typed) === "") return Ok(undefined)
-  const chance = ratioOf(typed, `${label}のc時短の確率`)
-  const shares = rows.map((row, index) => percentOf(row.share, `${label}のc時短 ${index + 1}行目の振分`))
+/** An early end as typed: none where it is said there is none, and otherwise its chance and every share of where it goes. */
+const earlyEndOf = (typed: EarlyEndForm | undefined, label: string): Result<EarlyEndDto | undefined, readonly FormProblem[]> => {
+  if (typed === undefined) return Ok(undefined)
+  const chance = ratioOf(typed.chance, `${label}のc時短の確率`)
+  const shares = typed.to.map((row, index) => percentOf(row.share, `${label}のc時短 ${index + 1}行目の振分`))
   const problems = problemsOf([chance, ...shares])
   if (!chance.ok || problems.length > 0) return Err(problems)
-  return Ok({ chance: chance.value, to: rows.flatMap((row, index) => ((share) => (share?.ok === true ? [{ shareBasisPoints: share.value, next: nextOf(row.next) }] : []))(shares[index])) })
+  return Ok({ chance: chance.value, to: typed.to.flatMap((row, index) => ((share) => (share?.ok === true ? [{ shareBasisPoints: share.value, next: nextOf(row.next) }] : []))(shares[index])) })
 }
 
-const earlyEndOf = (mode: ModeForm): Result<EarlyEndDto | undefined, readonly FormProblem[]> =>
-  runsOut(mode.kind) ? earlyEndRead(mode.earlyEndChance, mode.earlyEndTo, mode.label) : Ok(undefined)
+/** Whether a mode's spins count toward the 遊タイム, said only where it is otherwise than its kind's do. */
+const reliefCountedOf = (kind: ModeKindName, counting: ReliefCounting | undefined): boolean | undefined => {
+  if (counting === undefined || !runsOut(kind)) return undefined
+  const counted = countsToward(counting, kind)
+  return counted === countsByKind(kind) ? undefined : counted
+}
 
-const modeOf = (mode: ModeForm): Result<ModeView, readonly FormProblem[]> => {
+const modeOf = (mode: ModeForm, counting: ReliefCounting | undefined): Result<ModeView, readonly FormProblem[]> => {
   const kind = kindOf(mode)
-  const earlyEnd = earlyEndOf(mode)
+  const earlyEnd = earlyEndOf(runsOut(mode.kind) ? mode.earlyEnd : undefined, mode.label)
   const allotment = allotmentOf(mode.allotment, mode.label)
   const triggerCombo = mode.triggerTo === "" ? Ok(undefined) : countOf(mode.triggerCombo, `${mode.label}のラッキートリガーの連数`)
   const label: Read<string> = mode.label.trim() === "" ? Err({ field: "モード名", reason: "required" }) : Ok(mode.label.trim())
@@ -402,19 +438,21 @@ const modeOf = (mode: ModeForm): Result<ModeView, readonly FormProblem[]> => {
     luckyTrigger: triggerCombo.value === undefined ? undefined : { atCombo: triggerCombo.value, to: mode.triggerTo },
     withoutSupport: mode.withoutSupport,
     earlyEnd: earlyEnd.value,
-    reliefCounted: runsOut(mode.kind) && mode.reliefCounted !== undefined && mode.reliefCounted !== countsByKind(mode.kind) ? mode.reliefCounted : undefined,
+    reliefCounted: reliefCountedOf(mode.kind, counting),
     queued,
     comboOf: mode.comboOf === "" ? undefined : mode.comboOf,
   })
 }
 
-/** The 遊タイム as typed: none when its count is left empty, and then a mode it leads to is required. */
+/** The 遊タイム as typed: none where the machine is said to have none, and otherwise its count, a mode it leads to and which spins it counts, all required. */
 const reliefDriveOf = (form: BasisForm): Result<ReliefDriveDto | undefined, readonly FormProblem[]> => {
-  if (tidyTyped(form.reliefDriveGauge) === "") return Ok(undefined)
-  const spins = countOf(form.reliefDriveGauge, "遊タイム発動までの回転数")
-  const to = form.modes.some((mode) => mode.key === form.reliefDriveTo) ? Ok(form.reliefDriveTo) : Err<FormProblem>({ field: "遊タイムの移行先", reason: "required" })
-  const problems = problemsOf([spins, to])
-  return spins.ok && to.ok ? Ok({ gauge: spins.value, to: to.value }) : Err(problems)
+  const typed = form.reliefDrive
+  if (typed === undefined) return Ok(undefined)
+  const spins = countOf(typed.gauge, "遊タイム発動までの回転数")
+  const to = form.modes.some((mode) => mode.key === typed.to) ? Ok(typed.to) : Err<FormProblem>({ field: "遊タイムの移行先", reason: "required" })
+  const counting: Read<ReliefCounting> = typed.counting === undefined ? Err({ field: "遊タイムまでに数える回転", reason: "required" }) : Ok(typed.counting)
+  const problems = problemsOf([spins, to, counting])
+  return spins.ok && to.ok && counting.ok ? Ok({ gauge: spins.value, to: to.value }) : Err(problems)
 }
 
 export interface ReadBasis {
@@ -431,14 +469,14 @@ export interface ReadBasis {
 export const readBasisForm = (form: BasisForm): Result<ReadBasis, readonly FormProblem[]> => {
   const regular = ratioOf(form.regularOneIn, "通常時の大当り確率")
   const firstHit = allotmentOf(form.firstHit, "初当り")
-  const modes = form.modes.map(modeOf)
+  const modes = form.modes.map((mode) => modeOf(mode, form.reliefDrive?.counting))
   const prize = countOf(form.prizeBalls, "賞球")
   const count = countOf(form.count, "カウント")
   const measured = optionalPositive(form.measuredPayout, "実測の1R出玉")
   const drift = supportDriftOf(form.supportDrift, "電サポ中の増減")
   const speed = optionalPositive(form.spinsPerHour, "1時間の回転数")
   const reliefDrive = reliefDriveOf(form)
-  const regularEarlyEnd = earlyEndRead(form.regularEarlyEndChance, form.regularEarlyEndTo, "通常時")
+  const regularEarlyEnd = earlyEndOf(form.regularEarlyEnd, "通常時")
   const problems = [
     ...problemsOf([regular, prize, count, measured, drift, speed]),
     ...(firstHit.ok ? [] : firstHit.error),
@@ -463,8 +501,15 @@ export const readBasisForm = (form: BasisForm): Result<ReadBasis, readonly FormP
 
 const hundredthsText = (hundredths: number): string => (hundredths / 100).toFixed(2).replace(/\.?0+$/, "")
 
-const probabilityText = (probability: ProbabilityDto): string =>
-  probability.type === "ratio" ? oneInText(probability.numerator, probability.denominatorHundredths) : hundredthsText(probability.basisPoints)
+/** A chance as it is typed in a field of 1/x: one stored as a percentage as the x it comes to, to the four places a field takes, and none that never comes. */
+export const chanceTyped = (chance: ProbabilityDto): string => {
+  if (chance.type === "ratio") return oneInText(chance.numerator, chance.denominatorHundredths)
+  return chance.basisPoints === 0 ? "" : oneInText(chance.basisPoints, 1_000_000)
+}
+
+/** A rate as it is typed in a field of percent: one stored as a ratio as the percentage it comes to, to the two places a field takes. */
+const rateTyped = (rate: ProbabilityDto): string =>
+  hundredthsText(rate.type === "percent" ? rate.basisPoints : Math.round((rate.numerator * 1_000_000) / rate.denominatorHundredths))
 
 const ownCountText = (count: number | undefined): string => (count === undefined ? "" : String(count))
 
@@ -479,39 +524,44 @@ const rowsOf = (allotment: readonly AllotmentDto[]): readonly AllotmentRow[] =>
     jackpots: ownCountText(share.jackpots),
   }))
 
-const earlyEndRowsOf = (earlyEnd: EarlyEndDto | undefined): readonly EarlyEndRow[] =>
-  earlyEnd === undefined ? [EARLY_END_ROW] : earlyEnd.to.map((share) => ({ share: hundredthsText(share.shareBasisPoints), next: share.next.type === "regular" ? REGULAR : share.next.mode }))
+const earlyEndFormOf = (earlyEnd: EarlyEndDto | undefined): EarlyEndForm | undefined =>
+  earlyEnd === undefined
+    ? undefined
+    : {
+        chance: chanceTyped(earlyEnd.chance),
+        to: earlyEnd.to.map((share) => ({ share: hundredthsText(share.shareBasisPoints), next: share.next.type === "regular" ? REGULAR : share.next.mode })),
+      }
+
+/** Which spins a stored basis counts toward its 遊タイム, where its modes all go by one of the ways a sheet says it. */
+const reliefCountingOf = (modes: readonly ModeView[]): ReliefCounting | undefined =>
+  RELIEF_COUNTINGS.find((counting) => modes.every((mode) => mode.reliefCounted === reliefCountedOf(mode.kind.type, counting)))
 
 /** A stored basis back as a form, for remaking a formula from it: its world read through the queries. */
 export const basisFormOf = (spec: SpecDto, conditions: ConditionsDto, spinsPerHour: number | undefined): BasisForm => {
   const regular = regularOf(spec)
   return {
-    regularOneIn: regular === undefined ? "" : probabilityText(regular.chance),
+    regularOneIn: regular === undefined ? "" : chanceTyped(regular.chance),
     firstHit: regular === undefined ? [] : rowsOf(regular.allotment),
     modes: modesOf(spec).map((mode) => ({
       key: mode.id,
       label: mode.label,
       kind: mode.kind.type,
       spins: ownCountText(mode.kind.type === "special-time" || mode.kind.type === "rapid" || mode.kind.type === "rushing" ? mode.kind.spins : undefined),
-      chance: ((own) => (own === undefined ? "" : probabilityText(own)))(mode.kind.type === "special-time" || mode.kind.type === "rapid" || mode.kind.type === "until-hit" ? mode.kind.chance : undefined),
+      chance: ((own) => (own === undefined ? "" : chanceTyped(own)))(mode.kind.type === "special-time" || mode.kind.type === "rapid" || mode.kind.type === "until-hit" ? mode.kind.chance : undefined),
       draws: mode.kind.type === "leftover-queue" ? String(mode.kind.draws) : "",
-      continuationRate: mode.kind.type === "rushing" ? probabilityText(mode.kind.continuationRate) : "",
+      continuationRate: mode.kind.type === "rushing" ? rateTyped(mode.kind.continuationRate) : "",
       allotment: rowsOf(mode.allotment),
       onMiss: mode.onMiss.type === "regular" ? REGULAR : mode.onMiss.mode,
       triggerCombo: mode.luckyTrigger === undefined ? "" : String(mode.luckyTrigger.atCombo),
       triggerTo: mode.luckyTrigger?.to ?? "",
       withoutSupport: mode.withoutSupport,
-      earlyEndChance: mode.earlyEnd === undefined ? "" : probabilityText(mode.earlyEnd.chance),
-      earlyEndTo: earlyEndRowsOf(mode.earlyEnd),
-      reliefCounted: mode.reliefCounted,
+      earlyEnd: earlyEndFormOf(mode.earlyEnd),
       queued: mode.queued,
       comboOf: mode.comboOf ?? "",
     })),
-    reliefDriveGauge: regular?.reliefDrive === undefined ? "" : String(regular.reliefDrive.gauge),
-    reliefDriveTo: regular?.reliefDrive?.to ?? "",
+    reliefDrive: regular?.reliefDrive === undefined ? undefined : { gauge: String(regular.reliefDrive.gauge), to: regular.reliefDrive.to, counting: reliefCountingOf(modesOf(spec)) },
     assumedSettingLevel: regular?.assumedSettingLevel,
-    regularEarlyEndChance: regular?.earlyEnd === undefined ? "" : probabilityText(regular.earlyEnd.chance),
-    regularEarlyEndTo: earlyEndRowsOf(regular?.earlyEnd),
+    regularEarlyEnd: earlyEndFormOf(regular?.earlyEnd),
     prizeBalls: String(spec.resources.payout.prizeBalls),
     count: String(spec.resources.payout.count),
     measuredPayout: conditions.roundPayout.type === "measured" ? String(conditions.roundPayout.balls) : "",

@@ -164,7 +164,7 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
                   <Button
                     variant="nerdpro"
                     onClick={() => {
-                      start.updatePachinko({ machine: { type: "catalog", machineId: found.machine.id, name: bookNameOf(found.machine) }, remakeFrom: formula().id })
+                      start.updatePachinko({ machine: { type: "catalog", machineId: found.machine.id, name: bookNameOf(found.machine) }, remakeFrom: { formulaId: formula().id, moved: undefined } })
                       moves.go({ kind: "pachinko-formula-new", tab: remadeIn(formula()) })
                     }}
                   >
@@ -183,6 +183,9 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
                   >
                     <NerdproLink class="text-sm" onClick={() => moves.go({ kind: "pachinko-formula-grounds", machineId: found.machine.id, formulaId: formula().id })}>
                       計算根拠を見る ›
+                    </NerdproLink>
+                    <NerdproLink class="text-sm" onClick={() => moves.go({ kind: "pachinko-formula-lab", machineId: found.machine.id, formulaId: formula().id })}>
+                      スペックラボを開く ›
                     </NerdproLink>
                   </Show>
                 </div>

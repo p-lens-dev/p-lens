@@ -6,6 +6,7 @@ import {
   bonusTitle,
   EVEN_PRIOR_NAME,
   formulaChoiceAmong,
+  formulaDifferenceText,
   medalsPerGameText,
   observedOneInText,
   oddsText,
@@ -74,5 +75,16 @@ describe("a pachislot formula in a box to choose one", () => {
     const one = formula("01a18b48-0000-7000-8000-000000000000", 1 / 7, [0.97, 1.094])
     const two = formula("02b29c59-0000-7000-8000-000000000000", 1 / 7, [0.97, 1.094])
     expect(formulaChoiceAmong(one, [one, two])).toBe("判別力E・機械割97.0%〜109.4%（ID:01a18b48）")
+  })
+})
+
+describe("what tells a formula from its machine's others", () => {
+  const naming = (...labels: readonly string[]): Formula => ({ basis: { spec: { components: { label: Object.fromEntries(labels.map((label, at) => [`e${at}`, label])) } } } }) as unknown as Formula
+
+  test("is what it names that some of them do not, and is said to be nothing where they name it all", () => {
+    const plain = naming("SJ", "ボーナス")
+    const counted = naming("SJ", "スルー6回", "ボーナス", "CZ")
+    expect(formulaDifferenceText(counted, [plain, counted])).toBe("違い：スルー6回・CZ")
+    expect(formulaDifferenceText(plain, [plain, counted])).toBe("違い：なし（どれにもある項目だけ）")
   })
 })

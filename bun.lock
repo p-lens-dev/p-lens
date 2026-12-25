@@ -23,7 +23,7 @@
     },
     "apps/web": {
       "name": "@p-lens/web",
-      "version": "0.10.185",
+      "version": "0.10.201",
       "dependencies": {
         "@bjorn3/browser_wasi_shim": "^0.4.2",
         "@kobalte/core": "^0.13.7",
@@ -32,6 +32,7 @@
         "@p-lens/contracts": "workspace:*",
         "@p-lens/machine-linker": "workspace:*",
         "@p-lens/pachinko-engine": "workspace:*",
+        "@p-lens/pachinko-lab": "workspace:*",
         "@p-lens/pachislot-engine": "workspace:*",
         "@p-lens/parlor-linker": "workspace:*",
         "@p-lens/uuidv7": "workspace:*",
@@ -78,6 +79,10 @@
     },
     "packages/pachinko-engine": {
       "name": "@p-lens/pachinko-engine",
+      "version": "0.1.0",
+    },
+    "packages/pachinko-lab": {
+      "name": "@p-lens/pachinko-lab",
       "version": "0.1.0",
     },
     "packages/pachislot-engine": {
@@ -471,6 +476,8 @@
     "@p-lens/machine-linker": ["@p-lens/machine-linker@workspace:packages/machine-linker"],
 
     "@p-lens/pachinko-engine": ["@p-lens/pachinko-engine@workspace:packages/pachinko-engine"],
+
+    "@p-lens/pachinko-lab": ["@p-lens/pachinko-lab@workspace:packages/pachinko-lab"],
 
     "@p-lens/pachislot-engine": ["@p-lens/pachislot-engine@workspace:packages/pachislot-engine"],
 

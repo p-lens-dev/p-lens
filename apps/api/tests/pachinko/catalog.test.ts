@@ -74,6 +74,22 @@ describe("a simulated formula", () => {
     expect((await send({ ...sent, basis: { ...sent.basis, conditions: { roundPayout: { type: "from-spec" }, supportDrift: { hundredthsPerSpin: -1001 } } } })).body.error).toMatchObject({ field: "basis.conditions.supportDrift" })
   })
 
+  test("is refused a chance written as a percentage and a 継続率 as a ratio, by where they stand", async () => {
+    const { client, machineId } = await registered(ALICE)
+    const sent = await simulated()
+    const { spec } = sent.basis
+    const components = { ...spec.components, regularGame: { regular: { chance: { type: "percent", basisPoints: 31 } } }, rushing: { RUSH: { continuationRate: { type: "ratio", numerator: 1, denominatorHundredths: 125 } } } }
+    const reply = await client.call("POST", `/machines/${machineId}/formulas`, { as: BOB, body: { ...sent, basis: { ...sent.basis, spec: { ...spec, components } } } })
+    expect(reply.status).toBe(422)
+    expect(reply.body.error).toEqual({
+      type: "written-otherwise",
+      probabilities: [
+        { component: "regularGame", entity: "regular", as: "ratio" },
+        { component: "rushing", entity: "RUSH", as: "percent" },
+      ],
+    })
+  })
+
   test("is refused a support drift where a RUSH says no 電サポ回数, in the engine's own terms", async () => {
     const { client, machineId } = await registered(ALICE)
     const sent = await simulated()

@@ -6,15 +6,16 @@ import { dropDraft, keepDraft, keptDraft, loadQuota } from "../../../../applicat
 import type { ApplicationError, Outcome } from "../../../../application/errors"
 import { addFormula, loadFormula, registerMachine, analyzeBasis } from "../../../../application/pachinko/formulas"
 import { bonusNamesOf, bonusShapes, namedBonuses } from "../../../../core/pachinko/bonuses"
-import { basisOf, type Formula, type FormulaMaking } from "../../../../core/pachinko/formula"
+import { basisOf, type Basis, type Formula, type FormulaMaking } from "../../../../core/pachinko/formula"
 import { type Figures } from "../../../../core/pachinko/figures"
+import { borderOf, EVEN_BALL_VALUE } from "../../../../core/pachinko/theoretical-value"
 import { type BonusRow, EMPTY_BONUS_ROW, readBonuses } from "../../../../core/catalog/bonuses"
 import { readContributorName } from "../../../../core/catalog/contributor"
 import type { DraftTarget, FormulaDraft } from "../../../../core/catalog/draft"
 import { type RegistrationKind, standingFor } from "../../../../core/catalog/quota"
 import { readKeywords, readModelName, readName } from "../../../../core/catalog/description"
 import { readReleaseDate } from "../../../../core/catalog/release"
-import { Ok } from "../../../../core/result/result"
+import { mapOk, Ok } from "../../../../core/result/result"
 import { bookNameOf, shownNameOf, type MachineBonus, type NewMachine, type NewPachinkoFormula } from "../../../../core/catalog/catalog"
 import { useApp } from "../../../context"
 import { Button } from "../../../primitives/button"
@@ -45,6 +46,7 @@ import { BasisEditor } from "./BasisEditor"
 import { BonusNames } from "./BonusNames"
 import { BonusRows } from "./BonusRows"
 import { CopyFromMachine } from "./CopyFromMachine"
+import { describeFormProblem } from "./form-problems"
 import { remadeIn } from "./remaking"
 import { SamplingRun } from "./SamplingRun"
 import {
@@ -61,18 +63,6 @@ import {
 
 const isTab = (value: string | null): value is FormulaTab => value === "manual" || value === "basis"
 
-const REASONS: Readonly<Record<FormProblem["reason"], string>> = {
-  required: "未入力",
-  "not-a-number": "数字ではありません",
-  "too-fine": "小数は2桁までです",
-  "too-fine-chance": "小数は4桁までです",
-  "not-whole": "整数で入れてください",
-  "out-of-range": "範囲外です",
-  "no-attacker": "0Rには付けられません",
-  "queued-at-heso": "電サポなし・ヘソで打つとは同時に選べません",
-  "trigger-on-part": "連を別のモードで数えるモードには付けられません（数える側のモードに付けてください）",
-}
-
 /** The machine and the formula each sit behind a bar of their own, so it is plain which fields are which without saying so. */
 const PART = "flex flex-col gap-5 border-l-2 border-border pl-3"
 
@@ -80,7 +70,7 @@ const PART = "flex flex-col gap-5 border-l-2 border-border pl-3"
 function Problems(props: { readonly problems: readonly FormProblem[]; readonly nudged: boolean }): JSX.Element {
   return (
     <ul class="flex flex-col gap-0.5 text-sm" classList={redText(props.nudged)}>
-      <For each={props.problems}>{(problem) => <li>{problem.field}: {REASONS[problem.reason]}</li>}</For>
+      <For each={props.problems}>{(problem) => <li>{describeFormProblem(problem)}</li>}</For>
     </ul>
   )
 }
@@ -93,6 +83,7 @@ function FiguresPreview(props: { readonly figures: Figures }): JSX.Element {
       <Show when={props.figures.totalChanceOneIn} keyed>
         {(total) => <div><dt class="text-xs text-text-muted">トータル確率</dt><dd class="text-lg font-bold tabular-nums">{oneInText(total)}</dd></div>}
       </Show>
+      <div><dt class="text-xs text-text-muted">等価ボーダー</dt><dd class="text-lg font-bold tabular-nums">{borderOf(props.figures, EVEN_BALL_VALUE).toFixed(2)}</dd></div>
     </dl>
   )
 }
@@ -119,15 +110,15 @@ const bonusesFrom = (made: (FormulaMaking & { readonly bonuses: readonly Machine
   return made.kind === "manual" ? { bonusRows: rowsOf(made.bonuses), bonusNames: {} } : { bonusRows: [EMPTY_BONUS_ROW], bonusNames: bonusNamesOf(made.basis.spec, made.bonuses) }
 }
 
-/** The basis form a formula is remade from: its own basis, or a fresh one when it has none. */
-const startingBasis = (formula: Formula | undefined): BasisForm => {
-  const basis = formula === undefined ? undefined : basisOf(formula)
+/** The basis form a formula is remade from: as it was moved in スペックラボ, else its own basis, or a fresh one when it has none. */
+const startingBasis = (formula: Formula | undefined, moved: Basis | undefined): BasisForm => {
+  const basis = moved ?? (formula === undefined ? undefined : basisOf(formula))
   return basis === undefined ? STARTING_BASIS : basisFormOf(basis.spec, basis.conditions, formula?.figures.spinsPerHour)
 }
 
-const startFrom = (formula: Formula | undefined): Start => ({
+const startFrom = (formula: Formula | undefined, moved?: Basis): Start => ({
   manual: formula === undefined ? EMPTY_MANUAL_FORM : manualFormOf(formula.figures),
-  basis: startingBasis(formula),
+  basis: startingBasis(formula, moved),
   ...bonusesFrom(formula),
   contributorName: "",
 })
@@ -461,10 +452,10 @@ export function FormulaEditorView(props: { readonly place: Place & { readonly ki
   const remakeFrom = createMemo(() => startForm.form().pachinko.remakeFrom)
   const [from] = createResource(
     () => ({ machineId: machineId(), remakeFrom: remakeFrom() }),
-    async (source): Promise<Outcome<Formula | undefined>> => {
-      if (source.machineId === undefined || source.remakeFrom === undefined) return Ok(undefined)
-      const found = await loadFormula(app.services.catalog, source.machineId, source.remakeFrom)
-      return found.ok ? Ok(found.value.listing.formula) : found
+    async (source): Promise<Outcome<{ readonly formula: Formula | undefined; readonly moved: Basis | undefined }>> => {
+      if (source.machineId === undefined || source.remakeFrom === undefined) return Ok({ formula: undefined, moved: undefined })
+      const { formulaId, moved } = source.remakeFrom
+      return mapOk(await loadFormula(app.services.catalog, source.machineId, formulaId), ({ listing }) => ({ formula: listing.formula, moved }))
     },
   )
   /** The machine as a value of its own, so the trail stands while the rest of the form is typed into. */
@@ -541,9 +532,9 @@ export function FormulaEditorView(props: { readonly place: Place & { readonly ki
           </div>
         </Show>
         <Loaded outcome={from()}>
-          {(formula) => (
+          {({ formula, moved }) => (
             <Show when={[restored()]} keyed>
-              {([start]) => <Editor place={props.place} start={start ?? startFrom(formula)} from={formula} />}
+              {([start]) => <Editor place={props.place} start={start ?? startFrom(formula, moved)} from={formula} />}
             </Show>
           )}
         </Loaded>

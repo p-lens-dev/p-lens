@@ -12,6 +12,8 @@ const PLACES: readonly Place[] = [
   { kind: "pachinko-machine-value", machineId: "m 1" },
   { kind: "pachinko-formula-hunt", machineId: "m1", formulaId: "f/1" },
   { kind: "pachinko-machine-hunt", machineId: "m 1" },
+  { kind: "pachinko-formula-lab", machineId: "m1", formulaId: "f/1" },
+  { kind: "pachinko-machine-lab", machineId: "m 1" },
   { kind: "pachinko-machine-lineage", machineId: "m 1" },
   { kind: "pachinko-formula-new", tab: "basis" },
 ]
@@ -66,6 +68,12 @@ describe("pachinko places", () => {
     expect(parentOf({ kind: "pachinko-machine-hunt", machineId: "m1" })).toEqual({ kind: "pachinko-machine", machineId: "m1" })
     expect(placeOf("/pachinko/machines/m1/lineage")).toEqual({ kind: "pachinko-machine-lineage", machineId: "m1" })
     expect(parentOf({ kind: "pachinko-machine-lineage", machineId: "m1" })).toEqual({ kind: "pachinko-machine", machineId: "m1" })
+  })
+
+  test("the way in from outside to スペックラボ names the machine alone, at /lab under it, and a formula's own is a step below the formula", () => {
+    expect(placeOf("/pachinko/machines/m1/lab")).toEqual({ kind: "pachinko-machine-lab", machineId: "m1" })
+    expect(parentOf({ kind: "pachinko-machine-lab", machineId: "m1" })).toEqual({ kind: "pachinko-machine", machineId: "m1" })
+    expect(parentOf({ kind: "pachinko-formula-lab", machineId: "m1", formulaId: "f1" })).toEqual({ kind: "pachinko-formula", machineId: "m1", formulaId: "f1" })
   })
 
   test("an address under /pachinko the app has no screen for is not found", () => {

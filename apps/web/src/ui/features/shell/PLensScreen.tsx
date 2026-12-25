@@ -35,6 +35,7 @@ import { OddPrizeCalculatorSide } from "../odd-prize-calculator/OddPrizeCalculat
 import { WelcomeProvider } from "../onboarding/welcome"
 import { useSampleBook } from "../../../sample-book"
 import { FirstTouchSettings } from "../../../first-touch"
+import { SpecLabView } from "../../../spec-lab"
 import * as PachislotViews from "../pachislot"
 import { readAhead } from "../read-ahead/read-ahead"
 import { TallyDetail } from "../tallies/TallyDetail"
@@ -191,6 +192,10 @@ const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Elem
       return <PachinkoViews.MachineWayInView place={place} machineId={place.machineId} toward="value" />
     case "pachinko-machine-hunt":
       return <PachinkoViews.MachineWayInView place={place} machineId={place.machineId} toward="hunt" />
+    case "pachinko-machine-lab":
+      return <PachinkoViews.MachineWayInView place={place} machineId={place.machineId} toward="lab" />
+    case "pachinko-formula-lab":
+      return <SpecLabView place={place} machineId={place.machineId} formulaId={place.formulaId} />
     case "pachinko-machine-lineage":
       return <PachinkoViews.LineageView place={place} machineId={place.machineId} />
     case "pachinko-formula-grounds":
@@ -327,7 +332,7 @@ const auxFor = (place: Place, query: () => string): JSX.Element | undefined => {
   return place.kind === "book-file" ? <FileDetail place={place} bookId={place.bookId} path={place.path} /> : undefined
 }
 
-/** Whether a place is where a person comes in from outside, and is not greeted over: a formula's 期待値算出, its hunting table or its grounds, the way in to the first two, a section of settings, or the live plays. */
+/** Whether a place is where a person comes in from outside, and is not greeted over: a formula's 期待値算出, its hunting table, its スペックラボ or its grounds, the way in to the first three, a section of settings, or the live plays. */
 const welcomeHeld = (place: Place): boolean =>
   [
     "live",
@@ -338,6 +343,8 @@ const welcomeHeld = (place: Place): boolean =>
     "pachinko-machine-value",
     "pachinko-formula-hunt",
     "pachinko-machine-hunt",
+    "pachinko-formula-lab",
+    "pachinko-machine-lab",
     "pachislot-formula-value",
     "pachislot-machine-value",
     "pachislot-formula-hunt",

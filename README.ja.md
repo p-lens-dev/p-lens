@@ -311,7 +311,7 @@ curl -X PUT -H "$AUTH" -d '{"name":"e星都幻鬼","modelName":"e星都幻鬼W",
 ## 計算エンジン
 
 作り直すには Rust（wasm32 ターゲットと wasm-bindgen-cli）が必要です。
-ビルド済みのものが `packages/pachinko-engine` と `packages/pachislot-engine` に入っているので、
+ビルド済みのものが `packages/pachinko-engine`・`packages/pachinko-lab`・`packages/pachislot-engine` に入っているので、
 アプリのビルドだけなら不要です。
 
 ## ライセンス

@@ -97,7 +97,7 @@ describe("a formula's grounds, reasoned", () => {
 
   test("cut a cycle at the 遊タイム when the machine has one", async () => {
     const reliefDriveMode = { ...STARTING_BASIS.modes[0]!, key: "m2", label: "遊タイム", kind: "rapid" as const, spins: "379" }
-    const { proof, analysis } = await reasoned(specOf({ ...STARTING_BASIS, modes: [...STARTING_BASIS.modes, reliefDriveMode], reliefDriveGauge: "950", reliefDriveTo: "m2" }))
+    const { proof, analysis } = await reasoned(specOf({ ...STARTING_BASIS, modes: [...STARTING_BASIS.modes, reliefDriveMode], reliefDrive: { gauge: "950", to: "m2", counting: "by-kind" } }))
     expect(everyStep(proof).filter((step) => step.rule === "weighted_cycle").length).toBeGreaterThanOrEqual(2)
     expect(everyStep(proof).find((step) => step.rule === "cycle_spent")).toBeDefined()
     expect(claimed(proof, "round_chance_with_relief_drive")).toBeCloseTo(analysis.roundChanceOneIn, 9)
@@ -212,7 +212,7 @@ describe("a formula's grounds, reasoned", () => {
   test("the 遊タイム's long run is put into its own equations: each way of starting weighed by what flows into it, each point of a combo by where its outcomes lead", async () => {
     const drive = { ...STARTING_BASIS.modes[0]!, key: "m2", label: "遊タイム", kind: "rapid" as const, spins: "379" }
     const rapid = { ...STARTING_BASIS.modes[0]!, key: "m3", label: "時短", kind: "rapid" as const, spins: "100" }
-    const machine = { ...STARTING_BASIS, modes: [{ ...STARTING_BASIS.modes[0]!, onMiss: "m3" }, drive, rapid], reliefDriveGauge: "950", reliefDriveTo: "m2" }
+    const machine = { ...STARTING_BASIS, modes: [{ ...STARTING_BASIS.modes[0]!, onMiss: "m3" }, drive, rapid], reliefDrive: { gauge: "950", to: "m2", counting: "by-kind" as const } }
     const sound = await reasoned(specOf(machine))
     expect(amiss(sound.proof)).toEqual([])
     const kinds = sound.analysis.reliefDrive?.restarts.length ?? 0
@@ -265,7 +265,7 @@ describe("a formula's grounds, reasoned", () => {
 
   test("what holds but is guessed to be out of the ordinary is remarked on, and a margin too wide to check by is said to check nothing", async () => {
     const drive = { ...STARTING_BASIS.modes[0]!, key: "m2", label: "遊タイム", kind: "rapid" as const, spins: "100" }
-    const eager = await reasoned(specOf({ ...STARTING_BASIS, modes: [...STARTING_BASIS.modes, drive], reliefDriveGauge: "100", reliefDriveTo: "m2" }))
+    const eager = await reasoned(specOf({ ...STARTING_BASIS, modes: [...STARTING_BASIS.modes, drive], reliefDrive: { gauge: "100", to: "m2", counting: "by-kind" } }))
     expect(amiss(eager.proof)).toEqual([["odd_relief_drive_likely", "odd"]])
     expect(groundsStanding(eager.proof).tone).toBe("odd")
     const exact = solved(specOf(STARTING_BASIS)).analysis.roundChanceOneIn

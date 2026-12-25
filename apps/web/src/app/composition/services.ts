@@ -36,6 +36,7 @@ import { createReasonerClient } from "../../reasoning/client/client"
 import * as PachinkoEngine from "../../pachinko-engine/client/client"
 import * as PachislotEngine from "../../pachislot-engine/client/client"
 import { createSampleMakerClient } from "../../sample-book"
+import { createSpecLabClient } from "../../spec-lab"
 import type { UuidV7 } from "@p-lens/uuidv7"
 
 import { DEPLOYMENT } from "@branding/deployment"
@@ -291,5 +292,6 @@ export const createServices = (): Services => {
     ),
     pachislotReasoner: createReasonerClient(() => new Worker(new URL("../../reasoning/pachislot/reasoner-worker.ts", import.meta.url), { type: "module" })),
     sampleMaker: createSampleMakerClient(() => new Worker(new URL("../../sample-book/worker/sample-worker.ts", import.meta.url), { type: "module" })),
+    specLab: createSpecLabClient(() => new Worker(new URL("../../spec-lab/worker/pachinko-lab-worker.ts", import.meta.url), { type: "module" })),
   }
 }

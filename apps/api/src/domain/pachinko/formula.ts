@@ -1,5 +1,5 @@
 import type { MachineBonusDto } from "@p-lens/contracts"
-import { type AnalysisDto, bonusShapesOf, jackpotsOf, type ConditionsDto, type EngineErrorDto, type FiguresDto, type SpecDto, type NormalizedSpecDto } from "@p-lens/contracts/pachinko"
+import { type AnalysisDto, bonusShapesOf, jackpotsOf, type ConditionsDto, type EngineErrorDto, type FiguresDto, otherwiseWritten, type SpecDto, type NormalizedSpecDto } from "@p-lens/contracts/pachinko"
 
 import { all, type Body, bonuses, isBody, object, oneOf, optionalContributorName, optionalId, optionalPositive, positive } from "../body"
 import type { ApiError } from "../errors"
@@ -121,7 +121,8 @@ const bonusesAgree = (sent: readonly MachineBonusDto[], spec: SpecDto): boolean 
 
 /**
  * A formula made ready to store. A simulated one is normalised here, by the
- * engine, and its figures checked against what that comes to: what is stored
+ * engine, its probabilities held to the one way each is written, and its
+ * figures checked against what that comes to: what is stored
  * is derived from the basis, never taken on trust — its bonuses' balls
  * among them, and it keeps the version of the engine that checked them. One
  * typed in has no basis to take them from, and states at least one.
@@ -136,6 +137,8 @@ export const prepareFormula = (
   if (sent.kind === "manual") return sent.bonuses.length > 0 ? Ok(sent) : Err({ type: "invalid-body", field: "bonuses", reason: "missing" })
   const normalized = engine.normalize(sent.spec)
   if (!normalized.ok) return Err({ type: "basis-rejected", error: normalized.error })
+  const probabilities = otherwiseWritten(specOf(sent))
+  if (probabilities.length > 0) return Err({ type: "written-otherwise", probabilities })
   if (!bonusesAgree(sent.bonuses, specOf(sent))) return Err({ type: "figures-disagree-with-basis", field: "bonuses" })
   const analysis = engine.analyze(normalized.value, sent.conditions)
   if (!analysis.ok) return Err({ type: "basis-rejected", error: analysis.error })

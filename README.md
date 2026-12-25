@@ -370,8 +370,8 @@ readings anew.
 ## The calculation engines
 
 Rebuilding them needs Rust (the wasm32 target and wasm-bindgen-cli). The built
-engines are committed in `packages/pachinko-engine` and `packages/pachislot-engine`, so
-building the app alone does not need it.
+engines are committed in `packages/pachinko-engine`, `packages/pachinko-lab` and
+`packages/pachislot-engine`, so building the app alone does not need it.
 
 ## License
 

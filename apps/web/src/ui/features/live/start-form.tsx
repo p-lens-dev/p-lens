@@ -61,6 +61,12 @@ export type PachislotMachineChoice =
   | { readonly type: "none" }
   | { readonly type: "catalog"; readonly machineId: MachineId; readonly name: string }
 
+/** A formula a new one is made from: which, and its basis as スペックラボ moved it, where it was moved there. */
+export interface PachinkoRemake {
+  readonly formulaId: Pachinko.FormulaId
+  readonly moved: Pachinko.Basis | undefined
+}
+
 /**
  * What starting a pachinko play has chosen so far: the machine, a formula
  * chosen by hand — absent, the machine's own choice stands — the formula a
@@ -71,7 +77,7 @@ export type PachislotMachineChoice =
 export interface PachinkoStart {
   readonly machine: PachinkoMachineChoice
   readonly formulaId: Pachinko.FormulaId | undefined
-  readonly remakeFrom: Pachinko.FormulaId | undefined
+  readonly remakeFrom: PachinkoRemake | undefined
   readonly newMachineName: string
   readonly newMachineModelName: string
   readonly newMachineKeywords: string

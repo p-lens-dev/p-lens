@@ -137,6 +137,7 @@ const bundledPackages = [
 
 const hledger = readJsonOr(join(webRoot, "src/licenses/hledger.json"), { packages: [] })
 const pachinko = readJsonOr(join(webRoot, "src/licenses/pachinko.json"), { packages: [] })
+const pachinkoLab = readJsonOr(join(webRoot, "src/licenses/pachinko-lab.json"), { packages: [] })
 const pachislot = readJsonOr(join(webRoot, "src/licenses/pachislot.json"), { packages: [] })
 const vendored = readJsonOr(join(webRoot, "src/licenses/vendored.json"), []).map((entry) => ({
   ...entry,
@@ -150,7 +151,7 @@ const output = {
   hledgerRevision: hledger.hledgerRevision,
   groups: [
     { id: "hledger", packages: hledger.packages },
-    { id: "pachinko", packages: pachinko.packages },
+    { id: "pachinko", packages: [...pachinko.packages, ...pachinkoLab.packages.filter((crate) => !pachinko.packages.some((each) => each.name === crate.name && each.version === crate.version))] },
     { id: "pachislot", packages: pachislot.packages },
     { id: "web", packages: [...vendored, ...bundledPackages] },
     { id: "parlors", packages: parlors },

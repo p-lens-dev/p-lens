@@ -9,6 +9,12 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["calls"]
+# The calls JavaScript makes, exported; left out by a boundary beside this one,
+# which takes its shapes and exports calls of its own.
+calls = []
+
 [dependencies]
 pachinko-domain = { path = "../pachinko-domain" }
 pachinko-engine = { path = "../pachinko-engine" }

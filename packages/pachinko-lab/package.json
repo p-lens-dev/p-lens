@@ -1,0 +1,13 @@
+{
+  "name": "@p-lens/pachinko-lab",
+  "version": "0.1.0",
+  "description": "スペックラボ built for JavaScript: crates/pachinko-lab-wasm through wasm-bindgen. Generated; rebuilt by scripts/build-pachinko.sh",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "exports": {
+    "./pachinko_lab.js": { "types": "./pachinko_lab.d.ts", "default": "./pachinko_lab.js" },
+    "./pachinko_lab_bg.wasm": "./pachinko_lab_bg.wasm"
+  },
+  "files": ["pachinko_lab.js", "pachinko_lab.d.ts", "pachinko_lab_bg.wasm"]
+}

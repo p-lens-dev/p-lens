@@ -1,4 +1,4 @@
-export type { Bonus, Formula, FormulaId, FormulaMaking, NewFormulaMaking } from "./formula"
+export type { Basis, Bonus, Formula, FormulaId, FormulaMaking, NewFormulaMaking } from "./formula"
 export type { Figures } from "./figures"
 export type { FormulaSnapshot } from "./snapshot"
 export { consumptionOf, measuredCashlessShare, measuredSpinPerformance } from "./consumption"

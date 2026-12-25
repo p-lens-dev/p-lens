@@ -25,6 +25,8 @@ export type ApiError =
   | { readonly type: "same-formula"; readonly existing: string }
   /** A formula whose basis its game's engine refuses. */
   | { readonly type: "basis-rejected"; readonly error: PachinkoContract.EngineErrorDto | PachislotContract.EngineErrorDto }
+  /** A formula whose basis writes a probability otherwise than every other does: a chance as a percentage, or a 継続率 as a ratio. */
+  | { readonly type: "written-otherwise"; readonly probabilities: readonly PachinkoContract.OtherwiseWritten[] }
   /** A formula whose figures are not what its basis comes to, named by the figure's path. */
   | { readonly type: "figures-disagree-with-basis"; readonly field: string }
   /** Something only the other game's machine has: a 設定配分 on a pachinko machine. */
@@ -58,6 +60,7 @@ export const statusOf = (error: ApiError): number => {
     case "same-formula":
       return 409
     case "basis-rejected":
+    case "written-otherwise":
     case "figures-disagree-with-basis":
       return 422
     case "storage":

@@ -1,0 +1,24 @@
+[package]
+name = "pachinko-lab-wasm"
+description = "The JavaScript boundary of スペックラボ: two coarse calls, DTOs in and out"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pachinko-domain = { path = "../pachinko-domain" }
+pachinko-engine = { path = "../pachinko-engine" }
+pachinko-lab = { path = "../pachinko-lab" }
+pachinko-wasm = { path = "../pachinko-wasm", default-features = false }
+serde = { version = "1", features = ["derive"] }
+wasm-bindgen = "=0.2.129"
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

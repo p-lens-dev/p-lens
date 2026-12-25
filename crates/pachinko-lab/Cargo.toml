@@ -1,0 +1,14 @@
+[package]
+name = "pachinko-lab"
+description = "スペックラボ: a machine with its continuation or its chances set otherwise, worked back through the engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pachinko-domain = { path = "../pachinko-domain" }
+pachinko-engine = { path = "../pachinko-engine" }
+
+[lints]
+workspace = true

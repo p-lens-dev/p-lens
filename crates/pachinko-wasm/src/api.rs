@@ -24,7 +24,11 @@ use crate::dto::{
     SourceDto,
 };
 
-pub(crate) fn parse<T: DeserializeOwned>(json: &str) -> Result<T, ErrorDto> {
+/// A request read from its JSON text.
+///
+/// # Errors
+/// When the text is not JSON, or not of the request's shape.
+pub fn parse<T: DeserializeOwned>(json: &str) -> Result<T, ErrorDto> {
     serde_json::from_str(json).map_err(|error| ErrorDto::MalformedRequest {
         detail: error.to_string(),
     })
@@ -32,7 +36,7 @@ pub(crate) fn parse<T: DeserializeOwned>(json: &str) -> Result<T, ErrorDto> {
 
 /// The envelope as JSON. Serialising these types cannot fail; were it ever to,
 /// the answer is still an envelope, never a panic across the boundary.
-pub(crate) fn reply<T: Serialize>(result: Result<T, ErrorDto>) -> String {
+pub fn reply<T: Serialize>(result: Result<T, ErrorDto>) -> String {
     serde_json::to_string(&Envelope::from(result)).unwrap_or_else(|error| {
         format!(
             r#"{{"ok":false,"error":{{"type":"malformed-request","detail":{}}}}}"#,

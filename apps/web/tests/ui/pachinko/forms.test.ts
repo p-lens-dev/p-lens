@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import spec from "@p-lens/contracts/fixtures/pachinko/made-up/spec.json"
 import type { SpecDto } from "@p-lens/contracts/pachinko"
 
-import { EMPTY_MANUAL_FORM, STARTING_BASIS, basisFormOf, manualFormOf, readBasisForm, readManualForm } from "../../../src/ui/features/pachinko/formulas/formula-form"
+import { EMPTY_MANUAL_FORM, NEW_EARLY_END, NEW_RELIEF_DRIVE, type ReliefCounting, type ReliefDriveForm, STARTING_BASIS, basisFormOf, manualFormOf, readBasisForm, readManualForm } from "../../../src/ui/features/pachinko/formulas/formula-form"
 import { modesOf, regularOf } from "../../../src/core/pachinko/world"
 import { modeTitle } from "../../../src/ui/wording/pachinko/formula"
 
@@ -128,15 +128,40 @@ describe("the basis form", () => {
     expect(read.ok && basisFormOf(read.value.spec, read.value.conditions, undefined).modes[0]?.withoutSupport).toBe(true)
   })
 
-  test("a mode's spins counted toward the 遊タイム otherwise than its kind are kept, and said only where they differ from it", () => {
+  test("which spins count toward the 遊タイム is kept on every mode that runs out, said only where it is otherwise than its kind, and read back", () => {
     const st = { ...STARTING_BASIS.modes[0]!, kind: "special-time" as const, spins: "100", chance: "50" }
-    const counted = readBasisForm({ ...STARTING_BASIS, modes: [{ ...st, reliefCounted: true }] })
-    expect(counted.ok && counted.value.spec.components.reliefCounted).toEqual({ m1: true })
-    expect(counted.ok && basisFormOf(counted.value.spec, counted.value.conditions, undefined).modes[0]?.reliefCounted).toBe(true)
-    const asKind = readBasisForm({ ...STARTING_BASIS, modes: [{ ...st, reliefCounted: false }] })
-    expect(asKind.ok && asKind.value.spec.components.reliefCounted).toBeUndefined()
-    const rapid = readBasisForm({ ...STARTING_BASIS, modes: [{ ...st, kind: "rapid", reliefCounted: false }] })
-    expect(rapid.ok && rapid.value.spec.components.reliefCounted).toEqual({ m1: false })
+    const modes = [st, { ...st, key: "m2", label: "時短", kind: "rapid" as const }, { ...st, key: "m3", label: "次回", kind: "until-hit" as const }]
+    const counted = (counting: ReliefCounting) => {
+      const read = readBasisForm({ ...STARTING_BASIS, modes, reliefDrive: { gauge: "950", to: "m2", counting } })
+      return read.ok ? { said: read.value.spec.components.reliefCounted, back: basisFormOf(read.value.spec, read.value.conditions, undefined).reliefDrive?.counting } : undefined
+    }
+    expect(counted("by-kind")).toEqual({ said: undefined, back: "by-kind" })
+    expect(counted("all")).toEqual({ said: { m1: true }, back: "all" })
+    expect(counted("regular-alone")).toEqual({ said: { m2: false }, back: "regular-alone" })
+  })
+
+  test("a basis counting one ST toward the 遊タイム and not another is asked again, not taken for either", () => {
+    const st = { ...STARTING_BASIS.modes[0]!, kind: "special-time" as const, spins: "100", chance: "50" }
+    const read = readBasisForm({ ...STARTING_BASIS, modes: [st, { ...st, key: "m2", label: "ST2" }], reliefDrive: { gauge: "950", to: "m2", counting: "by-kind" } })
+    if (!read.ok) throw new Error("the basis should read")
+    const { spec, conditions } = read.value
+    const back = basisFormOf({ ...spec, components: { ...spec.components, reliefCounted: { m1: true } } }, conditions, undefined)
+    expect(back.reliefDrive?.counting).toBeUndefined()
+    expect(readBasisForm(back)).toEqual({ ok: false, error: [{ field: "遊タイムまでに数える回転", reason: "required" }] })
+  })
+
+  test("a chance stored as a percentage comes back as 1/x, and a 継続率 stored as a ratio as a percentage", () => {
+    const back = (components: Partial<SpecDto["components"]>) => {
+      const read = readBasisForm({ ...STARTING_BASIS, modes: [{ ...STARTING_BASIS.modes[0]!, kind: "special-time", spins: "100", chance: "50" }] })
+      if (!read.ok) throw new Error("the basis should read")
+      return basisFormOf({ ...read.value.spec, components: { ...read.value.spec.components, ...components } }, read.value.conditions, undefined).modes[0]
+    }
+    const percent = (basisPoints: number) => ({ type: "percent" as const, basisPoints })
+    expect(back({ specialTime: { m1: { spins: 1, chance: percent(8268) } } })?.chance).toBe("1.2095")
+    expect(back({ specialTime: { m1: { spins: 1, chance: percent(10_000) } } })?.chance).toBe("1")
+    expect(back({ specialTime: { m1: { spins: 1, chance: percent(0) } } })?.chance).toBe("")
+    expect(back({ earlyEnd: { m1: { chance: percent(9999), to: [] } } })?.earlyEnd?.chance).toBe("1.0001")
+    expect(back({ specialTime: {}, rushing: { m1: { continuationRate: { type: "ratio", numerator: 1, denominatorHundredths: 285 } } } })?.continuationRate).toBe("35.09")
   })
 
   test("an ST or a 時短 said to be queued is kept so, a leftover queue queued by kind says nothing, and queued spins shot at the heso are refused", () => {
@@ -151,9 +176,11 @@ describe("the basis form", () => {
   })
 
   test("a c時短 is kept on an ST and on a leftover queue, as on a 時短", () => {
-    const st = { ...STARTING_BASIS.modes[0]!, kind: "special-time" as const, spins: "100", chance: "50", earlyEndChance: "100", earlyEndTo: [{ share: "100", next: "regular" }] }
+    const st = { ...STARTING_BASIS.modes[0]!, kind: "special-time" as const, spins: "100", chance: "50", earlyEnd: { chance: "100", to: [{ share: "100", next: "regular" }] } }
     const read = readBasisForm({ ...STARTING_BASIS, modes: [st] })
     expect(read.ok && read.value.spec.components.earlyEnd?.["m1"]?.chance).toEqual({ type: "ratio", numerator: 1, denominatorHundredths: 10000 })
+    expect(read.ok && basisFormOf(read.value.spec, read.value.conditions, undefined).modes[0]?.earlyEnd).toEqual(st.earlyEnd)
+    expect(readBasisForm({ ...STARTING_BASIS, modes: [{ ...st, earlyEnd: NEW_EARLY_END }] })).toEqual({ ok: false, error: [{ field: "RUSHのc時短の確率", reason: "required" }] })
   })
 
   test("the mode a mode's combo is counted as part of is kept, and a lucky trigger on such a part is refused", () => {
@@ -176,12 +203,12 @@ describe("the basis form", () => {
     expect(none.ok && none.value.spec.components.assumedSettingLevel).toBeUndefined()
   })
 
-  test("a regular game's c時短 is kept, and read back; left empty, there is none", () => {
-    const read = readBasisForm({ ...STARTING_BASIS, regularEarlyEndChance: "199.8", regularEarlyEndTo: [{ share: "100", next: "m1" }] })
+  test("a regular game's c時短 is kept, and read back; said to be there, its chance is required; said not to, there is none", () => {
+    const read = readBasisForm({ ...STARTING_BASIS, regularEarlyEnd: { chance: "199.8", to: [{ share: "100", next: "m1" }] } })
     expect(read.ok && read.value.spec.components.earlyEnd?.["regular"]).toEqual({ chance: { type: "ratio", numerator: 1, denominatorHundredths: 19980 }, to: [{ shareBasisPoints: 10000, next: { type: "mode", mode: "m1" } }] })
     const back = read.ok ? basisFormOf(read.value.spec, read.value.conditions, undefined) : undefined
-    expect(back?.regularEarlyEndChance).toBe("199.8")
-    expect(back?.regularEarlyEndTo).toEqual([{ share: "100", next: "m1" }])
+    expect(back?.regularEarlyEnd).toEqual({ chance: "199.8", to: [{ share: "100", next: "m1" }] })
+    expect(readBasisForm({ ...STARTING_BASIS, regularEarlyEnd: NEW_EARLY_END })).toEqual({ ok: false, error: [{ field: "通常時のc時短の確率", reason: "required" }] })
     const none = readBasisForm(STARTING_BASIS)
     expect(none.ok && none.value.spec.components.earlyEnd).toBeUndefined()
   })
@@ -238,22 +265,26 @@ describe("a share that pays by a prize of its own", () => {
 describe("the 遊タイム in a basis", () => {
   const reliefDriveMode = { ...STARTING_BASIS.modes[0]!, key: "m2", label: "遊タイム", kind: "rapid" as const, spins: "379" }
 
-  test("is none while its count is left empty", () => {
+  test("is none until the machine is said to have one", () => {
     const read = readBasisForm(STARTING_BASIS)
     expect(read.ok && regularOf(read.value.spec)?.reliefDrive).toBeUndefined()
   })
 
   test("is its count and the mode it leads to, and comes back as typed", () => {
-    const form = { ...STARTING_BASIS, modes: [...STARTING_BASIS.modes, reliefDriveMode], reliefDriveGauge: "９５０", reliefDriveTo: "m2" }
+    const form = { ...STARTING_BASIS, modes: [...STARTING_BASIS.modes, reliefDriveMode], reliefDrive: { gauge: "９５０", to: "m2", counting: "by-kind" as const } }
     const read = readBasisForm(form)
     expect(read.ok && regularOf(read.value.spec)?.reliefDrive).toEqual({ gauge: 950, to: "m2" })
     if (!read.ok) throw new Error("the basis should read")
-    expect(basisFormOf(read.value.spec, read.value.conditions, undefined).reliefDriveGauge).toBe("950")
+    expect(basisFormOf(read.value.spec, read.value.conditions, undefined).reliefDrive).toEqual({ gauge: "950", to: "m2", counting: "by-kind" })
   })
 
-  test("needs a mode to lead to once it has a count", () => {
-    const read = readBasisForm({ ...STARTING_BASIS, reliefDriveGauge: "950", reliefDriveTo: "" })
-    expect(read).toEqual({ ok: false, error: [{ field: "遊タイムの移行先", reason: "required" }] })
+  test("needs its count and a mode to lead to once the machine is said to have one", () => {
+    const missing = (reliefDrive: ReliefDriveForm) => ((read) => (read.ok ? [] : read.error))(readBasisForm({ ...STARTING_BASIS, reliefDrive }))
+    expect(missing({ ...NEW_RELIEF_DRIVE, gauge: "950" })).toEqual([{ field: "遊タイムの移行先", reason: "required" }])
+    expect(missing(NEW_RELIEF_DRIVE)).toEqual([
+      { field: "遊タイム発動までの回転数", reason: "required" },
+      { field: "遊タイムの移行先", reason: "required" },
+    ])
   })
 })
 

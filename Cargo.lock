@@ -138,6 +138,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "pachinko-lab"
+version = "0.1.0"
+dependencies = [
+ "pachinko-domain",
+ "pachinko-engine",
+]
+
+[[package]]
+name = "pachinko-lab-wasm"
+version = "0.1.0"
+dependencies = [
+ "pachinko-domain",
+ "pachinko-engine",
+ "pachinko-lab",
+ "pachinko-wasm",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "pachinko-simulator"
 version = "0.1.0"
 dependencies = [

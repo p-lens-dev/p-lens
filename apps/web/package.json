@@ -1,7 +1,7 @@
 {
   "name": "@p-lens/web",
   "private": true,
-  "version": "0.10.201",
+  "version": "0.10.202",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "scripts": {
@@ -24,6 +24,7 @@
     "@p-lens/contracts": "workspace:*",
     "@p-lens/machine-linker": "workspace:*",
     "@p-lens/pachinko-engine": "workspace:*",
+    "@p-lens/pachinko-lab": "workspace:*",
     "@p-lens/pachislot-engine": "workspace:*",
     "@p-lens/parlor-linker": "workspace:*",
     "@p-lens/uuidv7": "workspace:*",

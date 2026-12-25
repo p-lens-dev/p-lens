@@ -331,6 +331,11 @@ fn spec_version(dto: &SpecDto) -> Result<(), ErrorDto> {
     }
 }
 
+/// A spec as the domain has it.
+///
+/// # Errors
+/// When it is of a version or a component this engine does not know, or holds a
+/// value the domain refuses.
 pub fn spec(dto: &SpecDto) -> Result<Spec, ErrorDto> {
     spec_version(dto)?;
     Ok(Spec {
@@ -763,7 +768,7 @@ pub fn analysis_dto(analysis: &Analysis, normalized: &NormalizedSpec) -> Analysi
 }
 
 /// A component's name as the JSON names its table.
-fn component_name(component: Component) -> String {
+pub fn component_name(component: Component) -> String {
     match component {
         Component::RegularGame => "regularGame",
         Component::Label => "label",
