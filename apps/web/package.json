@@ -1,7 +1,7 @@
 {
   "name": "@p-lens/web",
   "private": true,
-  "version": "0.10.200",
+  "version": "0.10.201",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "scripts": {

@@ -15,10 +15,10 @@ import { payoutRateText } from "../../../wording/pachislot/formula"
 import { describeEngineFailure } from "../../../wording/pachislot/engine"
 import { gamesOf, GAMES_BY_DEFAULT, seedOf } from "./sampling-settings"
 
-/** Where a sampling is. A finished or stopped one keeps what it had come to. */
+/** Where a sampling is. A finished or stopped one keeps what it had come to; one begun keeps what the one `before` it had, to stand until it has something of its own, so that pressing never empties the page for a blink. */
 type Run =
   | { readonly type: "idle" }
-  | { readonly type: "running"; readonly planned: number; readonly summary: EstimateSummaryDto | undefined; readonly handle: RunningRun }
+  | { readonly type: "running"; readonly planned: number; readonly summary: EstimateSummaryDto | undefined; readonly before: EstimateSummaryDto | undefined; readonly handle: RunningRun }
   | { readonly type: "finished"; readonly summary: EstimateSummaryDto }
   | { readonly type: "cancelled"; readonly summary: EstimateSummaryDto | undefined }
   | { readonly type: "failed"; readonly failure: EngineFailure }
@@ -40,8 +40,8 @@ function Estimates(props: { readonly summary: EstimateSummaryDto }): JSX.Element
           <li>
             <span class="text-xs text-text-muted">設定{each().settingLevel}</span>
             <span class="ml-2 font-bold text-text-primary">{each().payoutRate === null ? "--" : payoutRateText(each().payoutRate ?? 0)}</span>
-            <Show when={each().payoutRateMargin} keyed>
-              {(margin) => <span class="ml-1 text-xs text-text-muted">±{(margin * 100).toFixed(2)}</span>}
+            <Show when={each().payoutRateMargin}>
+              {(margin) => <span class="ml-1 text-xs text-text-muted">±{(margin() * 100).toFixed(2)}</span>}
             </Show>
           </li>
         )}
@@ -68,7 +68,8 @@ export function SamplingRun(props: { readonly basis: Basis; readonly settingLeve
   }
   const shown = (): EstimateSummaryDto | undefined => {
     const current = run()
-    return current.type === "running" || current.type === "finished" || current.type === "cancelled" ? current.summary : undefined
+    if (current.type === "running") return current.summary ?? current.before
+    return current.type === "finished" || current.type === "cancelled" ? current.summary : undefined
   }
   /** The widest margin the games typed would come to, told from what has been sampled so far; none before a sampling gave one. */
   const expectedMargin = (): number | undefined => {
@@ -84,6 +85,7 @@ export function SamplingRun(props: { readonly basis: Basis; readonly settingLeve
   onCleanup(() => running()?.handle.cancel())
 
   const start = (): void => {
+    const before = shown()
     const sampling = { gamesPerSettingLevel: gamesOf(games()) ?? GAMES_BY_DEFAULT, seed: seedOf(seed()) ?? app.services.newSeed() }
     const handle = sampleBasis(app.services.pachislot, props.basis, sampling, (event) => {
       switch (event.type) {
@@ -97,14 +99,14 @@ export function SamplingRun(props: { readonly basis: Basis; readonly settingLeve
           return setRun({ type: "failed", failure: event.failure })
       }
     })
-    setRun({ type: "running", planned: sampling.gamesPerSettingLevel * props.settingLevels, summary: undefined, handle })
+    setRun({ type: "running", planned: sampling.gamesPerSettingLevel * props.settingLevels, summary: undefined, before, handle })
   }
 
   return (
     <div class="flex flex-col gap-4">
       <Switch
         fallback={
-          <div class="flex items-center gap-1">
+          <div class="flex min-h-10 items-center gap-1">
             <Button variant="semipro" onClick={start}>シミュレーション開始</Button>
             <HelpPopover label="シミュレーションについて" title="シミュレーションについて" ink="semipro">
               <p>この端末で、設定ごとに通常時を{formatMan(gamesOf(games()) ?? GAMES_BY_DEFAULT)}ゲームずつ回して、機械割を推定します。
@@ -124,7 +126,7 @@ export function SamplingRun(props: { readonly basis: Basis; readonly settingLeve
       >
         <Match when={running()}>
           {(current) => (
-            <div class="flex items-center gap-3">
+            <div class="flex min-h-10 items-center gap-3">
               <progress class="h-2 flex-1 accent-accent" max={current().planned} value={done(current().summary)} />
               <span class="shrink-0 text-sm tabular-nums text-text-secondary">
                 {formatMan(done(current().summary))}G / {formatMan(current().planned)}G
@@ -146,12 +148,12 @@ export function SamplingRun(props: { readonly basis: Basis; readonly settingLeve
           </div>
         )}
       </Show>
-      <Show when={shown()} keyed>
+      <Show when={shown()}>
         {(summary) => (
           <div class="flex flex-col gap-2">
-            <Estimates summary={summary} />
+            <Estimates summary={summary()} />
             <p class="text-xs text-text-muted">
-              設定ごとに {formatCount(fewestGames(summary))}G の試行から推定。{widestMargin(summary) === undefined ? "試行が少なく、誤差（±）は出せません。" : "±は95%の範囲です。"}
+              設定ごとに {formatCount(fewestGames(summary()))}G の試行から推定。{widestMargin(summary()) === undefined ? "試行が少なく、誤差（±）は出せません。" : "±は95%の範囲です。"}
             </p>
           </div>
         )}

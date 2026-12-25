@@ -323,16 +323,116 @@ pub fn mean_outlay(tally: &SunkTally, setup: &SunkSetup, way: Way) -> Option<f64
     })
 }
 
-/// How seldom a cabinet goes as many regular spins as the counter says since
-/// its last jackpot without one, where that is known exactly — a machine
-/// with no 遊タイム, played as `Dry` or `Pinned`: once in so many times.
-pub fn dry_one_in(spec: &NormalizedSpec, setup: &SunkSetup, way: Way) -> Option<f64> {
+/// So many regular spins on end without a jackpot, and how seldom a cabinet
+/// goes as many: once in so many times.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrySpell {
+    pub spins: u64,
+    pub one_in: f64,
+}
+
+/// The longest dry spell the counter is known to have had, where how seldom
+/// it comes is known exactly — a machine with no 遊タイム, played as `Dry` or
+/// `Pinned`. A day of one jackpot shows both of its spells, the one the
+/// jackpot ended and the one since; of more jackpots than one, only the
+/// spell since the last is known, the others being told apart by nothing.
+pub fn dry_spell(spec: &NormalizedSpec, setup: &SunkSetup, way: Way) -> Option<DrySpell> {
     let spins = match way {
         Way::Dry => setup.spins,
+        Way::Pinned { since_last } if setup.jackpots == 1 => {
+            since_last.max(setup.spins.saturating_sub(since_last))
+        }
         Way::Pinned { since_last } => since_last,
         Way::Searched => return None,
     };
-    Some((-real(spins) * spec.hit_chance.complement().value().ln()).exp())
+    Some(DrySpell {
+        spins,
+        one_in: (-real(spins) * spec.hit_chance.complement().value().ln()).exp(),
+    })
+}
+
+/// Runs of combos drawn to say how seldom a day has as few jackpots: each
+/// gives a chance, not a yes or no, so a few thousand tell one in millions.
+const COMBO_RUNS: u32 = 10_000;
+
+/// The combos of a day that come to no more jackpots than the counter's:
+/// how many, and the spins they played at the heso.
+#[derive(Clone, Copy)]
+struct Fitting {
+    combos: u64,
+    jackpots: u64,
+    spins: u64,
+    rng: Rng,
+    full: bool,
+}
+
+fn fitting(course: &Course<'_>, setup: &SunkSetup, rng: Rng) -> Fitting {
+    let start = Fitting {
+        combos: 0,
+        jackpots: 0,
+        spins: 0,
+        rng,
+        full: false,
+    };
+    std::iter::successors(Some(start), |run| {
+        if run.full {
+            return None;
+        }
+        let (combo, rng) = combo_following(course, WaitEnd::Jackpot, run.rng);
+        let jackpots = run.jackpots + combo.hits.max(1);
+        Some(if jackpots > setup.jackpots {
+            Fitting {
+                rng,
+                full: true,
+                ..*run
+            }
+        } else {
+            Fitting {
+                combos: run.combos + 1,
+                jackpots,
+                spins: run.spins + combo.paid_spins,
+                rng,
+                full: false,
+            }
+        })
+    })
+    .last()
+    .unwrap_or(start)
+}
+
+/// The chance that so many spins, each a jackpot at `hit`, have `most` of them or fewer.
+fn chance_of_at_most(most: u64, spins: u64, hit: f64) -> f64 {
+    let miss = (-hit).ln_1p();
+    let odds = hit.ln() - miss;
+    (1..=most.min(spins))
+        .scan(real(spins) * miss, |log, count| {
+            *log += (real(spins - count + 1) / real(count)).ln() + odds;
+            Some(log.exp())
+        })
+        .fold((real(spins) * miss).exp(), |sum, chance| sum + chance)
+        .min(1.0)
+}
+
+/// How seldom a cabinet spun as many regular spins as the counter's has no
+/// more jackpots than it: one in so many. Said of a counter of more
+/// jackpots than one, whose spells between them are not known, on a machine
+/// with no 遊タイム. The combos are drawn; that no more of them than fit came
+/// in the day's spins is a chance known exactly for each run of them drawn.
+pub fn few_one_in(spec: &NormalizedSpec, setup: &SunkSetup, way: Way, seed: Seed) -> Option<f64> {
+    if !matches!(way, Way::Pinned { .. }) || setup.jackpots < 2 {
+        return None;
+    }
+    let course = Course::of(spec);
+    let (chances, _) = (0..COMBO_RUNS).fold((0.0, Rng::from_seed(seed)), |(sum, rng), _| {
+        let run = fitting(&course, setup, rng);
+        let chance = chance_of_at_most(
+            run.combos,
+            setup.spins.saturating_sub(run.spins),
+            spec.hit_chance.value(),
+        );
+        (sum + chance, run.rng)
+    });
+    (chances > 0.0).then(|| f64::from(COMBO_RUNS) / chances)
 }
 
 /// A run part-way through: everything needed to resume it, so a long run can

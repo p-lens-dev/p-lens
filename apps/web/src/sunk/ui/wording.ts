@@ -48,6 +48,8 @@ export const rarityText = (rarity: Rarity): string => {
   switch (rarity.type) {
     case "dry":
       return `${formatCount(rarity.spins)}回転ハマるのは ${times}回に1回`
+    case "few":
+      return `${formatCount(rarity.spins)}回転で大当り${formatCount(rarity.jackpots)}回以下の台は ${times}台に1台`
     case "day":
       return `こんな台は ${times}台に1台`
   }
@@ -55,13 +57,13 @@ export const rarityText = (rarity: Rarity): string => {
 
 export const SPREAD_LABELS = { half: "半分の台は", most: "8割の台は", both: "半分の台も8割の台も" } as const
 
-export const ROUGH = "カウンターと合った台がまだ少ないので、ざっくりです。"
+export const ROUGH = "カウンターが同じ台がまだ少ないので、ざっくりです。"
 
-export const SEARCHING = "カウンターと合う台を探しています。"
+export const SEARCHING = "カウンターが同じ台を探しています。"
 
-export const unmatchedText = (played: number): string => `${formatMan(played)}台打って、カウンターと合う台は1台もありませんでした。この機種でこの数字はまず出ません。`
+export const unmatchedText = (checked: number): string => `${formatMan(checked)}台確認して、カウンターが同じ台は1台もありませんでした。この機種でこの数字はまず出ません。`
 
-export const playedText = (trials: number, matched: number): string => `${formatMan(trials)}台打って、カウンターと合ったのは${formatCount(matched)}台。`
+export const checkedText = (trials: number, matched: number): string => `${formatMan(trials)}台確認して、カウンターが同じだったのは${formatCount(matched)}台。`
 
 export const TERMS_NOTE = "4円パチンコで1,000円250玉、500円ずつ借りて、出た玉はそのまま打ち込むとして数えています。"
 
@@ -69,25 +71,25 @@ export const progressText = (done: number): string => `${formatMan(done)}台目`
 
 /**
  * What a run is said to be doing while it truly runs, each in turn, small,
- * beside its count: what the engine does, said plainly.
+ * beside its count. A day the engine plays is told as a machine come upon:
+ * someone going round the halls of the country, reading each one's counter,
+ * so that what is counted is machines, as in 「300万台に1台」.
  */
 export const WORKING_WORDS = [
-  "台を回しています",
-  "ヘソに玉を入れています",
-  "貸し玉ボタンを押しています",
-  "上皿の玉を打ち出しています",
-  "大当りを数えています",
-  "ラウンド数を数えています",
-  "アタッカーに玉を入れています",
-  "出玉を上皿に戻しています",
-  "連チャンを最後まで見届けています",
-  "確変中の台を見守っています",
-  "時短の残りを数えています",
-  "電サポ中の玉を打ち出しています",
-  "通常に戻ったので回し続けています",
-  "次の当りを待っています",
+  "全国のホールを回っています",
+  "島の端から順に見ています",
+  "データカウンターをのぞき込んでいます",
+  "総回転数をメモしています",
   "大当り回数をカウンターと見比べています",
+  "次の台に移っています",
+  "となりの台も見ています",
+  "履歴ボタンを押しています",
   "最終大当り後の回転数をカウンターと見比べています",
+  "打っている人の後ろをそっと通っています",
+  "角台を確認しています",
+  "北海道のホールを出ました",
+  "次のホールに向かっています",
+  "沖縄のホールに着きました",
   "カウンターと合った台を並べています",
   "カウンターと合わなかった台を片付けています",
   "合った台の投資を数えています",
@@ -95,15 +97,6 @@ export const WORKING_WORDS = [
   "真ん中の台を探しています",
   "半分の台がおさまる幅を測っています",
   "8割の台がおさまる幅を測っています",
-  "次の台に移っています",
-  "新しい台を開けています",
-  "回転数を総回転数まで進めています",
-  "出玉で回せるところまで回しています",
-  "持ち玉が尽きたので貸し玉ボタンを押しています",
-  "500円ずつ借りています",
-  "初当りの振り分けを引いています",
-  "ラウンドの振り分けを引いています",
-  "継続するか引いています",
 ] as const
 
 /**

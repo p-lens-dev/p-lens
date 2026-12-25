@@ -1,5 +1,7 @@
 import type { OutlayDto, SunkSummaryDto } from "@p-lens/contracts/pachinko"
 
+import type { Counter } from "./counter"
+
 /** Days played out for a counter, at most: ten seconds or so on a computer for a counter so rare it never stops sooner. */
 export const TRIALS = 3_000_000
 
@@ -10,11 +12,15 @@ export const ENOUGH = 20_000
 const FEW = 30
 
 /**
- * How seldom what the counter shows comes: so many spins without a jackpot
- * since the last, known exactly (`dry`), or a day like it, by how many of
- * the days searched matched (`day`).
+ * How seldom what the counter shows comes: the longest spell without a
+ * jackpot it is known to have had (`dry`), a day of as many spins with no
+ * more jackpots (`few`), or a day like it, by how many of the days searched
+ * matched (`day`).
  */
-export type Rarity = { readonly type: "dry"; readonly spins: number; readonly oneIn: number } | { readonly type: "day"; readonly oneIn: number }
+export type Rarity =
+  | { readonly type: "dry"; readonly spins: number; readonly oneIn: number }
+  | { readonly type: "few"; readonly spins: number; readonly jackpots: number; readonly oneIn: number }
+  | { readonly type: "day"; readonly oneIn: number }
 
 /**
  * What a run of a counter says so far.
@@ -29,17 +35,33 @@ export type Reading =
   | { readonly type: "outlay"; readonly outlay: OutlayDto; readonly rough: boolean; readonly rarity: Rarity | undefined }
   | { readonly type: "unmatched"; readonly played: number; readonly over: boolean }
 
-/** How seldom the counter's day comes, as the run can say it: a dry spell where the machine forgets, a searched day where any matched. */
-const rarityOf = (summary: SunkSummaryDto, dryFor: number): Rarity | undefined => {
-  if (summary.dryOneIn !== undefined) return { type: "dry", spins: dryFor, oneIn: summary.dryOneIn }
-  return summary.way === "searched" && summary.matched > 0 ? { type: "day", oneIn: summary.trials / summary.matched } : undefined
-}
+/** All that can be said of how seldom the counter's day comes. */
+const raritiesOf = (summary: SunkSummaryDto, counter: Counter): readonly Rarity[] => [
+  ...(summary.drySpell === undefined ? [] : [{ type: "dry", ...summary.drySpell } as const]),
+  ...(summary.fewOneIn === undefined ? [] : [{ type: "few", spins: counter.spins, jackpots: counter.jackpots, oneIn: summary.fewOneIn } as const]),
+  ...(summary.way === "searched" && summary.matched > 0 ? [{ type: "day", oneIn: summary.trials / summary.matched } as const] : []),
+]
 
-/** What a run's summary says of a counter, whose spins since the last jackpot are `dryFor`. */
-export const readingOf = (summary: SunkSummaryDto, dryFor: number): Reading =>
+/** Whether something so seldom is worth a word: what comes every time, to the nearest, is not. */
+const isSeldom = (rarity: Rarity): boolean => Math.round(rarity.oneIn) > 1
+
+/** The most seldom of what can be said, once a run is over: a run still going would say one and then another. */
+const rarityOf = (summary: SunkSummaryDto, counter: Counter): Rarity | undefined =>
+  summary.finished || summary.way === "searched"
+    ? raritiesOf(summary, counter)
+        .filter(isSeldom)
+        .toSorted((one, other) => other.oneIn - one.oneIn)
+        .at(0)
+    : undefined
+
+/** What a run's summary says of its counter. */
+export const readingOf = (summary: SunkSummaryDto, counter: Counter): Reading =>
   summary.outlay === undefined
     ? { type: "unmatched", played: summary.trials, over: summary.finished }
-    : { type: "outlay", outlay: summary.outlay, rough: summary.way !== "dry" && summary.matched < FEW, rarity: rarityOf(summary, dryFor) }
+    : { type: "outlay", outlay: summary.outlay, rough: summary.way !== "dry" && summary.matched < FEW, rarity: rarityOf(summary, counter) }
+
+/** Whether how many days were played and matched is still to be said: not of a run that is over with none matched, which is said already, or played none. */
+export const tellsItsCount = (summary: SunkSummaryDto): boolean => !summary.finished || summary.matched > 0
 
 /** How far a run is toward its end, from nothing to whole: played to its most days, or matched enough of them, whichever it is nearer. */
 export const doneShareOf = (summary: SunkSummaryDto | undefined): number =>

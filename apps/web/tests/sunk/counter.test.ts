@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
+import type { SunkSummaryDto } from "@p-lens/contracts/pachinko"
+
 import { askedOf, keyOf, type Typed } from "../../src/sunk/core/counter"
-import { doneShareOf, readingOf, spreadOf } from "../../src/sunk/core/reading"
+import { doneShareOf, readingOf, spreadOf, tellsItsCount } from "../../src/sunk/core/reading"
 import { burstOf, busyWordAt, delayOf, LEAST_RUN_MILLIS, lingers, shownShareOf, shownTrialsOf, stepsOf } from "../../src/sunk/core/theatre"
 
 const typed = (overrides: Partial<Typed>): Typed => ({ spins: "4100", jackpots: "0", sinceLast: "", spinPerformance: "17.0", ...overrides })
@@ -39,21 +41,39 @@ describe("what a run says", () => {
   const summary = { trials: 1_000_000, planned: 3_000_000, matched: 0, finished: false, way: "searched" } as const
   const outlay = { low: 100_000, lower: 150_000, middle: 200_000, upper: 250_000, high: 300_000, mean: 201_000 }
 
+  const counter = { spins: 4000, jackpots: 1, sinceLast: 20 } as const
+
   test("is no day matched until one has", () => {
-    expect(readingOf(summary, 600)).toEqual({ type: "unmatched", played: 1_000_000, over: false })
+    expect(readingOf(summary, counter)).toEqual({ type: "unmatched", played: 1_000_000, over: false })
   })
 
   test("of a dry day is known from the start, with how seldom such a spell comes", () => {
-    expect(readingOf({ ...summary, trials: 0, way: "dry", dryOneIn: 378_899, outlay }, 4100)).toEqual({ type: "outlay", outlay, rough: false, rarity: { type: "dry", spins: 4100, oneIn: 378_899 } })
+    const dry = { ...summary, trials: 0, finished: true, way: "dry", drySpell: { spins: 4100, oneIn: 378_899 }, outlay } as const
+    expect(readingOf(dry, { spins: 4100, jackpots: 0, sinceLast: 4100 })).toEqual({ type: "outlay", outlay, rough: false, rarity: { type: "dry", spins: 4100, oneIn: 378_899 } })
   })
 
   test("is rough while few days matched, and says how seldom a searched day comes", () => {
-    expect(readingOf({ ...summary, matched: 20, outlay }, 600)).toEqual({ type: "outlay", outlay, rough: true, rarity: { type: "day", oneIn: 50_000 } })
-    expect(readingOf({ ...summary, matched: 2_000, outlay }, 600)).toEqual({ type: "outlay", outlay, rough: false, rarity: { type: "day", oneIn: 500 } })
+    expect(readingOf({ ...summary, matched: 20, outlay }, counter)).toEqual({ type: "outlay", outlay, rough: true, rarity: { type: "day", oneIn: 50_000 } })
+    expect(readingOf({ ...summary, matched: 2_000, outlay }, counter)).toEqual({ type: "outlay", outlay, rough: false, rarity: { type: "day", oneIn: 500 } })
   })
 
-  test("of pinned days says only the dry spell, their matching telling nothing of how seldom the day comes", () => {
-    expect(readingOf({ ...summary, way: "pinned", matched: 2_000, dryOneIn: 7, outlay }, 600)).toEqual({ type: "outlay", outlay, rough: false, rarity: { type: "dry", spins: 600, oneIn: 7 } })
+  test("of pinned days says, once over, the more seldom of the spell known and so few jackpots", () => {
+    const pinned = { ...summary, way: "pinned", matched: 20_000, finished: true, outlay } as const
+    const rarity = (of: SunkSummaryDto): unknown => ((reading) => (reading.type === "outlay" ? reading.rarity : reading))(readingOf(of, { ...counter, jackpots: 3 }))
+    expect(rarity({ ...pinned, drySpell: { spins: 20, oneIn: 1.06 }, fewOneIn: 900 })).toEqual({ type: "few", spins: 4000, jackpots: 3, oneIn: 900 })
+    expect(rarity({ ...pinned, drySpell: { spins: 1500, oneIn: 110 }, fewOneIn: 1.1 })).toEqual({ type: "dry", spins: 1500, oneIn: 110 })
+    expect(rarity({ ...pinned, finished: false, drySpell: { spins: 1500, oneIn: 110 } })).toBeUndefined()
+  })
+
+  test("says nothing of what comes every time", () => {
+    const common = { ...summary, way: "pinned", matched: 20_000, finished: true, drySpell: { spins: 20, oneIn: 1.06 }, fewOneIn: 1.2, outlay } as const
+    expect(readingOf(common, { ...counter, jackpots: 20 })).toEqual({ type: "outlay", outlay, rough: false, rarity: undefined })
+  })
+
+  test("tells how many were checked, but for a run over with none matched", () => {
+    expect(tellsItsCount(summary)).toBe(true)
+    expect(tellsItsCount({ ...summary, finished: true })).toBe(false)
+    expect(tellsItsCount({ ...summary, finished: true, matched: 1 })).toBe(true)
   })
 })
 

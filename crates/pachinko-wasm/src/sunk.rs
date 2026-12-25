@@ -7,8 +7,10 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
 use pachinko_domain::normalized::NormalizedSpec;
+use pachinko_simulator::rng::Seed;
 use pachinko_simulator::sunk::{
-    Sunk, SunkSetup, SunkTally, Way, advance_sunk, dry_one_in, mean_outlay, outlay_at, way_of,
+    Sunk, SunkSetup, SunkTally, Way, advance_sunk, dry_spell, few_one_in, mean_outlay, outlay_at,
+    way_of,
 };
 use serde::{Deserialize, Serialize};
 
@@ -79,12 +81,25 @@ pub struct SunkSummaryDto {
     pub matched: u64,
     pub finished: bool,
     pub way: WayDto,
-    /// How seldom a cabinet goes the counter's spins since its last jackpot
-    /// without one, where that is known exactly: once in so many times.
+    /// The longest dry spell the counter is known to have had, where how
+    /// seldom it comes is known exactly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dry_one_in: Option<f64>,
+    pub dry_spell: Option<DrySpellDto>,
+    /// How seldom a cabinet of the counter's spins has no more jackpots than
+    /// it, one in so many: once the run is finished, for days pinned of more
+    /// jackpots than one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub few_one_in: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outlay: Option<OutlayDto>,
+}
+
+/// So many regular spins on end without a jackpot, and how seldom: once in so many times.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DrySpellDto {
+    pub spins: u64,
+    pub one_in: f64,
 }
 
 /// How a counter was played out: one day of no jackpot, days with the last
@@ -162,15 +177,23 @@ fn summary_dto(
     sunk: &Sunk,
     trials: NonZeroU64,
     enough: NonZeroU64,
+    seed: Seed,
 ) -> SunkSummaryDto {
     let way = way_of(spec, setup);
+    let finished = sunk.is_finished(way, trials, enough);
     SunkSummaryDto {
         trials: sunk.tally.trials,
         planned: trials.get(),
         matched: sunk.tally.matched,
-        finished: sunk.is_finished(way, trials, enough),
+        finished,
         way: way_dto(way),
-        dry_one_in: dry_one_in(spec, setup, way),
+        dry_spell: dry_spell(spec, setup, way).map(|spell| DrySpellDto {
+            spins: spell.spins,
+            one_in: spell.one_in,
+        }),
+        few_one_in: finished
+            .then(|| few_one_in(spec, setup, way, seed))
+            .flatten(),
         outlay: outlay_dto(&sunk.tally, setup, way),
     }
 }
@@ -188,9 +211,10 @@ fn sunk(request: &SunkRequest) -> Result<SunkResponse, ErrorDto> {
     };
     let trials = positive_count(request.trials, "trials")?;
     let enough = positive_count(request.enough, "enough")?;
+    let seed = convert::seed(&request.seed)?;
     let carried = match &request.progress {
         Some(carried) => progress(carried)?,
-        None => Sunk::start(convert::seed(&request.seed)?),
+        None => Sunk::start(seed),
     };
     let advanced = advance_sunk(
         &spec,
@@ -202,7 +226,7 @@ fn sunk(request: &SunkRequest) -> Result<SunkResponse, ErrorDto> {
     );
     Ok(SunkResponse {
         progress: progress_dto(&advanced),
-        summary: summary_dto(&spec, &setup, &advanced, trials, enough),
+        summary: summary_dto(&spec, &setup, &advanced, trials, enough, seed),
     })
 }
 

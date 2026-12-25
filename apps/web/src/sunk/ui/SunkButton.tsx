@@ -14,12 +14,12 @@ import { amountText } from "../../ui/wording/numbers"
 import { describeEngineFailure } from "../../ui/wording/pachinko/engine"
 import { borderFor, playCounter } from "../application/sunk"
 import { askedOf, type Asked, type Typed } from "../core/counter"
-import { doneShareOf, readingOf, spreadOf, type Reading, type Spread } from "../core/reading"
+import { doneShareOf, readingOf, spreadOf, tellsItsCount, type Reading, type Spread } from "../core/reading"
 import { busyWordAt, delayOf, LEAST_RUN_MILLIS, shownShareOf, shownTrialsOf, stepsOf, type Step } from "../core/theatre"
 import {
   borderText,
   describeProblem,
-  playedText,
+  checkedText,
   progressText,
   rarityText,
   stepText,
@@ -68,8 +68,8 @@ function Figure(props: { readonly label: string; readonly children: JSX.Element 
 }
 
 /** What a run has come to: the cash the cabinet took, its spread and how seldom such a day comes, or that no day matched. */
-function Outcome(props: { readonly summary: SunkSummaryDto; readonly dryFor: number }): JSX.Element {
-  const reading = () => readingOf(props.summary, props.dryFor)
+function Outcome(props: { readonly summary: SunkSummaryDto; readonly counter: Asked["counter"] }): JSX.Element {
+  const reading = () => readingOf(props.summary, props.counter)
   return (
     <Switch>
       <Match when={outlayOf(reading())}>
@@ -221,10 +221,10 @@ function Counter(props: { readonly weighable: Weighable; readonly ballValue: num
     if (current.type === "running") return now() - current.startedAt >= LEAST_RUN_MILLIS ? current.summary : undefined
     return current.type === "finished" || current.type === "cancelled" ? current.summary : undefined
   }
-  /** The spins since the last jackpot of the counter being played out: the day's, where it had none or they were not read. */
-  const dryFor = (): number => {
+  /** The counter as typed: while a run stands, the one it was run for. */
+  const counter = (): Asked["counter"] | undefined => {
     const current = asked()
-    return current.ok ? (current.value.counter.sinceLast ?? current.value.counter.spins) : 0
+    return current.ok ? current.value.counter : undefined
   }
   onCleanup(() => {
     running()?.handle.cancel()
@@ -310,9 +310,11 @@ function Counter(props: { readonly weighable: Weighable; readonly ballValue: num
       <Show when={shownSummary()} keyed>
         {(summary) => (
           <div class="flex flex-col gap-2">
-            <Outcome summary={summary} dryFor={dryFor()} />
+            <Show when={counter()} keyed>
+              {(played) => <Outcome summary={summary} counter={played} />}
+            </Show>
             <p class="text-xs text-text-muted">
-              {playedText(summary.trials, summary.matched)}
+              {tellsItsCount(summary) ? checkedText(summary.trials, summary.matched) : undefined}
               {TERMS_NOTE}
             </p>
           </div>

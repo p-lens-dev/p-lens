@@ -18,10 +18,10 @@ import { Histogram } from "./Histogram"
 import { seedOf, trialsOf, TRIALS_BY_DEFAULT } from "./sampling-settings"
 import { seal } from "../../../../mummer"
 
-/** Where a hyena hunt is. A finished or stopped one keeps what it had come to. */
+/** Where a hyena hunt is. A finished or stopped one keeps what it had come to; one begun keeps what the one `before` it had, to stand until it has something of its own, so that pressing never empties the page for a blink. */
 type Run =
   | { readonly type: "idle" }
-  | { readonly type: "running"; readonly planned: number; readonly summary: HyenaHuntSummaryDto | undefined; readonly handle: RunningRun }
+  | { readonly type: "running"; readonly planned: number; readonly summary: HyenaHuntSummaryDto | undefined; readonly before: HyenaHuntSummaryDto | undefined; readonly handle: RunningRun }
   | { readonly type: "finished"; readonly summary: HyenaHuntSummaryDto }
   | { readonly type: "cancelled"; readonly summary: HyenaHuntSummaryDto | undefined }
   | { readonly type: "failed"; readonly failure: EngineFailure }
@@ -44,8 +44,8 @@ function Sampled(props: { readonly summary: HyenaHuntSummaryDto }): JSX.Element 
       <dl class="grid grid-cols-2 gap-2 text-sm @roomy:grid-cols-3">
         <Figure label="期待値">
           <span class="text-lg font-bold">{theoreticalFigureText(seal.formula(props.summary.meanYen))}</span>
-          <Show when={props.summary.marginYen} keyed>
-            {(margin) => <span class="ml-1 text-xs text-text-muted">±¥{amountText(seal.formula(Math.round(margin)))}</span>}
+          <Show when={props.summary.marginYen}>
+            {(margin) => <span class="ml-1 text-xs text-text-muted">±¥{amountText(seal.formula(Math.round(margin())))}</span>}
           </Show>
         </Figure>
         <Figure label="勝率">{percentText(props.summary.winRate)}</Figure>
@@ -54,7 +54,7 @@ function Sampled(props: { readonly summary: HyenaHuntSummaryDto }): JSX.Element 
         <Figure label="最大負け">{yenFigureText(seal.formula(props.summary.minYen))}</Figure>
         <Figure label="最大勝ち">{yenFigureText(seal.formula(props.summary.maxYen))}</Figure>
       </dl>
-      <Histogram buckets={props.summary.histogram} />
+      <Histogram buckets={props.summary.histogram} counter="回" />
       <p class="text-xs text-text-muted">
         {formatCount(props.summary.trials)}回の試行から。
         {props.summary.marginYen === null ? "試行が少なく、期待値の誤差（±）は出せません。" : "±は95%の範囲です。"}
@@ -108,7 +108,8 @@ export function HyenaHuntRun(props: {
   }
   const shown = (): HyenaHuntSummaryDto | undefined => {
     const current = run()
-    return current.type === "running" || current.type === "finished" || current.type === "cancelled" ? current.summary : undefined
+    if (current.type === "running") return current.summary ?? current.before
+    return current.type === "finished" || current.type === "cancelled" ? current.summary : undefined
   }
   /** The margin the trials typed would come to, told from what has been sampled so far; none before a sampling gave one. */
   const expectedMargin = (): number | undefined => {
@@ -139,6 +140,7 @@ export function HyenaHuntRun(props: {
       return
     }
     const planned = trialsOf(trials()) ?? TRIALS_BY_DEFAULT
+    const before = shown()
     const handle = hyenaHuntFrom(app.services.pachinko, props.basis, play, props.initialSpins, { trials: planned, seed: seedOf(seed()) ?? app.services.newSeed() }, (event) => {
       switch (event.type) {
         case "progress":
@@ -151,7 +153,7 @@ export function HyenaHuntRun(props: {
           return setRun({ type: "failed", failure: event.failure })
       }
     })
-    setRun({ type: "running", planned, summary: undefined, handle })
+    setRun({ type: "running", planned, summary: undefined, before, handle })
   }
 
   return (
@@ -163,7 +165,7 @@ export function HyenaHuntRun(props: {
         {props.leading}
         <Switch
           fallback={
-            <div class="flex items-center gap-1">
+            <div class="flex min-h-10 items-center gap-1">
               <Button variant="secondary" onClick={start}>
                 シミュレーション
               </Button>
@@ -186,7 +188,7 @@ export function HyenaHuntRun(props: {
         >
           <Match when={running()}>
             {(current) => (
-              <div class="flex min-w-0 flex-1 items-center gap-3">
+              <div class="flex min-h-10 min-w-0 flex-1 items-center gap-3">
                 <progress class="h-2 flex-1 accent-accent" max={current().planned} value={current().summary?.trials ?? 0} />
                 <span class="shrink-0 text-sm tabular-nums text-text-secondary">
                   {formatMan(current().summary?.trials ?? 0)}回目 / {formatMan(current().planned)}回
@@ -223,8 +225,8 @@ export function HyenaHuntRun(props: {
           </div>
         )}
       </Show>
-      <Show when={shown()} keyed>
-        {(summary) => <Sampled summary={summary} />}
+      <Show when={shown()}>
+        {(summary) => <Sampled summary={summary()} />}
       </Show>
     </div>
   )

@@ -8,7 +8,7 @@ use pachinko_domain::version::SchemaVersion;
 use pachinko_simulator::combo::PayoutYield;
 use pachinko_simulator::rng::Seed;
 use pachinko_simulator::sunk::{
-    Sunk, SunkSetup, Way, advance_sunk, dry_one_in, mean_outlay, outlay_at, way_of,
+    Sunk, SunkSetup, Way, advance_sunk, dry_spell, few_one_in, mean_outlay, outlay_at, way_of,
 };
 
 /// A machine solvable by hand: one jackpot in 1,000 spins, ten rounds of
@@ -105,6 +105,90 @@ fn how_seldom_a_dry_spell_comes_is_known_exactly() {
         ..setup(None)
     };
     assert_eq!(way_of(&plain(), &dry), Way::Dry);
-    let one_in = dry_one_in(&plain(), &dry, Way::Dry).expect("known");
-    assert!((one_in - 2.7196).abs() < 1e-3, "{one_in}");
+    let spell = dry_spell(&plain(), &dry, Way::Dry).expect("known");
+    assert_eq!(spell.spins, 1000);
+    assert!((spell.one_in - 2.7196).abs() < 1e-3, "{}", spell.one_in);
+}
+
+/// A day of one jackpot shows two spells, and the longer is the one told of,
+/// whichever side of the jackpot it was; of more, only the one since the last.
+#[test]
+fn the_longest_spell_known_is_the_one_told_of() {
+    let spins = |jackpots, since_last| {
+        let setup = SunkSetup {
+            jackpots,
+            ..setup(Some(since_last))
+        };
+        dry_spell(&plain(), &setup, way_of(&plain(), &setup)).map(|spell| spell.spins)
+    };
+    assert_eq!(spins(1, 20), Some(980));
+    assert_eq!(spins(1, 700), Some(700));
+    assert_eq!(spins(2, 20), Some(20));
+}
+
+/// Two jackpots or fewer in 1,000 spins at one in 1,000, no combo ever
+/// having two: near enough a Poisson day of mean one, 2.5/e of them.
+#[test]
+fn how_seldom_a_day_has_so_few_jackpots_is_told_of_more_than_one() {
+    let few = |jackpots| {
+        let setup = SunkSetup {
+            jackpots,
+            ..setup(Some(20))
+        };
+        few_one_in(&plain(), &setup, way_of(&plain(), &setup), Seed(7))
+    };
+    assert_eq!(few(1), None);
+    let one_in = few(2).expect("told");
+    assert!(
+        (one_in - std::f64::consts::E / 2.5).abs() < 1e-3,
+        "{one_in}"
+    );
+}
+
+/// Where half the jackpots bring another, and that one no more, days
+/// played out freely have as few as often as it is told.
+#[test]
+fn how_seldom_so_few_jackpots_come_is_what_days_played_out_say() {
+    let half = Probability::new(0.5).expect("half");
+    let outcome = |hits| Outcome {
+        probability: half,
+        reward: Reward {
+            rounds: 10 * hits,
+            hits,
+            balls: 1400 * hits,
+        },
+        next: Target::End,
+        fills: None,
+    };
+    let spec = NormalizedSpec {
+        entry: vec![outcome(1), outcome(2)],
+        ..plain()
+    };
+    let day = SunkSetup {
+        spins: 4000,
+        ..setup(None)
+    };
+    let trials = NonZeroU64::new(200_000).expect("trials");
+    let matched = |jackpots| {
+        advance_sunk(
+            &spec,
+            &SunkSetup { jackpots, ..day },
+            Way::Searched,
+            (trials, trials),
+            &Sunk::start(Seed(7)),
+            trials,
+        )
+        .tally
+        .matched
+    };
+    let played: u64 = (0..=3).map(matched).sum();
+    let counter = SunkSetup {
+        jackpots: 3,
+        since_last: Some(20),
+        ..day
+    };
+    let told = few_one_in(&spec, &counter, way_of(&spec, &counter), Seed(7)).expect("told");
+    #[allow(clippy::cast_precision_loss)]
+    let share = played as f64 / trials.get() as f64;
+    assert!((share * told - 1.0).abs() < 0.03, "{share} {told}");
 }

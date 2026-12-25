@@ -49,14 +49,22 @@ export interface OutlayDto {
  */
 export type SunkWayDto = "dry" | "pinned" | "searched"
 
+/** So many regular spins on end without a jackpot, and how seldom: once in so many times. */
+export interface DrySpellDto {
+  readonly spins: number
+  readonly oneIn: number
+}
+
 export interface SunkSummaryDto {
   readonly trials: number
   readonly planned: number
   readonly matched: number
   readonly finished: boolean
   readonly way: SunkWayDto
-  /** How seldom a cabinet goes the counter's spins since its last jackpot without one, where that is known exactly: once in so many times. */
-  readonly dryOneIn?: number
+  /** The longest dry spell the counter is known to have had, where how seldom it comes is known exactly: on either side of a day's one jackpot, or since the last of more. */
+  readonly drySpell?: DrySpellDto
+  /** How seldom a cabinet of the counter's spins has no more jackpots than it, one in so many: once the run is finished, for days pinned of more jackpots than one. */
+  readonly fewOneIn?: number
   /** None until a day has matched, but for a dry day, known from the start. */
   readonly outlay?: OutlayDto
 }

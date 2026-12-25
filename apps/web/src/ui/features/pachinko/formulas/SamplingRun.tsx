@@ -16,10 +16,10 @@ import { formatCount, formatMan } from "../../../wording/numbers"
 
 import { seedOf, trialsOf, TRIALS_BY_DEFAULT } from "./sampling-settings"
 
-/** Where a sampling is. A finished or stopped one keeps what it had come to. */
+/** Where a sampling is. A finished or stopped one keeps what it had come to; one begun keeps what the one `before` it had, to stand until it has something of its own, so that pressing never empties the page for a blink. */
 type Run =
   | { readonly type: "idle" }
-  | { readonly type: "running"; readonly planned: number; readonly summary: EstimateSummaryDto | undefined; readonly handle: RunningRun }
+  | { readonly type: "running"; readonly planned: number; readonly summary: EstimateSummaryDto | undefined; readonly before: EstimateSummaryDto | undefined; readonly handle: RunningRun }
   | { readonly type: "finished"; readonly summary: EstimateSummaryDto }
   | { readonly type: "cancelled"; readonly summary: EstimateSummaryDto | undefined }
   | { readonly type: "failed"; readonly failure: EngineFailure }
@@ -32,8 +32,8 @@ function Estimate(props: { readonly summary: EstimateSummaryDto }): JSX.Element 
         <dt class="text-xs text-text-muted">1Rトータル確率</dt>
         <dd class="text-lg font-bold tabular-nums">
           {props.summary.roundChanceOneIn === null ? "--" : oneInText(props.summary.roundChanceOneIn)}
-          <Show when={props.summary.roundChanceMargin} keyed>
-            {(margin) => <span class="ml-1 text-xs font-normal text-text-muted">±{margin.toFixed(2)}</span>}
+          <Show when={props.summary.roundChanceMargin}>
+            {(margin) => <span class="ml-1 text-xs font-normal text-text-muted">±{margin().toFixed(2)}</span>}
           </Show>
         </dd>
       </div>
@@ -62,7 +62,8 @@ export function SamplingRun(props: { readonly basis: Basis }): JSX.Element {
   }
   const shown = (): EstimateSummaryDto | undefined => {
     const current = run()
-    return current.type === "running" || current.type === "finished" || current.type === "cancelled" ? current.summary : undefined
+    if (current.type === "running") return current.summary ?? current.before
+    return current.type === "finished" || current.type === "cancelled" ? current.summary : undefined
   }
   /** The margin the trials typed would come to, told from what has been sampled so far; none before a sampling gave one. */
   const expectedMargin = (): number | undefined => {
@@ -76,6 +77,7 @@ export function SamplingRun(props: { readonly basis: Basis }): JSX.Element {
   onCleanup(() => running()?.handle.cancel())
 
   const start = (): void => {
+    const before = shown()
     const sampling = { cycles: trialsOf(cycles()) ?? TRIALS_BY_DEFAULT, seed: seedOf(seed()) ?? app.services.newSeed() }
     const handle = sampleBasis(app.services.pachinko, props.basis, sampling, (event) => {
       switch (event.type) {
@@ -89,14 +91,14 @@ export function SamplingRun(props: { readonly basis: Basis }): JSX.Element {
           return setRun({ type: "failed", failure: event.failure })
       }
     })
-    setRun({ type: "running", planned: sampling.cycles, summary: undefined, handle })
+    setRun({ type: "running", planned: sampling.cycles, summary: undefined, before, handle })
   }
 
   return (
     <div class="flex flex-col gap-4">
       <Switch
         fallback={
-          <div class="flex items-center gap-1">
+          <div class="flex min-h-10 items-center gap-1">
             <Button variant="semipro" onClick={start}>シミュレーション開始</Button>
             <HelpPopover label="シミュレーションについて" title="シミュレーションについて" ink="semipro">
               <p>
@@ -117,7 +119,7 @@ export function SamplingRun(props: { readonly basis: Basis }): JSX.Element {
       >
         <Match when={running()}>
           {(current) => (
-            <div class="flex items-center gap-3">
+            <div class="flex min-h-10 items-center gap-3">
               <progress class="h-2 flex-1 accent-accent" max={current().planned} value={current().summary?.cycles ?? 0} />
               <span class="shrink-0 text-sm tabular-nums text-text-secondary">
                 {formatMan(current().summary?.cycles ?? 0)}回目 / {formatMan(current().planned)}回
@@ -139,13 +141,13 @@ export function SamplingRun(props: { readonly basis: Basis }): JSX.Element {
           </div>
         )}
       </Show>
-      <Show when={shown()} keyed>
+      <Show when={shown()}>
         {(summary) => (
           <div class="flex flex-col gap-2">
-            <Estimate summary={summary} />
+            <Estimate summary={summary()} />
             <p class="text-xs text-text-muted">
-              {formatCount(summary.cycles)}回の試行から推定。{summary.roundChanceMargin === null ? "試行が少なく、誤差（±）は出せません。" : "±は95%の範囲です。"}
-              <Show when={summary.truncatedCombos > 0}> 打ち切った連チャン {formatCount(summary.truncatedCombos)}回。</Show>
+              {formatCount(summary().cycles)}回の試行から推定。{summary().roundChanceMargin === null ? "試行が少なく、誤差（±）は出せません。" : "±は95%の範囲です。"}
+              <Show when={summary().truncatedCombos > 0}> 打ち切った連チャン {formatCount(summary().truncatedCombos)}回。</Show>
             </p>
           </div>
         )}
