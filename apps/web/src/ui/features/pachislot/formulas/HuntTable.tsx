@@ -13,7 +13,7 @@ import { Select } from "../../../primitives/select"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
 import { formatCount, theoreticalFigureText } from "../../../wording/numbers"
 import { aboutText, priorName, shareText } from "../../../wording/pachislot/formula"
-import { SETTING_CHANGE, SETTING_CHANGE_TEXT, UNKNOWN_CHANGE_SAYS } from "../../../wording/pachislot/setting-change"
+import { SETTING_CHANGE, SETTING_CHANGE_ASIDE, SETTING_CHANGE_TEXT, UNKNOWN_CHANGE_SAYS } from "../../../wording/pachislot/setting-change"
 import { missedName, sinceAtName, triggerWordsOf } from "../../../wording/pachislot/trigger"
 import { TextField } from "../../../primitives/text-field"
 import { readTerms } from "../../live/start-terms"
@@ -114,7 +114,7 @@ export function HuntTable(props: {
           <div class="flex flex-col gap-1.5">
             <span class="text-xs text-text-muted">{SETTING_CHANGE}</span>
             <ToggleGroup class="flex-nowrap gap-0" value={settingChange()} onChange={(value: string | null) => ((said) => said !== undefined && setSettingChange(said))(settingChangeOf(value))} aria-label={SETTING_CHANGE}>
-              <For each={SETTING_CHANGES}>{(change) => <ToggleGroupItem value={change} class="px-2.5">{SETTING_CHANGE_TEXT[change]}</ToggleGroupItem>}</For>
+              <For each={SETTING_CHANGES}>{(change) => <ToggleGroupItem value={change} class="px-1.5 max-[22rem]:px-1 @roomy:px-2.5">{SETTING_CHANGE_TEXT[change]}<span class="text-[0.625rem] @roomy:text-xs">{SETTING_CHANGE_ASIDE[change]}</span></ToggleGroupItem>}</For>
             </ToggleGroup>
           </div>
         </Show>
