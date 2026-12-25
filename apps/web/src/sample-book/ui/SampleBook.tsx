@@ -140,7 +140,7 @@ interface Line {
 }
 
 /** How long each step of getting ready is held, so what it says is read, and how often something is said in passing meanwhile. */
-const STEP_PAUSE = 1400
+const STEP_PAUSE = 500
 
 const PASSING_EVERY = 650
 

@@ -20,6 +20,7 @@ use std::num::NonZeroU64;
 use pachinko_domain::normalized::NormalizedSpec;
 
 use crate::combo::{PayoutYield, ReliefGauge, WaitEnd, combo_following, gauge_after, wait_from};
+use crate::course::Course;
 use crate::rng::{Rng, Seed};
 
 /// Cash goes in by this many yen at a time.
@@ -129,11 +130,11 @@ fn spun(setup: &SunkSetup, day: &Day, spins: u64) -> Day {
 /// The day one wait further on: the regular spins until a jackpot — or until
 /// its spins run out — and the combo that follows, the spins it played at
 /// the heso paid for and counted as the counter counts them.
-fn next(spec: &NormalizedSpec, setup: &SunkSetup, day: &Day) -> Option<Day> {
+fn next(course: &Course<'_>, setup: &SunkSetup, day: &Day) -> Option<Day> {
     if day.over {
         return None;
     }
-    let (wait, rng) = wait_from(spec, day.gauge, day.rng);
+    let (wait, rng) = wait_from(course, day.gauge, day.rng);
     let played = wait.spins.min(day.spins_left);
     let after = Day {
         rng,
@@ -145,7 +146,7 @@ fn next(spec: &NormalizedSpec, setup: &SunkSetup, day: &Day) -> Option<Day> {
             ..after
         });
     }
-    let (combo, rng) = combo_following(spec, wait.end, rng);
+    let (combo, rng) = combo_following(course, wait.end, rng);
     let won = Day {
         balls: after.balls + combo.gained(setup.payout),
         jackpots: after.jackpots + combo.hits,
@@ -162,7 +163,7 @@ fn next(spec: &NormalizedSpec, setup: &SunkSetup, day: &Day) -> Option<Day> {
 }
 
 /// A day played freely over so many spins.
-fn played_freely(spec: &NormalizedSpec, setup: &SunkSetup, spins: u64, rng: Rng) -> Day {
+fn played_freely(course: &Course<'_>, setup: &SunkSetup, spins: u64, rng: Rng) -> Day {
     let start = Day {
         spins_left: spins,
         balls: 0.0,
@@ -173,7 +174,7 @@ fn played_freely(spec: &NormalizedSpec, setup: &SunkSetup, spins: u64, rng: Rng)
         rng,
         over: spins == 0,
     };
-    std::iter::successors(Some(start), |day| next(spec, setup, day))
+    std::iter::successors(Some(start), |day| next(course, setup, day))
         .last()
         .unwrap_or(start)
 }
@@ -181,10 +182,10 @@ fn played_freely(spec: &NormalizedSpec, setup: &SunkSetup, spins: u64, rng: Rng)
 /// A day with its last jackpot where the counter says: played freely up to
 /// the spin before it, that spin a jackpot and its combo, and the spins
 /// after it without one.
-fn played_pinned(spec: &NormalizedSpec, setup: &SunkSetup, since_last: u64, rng: Rng) -> Day {
-    let before = played_freely(spec, setup, setup.spins - since_last - 1, rng);
+fn played_pinned(course: &Course<'_>, setup: &SunkSetup, since_last: u64, rng: Rng) -> Day {
+    let before = played_freely(course, setup, setup.spins - since_last - 1, rng);
     let hit = spun(setup, &before, 1);
-    let (combo, rng) = combo_following(spec, WaitEnd::Jackpot, before.rng);
+    let (combo, rng) = combo_following(course, WaitEnd::Jackpot, before.rng);
     let won = Day {
         balls: hit.balls + combo.gained(setup.payout),
         jackpots: hit.jackpots + combo.hits,
@@ -202,10 +203,10 @@ fn played_pinned(spec: &NormalizedSpec, setup: &SunkSetup, since_last: u64, rng:
     )
 }
 
-fn play(spec: &NormalizedSpec, setup: &SunkSetup, way: Way, rng: Rng) -> (Played, Rng) {
+fn play(course: &Course<'_>, setup: &SunkSetup, way: Way, rng: Rng) -> (Played, Rng) {
     let end = match way {
-        Way::Pinned { since_last } => played_pinned(spec, setup, since_last, rng),
-        Way::Dry | Way::Searched => played_freely(spec, setup, setup.spins, rng),
+        Way::Pinned { since_last } => played_pinned(course, setup, since_last, rng),
+        Way::Dry | Way::Searched => played_freely(course, setup, setup.spins, rng),
     };
     (
         Played {
@@ -367,11 +368,12 @@ pub fn advance_sunk(
     sunk: &Sunk,
     chunk: NonZeroU64,
 ) -> Sunk {
+    let course = Course::of(spec);
     (0..chunk.get()).fold(sunk.clone(), |current, _| {
         if current.is_finished(way, trials, enough) {
             return current;
         }
-        let (played, rng) = play(spec, setup, way, current.rng);
+        let (played, rng) = play(&course, setup, way, current.rng);
         Sunk {
             rng,
             tally: current.tally.with(&played, setup, way),

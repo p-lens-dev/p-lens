@@ -7,5 +7,5 @@ export interface SampleCall {
   readonly work: SampleWork
 }
 
-/** What the worker tells the page: each day as it is played, then every day played, or why one could not be. */
+/** What the worker tells the page: the days as they go by, the last of every few, then every day played, or why one could not be. */
 export type SampleMessage = ({ readonly type: "day" } & DaysMade) | { readonly type: "played"; readonly played: Played } | { readonly type: "failed"; readonly problem: DayProblem }

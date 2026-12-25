@@ -1127,7 +1127,7 @@ walking down the trail and back keeps the work in hand.
 |---|---|---|
 | `pachinko-domain` | types: `Probability` (checked `0..=1`), `ProbabilitySource` (`1/319.7`, `81%` kept as written), `BasisPoints`, `RoundCount`, `SpinCount`, `Spec`, `NormalizedSpec`, conditions | nothing; no I/O, no serde |
 | `pachinko-engine` | `normalize` (validation, lucky trigger expansion), `analyze` (absorbing Markov chain solved exactly), `hyena_hunt` (遊タイム狙い solved exactly) | domain |
-| `pachinko-simulator` | xoshiro256** seeded from SplitMix64, combos, sessions, estimates and hyena hunts, a Welford aggregate | domain |
+| `pachinko-simulator` | xoshiro256** seeded from SplitMix64, a spec made ready to be played out (`Course`: the logarithms its draws divide by, taken once a run), combos, sessions, estimates and hyena hunts, a Welford aggregate | domain |
 | `pachinko-wasm` | DTOs, conversions, the calls: `normalize`, `analyze`, `simulateChunk`, `estimateChunk`, `hyenaHuntChunk`, `hyenaHuntTable` | all three |
 
 - **A machine is an ECS world, in pachinko's words.** `Spec` is its

@@ -13,6 +13,7 @@ use crate::aggregate::Aggregate;
 use crate::combo::{
     ComboResult, PayoutYield, ReliefGauge, WaitEnd, combo_following, gauge_after, wait_from,
 };
+use crate::course::Course;
 use crate::rng::{Rng, Seed};
 use crate::session::SessionResult;
 
@@ -90,10 +91,11 @@ const Z_95: f64 = 1.959_964;
 /// A sitting, on until a first jackpot or the 遊タイム and its combo: a c時短
 /// that brings no jackpot brings play back with the gauge further on, and it
 /// goes on from there.
-fn sit(spec: &NormalizedSpec, setup: &HyenaHuntSetup, rng: Rng) -> (Sitting, Rng) {
+fn sit(course: &Course<'_>, setup: &HyenaHuntSetup, rng: Rng) -> (Sitting, Rng) {
     let start = ReliefGauge {
         filled: u64::from(setup.initial_spins),
-        spent: spec
+        spent: course
+            .spec
             .relief_drive
             .is_some_and(|relief_drive| setup.initial_spins > relief_drive.gauge),
     };
@@ -102,8 +104,8 @@ fn sit(spec: &NormalizedSpec, setup: &HyenaHuntSetup, rng: Rng) -> (Sitting, Rng
     let mut combos = ComboResult::default();
     let mut paid = 0;
     loop {
-        let (wait, after_wait) = wait_from(spec, gauge, rng);
-        let (combo, after_combo) = combo_following(spec, wait.end, after_wait);
+        let (wait, after_wait) = wait_from(course, gauge, rng);
+        let (combo, after_combo) = combo_following(course, wait.end, after_wait);
         rng = after_combo;
         combos = combos.and_then(&combo);
         paid += wait.spins + combo.paid_spins;
@@ -158,9 +160,10 @@ pub fn advance_hyena_hunt(
     hyena_hunt: &HyenaHunt,
     chunk: NonZeroU64,
 ) -> HyenaHunt {
+    let course = Course::of(spec);
     let remaining = trials.get().saturating_sub(hyena_hunt.tally.trials());
     (0..chunk.get().min(remaining)).fold(hyena_hunt.clone(), |current, _| {
-        let (sitting, rng) = sit(spec, setup, current.rng);
+        let (sitting, rng) = sit(&course, setup, current.rng);
         HyenaHunt {
             rng,
             tally: current.tally.with(&sitting),

@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use pachinko_domain::normalized::NormalizedSpec;
 
 use crate::aggregate::Aggregate;
+use crate::course::Course;
 use crate::rng::{Rng, Seed};
 use crate::session::{SessionSetup, play_session};
 
@@ -46,9 +47,10 @@ pub fn advance(
     progress: &Progress,
     chunk: NonZeroU64,
 ) -> Progress {
+    let course = Course::of(spec);
     let remaining = plan.sessions.get().saturating_sub(progress.done());
     (0..chunk.get().min(remaining)).fold(progress.clone(), |current, _| {
-        let (session, rng) = play_session(spec, &plan.setup, current.rng);
+        let (session, rng) = play_session(&course, &plan.setup, current.rng);
         Progress {
             rng,
             aggregate: current.aggregate.with(&session),

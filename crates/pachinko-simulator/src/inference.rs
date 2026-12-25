@@ -20,6 +20,7 @@ use pachinko_domain::normalized::NormalizedSpec;
 use crate::combo::{
     ComboResult, PayoutYield, ReliefGauge, combo_following, gauge_after, wait_from,
 };
+use crate::course::Course;
 use crate::rng::{Rng, Seed};
 
 /// Seconds one round of a jackpot takes, with what is shown around it. Put
@@ -190,7 +191,7 @@ fn paid(hand: Hand, outlay: f64, needed: f64, lot: f64) -> (Hand, f64) {
 /// until its hours run out — and the combo that follows, the spins it played
 /// at the heso paid for and taking their time as the regular game's do.
 fn next(
-    spec: &NormalizedSpec,
+    course: &Course<'_>,
     setup: &InferenceSetup,
     spin_performance: f64,
     sitting: &Sitting,
@@ -198,7 +199,7 @@ fn next(
     if sitting.over {
         return None;
     }
-    let (wait, rng) = wait_from(spec, sitting.gauge, sitting.rng);
+    let (wait, rng) = wait_from(course, sitting.gauge, sitting.rng);
     let room = (sitting.hours_left * setup.spins_per_hour).floor().max(0.0);
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let played = wait.spins.min(room as u64);
@@ -219,7 +220,7 @@ fn next(
     if played < wait.spins {
         return Some(Sitting { over: true, ..spun });
     }
-    let (combo, rng) = combo_following(spec, wait.end, rng);
+    let (combo, rng) = combo_following(course, wait.end, rng);
     let won = Hand {
         won: spun.hand.won + combo.gained(setup.payout),
         ..spun.hand
@@ -277,7 +278,7 @@ fn ceiling() -> f64 {
     FLOOR + BIN * BINS as f64
 }
 
-fn play(spec: &NormalizedSpec, setup: &InferenceSetup, rng: Rng) -> (Trial, Rng) {
+fn play(course: &Course<'_>, setup: &InferenceSetup, rng: Rng) -> (Trial, Rng) {
     let (draw, rng) = normal(rng);
     let spin_performance =
         (setup.belief.mean + setup.belief.deviation * draw).clamp(FLOOR, ceiling() - BIN / 2.0);
@@ -292,7 +293,7 @@ fn play(spec: &NormalizedSpec, setup: &InferenceSetup, rng: Rng) -> (Trial, Rng)
         over: false,
     };
     let end = std::iter::successors(Some(start), |sitting| {
-        next(spec, setup, spin_performance, sitting)
+        next(course, setup, spin_performance, sitting)
     })
     .last()
     .unwrap_or(start);
@@ -601,9 +602,10 @@ pub fn advance_inference(
     inference: &Inference,
     chunk: NonZeroU64,
 ) -> Inference {
+    let course = Course::of(spec);
     let remaining = trials.get().saturating_sub(inference.tally.trials);
     (0..chunk.get().min(remaining)).fold(inference.clone(), |current, _| {
-        let (trial, rng) = play(spec, setup, current.rng);
+        let (trial, rng) = play(&course, setup, current.rng);
         Inference {
             rng,
             tally: current.tally.with(&trial, &setup.told),
@@ -817,7 +819,7 @@ mod tests {
                         balls_per_spin: *balls_per_spin,
                         ..setup(told, belief)
                     };
-                    let (played, next) = play(machine, &on(blank, drawn), rng);
+                    let (played, next) = play(&Course::of(machine), &on(blank, drawn), rng);
                     rng = next;
                     let more = std::env::var("MORE").unwrap_or_default();
                     let told = Told {
@@ -883,7 +885,7 @@ mod tests {
         let trials = NonZeroU64::new(6_000).expect("trials");
         let readings: Vec<Reading> = (0..60)
             .scan(Rng::from_seed(Seed(21)), |rng, seed| {
-                let (played, next) = play(&machine, &setup(blank, exact), *rng);
+                let (played, next) = play(&Course::of(&machine), &setup(blank, exact), *rng);
                 *rng = next;
                 let told = Told {
                     outlay: played.outlay,

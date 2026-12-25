@@ -1,6 +1,6 @@
-use pachinko_domain::normalized::{NormalizedSpec, Outcome, Target};
-use pachinko_domain::probability::Probability;
+use pachinko_domain::normalized::{Outcome, Target};
 
+use crate::course::{Course, Hits, Stretch};
 use crate::rng::Rng;
 
 /// What one combo of jackpots came to.
@@ -113,21 +113,21 @@ fn pick(outcomes: &[Outcome], rng: Rng) -> (Option<&Outcome>, Rng) {
 }
 
 /// Spins of a game until it hits, drawn from the geometric distribution.
-pub fn spins_until_hit(probability: Probability, rng: Rng) -> (u64, Rng) {
+fn spins_until_hit(hits: Hits, rng: Rng) -> (u64, Rng) {
     let (draw, next) = rng.next_unit();
-    let survival = 1.0 - draw;
-    let spins = if probability.is_certain() {
+    let spins = if hits.certain {
         1.0
     } else {
-        (survival.ln() / probability.complement().value().ln()).floor() + 1.0
+        ((1.0 - draw).ln() / hits.miss_ln).floor() + 1.0
     };
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let whole = if spins.is_finite() && spins >= 1.0 {
-        spins as u64
-    } else {
-        u64::MAX
-    };
-    (whole, next)
+    (whole_spins(spins).unwrap_or(u64::MAX), next)
+}
+
+/// Spins drawn as a real number, as a count of them; none where the draw
+/// came to no number of spins at all.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn whole_spins(spins: f64) -> Option<u64> {
+    (spins.is_finite() && spins >= 1.0).then_some(spins as u64)
 }
 
 /// The spins a state played before it ended, at the heso or on the 電サポ:
@@ -135,29 +135,27 @@ pub fn spins_until_hit(probability: Probability, rng: Rng) -> (u64, Rng) {
 /// stopped it, a draw from the spins it could have stopped on, each as
 /// likely as reaching it and stopping there makes it. A 確変 loop, which
 /// says no spins, plays until it stops.
-fn spins_played(spins: Option<u32>, chance: Probability, stopped: bool, rng: Rng) -> (u64, Rng) {
-    let Some(spins) = spins else {
-        return spins_until_hit(chance, rng);
-    };
-    let all = u64::from(spins);
-    if !stopped {
-        return (all, rng);
+fn spins_played(stretch: Stretch, stopped: bool, rng: Rng) -> (u64, Rng) {
+    match stretch {
+        Stretch::UntilStopped(hits) => spins_until_hit(hits, rng),
+        Stretch::Counted { spins, .. } if !stopped => (spins, rng),
+        Stretch::Counted {
+            spins,
+            hits,
+            reached,
+        } => {
+            let (draw, next) = rng.next_unit();
+            let stopped_on = if hits.certain {
+                1.0
+            } else {
+                ((1.0 - draw * reached).ln() / hits.miss_ln).floor() + 1.0
+            };
+            (
+                whole_spins(stopped_on).map_or(spins, |whole| whole.min(spins)),
+                next,
+            )
+        }
     }
-    let (draw, next) = rng.next_unit();
-    let miss = chance.complement().value();
-    let reached = 1.0 - miss.powf(f64::from(spins));
-    let spins = if miss <= 0.0 {
-        1.0
-    } else {
-        ((1.0 - draw * reached).ln() / miss.ln()).floor() + 1.0
-    };
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let whole = if spins.is_finite() && spins >= 1.0 {
-        (spins as u64).min(all)
-    } else {
-        all
-    };
-    (whole, next)
 }
 
 /// A combo part-way through: where it goes next, and what it has won so far.
@@ -169,8 +167,13 @@ struct Walk {
     steps: u64,
 }
 
+/// The spins a state played of a stretch it may have, as its outcome ended it.
+fn stretch_played(stretch: Option<Stretch>, stopped: bool, rng: Rng) -> (u64, Rng) {
+    stretch.map_or((0, rng), |stretch| spins_played(stretch, stopped, rng))
+}
+
 /// The combo one outcome further on, or nothing once it has ended.
-fn step(spec: &NormalizedSpec, walk: &Walk) -> Option<Walk> {
+fn step(course: &Course<'_>, walk: &Walk) -> Option<Walk> {
     let Target::State(index) = walk.next else {
         return None;
     };
@@ -184,32 +187,25 @@ fn step(spec: &NormalizedSpec, walk: &Walk) -> Option<Walk> {
             ..*walk
         });
     }
-    let outcomes = spec
-        .states
-        .get(index.get())
-        .map(|state| state.outcomes.as_slice())
-        .unwrap_or_default();
-    let state = spec.states.get(index.get());
-    let paid = state.and_then(|state| state.paid);
-    let supported = state.and_then(|state| state.support_spins);
-    let (outcome, rng) = pick(outcomes, walk.rng);
-    let stopped = outcome.is_some_and(|outcome| outcome.reward.hits > 0 || outcome.fills.is_some());
-    let (paid_spins, rng) = match (paid, outcome) {
-        (Some(paid), Some(_)) => spins_played(Some(paid.spins), paid.chance, stopped, rng),
-        (Some(_) | None, _) => (0, rng),
+    let ended = Walk {
+        next: Target::End,
+        steps: walk.steps + 1,
+        ..*walk
     };
-    let (support_spins, rng) = match (supported, outcome) {
-        (Some(supported), Some(_)) => spins_played(supported.spins, supported.chance, stopped, rng),
-        (Some(_) | None, _) => (0, rng),
+    let Some(leg) = course.leg(index) else {
+        return Some(ended);
     };
-    let filled = match (state, outcome) {
-        (Some(state), Some(outcome)) => u64::from(outcome.filling(state)),
-        (None, _) | (Some(_), None) => 0,
+    let (outcome, rng) = pick(&leg.state.outcomes, walk.rng);
+    let Some(outcome) = outcome else {
+        return Some(Walk { rng, ..ended });
     };
+    let stopped = outcome.reward.hits > 0 || outcome.fills.is_some();
+    let (paid_spins, rng) = stretch_played(leg.paid, stopped, rng);
+    let (support_spins, rng) = stretch_played(leg.supported, stopped, rng);
     Some(Walk {
-        next: outcome.map_or(Target::End, |outcome| outcome.next),
+        next: outcome.next,
         rng,
-        result: outcome.map_or(walk.result, |outcome| ComboResult {
+        result: ComboResult {
             rounds: walk.result.rounds + u64::from(outcome.reward.rounds),
             hits: walk.result.hits + u64::from(outcome.reward.hits),
             balls: walk.result.balls + u64::from(outcome.reward.balls),
@@ -218,26 +214,26 @@ fn step(spec: &NormalizedSpec, walk: &Walk) -> Option<Walk> {
             carry: if outcome.reward.hits > 0 {
                 0
             } else {
-                walk.result.carry + filled
+                walk.result.carry + u64::from(outcome.filling(leg.state))
             },
             paid_spins: walk.result.paid_spins + paid_spins,
-        }),
+        },
         steps: walk.steps + 1,
     })
 }
 
-fn walk_out(spec: &NormalizedSpec, start: Walk) -> (ComboResult, Rng) {
-    let end = std::iter::successors(Some(start), |walk| step(spec, walk))
+fn walk_out(course: &Course<'_>, start: Walk) -> (ComboResult, Rng) {
+    let end = std::iter::successors(Some(start), |walk| step(course, walk))
         .last()
         .unwrap_or(start);
     (end.result, end.rng)
 }
 
 /// Follow one combo from a first jackpot until play returns to the regular game.
-pub fn run_combo(spec: &NormalizedSpec, rng: Rng) -> (ComboResult, Rng) {
-    let (first, rng) = pick(&spec.entry, rng);
+fn run_combo(course: &Course<'_>, rng: Rng) -> (ComboResult, Rng) {
+    let (first, rng) = pick(&course.spec.entry, rng);
     walk_out(
-        spec,
+        course,
         Walk {
             next: first.map_or(Target::End, |outcome| outcome.next),
             rng,
@@ -245,10 +241,7 @@ pub fn run_combo(spec: &NormalizedSpec, rng: Rng) -> (ComboResult, Rng) {
                 rounds: u64::from(outcome.reward.rounds),
                 hits: u64::from(outcome.reward.hits),
                 balls: u64::from(outcome.reward.balls),
-                support_spins: 0,
-                truncated: false,
-                carry: 0,
-                paid_spins: 0,
+                ..ComboResult::default()
             }),
             steps: 0,
         },
@@ -271,26 +264,14 @@ pub struct Wait {
     pub end: WaitEnd,
 }
 
-/// The chance a spin ends the wait, a jackpot or a c時短 on a spin that is none.
-fn either_chance(spec: &NormalizedSpec) -> Probability {
-    let p = spec.hit_chance.value();
-    spec.regular_early_end
-        .as_ref()
-        .and_then(|early_end| {
-            Probability::new(p + spec.hit_chance.complement().value() * early_end.chance.value())
-                .ok()
-        })
-        .unwrap_or(spec.hit_chance)
-}
-
 /// What ended a wait that a jackpot or a c時短 ended: a jackpot as often as it
 /// comes among the two, otherwise one of the c時短's shares.
-fn cut_short_by(spec: &NormalizedSpec, either: Probability, rng: Rng) -> (WaitEnd, Rng) {
-    let Some(early_end) = &spec.regular_early_end else {
+fn cut_short_by(course: &Course<'_>, rng: Rng) -> (WaitEnd, Rng) {
+    let Some(early_end) = &course.spec.regular_early_end else {
         return (WaitEnd::Jackpot, rng);
     };
     let (draw, rng) = rng.next_unit();
-    if draw < spec.hit_chance.value() / either.value() {
+    if draw < course.jackpot_share {
         return (WaitEnd::Jackpot, rng);
     }
     let (share, rng) = pick(&early_end.outcomes, rng);
@@ -302,10 +283,10 @@ fn cut_short_by(spec: &NormalizedSpec, either: Probability, rng: Rng) -> (WaitEn
 
 /// Regular play from where it stands toward the 遊タイム: the geometric wait,
 /// cut short where the 遊タイム comes first, unless it is spent.
-pub fn wait_from(spec: &NormalizedSpec, gauge: ReliefGauge, rng: Rng) -> (Wait, Rng) {
-    let either = either_chance(spec);
-    let (gap, rng) = spins_until_hit(either, rng);
-    let left = spec
+pub fn wait_from(course: &Course<'_>, gauge: ReliefGauge, rng: Rng) -> (Wait, Rng) {
+    let (gap, rng) = spins_until_hit(course.regular, rng);
+    let left = course
+        .spec
         .relief_drive
         .filter(|_| !gauge.spent)
         .map(|relief_drive| u64::from(relief_drive.gauge).saturating_sub(gauge.filled));
@@ -318,7 +299,7 @@ pub fn wait_from(spec: &NormalizedSpec, gauge: ReliefGauge, rng: Rng) -> (Wait, 
             rng,
         ),
         Some(_) | None => {
-            let (end, rng) = cut_short_by(spec, either, rng);
+            let (end, rng) = cut_short_by(course, rng);
             (Wait { spins: gap, end }, rng)
         }
     }
@@ -326,10 +307,10 @@ pub fn wait_from(spec: &NormalizedSpec, gauge: ReliefGauge, rng: Rng) -> (Wait, 
 
 /// The combo after a wait: a first jackpot's, or the mode the 遊タイム leads
 /// to, entered with nothing won.
-pub fn combo_following(spec: &NormalizedSpec, end: WaitEnd, rng: Rng) -> (ComboResult, Rng) {
-    match (end, spec.relief_drive) {
+pub fn combo_following(course: &Course<'_>, end: WaitEnd, rng: Rng) -> (ComboResult, Rng) {
+    match (end, course.spec.relief_drive) {
         (WaitEnd::ReliefDrive, Some(relief_drive)) => walk_out(
-            spec,
+            course,
             Walk {
                 next: relief_drive.target,
                 rng,
@@ -338,7 +319,7 @@ pub fn combo_following(spec: &NormalizedSpec, end: WaitEnd, rng: Rng) -> (ComboR
             },
         ),
         (WaitEnd::EarlyEnd(next), _) => walk_out(
-            spec,
+            course,
             Walk {
                 next,
                 rng,
@@ -346,6 +327,6 @@ pub fn combo_following(spec: &NormalizedSpec, end: WaitEnd, rng: Rng) -> (ComboR
                 steps: 0,
             },
         ),
-        (WaitEnd::Jackpot | WaitEnd::ReliefDrive, _) => run_combo(spec, rng),
+        (WaitEnd::Jackpot | WaitEnd::ReliefDrive, _) => run_combo(course, rng),
     }
 }

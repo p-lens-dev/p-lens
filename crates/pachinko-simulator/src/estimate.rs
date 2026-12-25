@@ -8,6 +8,7 @@ use std::num::NonZeroU64;
 use pachinko_domain::normalized::NormalizedSpec;
 
 use crate::combo::{ReliefGauge, combo_following, gauge_after, wait_from};
+use crate::course::Course;
 use crate::rng::{Rng, Seed};
 
 /// Cycles sampled so far. Accumulated one cycle at a time in a fixed order,
@@ -94,9 +95,9 @@ const Z_95: f64 = 1.959_964;
 /// One cycle from where regular play stands: the spins paid for — until the
 /// first jackpot or the 遊タイム, and those the combo after plays at the
 /// heso — its rounds, and where regular play stands then.
-fn sample_cycle(spec: &NormalizedSpec, gauge: ReliefGauge, rng: Rng) -> (Cycle, ReliefGauge, Rng) {
-    let (wait, rng) = wait_from(spec, gauge, rng);
-    let (combo, rng) = combo_following(spec, wait.end, rng);
+fn sample_cycle(course: &Course<'_>, gauge: ReliefGauge, rng: Rng) -> (Cycle, ReliefGauge, Rng) {
+    let (wait, rng) = wait_from(course, gauge, rng);
+    let (combo, rng) = combo_following(course, wait.end, rng);
     (
         Cycle {
             spins: wait.spins + combo.paid_spins,
@@ -140,9 +141,10 @@ pub fn advance_estimate(
     estimate: &Estimate,
     chunk: NonZeroU64,
 ) -> Estimate {
+    let course = Course::of(spec);
     let remaining = cycles.get().saturating_sub(estimate.tally.cycles);
     (0..chunk.get().min(remaining)).fold(estimate.clone(), |current, _| {
-        let (cycle, gauge, rng) = sample_cycle(spec, current.gauge, current.rng);
+        let (cycle, gauge, rng) = sample_cycle(&course, current.gauge, current.rng);
         Estimate {
             rng,
             tally: current.tally.with(cycle),

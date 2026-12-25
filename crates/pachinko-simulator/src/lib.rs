@@ -4,6 +4,7 @@
 
 pub mod aggregate;
 pub mod combo;
+pub mod course;
 pub mod estimate;
 pub mod hyena_hunt;
 pub mod inference;

@@ -1,8 +1,8 @@
-/** How long the cash of a dry day is shown being worked out, every step of it rattled through: with the rarity after it, about half a run that searches, though the figures are there at once. */
-const RATTLED_MILLIS = 2_000
+/** How long the cash of a dry day is shown being worked out, every step of it rattled through: with the rarity after it, under two seconds, well short of a run that searches, though the figures are there at once. */
+const RATTLED_MILLIS = 800
 
 /** How long each step of a dry spell's rarity stays, one at a time and at leisure. */
-const LINGER_MILLIS = 500
+const LINGER_MILLIS = 350
 
 /** The most steps one burst shows. */
 const BURST = 40
@@ -83,7 +83,7 @@ export const delayOf = (step: Step, steps: readonly Step[]): number =>
   lingers(step) ? LINGER_MILLIS : RATTLED_MILLIS / Math.max(1, steps.filter((each) => !lingers(each)).length)
 
 /** The least a run is shown running: one that ends sooner stalls for the rest, looking as busy as ever to all but one who reads what it says, so that an answer found in a blink is not taken for one not looked for. */
-export const LEAST_RUN_MILLIS = 3_750
+export const LEAST_RUN_MILLIS = 2_000
 
 /** How far a run's bar is: as far as the run is, but never further than `LEAST_RUN_MILLIS` allows, so that it goes on while a run found in a blink idles. */
 export const shownShareOf = (done: number, elapsedMillis: number): number => Math.min(done, Math.max(0, elapsedMillis) / LEAST_RUN_MILLIS)

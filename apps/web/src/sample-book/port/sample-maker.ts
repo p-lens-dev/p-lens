@@ -25,7 +25,7 @@ export interface Played {
   readonly tallied: Tallied
 }
 
-/** Who is told of each day as it is played, and the signal the person stops it by: stopped, the days stop at once. */
+/** Who is told of the days as they are played, each or the last of every few, and the signal the person stops it by: stopped, the days stop at once. */
 export interface DaysWatch {
   readonly onDay: (made: DaysMade) => void
   readonly stopped: AbortSignal

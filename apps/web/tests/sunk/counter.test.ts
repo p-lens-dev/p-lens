@@ -74,11 +74,11 @@ describe("a dry day worked out", () => {
     expect(steps.at(-1)).toEqual({ type: "multiplied", spins: 4100 })
   })
 
-  test("rattles through the cash in two seconds, and lingers half a second on each step of the rarity", () => {
+  test("rattles through the cash in under a second, and lingers a third of one on each step of the rarity", () => {
     const steps = stepsOf({ spins: 4100, spinPerformance: 18.6, outlay: 220_500, hitChance: 1 / 319.7 })
     const rattled = steps.filter((step) => !lingers(step)).reduce((sum, step) => sum + delayOf(step, steps), 0)
-    expect(Math.round(rattled)).toBe(2000)
-    expect(steps.filter(lingers).map((step) => delayOf(step, steps))).toEqual([500, 500, 500])
+    expect(Math.round(rattled)).toBe(800)
+    expect(steps.filter(lingers).map((step) => delayOf(step, steps))).toEqual([350, 350, 350])
     expect(steps.findIndex(lingers)).toBe(steps.findIndex((step) => step.type === "rarity-begun"))
   })
 })

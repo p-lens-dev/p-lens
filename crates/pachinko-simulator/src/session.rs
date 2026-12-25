@@ -1,10 +1,10 @@
 use pachinko_domain::conditions::PlayConditions;
-use pachinko_domain::normalized::NormalizedSpec;
 use pachinko_domain::quantity::SpinCount;
 
 use crate::combo::{
     ComboResult, PayoutYield, ReliefGauge, WaitEnd, combo_following, gauge_after, wait_from,
 };
+use crate::course::Course;
 use crate::rng::Rng;
 
 /// How one session is played: so many spins paid for — the regular game's,
@@ -42,11 +42,11 @@ struct Played {
     finished: bool,
 }
 
-fn next_hit(spec: &NormalizedSpec, played: &Played) -> Option<Played> {
+fn next_hit(course: &Course<'_>, played: &Played) -> Option<Played> {
     if played.finished {
         return None;
     }
-    let (wait, rng) = wait_from(spec, played.gauge, played.rng);
+    let (wait, rng) = wait_from(course, played.gauge, played.rng);
     if wait.spins > played.spins_left {
         return Some(Played {
             finished: true,
@@ -54,7 +54,7 @@ fn next_hit(spec: &NormalizedSpec, played: &Played) -> Option<Played> {
             ..*played
         });
     }
-    let (combo, rng) = combo_following(spec, wait.end, rng);
+    let (combo, rng) = combo_following(course, wait.end, rng);
     let left = played.spins_left - wait.spins;
     Some(Played {
         spins_left: left.saturating_sub(combo.paid_spins),
@@ -70,7 +70,7 @@ fn next_hit(spec: &NormalizedSpec, played: &Played) -> Option<Played> {
 
 /// Play one session: each first jackpot found by drawing the spins until it,
 /// each combo followed to its end.
-pub fn play_session(spec: &NormalizedSpec, setup: &SessionSetup, rng: Rng) -> (SessionResult, Rng) {
+pub fn play_session(course: &Course<'_>, setup: &SessionSetup, rng: Rng) -> (SessionResult, Rng) {
     let spins = u64::from(setup.spins.get().get());
     let start = Played {
         spins_left: spins,
@@ -82,7 +82,7 @@ pub fn play_session(spec: &NormalizedSpec, setup: &SessionSetup, rng: Rng) -> (S
         rng,
         finished: false,
     };
-    let end = std::iter::successors(Some(start), |played| next_hit(spec, played))
+    let end = std::iter::successors(Some(start), |played| next_hit(course, played))
         .last()
         .unwrap_or(start);
     let won = end.combos.gained(setup.payout) * setup.play.ball_value.value();

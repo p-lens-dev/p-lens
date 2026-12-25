@@ -11,10 +11,10 @@ import type { SampleCall, SampleMessage } from "../protocol/messages"
 /**
  * A sample book's days are played here, never on the page's thread: three
  * years of draws and entries take long enough to freeze a screen, and a
- * phone's browser offers to stop a page that does. A day is told as it is
- * played, and the worker rests a moment after each, so the telling is seen
- * and the page is never kept waiting; then every entry is handed over at
- * once.
+ * phone's browser offers to stop a page that does. The days go by in about
+ * a second however many there are: so many are played, the last of them is
+ * told, and the worker rests for a frame, so the telling is seen and the
+ * page is never kept waiting; then every entry is handed over at once.
  */
 
 /** A play's id, a UUIDv7 placed in its day, as a play added by hand afterwards is: so it sorts among that day's. */
@@ -27,7 +27,15 @@ const tell = (message: SampleMessage): void => {
   self.postMessage(message)
 }
 
-const rest = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+/** How many times the days are told of as they go by, and how long the worker rests after each, in milliseconds: a frame of a screen, about a second in all. A rest after every day would be most of the wait, a browser holding each to four milliseconds at the least. */
+const TELLINGS = 60
+
+const FRAME = 16
+
+const rest = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, FRAME))
+
+/** Whether a day is one the page is told of: the last of so many, or the last there is. */
+const isTold = (making: Making): boolean => madeAll(making) || making.at % Math.ceil(making.days.length / TELLINGS) === 0
 
 const play = async (call: SampleCall): Promise<void> => {
   const order: SampleOrder = { ...call.work, playIdOn }
@@ -38,6 +46,7 @@ const play = async (call: SampleCall): Promise<void> => {
     held.making = next.value.making
     held.tallied = withDay(held.tallied, next.value.day)
     held.entries.push(...(next.value.day?.entries ?? []))
+    if (!isTold(held.making)) continue
     const day = next.value.day
     tell({ type: "day", done: held.making.at, of: held.making.days.length, day: day === undefined ? undefined : { date: day.date, parlor: day.parlor, machines: day.machines }, tallied: held.tallied })
     await rest()
