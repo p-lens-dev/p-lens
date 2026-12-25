@@ -124,6 +124,10 @@ pub struct ComponentsDto {
     /// there pays, where it is a bonus of its own.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub ceiling_payout: BTreeMap<String, f64>,
+    /// On an AT: what it gains on average where a ceiling wins it, its
+    /// `payout` or `rate` still saying its average over every AT.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ceiling_gain: BTreeMap<String, f64>,
     /// A CZ's chance of winning the AT, in hundredths of a percent under each setting.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub success: BTreeMap<String, Vec<BySettingLevelDto<u32>>>,
@@ -432,6 +436,20 @@ pub struct AtTableDto {
     pub meter_wins: Vec<f64>,
     pub allotments: AllotmentsDto,
     pub payout: PayoutLawDto,
+    /// What an AT gains where a ceiling wins it, and otherwise; left out
+    /// where it gains alike however it is won.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gains: Option<GainsDto>,
+}
+
+/// What an AT gains on average by how it is won.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GainsDto {
+    /// The share of ATs a ceiling wins.
+    pub ceiling_share: f64,
+    pub by_ceiling: f64,
+    pub otherwise: f64,
 }
 
 /// A zone under one setting: its game, and the chances play still going
@@ -1405,6 +1423,16 @@ pub enum ErrorDto {
     },
     CeilingPayoutWithoutCeilingTriggers {
         entity: String,
+    },
+    CeilingGainWithoutCeiling {
+        entity: String,
+    },
+    CeilingGainBesideCap {
+        entity: String,
+    },
+    CeilingGainBeyondAverage {
+        entity: String,
+        setting_level: i8,
     },
     EmptySet {
         entity: String,

@@ -126,12 +126,31 @@ pub(crate) struct Game {
     pub(crate) bonus: f64,
     pub(crate) on_at_ceiling: f64,
     pub(crate) through: f64,
+    /// The AT won on its own ceiling, where the trigger is the AT itself:
+    /// none on a machine a CZ brings the AT on.
+    pub(crate) on_own_ceiling: f64,
     /// The triggers a ceiling counted from the AT forced on the game, each
     /// certainly succeeding where the machine says so: the AT's at the
     /// bonus's share, where a CZ's success brings one. None where its CZ is
     /// drawn as any other, and none past the スルー天井, counted in `through`.
     pub(crate) forced: f64,
     pub(crate) ended_by: Vec<f64>,
+}
+
+impl Game {
+    /// A game before anything is drawn on it, told apart by `counts` misses.
+    fn undrawn(counts: usize) -> Self {
+        Self {
+            arrived: 0.0,
+            ended: 0.0,
+            bonus: 0.0,
+            on_at_ceiling: 0.0,
+            through: 0.0,
+            on_own_ceiling: 0.0,
+            forced: 0.0,
+            ended_by: vec![0.0; counts],
+        }
+    }
 }
 
 /// Where a missed trigger in one mode moves play: a mode it reaches, and
@@ -373,15 +392,7 @@ impl<'a> Chain<'a> {
         self.expire(at);
         let counts = self.counts;
         let modes = self.rules.modes.len();
-        let mut game = Game {
-            arrived: 0.0,
-            ended: 0.0,
-            bonus: 0.0,
-            on_at_ceiling: 0.0,
-            through: 0.0,
-            forced: 0.0,
-            ended_by: vec![0.0; counts],
-        };
+        let mut game = Game::undrawn(counts);
         let mut moved = vec![0.0; modes * counts];
         for (index, mode) in self.rules.modes.iter().enumerate() {
             let gates = self.odds.gates_of(index);
@@ -436,6 +447,9 @@ impl<'a> Chain<'a> {
                     game.through += here;
                 } else {
                     game.forced += forced;
+                }
+                if self.rules.trigger.is_none() {
+                    game.on_own_ceiling += ceiling;
                 }
                 let succeeded = (here - forced) * wins + forced * sure_wins;
                 if self.restarting {

@@ -1009,28 +1009,14 @@ pub(crate) fn fresh() -> Held {
     vec![(None, 1.0)]
 }
 
-/// One mode's chances for the next game, where play stands so many games
-/// since the last trigger and AT with so many triggers missed since that
-/// AT: the AT, outright or by its trigger, a missed trigger, nothing.
-pub(crate) fn chances(
-    rules: &AtRules,
-    table: &AtTable,
-    (index, mode): (usize, &ModeRule),
-    (since_trigger, since_at, misses): (u32, u32, u32),
-) -> (f64, f64, f64) {
-    let drawn = drawn_parts(
-        rules,
-        table,
-        (index, mode),
-        (since_trigger, since_at, misses),
-    );
-    (drawn.at, drawn.failed + drawn.bonus, drawn.going)
-}
-
 /// How one mode's next game may end: the AT won, a CZ failed, a bonus a
 /// CZ's success brought that missed the AT, or nothing.
 pub(crate) struct Drawn {
     pub(crate) at: f64,
+    /// The AT won by a ceiling, counted in `at`: on the AT間天井 or past the
+    /// スルー天井, by the CZ a ceiling forces to succeed, and on the
+    /// trigger's ceiling where the trigger is the AT.
+    pub(crate) by_ceiling: f64,
     pub(crate) failed: f64,
     pub(crate) bonus: f64,
     pub(crate) going: f64,
@@ -1040,6 +1026,7 @@ impl Drawn {
     /// A game on an AT間天井: the AT, certainly.
     const WON: Self = Self {
         at: 1.0,
+        by_ceiling: 1.0,
         failed: 0.0,
         bonus: 0.0,
         going: 0.0,
@@ -1094,8 +1081,10 @@ pub(crate) fn drawn_parts(
     };
     let direct = direct_on(table.direct.value(), gates, game);
     let keep = 1.0 - direct;
+    let ceiled = through || (rules.trigger.is_none() && on_ceiling);
     Drawn {
         at: direct + keep * (by_chance * at + forced * q),
+        by_ceiling: keep * (if ceiled { by_chance * at } else { 0.0 } + forced * q),
         failed: keep * by_chance * failed,
         bonus: keep * (by_chance * bonus + forced * (1.0 - q)),
         going: keep * (1.0 - by_chance - forced),
@@ -1308,6 +1297,15 @@ pub(crate) fn gain_now(rules: &AtRules, table: &AtTable, held: &Held, since_at: 
         .sum()
 }
 
+/// What the ATs won on a game gain: `won` of them, `by_ceiling` among them
+/// by a ceiling, each at `gain` — or, where an AT a ceiling wins gains
+/// otherwise than another, each at its own.
+pub(crate) fn won_medals(table: &AtTable, gain: f64, (won, by_ceiling): (f64, f64)) -> f64 {
+    table.gains.map_or(won * gain, |gains| {
+        (won - by_ceiling) * gains.otherwise.get() + by_ceiling * gains.by_ceiling.get()
+    })
+}
+
 /// What an AT seen as it was comes to from one sum held: how likely it is,
 /// and what it leaves held — none once it reaches the cap — each with its
 /// weight.
@@ -1499,13 +1497,17 @@ fn played(
 ) -> (Standing, f64, f64) {
     let odds = Odds::of(table);
     let (each, bonuses) = drawn_now(rules, table, standing);
-    let winning: f64 = each
-        .iter()
-        .zip(&standing.modes)
-        .map(|(drawn, weight)| drawn.at * weight)
-        .sum();
-    let medals = gain_now(rules, table, &standing.held, standing.since_at) * winning + bonuses
-        - rules.loss_per_game(table);
+    let over_modes = |chance: fn(&Drawn) -> f64| -> f64 {
+        each.iter()
+            .zip(&standing.modes)
+            .map(|(drawn, weight)| chance(drawn) * weight)
+            .sum()
+    };
+    let winning = over_modes(|drawn| drawn.at);
+    let by_ceiling = over_modes(|drawn| drawn.by_ceiling);
+    let gain = gain_now(rules, table, &standing.held, standing.since_at);
+    let medals =
+        won_medals(table, gain, (winning, by_ceiling)) + bonuses - rules.loss_per_game(table);
     let seen = each.iter().zip(&standing.modes).map(|(drawn, weight)| {
         weight
             * match end {

@@ -316,6 +316,21 @@ pub enum SpecError {
     CeilingPayoutWithoutCeilingTriggers {
         entity: EntityId,
     },
+    /// What an AT a ceiling wins gains, on a machine no ceiling wins an AT of.
+    CeilingGainWithoutCeiling {
+        entity: EntityId,
+    },
+    /// What an AT a ceiling wins gains, beside a cap on the 有利区間.
+    CeilingGainBesideCap {
+        entity: EntityId,
+    },
+    /// What an AT a ceiling wins gains is so much that, at the share of ATs
+    /// a ceiling wins under a setting, the average leaves nothing for the
+    /// others.
+    CeilingGainBeyondAverage {
+        entity: EntityId,
+        setting_level: SettingLevel,
+    },
     /// A mode's allotment after an AT given beside one after every ending
     /// that is not the endings' mix, in basis points, under a setting.
     AllotmentAgainstEndings {

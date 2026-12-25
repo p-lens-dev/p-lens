@@ -1201,6 +1201,27 @@ fn an_allotment_after_an_at_beside_one_after_every_ending_may_be_left_out_or_mus
 }
 
 #[test]
+fn what_a_ceiling_brings_goes_through_the_stored_spec_and_says_why_it_is_refused() {
+    let mut spec = value(CZ_SPEC);
+    spec["components"]["ceilingGain"] = json!({ "at": 800 });
+    let normalized = ok(&normalize(&json!({ "spec": spec }).to_string()));
+    let gains = &normalized["tables"][0]["at"]["gains"];
+    assert_eq!(gains["byCeiling"], json!(800.0));
+    assert!(gains["otherwise"].is_number());
+    let stored: NormalizedSpecDto =
+        serde_json::from_value(normalized.clone()).expect("a normalised spec");
+    assert_eq!(
+        serde_json::to_value(&stored).expect("written again"),
+        normalized
+    );
+    spec["components"]["ceilingGain"] = json!({ "at": 1_000_000 });
+    assert_eq!(
+        error(&normalize(&json!({ "spec": spec }).to_string())),
+        json!({ "type": "ceiling-gain-beyond-average", "entity": "at", "settingLevel": 1 })
+    );
+}
+
+#[test]
 fn a_bonus_the_at_ceiling_brings_carries_its_own_medals_through_the_stored_spec() {
     let mut spec = value(CZ_SPEC);
     spec["components"]["payout"]["cz"] = json!(85);

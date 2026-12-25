@@ -353,7 +353,22 @@ pub struct AtTable {
     /// last holding for every count past it. None where it has no meter.
     pub meter_wins: Vec<f64>,
     pub allotments: Allotments,
+    /// What the AT gains, over every AT however it is won.
     pub payout: PayoutLaw,
+    /// What an AT gains by how it is won, where a ceiling's gains otherwise
+    /// than another's: together, at their shares of ATs, the `payout`'s
+    /// average. None where an AT gains alike however it is won.
+    pub gains: Option<Gains>,
+}
+
+/// What an AT gains on average where a ceiling wins it, and where nothing
+/// but the odds does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gains {
+    /// The share of ATs a ceiling wins, over every AT play goes through.
+    pub ceiling_share: Probability,
+    pub by_ceiling: Medals,
+    pub otherwise: Medals,
 }
 
 /// A zone under one setting: the regular game since the last AT it is on,

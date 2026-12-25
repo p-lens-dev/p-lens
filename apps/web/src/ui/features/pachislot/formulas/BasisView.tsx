@@ -143,6 +143,15 @@ export function BasisView(props: { readonly place: Place; readonly machineId: st
                               </tr>
                             )}
                           </Index>
+                          <Index each={world().rows.filter((row) => row.law.ceilingGain !== "")}>
+                            {(row) => (
+                              <tr class="border-t border-border">
+                                <td class="px-3 py-2 text-text-primary">{row().label} 天井</td>
+                                <td class="px-3 py-2 text-text-secondary">天井で当たったときの平均獲得</td>
+                                <td class="px-3 py-2 text-right text-text-primary">{row().law.ceilingGain}枚</td>
+                              </tr>
+                            )}
+                          </Index>
                         </tbody>
                       </table>
                     </div>

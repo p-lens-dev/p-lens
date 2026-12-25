@@ -45,7 +45,9 @@ const lawFacts = (spec: SpecDto, at: string, level: number): readonly string[] =
  * to follow from — and what the engine came to: the trigger's chance below
  * its ceilings, which it read back from the 初当たり, the games of a cycle,
  * what the AT gains with the share that reach the cap, the triggers a
- * cycle's AT間天井 brings, and the 機械割 — and where the machine has a
+ * cycle's AT間天井 brings, and the 機械割 — where an AT a ceiling wins gains
+ * otherwise, what it gains, the share of ATs that are and what the rest
+ * gain as the engine took them — and where the machine has a
  * side bonus, its chance below its ceiling as the engine took it, with its
  * 合算 where the sheet publishes one.
  */
@@ -56,6 +58,7 @@ const levelFacts = (figures: SettingLevelFiguresDto, basis: Basis): readonly str
   const at = rules?.at ?? ""
   const trigger = rules?.trigger
   const chance = basis.normalized.tables.find((table) => table.settingLevel === level)?.at?.chance
+  const gains = basis.normalized.tables.find((table) => table.settingLevel === level)?.at?.gains
   const cycle = figures.bonuses.find((bonus) => bonus.id === at)?.chance
   const published = under(spec.components.firstHit?.[trigger ?? at], level)
   const below = under(spec.components.chance?.[trigger ?? at], level)
@@ -79,6 +82,13 @@ const levelFacts = (figures: SettingLevelFiguresDto, basis: Basis): readonly str
     ...(figures.at === undefined ? [] : [given(`engine(gain(${level}), ${prologNumber(figures.at.gain)})`), given(`engine(completion(${level}), ${prologNumber(figures.at.completion)})`)]),
     ...(figures.at === undefined ? [] : [given(`engine(ceiling_triggers(${level}), ${prologNumber(figures.at.ceilingTriggers ?? 0)})`)]),
     ...(figures.at?.directBonuses === undefined ? [] : [given(`engine(direct_bonuses(${level}), ${prologNumber(figures.at.directBonuses)})`)]),
+    ...(gains === undefined
+      ? []
+      : [
+          given(`ceiling_gain(${level}, ${prologNumber(gains.byCeiling)})`),
+          given(`ceiling_share(${level}, ${prologNumber(gains.ceilingShare)})`),
+          given(`engine(gain_otherwise(${level}), ${prologNumber(gains.otherwise)})`),
+        ]),
     given(`engine(rate(${level}), ${prologNumber(figures.payoutRate)})`),
     ...(side === undefined || sideChance === undefined ? [] : [given(`side_chance(${level}, ${prologNumber(sideChance)})`)]),
     ...(sidePublished === undefined ? [] : [given(`side_first_hit(${level}, ${prologNumber(chanceOf(sidePublished))})`)]),

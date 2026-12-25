@@ -8,8 +8,8 @@ use pachislot_domain::conditions::{PayoutBasis, PayoutRate, PlayConditions};
 use pachislot_domain::distribution::Distribution;
 use pachislot_domain::normalized::{
     AfterEnding, Allotments, AtRules, AtTable, BonusMiss, CeilingAt, CueChance, Event, EventKind,
-    Expiry, ForcedCz, Gate, ModeRule, NormalizedSpec, PayoutLaw, SettingLevelTable, SideBonusRule,
-    TriggerPayout, WatchRule,
+    Expiry, ForcedCz, Gains, Gate, ModeRule, NormalizedSpec, PayoutLaw, SettingLevelTable,
+    SideBonusRule, TriggerPayout, WatchRule,
 };
 use pachislot_domain::observation::{
     AtSeen, Leg, LegEnd, Path, PathStart, Segment, ToldLeg, ToldPath,
@@ -36,10 +36,10 @@ use crate::dto::{
     AfterEndingDto, AllotmentsDto, AnalysisDto, AtFigureDto, AtRulesDto, AtSeenDto, AtTableDto,
     BonusFigureDto, BonusMissDto, BucketDto, BySettingLevelDto, CeilingAtDto, ComponentsDto,
     ConditionsDto, ContributionDto, CueDto, DistributionDto, ErrorDto, EstimateProgressDto,
-    EstimateSummaryDto, EventDto, EventKindDto, ExpiryDto, ForcedCzDto, GateChanceDto, GateDto,
-    LawRowDto, LegEndDto, MirrorDto, ModeRuleDto, NormalizedSpecDto, PathDto, PathStartDto,
-    PayoutBasisDto, PayoutLawDto, PayoutRowDto, PlayDto, PosteriorDto, ProbabilityDto,
-    ProbabilityProblemDto, ProgressDto, SegmentDto, SettingLevelEstimateDto,
+    EstimateSummaryDto, EventDto, EventKindDto, ExpiryDto, ForcedCzDto, GainsDto, GateChanceDto,
+    GateDto, LawRowDto, LegEndDto, MirrorDto, ModeRuleDto, NormalizedSpecDto, PathDto,
+    PathStartDto, PayoutBasisDto, PayoutLawDto, PayoutRowDto, PlayDto, PosteriorDto,
+    ProbabilityDto, ProbabilityProblemDto, ProgressDto, SegmentDto, SettingLevelEstimateDto,
     SettingLevelFiguresDto, SideBonusRuleDto, SpecDto, SummaryDto, TableDto, TallyDto,
     TheoreticalValueDto, ToldPathDto, TriggerPayoutDto, WatchDto, WeightDto,
 };
@@ -212,6 +212,11 @@ fn components(dto: &ComponentsDto) -> Result<Components, ErrorDto> {
         ceiling_payout: table(
             &dto.ceiling_payout,
             "spec.components.ceilingPayout",
+            |value, at| medals(*value, at),
+        )?,
+        ceiling_gain: table(
+            &dto.ceiling_gain,
+            "spec.components.ceilingGain",
             |value, at| medals(*value, at),
         )?,
         success: table(&dto.success, "spec.components.success", |values, at| {
@@ -725,6 +730,18 @@ fn at_table(dto: &AtTableDto, field: &str) -> Result<AtTable, ErrorDto> {
             .collect::<Result<_, _>>()?,
         allotments: allotments(&dto.allotments, &format!("{field}.allotments"))?,
         payout: payout_law(&dto.payout, &format!("{field}.payout"))?,
+        gains: dto
+            .gains
+            .map(|gains| gains_of(gains, &format!("{field}.gains")))
+            .transpose()?,
+    })
+}
+
+fn gains_of(dto: GainsDto, field: &str) -> Result<Gains, ErrorDto> {
+    Ok(Gains {
+        ceiling_share: probability(dto.ceiling_share, &format!("{field}.ceilingShare"))?,
+        by_ceiling: medals(dto.by_ceiling, &format!("{field}.byCeiling"))?,
+        otherwise: medals(dto.otherwise, &format!("{field}.otherwise"))?,
     })
 }
 
@@ -1131,6 +1148,11 @@ fn at_table_dto(each: &AtTable) -> AtTableDto {
                 .collect(),
         },
         payout: payout_law_dto(&each.payout),
+        gains: each.gains.map(|gains| GainsDto {
+            ceiling_share: gains.ceiling_share.value(),
+            by_ceiling: gains.by_ceiling.get(),
+            otherwise: gains.otherwise.get(),
+        }),
     }
 }
 
@@ -1411,6 +1433,7 @@ fn component_name(component: Component) -> String {
         Component::CeilingTriggers => "ceilingTriggers",
         Component::CeilingAcrossBonuses => "ceilingAcrossBonuses",
         Component::CeilingPayout => "ceilingPayout",
+        Component::CeilingGain => "ceilingGain",
         Component::Meter => "meter",
         Component::Games => "games",
         Component::Ending => "ending",
@@ -1606,6 +1629,19 @@ pub fn spec_error_dto(error: &SpecError) -> ErrorDto {
                 entity: named(entity),
             }
         }
+        SpecError::CeilingGainWithoutCeiling { entity } => ErrorDto::CeilingGainWithoutCeiling {
+            entity: named(entity),
+        },
+        SpecError::CeilingGainBesideCap { entity } => ErrorDto::CeilingGainBesideCap {
+            entity: named(entity),
+        },
+        SpecError::CeilingGainBeyondAverage {
+            entity,
+            setting_level,
+        } => ErrorDto::CeilingGainBeyondAverage {
+            entity: named(entity),
+            setting_level: setting_level.get(),
+        },
         SpecError::SinceAtCeilingBeyondAtCeiling { entity } => {
             ErrorDto::SinceAtCeilingBeyondAtCeiling {
                 entity: named(entity),

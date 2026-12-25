@@ -115,6 +115,7 @@ fn check_entities(spec: &Spec) -> Result<(), SpecError> {
             Component::CeilingAcrossBonuses,
         ))
         .chain(keyed(&components.ceiling_payout, Component::CeilingPayout))
+        .chain(keyed(&components.ceiling_gain, Component::CeilingGain))
         .chain(keyed(&components.ending, Component::Ending))
         .chain(listed(&components.side_bonus, Component::SideBonus))
         .chain(keyed(
@@ -292,6 +293,7 @@ fn at(spec: &Spec, entity: &EntityId) -> Result<At, SpecError> {
         ceiling_triggers: components.ceiling_triggers.contains(entity),
         ceiling_across_bonuses: components.ceiling_across_bonuses.get(entity).copied(),
         ceiling_payout: components.ceiling_payout.get(entity).copied(),
+        ceiling_gain: components.ceiling_gain.get(entity).copied(),
     })
 }
 
@@ -339,7 +341,8 @@ fn misplaced(spec: &Spec, entity: &EntityId, kinds: &[Component]) -> Option<Comp
             || components.reset_on_cap.contains(entity)
             || components.ceiling_triggers.contains(entity)
             || components.ceiling_across_bonuses.contains_key(entity)
-            || components.ceiling_payout.contains_key(entity))
+            || components.ceiling_payout.contains_key(entity)
+            || components.ceiling_gain.contains_key(entity))
     {
         return Some(Component::At);
     }

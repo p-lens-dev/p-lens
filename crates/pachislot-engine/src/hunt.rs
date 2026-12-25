@@ -7,7 +7,8 @@ use pachislot_domain::observation::PathStart;
 use std::num::NonZeroU32;
 
 use crate::at::{
-    Held, Odds, Standing, chained, chances, direct_on, fresh, gain_now, started, trigger_medals,
+    Held, Odds, Standing, chained, drawn_parts, fresh, gain_now, started, trigger_medals,
+    won_medals,
 };
 use crate::chain::{Chain, spread};
 use crate::side::{Chances, per_game};
@@ -178,9 +179,6 @@ fn played(
     now: u32,
     gain: f64,
 ) -> (Going, Hunted) {
-    let at_ceiling = mode
-        .at_ceiling
-        .is_some_and(|ceiling| now + 1 >= ceiling.get());
     going
         .alive
         .iter()
@@ -196,50 +194,33 @@ fn played(
             ),
             |(mut next, sum), (place, alive)| {
                 let (since_trigger, missed) = going.counts(place);
-                let (won, miss, quiet) = chances(
+                let drawn = drawn_parts(
                     rules,
                     table,
                     (index, mode),
                     (counted(since_trigger), now, counted(missed)),
                 );
-                let through = mode
-                    .misses
-                    .is_some_and(|limit| missed + 1 > limit.get() as usize);
-                let direct_ceiling = rules.trigger.is_none()
-                    && mode
-                        .ceiling
-                        .is_some_and(|ceiling| since_trigger + 1 >= ceiling.get() as usize);
+                let miss = drawn.failed + drawn.bonus;
                 let on = next.place((since_trigger + 1).min(next.games - 1), missed);
                 let after_miss = next.place(0, (missed + 1).min(next.misses - 1));
                 if let Some(cell) = next.alive.get_mut(on) {
-                    *cell += alive * quiet;
+                    *cell += alive * drawn.going;
                 }
                 if let Some(cell) = next.alive.get_mut(after_miss) {
                     *cell += alive * miss;
                 }
-                let outright = direct_on(
-                    table.direct.value(),
-                    Odds::of(table).gates_of(index),
-                    now as usize + 1,
-                );
                 let game = Hunted {
                     games: 1.0,
                     medals: 0.0,
-                    at_medals: won * gain,
+                    at_medals: won_medals(table, gain, (drawn.at, drawn.by_ceiling)),
                     trigger_medals: trigger_medals(
                         rules,
                         table,
                         (mode, Odds::of(table).gates_of(index)),
                         now,
-                        (won, miss),
+                        (drawn.at, miss),
                     ),
-                    by_ceiling: if at_ceiling {
-                        won
-                    } else if through || direct_ceiling {
-                        won - outright
-                    } else {
-                        0.0
-                    },
+                    by_ceiling: drawn.by_ceiling,
                     side_medals: 0.0,
                 };
                 (next, sum.plus(game, *alive))
@@ -557,18 +538,21 @@ fn stepped(
             let restarted = reached * keep * played.bonus * (1.0 - odds.bonus_share);
             let won = reached * (odds.direct * going + keep * played.ended) - restarted;
             let alive = reached * going;
+            let by_ceiling = reached
+                * (played.on_at_ceiling
+                    + keep
+                        * (played.through * through_wins
+                            + played.forced * odds.bonus_share
+                            + played.on_own_ceiling));
             let added = Hunted {
                 games: alive,
                 medals: 0.0,
-                at_medals: won * gain,
+                at_medals: won_medals(table, gain, (won, by_ceiling)),
                 trigger_medals: reached
                     * keep
                     * (played.arrived * paid + played.on_at_ceiling * ceiling_paid)
                     + reached * (going - played.on_at_ceiling) * direct_paid,
-                by_ceiling: reached
-                    * (played.on_at_ceiling
-                        + keep
-                            * (played.through * through_wins + played.forced * odds.bonus_share)),
+                by_ceiling,
                 side_medals: 0.0,
             };
             steps.push(Step {
@@ -577,7 +561,7 @@ fn stepped(
                 ceiled: Hunted {
                     games: alive,
                     medals: 0.0,
-                    at_medals: alive * gain,
+                    at_medals: won_medals(table, gain, (alive, alive)),
                     trigger_medals: alive * keep * ceiling_paid,
                     by_ceiling: alive,
                     side_medals: 0.0,

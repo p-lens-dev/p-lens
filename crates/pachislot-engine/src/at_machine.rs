@@ -10,9 +10,10 @@ use std::num::NonZeroU32;
 
 use pachislot_domain::conditions::PayoutRate;
 use pachislot_domain::normalized::{
-    AfterEnding, Allotments, AtRules, AtTable, BonusMiss, CeilingAt, Expiry, ForcedCz, Gate,
+    AfterEnding, Allotments, AtRules, AtTable, BonusMiss, CeilingAt, Expiry, ForcedCz, Gains, Gate,
     ModeRule, PayoutLaw, SideBonusRule, TriggerPayout,
 };
+use pachislot_domain::observation::PathStart;
 use pachislot_domain::probability::{BasisPoints, Probability, ProbabilitySource};
 use pachislot_domain::setting_level::{PerSettingLevel, SettingLevel};
 use pachislot_domain::spec::{
@@ -22,7 +23,8 @@ use pachislot_domain::spec::{
 
 use crate::at::{Cycle, Odds, after_at, cap_figures_of, cycle, natural_chance, settled};
 use crate::error::{ProbabilityProblem, SpecError};
-use crate::payout::capped;
+use crate::hunt::hunt;
+use crate::payout::{capped, mean};
 use crate::rate::{RateCycle, TriggersPaid, implied_gain, net_over_all};
 use crate::side::{chance_below, per_game};
 
@@ -305,6 +307,11 @@ fn checked<'a>(
     paid(at, cap)?;
     if at.ceiling_payout.is_some() && !at.ceiling_triggers {
         return Err(SpecError::CeilingPayoutWithoutCeilingTriggers {
+            entity: at.id.clone(),
+        });
+    }
+    if at.ceiling_gain.is_some() && cap.is_some() {
+        return Err(SpecError::CeilingGainBesideCap {
             entity: at.id.clone(),
         });
     }
@@ -1823,6 +1830,7 @@ fn table_paying(
         meter_wins,
         allotments,
         payout,
+        gains: None,
     })
 }
 
@@ -1900,6 +1908,66 @@ fn gain_from(
 /// off the 合算 whatever the AT gains, so the table the gain was found on
 /// keeps its chance.
 pub(crate) fn table_of(
+    machine: &AtMachine<'_>,
+    rules: &AtRules,
+    bet: f64,
+    setting_level: SettingLevel,
+) -> Result<AtTable, SpecError> {
+    let averaged = averaged_table(machine, rules, bet, setting_level)?;
+    let gains = machine
+        .at
+        .ceiling_gain
+        .map(|by_ceiling| gains_of(machine.at, rules, &averaged, (setting_level, by_ceiling)))
+        .transpose()?;
+    Ok(AtTable { gains, ..averaged })
+}
+
+/// A seat right after an AT, with nothing said of it.
+const AFTER_AN_AT: PathStart = PathStart {
+    since_trigger: 0,
+    since_at: 0,
+    misses: 0,
+    after_reset: false,
+    held: None,
+    since_at_across_bonuses: None,
+    ending: None,
+    since_side_bonus: None,
+    mode: None,
+};
+
+/// What an AT gains by how it is won, from what one a ceiling wins gains
+/// and the average over all: the ceilings win the share of ATs the hunt
+/// from right after one finds, and the rest gain what leaves the average
+/// as it is.
+fn gains_of(
+    at: &At,
+    rules: &AtRules,
+    averaged: &AtTable,
+    (setting_level, by_ceiling): (SettingLevel, Medals),
+) -> Result<Gains, SpecError> {
+    let share = hunt(AFTER_AN_AT, rules, averaged).map_or(0.0, |hunted| hunted.by_ceiling);
+    if share <= 0.0 {
+        return Err(SpecError::CeilingGainWithoutCeiling {
+            entity: at.id.clone(),
+        });
+    }
+    let otherwise = (mean(&averaged.payout) - share * by_ceiling.get()) / (1.0 - share);
+    Medals::new(otherwise)
+        .filter(|otherwise| otherwise.get() > 0.0)
+        .zip(Probability::new(share).ok())
+        .map(|(otherwise, ceiling_share)| Gains {
+            ceiling_share,
+            by_ceiling,
+            otherwise,
+        })
+        .ok_or_else(|| SpecError::CeilingGainBeyondAverage {
+            entity: at.id.clone(),
+            setting_level,
+        })
+}
+
+/// A setting's table, its AT gaining its average however it is won.
+fn averaged_table(
     machine: &AtMachine<'_>,
     rules: &AtRules,
     bet: f64,

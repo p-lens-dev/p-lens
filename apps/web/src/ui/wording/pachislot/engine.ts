@@ -60,6 +60,7 @@ const COMPONENT_NAMES: Readonly<Record<string, string>> = {
   ceilingTriggers: "AT間天井での当選",
   ceilingAcrossBonuses: "ATから数えるAT間天井（ボーナスで戻らない）",
   ceilingPayout: "天井で当たるボーナスの枚数",
+  ceilingGain: "天井で当たったATの平均獲得",
   ending: "ATの終わり方",
   endingAllotment: "ATの終わり方ごとのモード振り分け",
   sideBonus: "別枠ボーナス",
@@ -212,6 +213,12 @@ const describeEngineError = (error: EngineErrorDto): string => {
       return `AT「${error.entity}」のATから数えるAT間天井（ボーナスで戻らない）は、ATなしボーナスで天井を数え直す機種にだけ入れられます。数え直さない機種では、AT間天井がそのままATから数える天井です。`
     case "ceiling-payout-without-ceiling-triggers":
       return `AT「${error.entity}」の天井で当たるボーナスの枚数は、AT間天井でボーナスに当選する機種にだけ入れられます。「AT間天井での当選」を「天井で当選」にしてください。`
+    case "ceiling-gain-without-ceiling":
+      return `AT「${error.entity}」の天井で当たったATの平均獲得は、天井でATに当たる機種にだけ入れられます。天井を入れるか、この欄を空けてください。`
+    case "ceiling-gain-beside-cap":
+      return `AT「${error.entity}」の天井で当たったATの平均獲得は、有利区間の上限と一緒には入れられません。どちらかを空けてください。`
+    case "ceiling-gain-beyond-average":
+      return `AT「${error.entity}」の天井で当たったATの平均獲得が多すぎます。設定${error.settingLevel}では、天井で当たる割合を掛けると、ほかのATの獲得が残りません。`
     case "reset-since-at-ceiling-without-since-at-ceiling":
       return `CZ「${error.entity}」にリセット後のATから数える天井だけがあります。AT後のATから数える天井も入れてください。`
     case "reset-since-at-ceiling-beside-modes":

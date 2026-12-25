@@ -260,6 +260,13 @@ rule(paid_on_success, trigger_paid(Level, Paid), given(staged(Level, Paid, _))).
 rule(bonus_games_counted, bonus_games(Each, Own), ( given(trigger_net(Net)), Own is Each / Net )).
 rule(bonus_games_uncounted, bonus_games(_, 0), \+ given(trigger_net(_))).
 
+% Where an AT a ceiling wins gains otherwise than another: what the rest
+% gain, so that the two come to the average at the share a ceiling wins.
+% The share is the engine's, and said to be.
+rule(gain_otherwise, gain_otherwise(Level, Otherwise),
+     ( given(ceiling_gain(Level, ByCeiling)), given(ceiling_share(Level, Share)), gain(Level, Gain),
+       Otherwise is (Gain - Share * ByCeiling) / (1 - Share) )).
+
 % 機械割: medals out over medals in, across a cycle and its AT, and its
 % bonuses where the trigger is one.
 rule(rate, rate(Level, Rate),
@@ -325,10 +332,13 @@ rule(level, level(Level, Gain, Rate),
        ( given(first_hit(Level, _)) -> chance_check(Level, _, _, _) ; chance_below_check(Level, _, _, _) ),
        ( given(side_first_hit(Level, _)) -> side_chance_check(Level, _, _, _) ; true ),
        gain(Level, Gain), ( gain_taken(Level) -> true ; engine_check(gain(Level), Gain, _, _) ),
+       ( given(ceiling_gain(Level, _)) -> gain_otherwise_checked(Level) ; true ),
        ( capped(Level, _, Completion) -> engine_check(completion(Level), Completion, _, _) ; true ),
        rate(Level, Rate), engine_check(rate(Level), Rate, _, _),
        ( given(sampled(Level, _, _)) -> sample_check(Level, Rate, _, _, _) ; stored_check(rate(Level), Rate, _, _) ),
        ( given(stated_rate(Level, _)) -> stated_check(Level, Rate, _, _) ; true ) )).
+rule(gain_otherwise_checked, gain_otherwise_checked(Level),
+     ( gain_otherwise(Level, Otherwise), engine_check(gain_otherwise(Level), Otherwise, _, _) )).
 rule(level_attempted, level_attempted(Level), ( given(level(Level)), attempt(level(Level, _, _)) )).
 rule(through_bonus, through_bonus(Level, Success), ( given(staged(Level, Cz, Share)), Success is Cz * Share )).
 rule(remarks, remarks, findall(Remark, remark(Remark), _)).

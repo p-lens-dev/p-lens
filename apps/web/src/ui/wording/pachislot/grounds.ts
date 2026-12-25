@@ -245,6 +245,7 @@ const engineFigure = (step: Step): { readonly label: string; readonly measure: M
   if (atomOf(of) === "net") return { label: "AT全体の純増", measure: PER_GAME }
   if (compoundOf(of, "cycle_games", 1) !== undefined) return { label: "1周期の通常ゲーム数", measure: GAMES }
   if (compoundOf(of, "completion", 1) !== undefined) return { label: "上限到達率", measure: RATE }
+  if (compoundOf(of, "gain_otherwise", 1) !== undefined) return { label: "天井以外で当たったATの平均獲得", measure: MEDALS }
   return compoundOf(of, "gain", 1) !== undefined ? { label: "平均獲得枚数", measure: MEDALS } : { label: "機械割", measure: RATE }
 }
 
@@ -516,6 +517,29 @@ const uncapped = (law: Term | undefined): readonly (string | GroundsPart)[] => {
   const total = rows.reduce((sum, row) => sum + row.medals * row.share, 0)
   const worked = rows.reduce((sum, row) => sum + shownAt(row.medals, MEDALS) * shownAt(row.share, RATIO), 0)
   return [...rows.flatMap((row, index) => [index === 0 ? "" : " ＋ ", figure(medals(row.medals)), " × ", figure(ratio(row.share))]), link(near(worked, total, MEDALS)), figure(medals(total))]
+}
+
+/** What an AT no ceiling wins gains, so that it and one a ceiling wins come to the average at the share a ceiling wins. */
+const gainOtherwise = (step: Step): Said => {
+  const average = known(arg(stepsUnder(step).find((inner) => inner.claim.functor === "gain"), 1))
+  const byCeiling = known(givenNumber(step, "ceiling_gain", 1))
+  const share = known(givenNumber(step, "ceiling_share", 1))
+  const otherwise = known(arg(step, 1))
+  const [shownAverage, shownCeiling, shownShare] = [shownAt(average, MEDALS), shownAt(byCeiling, MEDALS), shownAt(share, RATE)]
+  return plain(
+    "天井以外で当たったATの平均獲得 ＝（平均 ",
+    figure(medals(average)),
+    " − 天井で当たる割合 ",
+    figure(rate(share)),
+    " × 天井で当たったとき ",
+    figure(medals(byCeiling)),
+    "）÷（1 − ",
+    figure(rate(share)),
+    "）",
+    link(near((shownAverage - shownShare * shownCeiling) / (1 - shownShare), otherwise, MEDALS)),
+    figure(medals(otherwise)),
+    "（天井で当たる割合は計算エンジンが解いた値）",
+  )
 }
 
 /** The AT's medals under a cap, from what its law would give it with none and how the next AT carries on from it. */
@@ -1017,6 +1041,8 @@ const lineOf = (step: Step, naming: GroundsNaming): Said | undefined => {
       return netOverAll(step)
     case "gain_solved":
       return plain("ATの平均獲得枚数 ", figure(medals(arg(step, 1))), "（有利区間の上限 ", figure(medals(givenNumber(stepUnder(step, "gain_taken"), "cap", 0))), " のもとで計算エンジンが解いた値）")
+    case "gain_otherwise":
+      return gainOtherwise(step)
     case "gain_under_cap":
       return gainUnderCap(step)
     case "capped":

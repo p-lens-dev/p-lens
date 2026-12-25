@@ -720,6 +720,21 @@ describe("an AT machine's grounds, reasoned", () => {
     expect(own.analysis.settingLevels[0]?.payoutRate).not.toBe(plainly.analysis.settingLevels[0]?.payoutRate)
   })
 
+  test("where an AT a ceiling wins gains otherwise, what the rest gain is worked from the average and checked against the engine's", async () => {
+    const cz = czSpec as SpecDto
+    const told = solved({ ...cz, components: { ...cz.components, netPerGame: { at: 4 }, ceilingGain: { at: 900 } } })
+    const proof = await proved(told.basis, told.analysis)
+    expect(amiss(proof)).toEqual([])
+    const lines = groundsLines(proof, groundsNamingOf(told.basis))
+    const words = lines.map((line) => plainOf(line.parts))
+    expect(words.filter((line) => line.startsWith("天井以外で当たったATの平均獲得 ＝")).length).toBe(told.analysis.settingLevels.length)
+    expect(words.some((line) => line.includes("天井で当たったとき 900枚"))).toBe(true)
+    const links = lines.flatMap(equalities)
+    expect(links.filter((each) => Math.abs(each.left - each.right) > each.spread * 1.01 + 1e-9 * Math.max(1, Math.abs(each.left)))).toEqual([])
+    const plainly = solved({ ...cz, components: { ...cz.components, netPerGame: { at: 4 } } })
+    expect(told.analysis.settingLevels.map((level) => level.payoutRate)).toEqual(plainly.analysis.settingLevels.map((level) => level.payoutRate))
+  })
+
   test("a machine allotted after every ending with no allotment after an AT plays its cycle out from the endings' mix", async () => {
     const spec = endedSpec()
     const levels = (low: number, high: number) => [

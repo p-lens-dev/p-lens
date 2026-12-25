@@ -638,6 +638,18 @@ describe("an AT machine typed in by hand", () => {
     expect(read.ok && read.value.spec.components.ceilingPayout).toBeUndefined()
   })
 
+  test("what an AT a ceiling wins gains is kept, reads back the same, and is left out where it is empty", () => {
+    const madeUp = czSpec as SpecDto
+    const told: SpecDto = { ...madeUp, components: { ...madeUp.components, ceilingGain: { at: 847 } } }
+    const form = manualFormOf(told, measured)
+    expect(form.world.rows.find((row) => row.kind === "at")?.law.ceilingGain).toBe("847")
+    expect(readManualForm(form)).toEqual({ ok: true, value: { spec: told, conditions: measured } })
+    const typed = (ceilingGain: string) => readManualForm({ ...form, world: { ...form.world, rows: form.world.rows.map((row) => (row.kind === "at" ? { ...row, law: { ...row.law, ceilingGain } } : row)) } })
+    const emptied = typed("")
+    expect(emptied.ok && emptied.value.spec.components.ceilingGain).toBeUndefined()
+    expect(typed("0").ok).toBe(false)
+  })
+
   test("a mode of a CZ machine keeps a ceiling counted from the AT of its own, which makes the CZ's sure one, and the CZ's after a setting change is the modes'", () => {
     const madeUp = czSpec as SpecDto
     const { ceiling, resetCeiling, ...rest } = madeUp.components

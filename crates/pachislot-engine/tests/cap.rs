@@ -151,6 +151,7 @@ fn table(payout: PayoutLaw) -> AtTable {
         own_chances: Vec::new(),
         side_chance: chance(0.0),
         base: None,
+        gains: None,
         meter_wins: Vec::new(),
         allotments: Allotments {
             after_at: vec![1.0],

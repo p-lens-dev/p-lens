@@ -185,11 +185,13 @@ export interface AtLawForm {
   readonly net: string
   /** The shares of the AT's medals won at another 純増, as typed. */
   readonly otherNets: readonly OtherNetForm[]
+  /** What an AT a ceiling wins gains on average, as typed; empty for what any other does. */
+  readonly ceilingGain: string
   readonly window: string
   readonly resetOnCap: boolean
 }
 
-export const EMPTY_LAW: AtLawForm = { shape: "average", first: "", set: "", continuationRate: {}, rows: [], net: "", otherNets: [], window: "", resetOnCap: false }
+export const EMPTY_LAW: AtLawForm = { shape: "average", first: "", set: "", continuationRate: {}, rows: [], net: "", otherNets: [], ceilingGain: "", window: "", resetOnCap: false }
 
 /** A row of a table of medals, nothing typed yet. */
 export const EMPTY_PAYOUT_ROW: PayoutRowForm = { medals: "", shares: {} }
@@ -630,6 +632,7 @@ interface ReadLaw {
   readonly table: readonly BySettingLevelDto<readonly PayoutRowDto[]>[] | undefined
   readonly net: number | undefined
   readonly otherNets: readonly OtherNetDto[] | undefined
+  readonly ceilingGain: number | undefined
   readonly window: number | undefined
   readonly resetOnCap: boolean
 }
@@ -673,9 +676,10 @@ const readLaw = (form: WorldForm, entity: EntityRow, name: string): Result<ReadL
     law.shape === "rate"
       ? law.otherNets.map((other, index) => ({ net: setOf(other.net, `${name} 別の純増${index + 1}`), share: shareOf(other.share, `${name} 別の純増${index + 1} 割合`) }))
       : []
+  const ceilingGain: Read<number | undefined> = tidyTyped(law.ceilingGain) === "" ? Ok(undefined) : setOf(law.ceilingGain, `${name} 天井で当たったATの平均獲得`)
   const window = ceilingOf(law.window, `${name} 引き戻し`)
-  const problems = problemsOf([first, set, noRows, net, window, ...continuationRate, ...rows.flatMap((row) => [row.medals, ...row.shares]), ...otherNets.flatMap((other) => [other.net, other.share])])
-  if (problems.length > 0 || !first.ok || !set.ok || !net.ok || !window.ok) return Err(problems)
+  const problems = problemsOf([first, set, noRows, net, ceilingGain, window, ...continuationRate, ...rows.flatMap((row) => [row.medals, ...row.shares]), ...otherNets.flatMap((other) => [other.net, other.share])])
+  if (problems.length > 0 || !first.ok || !set.ok || !net.ok || !ceilingGain.ok || !window.ok) return Err(problems)
   const table = form.settingLevels.map((level) => ({
     settingLevel: level,
     value: rows.flatMap((row) => {
@@ -689,6 +693,7 @@ const readLaw = (form: WorldForm, entity: EntityRow, name: string): Result<ReadL
     table: law.shape === "table" ? table : undefined,
     net: net.value,
     otherNets: otherNets.length === 0 ? undefined : otherNets.flatMap((other) => (other.net.ok && other.share.ok ? [{ net: other.net.value, shareBasisPoints: other.share.value }] : [])),
+    ceilingGain: ceilingGain.value,
     window: window.value,
     resetOnCap: law.resetOnCap,
   })
@@ -918,6 +923,7 @@ const worldOf = (form: WorldForm, bet: number, at: MachineResources | undefined,
   const tables = keyed((read) => read.law?.table)
   const nets = keyed((read) => read.law?.net ?? read.net)
   const otherNets = keyed((read) => read.law?.otherNets)
+  const ceilingGains = keyed((read) => read.law?.ceilingGain)
   const windows = keyed((read) => read.law?.window)
   const resetOnCap = rows.filter((read) => read.law?.resetOnCap === true).map((read) => read.entity.key)
   const endings = rows.flatMap((read) => read.endings ?? [])
@@ -957,6 +963,7 @@ const worldOf = (form: WorldForm, bet: number, at: MachineResources | undefined,
       ...(Object.keys(tables).length > 0 ? { payoutTable: tables } : {}),
       ...(Object.keys(nets).length > 0 ? { netPerGame: nets } : {}),
       ...(Object.keys(otherNets).length > 0 ? { otherNet: otherNets } : {}),
+      ...(Object.keys(ceilingGains).length > 0 ? { ceilingGain: ceilingGains } : {}),
       ...(Object.keys(windows).length > 0 ? { window: windows } : {}),
       ...(resetOnCap.length > 0 ? { resetOnCap } : {}),
       ...(Object.keys(watches).length > 0 ? { watch: watches } : {}),
@@ -1079,6 +1086,7 @@ const lawFormOf = (spec: SpecDto, entity: string): AtLawForm => {
     })),
     net: components.netPerGame?.[entity] === undefined ? "" : String(components.netPerGame[entity]),
     otherNets: (components.otherNet?.[entity] ?? []).map((other) => ({ net: String(other.net), share: percentText(other.shareBasisPoints) })),
+    ceilingGain: components.ceilingGain?.[entity] === undefined ? "" : String(components.ceilingGain[entity]),
     window: components.window?.[entity] === undefined ? "" : String(components.window[entity]),
     resetOnCap: components.resetOnCap?.includes(entity) === true,
   }

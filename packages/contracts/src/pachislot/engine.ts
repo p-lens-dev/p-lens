@@ -90,6 +90,8 @@ export interface ComponentsDto {
   readonly ceilingTriggers?: readonly string[]
   /** On an AT whose AT間天井 brings the trigger (`ceilingTriggers`), a bonus that pays: what the bonus brought there pays, where it is one of its own rather than the trigger's average — BIRDIE WING's BB at its ceiling. Its games are counted at the trigger's 純増. */
   readonly ceilingPayout?: Readonly<Record<string, number>>
+  /** On an AT: what it gains on average where a ceiling wins it — its own ceiling where nothing brings it, the AT間天井, the スルー天井, or a ceiling's CZ that certainly succeeds — on a machine that betters or worsens it there. Its `payout` or `rate` still says its average over every AT, and what one no ceiling wins gains follows from the two. Not beside a `cap`. */
+  readonly ceilingGain?: Readonly<Record<string, number>>
   /** A side bonus on an AT machine — a フランボーナス — drawn beside its trigger at its own chance a regular game: its `chance` below its own `ceiling`, or its `firstHit` as published, that ceiling included. The ceiling counts regular games from the last of it, and no AT starts it again. It pays its `payout`, over games of its own where its `netPerGame` is given, and wins nothing. One at the most. */
   readonly sideBonus?: readonly string[]
   /** On an AT a CZ brings, where a bonus that misses the AT starts play again (`restart`): an AT間天井 in regular games counted from the last AT across those bonuses, which none of them starts again — 1600G from the AT beside an 800G ceiling counted from each bonus. Whichever AT間天井 comes first wins it. */
@@ -305,6 +307,8 @@ export interface AtTableDto {
     readonly afterEndings?: readonly { readonly share: number; readonly afterAt: readonly number[] }[]
   }
   readonly payout: PayoutLawDto
+  /** Where a ceiling's AT gains otherwise than another: the share of ATs a ceiling wins, and what each gains on average, coming together to the `payout`'s average; left out where an AT gains alike however it is won. */
+  readonly gains?: { readonly ceilingShare: number; readonly byCeiling: number; readonly otherwise: number }
 }
 
 /** What an AT gains under a setting: a fixed figure, sets carried on at a 継続率, or a table of medals and their chances. */
@@ -733,6 +737,9 @@ export type EngineErrorDto =
   | { readonly type: "ceiling-triggers-without-cz"; readonly entity: string }
   | { readonly type: "ceiling-across-bonuses-without-restart"; readonly entity: string }
   | { readonly type: "ceiling-payout-without-ceiling-triggers"; readonly entity: string }
+  | { readonly type: "ceiling-gain-without-ceiling"; readonly entity: string }
+  | { readonly type: "ceiling-gain-beside-cap"; readonly entity: string }
+  | { readonly type: "ceiling-gain-beyond-average"; readonly entity: string; readonly settingLevel: number }
   | { readonly type: "ceiling-unit-beside-lcd-rate" }
   | { readonly type: "unit-ceiling-without-unit"; readonly entity: string }
   | { readonly type: "gate-beyond-whole"; readonly entity: string; readonly game: number; readonly settingLevel: number }

@@ -1070,7 +1070,7 @@ const isShape = (value: string): value is PayoutShape => SHAPES.some((shape) => 
 
 /** Whether anything past an AT's average has been typed, so its depths start open; once open, they stay as the person leaves them. */
 const typedDepths = (world: WorldForm, law: AtLawForm): boolean =>
-  law.shape !== "average" || law.window.trim() !== "" || law.resetOnCap || world.cap.trim() !== ""
+  law.shape !== "average" || law.ceilingGain.trim() !== "" || law.window.trim() !== "" || law.resetOnCap || world.cap.trim() !== ""
 
 /** An AT's table of medals: a row for each so many medals, with how often each level gives it. */
 function PayoutRows(props: { readonly world: WorldForm; readonly law: AtLawForm; readonly onChange: (law: AtLawForm) => void }): JSX.Element {
@@ -1117,7 +1117,7 @@ function PayoutRows(props: { readonly world: WorldForm; readonly law: AtLawForm;
 /**
  * What an AT gains past its average, and its 有利区間, folded behind the AT
  * and open once anything in it is typed: its medals as sets carried on at a
- * 継続率 or as a table, the cap on what a 有利区間 gains, the games it carries
+ * 継続率 or as a table, what one a ceiling wins gains, the cap on what a 有利区間 gains, the games it carries
  * on after an AT short of the cap, and how play starts again once an AT
  * reaches it.
  */
@@ -1181,6 +1181,19 @@ function AtDepths(props: { readonly world: WorldForm; readonly onChange: (world:
         <Show when={law().shape === "sets" || law().shape === "table"}>
           <p class="text-xs text-text-muted">平均獲得枚数は、この分布と有利区間の上限から計算します。</p>
         </Show>
+        <div class="flex flex-col gap-1.5">
+          <div class="w-52">
+            <TextField
+              label="天井で当たったATの平均獲得（任意）"
+              value={law().ceilingGain}
+              onChange={(ceilingGain) => setLaw({ ...law(), ceilingGain })}
+              inputMode="decimal"
+              suffix="枚"
+              placeholder="同じ"
+            />
+          </div>
+          <p class="text-xs text-text-muted">天井で当たるとATの継続率などが変わる機種で入れます。平均獲得枚数と機械割は変わらず、天井以外で当たったATの獲得を、全体の平均に合うように計算します。</p>
+        </div>
         <div class="flex flex-wrap items-end gap-3">
           <div class="w-40">
             <TextField

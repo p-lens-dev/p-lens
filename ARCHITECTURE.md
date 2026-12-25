@@ -2169,6 +2169,25 @@ only the primitives, the core and the application.
   against sampling. The walk carries what the 有利区間 may hold, each game
   worth what an AT could gain from it; how an AT went (`AtSeen`: completed,
   its sets, its medals) weighs the likelihood where seen.
+- **An AT a ceiling wins may gain otherwise than another.** Some machines
+  better the 継続率, or the first stock, of an AT their ceiling brings, and
+  one average then undersells a seat near it. The AT says what one a
+  ceiling wins gains on average (`ceilingGain`), and its `payout` or `rate`
+  goes on saying the average over every AT, so no published figure moves:
+  the 合算, the 機械割 and an AT's average are as they were. The share of ATs
+  a ceiling wins is the hunt's own from right after an AT, and what the
+  rest gain is what brings the two to the average at that share
+  (`AtTable::gains`: `ceilingShare`, `byCeiling`, `otherwise`). A ceiling is
+  whatever the hunt's `by_ceiling` counts — the trigger's where the trigger
+  is the AT, the AT間天井, the スルー天井, a CZ a ceiling forces to succeed —
+  the walk and the hunt telling the two apart on each game. It says what
+  every such ceiling brings: a machine that betters one and not another is
+  not written yet. Refused where no ceiling wins the AT
+  (`ceiling-gain-without-ceiling`), where it leaves nothing for the rest
+  (`ceiling-gain-beyond-average`), and beside a `cap`
+  (`ceiling-gain-beside-cap`), under which an AT's gain is not one figure.
+  The grounds work the rest's gain from the average, the engine's share
+  taken and said to be.
 - **Monte Carlo** estimates each setting level's payout rate with its 95%
   margin, a game at a time with setting levels taking turns, and gives the
   spread of a play over a mix of setting levels. Both are tested against the
@@ -4008,6 +4027,7 @@ is not written out here a second time.
 | 引き戻し | window (`window`) |
 | 完走 / 完走率 | completion (`completed`, `completion`) |
 | 獲得の分布 / セット / 継続率 | payout law (`PayoutLaw`) / sets (`sets`) / continuation rate (`continuationRate`) |
+| 天井で当たったATの平均獲得 | ceiling gain (`ceilingGain`) |
 | AT・CZの経過 | path (`Path`): legs ending going, missed or won-at |
 | お気に入り / イチオシ / 検証済み | favourite / adoption / verification |
 | 実収支 | actual |

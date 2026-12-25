@@ -276,6 +276,12 @@ pub struct Components {
     /// average — BIRDIE WING's BB at its ceiling, 100 medals beside 85 on
     /// average. Its games are counted at the trigger's 純増.
     pub ceiling_payout: BTreeMap<EntityId, Medals>,
+    /// On an AT: what it gains on average where a ceiling wins it, on a
+    /// machine that betters — or worsens — what a ceiling brings. What the
+    /// AT gains otherwise is still its average over every AT, from its
+    /// `payout` or its `rate`: what an AT not won by a ceiling gains follows
+    /// from the two and the share of ATs a ceiling wins.
+    pub ceiling_gain: BTreeMap<EntityId, Medals>,
     /// On a mode: where play goes when a trigger in it misses — the mode
     /// drawn again at each failed CZ — each mode it may go to with its share
     /// under each setting, the whole of it. A mode without stays.
@@ -434,6 +440,7 @@ pub enum Component {
     CeilingTriggers,
     CeilingAcrossBonuses,
     CeilingPayout,
+    CeilingGain,
     Ending,
     EndingAllotment,
     SideBonus,
@@ -769,6 +776,9 @@ pub struct At {
     /// What the trigger its AT間天井 brings pays, where that is not the
     /// trigger's own medals.
     pub ceiling_payout: Option<Medals>,
+    /// What it gains on average where a ceiling wins it, where that is not
+    /// what it gains otherwise.
+    pub ceiling_gain: Option<Medals>,
 }
 
 /// A bonus: BIG, REG. Its chance is either one figure per setting or the sum
