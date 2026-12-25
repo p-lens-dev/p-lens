@@ -13,7 +13,7 @@ export const settingChangeOf = (value: string | null): SettingChange | undefined
 
 /**
  * Whether play is taken to start after a change. One not known of is taken
- * for none: a change brings a ceiling nearer, so that a machine is never
- * shown worth more than what is known of it.
+ * for none, which shows a machine worth no more than it is as long as a
+ * change only ever brings a ceiling nearer, as on every machine so far.
  */
 export const isAfterReset = (change: SettingChange): boolean => change === "changed"

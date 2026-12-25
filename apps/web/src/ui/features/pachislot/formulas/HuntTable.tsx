@@ -13,7 +13,7 @@ import { Select } from "../../../primitives/select"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
 import { formatCount, theoreticalFigureText } from "../../../wording/numbers"
 import { aboutText, priorName, shareText } from "../../../wording/pachislot/formula"
-import { SETTING_CHANGE, SETTING_CHANGE_ASIDE, SETTING_CHANGE_TEXT, UNKNOWN_CHANGE_SAYS } from "../../../wording/pachislot/setting-change"
+import { SETTING_CHANGE, SETTING_CHANGE_ASIDE, SETTING_CHANGE_TEXT } from "../../../wording/pachislot/setting-change"
 import { missedName, sinceAtName, triggerWordsOf } from "../../../wording/pachislot/trigger"
 import { TextField } from "../../../primitives/text-field"
 import { readTerms } from "../../live/start-terms"
@@ -214,7 +214,6 @@ export function HuntTable(props: {
       </Show>
       <p class="text-xs text-text-muted">
         設定配分「{((weighed) => (weighed === undefined ? "--" : priorName(weighed)))(prior())}」のもとで、通常時は現金で打ち、次のATが終わるまでの平均です。
-        {resetMatters(props.basis.normalized) ? UNKNOWN_CHANGE_SAYS : ""}
         {justAfterMissed() ? ((trigger) => `${trigger.name}スルーは、${missedName("cz-missed", trigger)}の直後として出しています。`)(triggerWordsOf(props.basis.normalized)) : ""}
         {((label) => (label === undefined ? "" : `前のATが${label}だった場合の値です。`))(endingLabel())}
         {((label) => (label === undefined ? "" : `モードが「${label}」と分かっている場合の値です。`))(modeLabel())}

@@ -24,7 +24,7 @@ import { locateFailedText, PARLOR_DETAIL_OFFLINE, parlorChoiceText, SHOW_LISTED_
 import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import * as PachislotWording from "../../wording/pachislot/inference"
-import { SETTING_CHANGE, SETTING_CHANGE_ASIDE, SETTING_CHANGE_TEXT, UNKNOWN_CHANGE_SAYS } from "../../wording/pachislot/setting-change"
+import { SETTING_CHANGE, SETTING_CHANGE_ASIDE, SETTING_CHANGE_TEXT } from "../../wording/pachislot/setting-change"
 import { triggerWordsOf } from "../../wording/pachislot/trigger"
 import type { SubmitWords } from "./form"
 import { ReportMovedNote } from "../parlor-offers/ReportMovedNote"
@@ -505,7 +505,6 @@ function AtHistoryFields(props: { readonly editing: YenTallyEditing }): JSX.Elem
         <ToggleGroup class="flex-nowrap gap-0" value={history().settingChange} onChange={(value: string | null) => ((said) => said !== undefined && put({ settingChange: said }))(Pachislot.settingChangeOf(value))} aria-label={`着席前の${SETTING_CHANGE}`}>
           <For each={Pachislot.SETTING_CHANGES}>{(change) => <ToggleGroupItem value={change} class="px-1.5 max-[22rem]:px-1 @roomy:px-2.5">{SETTING_CHANGE_TEXT[change]}<span class="text-[0.625rem] @roomy:text-xs">{SETTING_CHANGE_ASIDE[change]}</span></ToggleGroupItem>}</For>
         </ToggleGroup>
-        <p class="w-0 min-w-full text-xs text-text-muted">{UNKNOWN_CHANGE_SAYS}</p>
       </div>
       <TextField label="着席時のAT間ゲーム数" value={history().sinceAt} onChange={(sinceAt) => put({ sinceAt })} inputMode="numeric" suffix="G" invalid={editing.lacked("counter")} onFocus={editing.weighNudge.settle} compact />
       <Index each={history().ats}>

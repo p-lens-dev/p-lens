@@ -20,7 +20,7 @@ import { Loaded } from "../../../primitives/states"
 import { TextField } from "../../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
 import { priorName } from "../../../wording/pachislot/formula"
-import { SETTING_CHANGE, SETTING_CHANGE_ASIDE, SETTING_CHANGE_TEXT, UNKNOWN_CHANGE_SAYS } from "../../../wording/pachislot/setting-change"
+import { SETTING_CHANGE, SETTING_CHANGE_ASIDE, SETTING_CHANGE_TEXT } from "../../../wording/pachislot/setting-change"
 import { SEAT_PROBLEM_TEXT } from "../../../wording/pachislot/play"
 import { triggerWordsOf } from "../../../wording/pachislot/trigger"
 import { useBookFavorites } from "../../live/book-favorites"
@@ -146,7 +146,6 @@ function ResetChoice(): JSX.Element {
       >
         <For each={SETTING_CHANGES}>{(change) => <ToggleGroupItem value={change} class="px-1.5 max-[22rem]:px-1 @roomy:px-2.5">{SETTING_CHANGE_TEXT[change]}<span class="text-[0.625rem] @roomy:text-xs">{SETTING_CHANGE_ASIDE[change]}</span></ToggleGroupItem>}</For>
       </ToggleGroup>
-      <p class="text-xs text-text-muted">{UNKNOWN_CHANGE_SAYS}</p>
     </div>
   )
 }
