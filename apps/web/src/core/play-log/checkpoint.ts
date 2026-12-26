@@ -51,6 +51,14 @@ export interface Checkpoint {
    */
   readonly afterReset?: true
   /**
+   * What the person said of the settings where they did not say they were
+   * changed: that they did not know, or that they were not. Weighed alike,
+   * and kept apart for what may be learned later. Absent beside no
+   * `afterReset`, the log was written before this was kept, and which of
+   * the two it was is not known. On the first line only. Pachislot only.
+   */
+  readonly settingChange?: UnchangedSaid
+  /**
    * The state a pachinko cabinet was in over the spins since the line
    * before. Absent, they were regular games. Pachinko only.
    */
@@ -84,6 +92,9 @@ export interface Checkpoint {
    */
   readonly handsBefore?: readonly HandAt[]
 }
+
+/** What is said of a cabinet's settings short of their having been changed. */
+export type UnchangedSaid = "unknown" | "none"
 
 /**
  * The balls in hand at a point now inside a line, with the play's running
@@ -226,6 +237,8 @@ const optional = <T>(
 
 const isTrue = (value: unknown): value is true => value === true
 
+const isUnchangedSaid = (value: unknown): value is UnchangedSaid => value === "unknown" || value === "none"
+
 const isTimestamp = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value))
 
 const isCounts = (value: unknown): value is Counts =>
@@ -309,6 +322,7 @@ const decodeCheckpoint = (fields: Fields, line: number): Result<Checkpoint, Play
   const event = optional(fields, "event", line, isEvent)
   const counts = optional(fields, "tally", line, isCounts)
   const afterReset = optional(fields, "afterReset", line, isTrue)
+  const settingChange = optional(fields, "settingChange", line, isUnchangedSaid)
   const phase = optional(fields, "phase", line, isPhase)
   const replay = optional(fields, "replay", line, isCount)
   const support = optional(fields, "support", line, isWhole)
@@ -321,6 +335,7 @@ const decodeCheckpoint = (fields: Fields, line: number): Result<Checkpoint, Play
   if (!event.ok) return event
   if (!counts.ok) return counts
   if (!afterReset.ok) return afterReset
+  if (!settingChange.ok) return settingChange
   if (!phase.ok) return phase
   if (!replay.ok) return replay
   if (!support.ok) return support
@@ -336,6 +351,7 @@ const decodeCheckpoint = (fields: Fields, line: number): Result<Checkpoint, Play
       event: event.value,
       tally: counts.value,
       afterReset: afterReset.value,
+      settingChange: settingChange.value,
       phase: phase.value,
       replay: replay.value,
       support: support.value,

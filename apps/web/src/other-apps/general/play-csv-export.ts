@@ -46,6 +46,9 @@ const numberText = (value: number | undefined): string => (value === undefined ?
 
 const truthText = (value: boolean | undefined): string => (value === undefined ? EMPTY : value ? "はい" : "いいえ")
 
+/** Whether the settings had been changed, as the first line says it; empty where it says nothing. */
+const settingChangeText = (reading: Checkpoint): string => (reading.afterReset === true ? "はい" : reading.settingChange === "none" ? "いいえ" : reading.settingChange === "unknown" ? "わからない" : EMPTY)
+
 /** Counts by name in one cell, `big=3 reg=2`, in the order they were written. */
 const countsText = (counts: Counts | undefined): string =>
   counts === undefined
@@ -117,7 +120,7 @@ const pachislotCells = (reading: Checkpoint): readonly string[] => {
     numberText(ended?.medals),
     ended?.ending ?? EMPTY,
     countsText(reading.tally),
-    reading.afterReset === true ? "はい" : EMPTY,
+    settingChangeText(reading),
   ]
 }
 

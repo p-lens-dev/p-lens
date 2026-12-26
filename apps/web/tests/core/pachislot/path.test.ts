@@ -3,13 +3,13 @@ import { describe, expect, test } from "bun:test"
 import type { NormalizedSpecDto } from "@p-lens/contracts/pachislot"
 
 import { atEndingsOf, atModesOf, atSeatCheckpoint, ceilingsOf, czMissedAt, hasCz, huntSeatsOf, inAt, pathOf, resetMatters, standingOf, withLastTakenBack } from "../../../src/core/pachislot/path"
-import { parsePlayLog, type Checkpoint } from "../../../src/core/play-log/checkpoint"
+import { appendCheckpoint, parsePlayLog, type Checkpoint } from "../../../src/core/play-log/checkpoint"
 
 const at = "2026-10-05T10:00:00.000Z"
 
 const log = (...lines: readonly Checkpoint[]): readonly Checkpoint[] => lines
 
-const seat = (sinceAt: number, sinceCz?: number, misses = 0, afterReset = false): Checkpoint => atSeatCheckpoint({ sinceAt, sinceCz, misses, afterReset, held: undefined, sinceAtAcrossBonuses: undefined, mode: undefined }, at)
+const seat = (sinceAt: number, sinceCz?: number, misses = 0, afterReset = false): Checkpoint => atSeatCheckpoint({ sinceAt, sinceCz, misses, settingChange: afterReset ? "changed" : "unknown", held: undefined, sinceAtAcrossBonuses: undefined, mode: undefined }, at)
 
 const machine = (atRules: NonNullable<NormalizedSpecDto["atRules"]>, afterAt: readonly number[], afterReset: readonly number[]): NormalizedSpecDto => ({
   schemaVersion: 1,
@@ -28,7 +28,7 @@ const cz = machine(
 
 describe("an AT machine's play as the path the engine walks", () => {
   test("the seat is where play stood: the games since the CZ are the games since the AT unless given", () => {
-    expect(seat(420)).toEqual({ spins: 0, outlay: 0, at, counter: { spins: 420 } })
+    expect(seat(420)).toEqual({ spins: 0, outlay: 0, at, counter: { spins: 420 }, settingChange: "unknown" })
     expect(seat(420, 30, 2, true)).toEqual({ spins: 0, outlay: 0, at, counter: { spins: 420, sinceCz: 30, misses: 2 }, afterReset: true })
     expect(pathOf(log(seat(420)))).toEqual({ start: { sinceTrigger: 420, sinceAt: 420, misses: 0, afterReset: false }, legs: [] })
     expect(pathOf(log(seat(420, 30, 2)))?.start).toEqual({ sinceTrigger: 30, sinceAt: 420, misses: 2, afterReset: false })
@@ -104,12 +104,12 @@ describe("an AT machine's play as the path the engine walks", () => {
   })
 
   test("the seat may give the games since the AT itself across the bonuses that started the counter again, and the path starts from them", () => {
-    const first = atSeatCheckpoint({ sinceAt: 120, sinceCz: undefined, misses: 0, afterReset: false, held: undefined, sinceAtAcrossBonuses: 900, mode: undefined }, at)
+    const first = atSeatCheckpoint({ sinceAt: 120, sinceCz: undefined, misses: 0, settingChange: "unknown", held: undefined, sinceAtAcrossBonuses: 900, mode: undefined }, at)
     expect(first.counter).toEqual({ spins: 120, sinceAtAcrossBonuses: 900 })
     expect(parsePlayLog(`${JSON.stringify(first)}\n`)).toEqual({ ok: true, value: [first] })
     expect(pathOf(log(first, { spins: 30 }))?.start).toEqual({ sinceTrigger: 120, sinceAt: 120, misses: 0, afterReset: false, sinceAtAcrossBonuses: 900 })
     expect(pathOf(log(seat(120)))?.start.sinceAtAcrossBonuses).toBeUndefined()
-    const below = atSeatCheckpoint({ sinceAt: 120, sinceCz: undefined, misses: 0, afterReset: false, held: undefined, sinceAtAcrossBonuses: 80, mode: undefined }, at)
+    const below = atSeatCheckpoint({ sinceAt: 120, sinceCz: undefined, misses: 0, settingChange: "unknown", held: undefined, sinceAtAcrossBonuses: 80, mode: undefined }, at)
     expect(pathOf(log(below))?.start.sinceAtAcrossBonuses).toBe(120)
     const across = machine({ base: 40, at: "at", trigger: "cz", modes: [{ id: "cz", atCeiling: 800 }], bonusMiss: "restarts", ceilingAcrossBonuses: 1600 }, [1], [1])
     const path = pathOf(log(first, { spins: 30, event: { kind: "bonus-missed" } }, { spins: 50 }))
@@ -243,7 +243,7 @@ describe("an AT's result and the 有利区間 it leaves", () => {
   test("an AT won back in the window holds what the zone already held as well as its own", () => {
     const back = pathOf(
       log(
-        atSeatCheckpoint({ sinceAt: 10, sinceCz: undefined, misses: 0, afterReset: false, held: 1500, sinceAtAcrossBonuses: undefined, mode: undefined }, at),
+        atSeatCheckpoint({ sinceAt: 10, sinceCz: undefined, misses: 0, settingChange: "unknown", held: 1500, sinceAtAcrossBonuses: undefined, mode: undefined }, at),
         { spins: 5, event: { kind: "jackpot" } },
         { spins: 5, event: { kind: "at-ended", completed: false, sets: 4 } },
       ),
@@ -256,12 +256,21 @@ describe("an AT's result and the 有利区間 it leaves", () => {
   test("an AT that reached the cap leaves nothing held, and the seat may say what is", () => {
     const done = pathOf(log(seat(0), { spins: 5, event: { kind: "jackpot" } }, { spins: 5, event: { kind: "at-ended", completed: true, medals: 2400 } }))
     expect(done === undefined ? undefined : standingOf(done, paid).held).toBeUndefined()
-    expect(pathOf(log(atSeatCheckpoint({ sinceAt: 5, sinceCz: undefined, misses: 0, afterReset: false, held: 900, sinceAtAcrossBonuses: undefined, mode: undefined }, at)))?.start.held).toBe(900)
+    expect(pathOf(log(atSeatCheckpoint({ sinceAt: 5, sinceCz: undefined, misses: 0, settingChange: "unknown", held: 900, sinceAtAcrossBonuses: undefined, mode: undefined }, at)))?.start.held).toBe(900)
     expect(ceilingsOf({ sinceTrigger: 40, sinceAt: 40, misses: 0, afterReset: false, held: 900 }, capped).zone).toBeUndefined()
   })
 })
 
 describe("the log keeps what an AT machine's play needs", () => {
+  test("what was said of a setting change short of one, a person not knowing told apart from there being none, and an older log's silence from both", () => {
+    const line = (settingChange: "unknown" | "none") => atSeatCheckpoint({ sinceAt: 250, sinceCz: undefined, misses: 0, settingChange, held: undefined, sinceAtAcrossBonuses: undefined, mode: undefined }, at)
+    const kept = (["unknown", "none"] as const).map((said) => parsePlayLog(appendCheckpoint("", line(said))))
+    expect(kept).toEqual((["unknown", "none"] as const).map((settingChange) => ({ ok: true, value: [{ spins: 0, outlay: 0, at, counter: { spins: 250 }, settingChange }] })))
+    expect(kept.map((read) => (read.ok ? pathOf(read.value)?.start.afterReset : undefined))).toEqual([false, false])
+    expect(parsePlayLog('{"spins":0}')).toEqual({ ok: true, value: [{ spins: 0 }] })
+    expect(parsePlayLog('{"spins":0,"settingChange":"perhaps"}')).toEqual({ ok: false, error: { type: "invalid-field", line: 1, field: "settingChange" } })
+  })
+
   test("a setting change only as true, a CZ missed as an event, and the seat's CZ counts on the counter", () => {
     expect(parsePlayLog('{"spins":0,"afterReset":true}')).toEqual({ ok: true, value: [{ spins: 0, afterReset: true }] })
     expect(parsePlayLog('{"spins":0,"afterReset":false}')).toEqual({ ok: false, error: { type: "invalid-field", line: 1, field: "afterReset" } })
@@ -390,7 +399,7 @@ describe("a seat that says the mode play is in", () => {
   const rules = { base: 40, at: "at", trigger: "cz", modes: [{ id: "long", ceiling: 599 }, { id: "short", ceiling: 299 }], misses: 6 }
   const kept = machine(rules, [0.9, 0.1], [0.5, 0.5])
   const moving: NormalizedSpecDto = { ...kept, tables: kept.tables.map((table) => (table.at === undefined ? table : { ...table, at: { ...table.at, redraws: [[1, 0], [1, 0]], ceilingRedraws: [[0, 1], [0, 1]] } })) }
-  const said = atSeatCheckpoint({ sinceAt: 250, sinceCz: undefined, misses: 0, afterReset: false, held: undefined, sinceAtAcrossBonuses: undefined, mode: "short" }, at)
+  const said = atSeatCheckpoint({ sinceAt: 250, sinceCz: undefined, misses: 0, settingChange: "unknown", held: undefined, sinceAtAcrossBonuses: undefined, mode: "short" }, at)
 
   test("starts the path in it, reaches its ceiling alone, and offers it among the machine's modes", () => {
     const path = pathOf(log(said))

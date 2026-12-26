@@ -3,12 +3,13 @@ import type { AtRulesDto, AtSeenDto, LegDto, ModeRuleDto, NormalizedSpecDto, Pat
 import type { Checkpoint } from "../play-log/checkpoint"
 import { Err, Ok, type Result } from "../result/result"
 import { atToBonusOf, counterIsSinceTrigger, counterShiftOf } from "./at-counter"
+import type { SettingChange } from "./setting-change"
 
 /**
  * Where an AT machine stands at the seat, read off its counter and history:
  * the games since the last AT, the games since the last CZ and the CZs
- * missed since that AT where a CZ brings the AT, whether the settings had
- * been changed with no AT since, what the 有利区間 held at the end of the
+ * missed since that AT where a CZ brings the AT, what the person says of
+ * the settings having been changed with no AT since, what the 有利区間 held at the end of the
  * last AT where it still carries on, where a bonus that missed the AT
  * started the counter again the games since the AT itself across it, and
  * the mode play is in, by its id, where the person knows it.
@@ -17,7 +18,7 @@ export interface AtSeat {
   readonly sinceAt: number
   readonly sinceCz: number | undefined
   readonly misses: number
-  readonly afterReset: boolean
+  readonly settingChange: SettingChange
   readonly held: number | undefined
   readonly sinceAtAcrossBonuses: number | undefined
   readonly mode: string | undefined
@@ -36,7 +37,7 @@ export const atSeatCheckpoint = (seat: AtSeat, at: string): Checkpoint => ({
     ...(seat.sinceAtAcrossBonuses === undefined ? {} : { sinceAtAcrossBonuses: seat.sinceAtAcrossBonuses }),
     ...(seat.mode === undefined ? {} : { mode: seat.mode }),
   },
-  ...(seat.afterReset ? { afterReset: true as const } : {}),
+  ...(seat.settingChange === "changed" ? { afterReset: true as const } : { settingChange: seat.settingChange }),
 })
 
 /** A trigger that did not win the AT: a CZ that failed, or a bonus a CZ's success brought that missed it. */

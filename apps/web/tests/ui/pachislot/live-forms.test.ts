@@ -95,7 +95,7 @@ describe("the seat's data counter as typed", () => {
   test("the mode play is in is none when unknown, and written on the seat's line where said", () => {
     const read = readSeat({ total: "", bonuses: {}, sinceBonus: "250", sinceCz: "", misses: "", held: "", atToBonus: "", mode: "mode-299" }, [], undefined)
     expect(read.ok && read.value.mode).toBe("mode-299")
-    expect(read.ok ? seatLineOf(AT_MACHINE, read.value, false, "2026-10-18T12:00:00.000Z").counter : undefined).toEqual({ spins: 250, mode: "mode-299" })
+    expect(read.ok ? seatLineOf(AT_MACHINE, read.value, "unknown", "2026-10-18T12:00:00.000Z").counter : undefined).toEqual({ spins: 250, mode: "mode-299" })
     const unknown = readSeat({ total: "", bonuses: {}, sinceBonus: "250", sinceCz: "", misses: "", held: "", atToBonus: "", mode: "" }, [], undefined)
     expect(unknown.ok && unknown.value.mode).toBeUndefined()
   })
@@ -103,9 +103,9 @@ describe("the seat's data counter as typed", () => {
   test("where a bonus that misses the AT starts play again, the games from the AT to it count only across bonuses, and are none when empty", () => {
     const read = readSeat({ total: "", bonuses: {}, sinceBonus: "120", sinceCz: "", misses: "", held: "", atToBonus: "９３０", mode: "" }, [], RESTARTING)
     expect(read).toEqual({ ok: true, value: { total: 0, sinceBonus: 120, sinceCz: undefined, misses: 0, held: undefined, atToBonus: 930, mode: undefined, bonuses: {} } })
-    expect(read.ok ? seatLineOf(RESTARTING, read.value, false, "2026-10-05T12:00:00.000Z").counter : undefined).toEqual({ spins: 120, sinceAtAcrossBonuses: 1050 })
+    expect(read.ok ? seatLineOf(RESTARTING, read.value, "unknown", "2026-10-05T12:00:00.000Z").counter : undefined).toEqual({ spins: 120, sinceAtAcrossBonuses: 1050 })
     const none = readSeat({ total: "", bonuses: {}, sinceBonus: "120", sinceCz: "", misses: "", held: "", atToBonus: "", mode: "" }, [], RESTARTING)
-    expect(none.ok ? seatLineOf(RESTARTING, none.value, false, "2026-10-05T12:00:00.000Z").counter : undefined).toEqual({ spins: 120 })
+    expect(none.ok ? seatLineOf(RESTARTING, none.value, "unknown", "2026-10-05T12:00:00.000Z").counter : undefined).toEqual({ spins: 120 })
     expect(readSeat({ total: "", bonuses: {}, sinceBonus: "120", sinceCz: "", misses: "", held: "", atToBonus: "x", mode: "" }, [], RESTARTING)).toEqual({
       ok: false,
       error: [{ field: "atToBonus", reason: "not-a-count" }],
@@ -114,9 +114,9 @@ describe("the seat's data counter as typed", () => {
 
   test("where the bonus that brings the AT may miss it, the counter is the games since it, and those from the AT to it add to the games since the AT", () => {
     const read = readSeat({ total: "", bonuses: {}, sinceBonus: "200", sinceCz: "", misses: "1", held: "", atToBonus: "300", mode: "" }, [], BONUS_TRIGGERED)
-    expect(read.ok ? seatLineOf(BONUS_TRIGGERED, read.value, false, "2026-12-17T12:00:00.000Z").counter : undefined).toEqual({ spins: 500, sinceCz: 200, misses: 1 })
+    expect(read.ok ? seatLineOf(BONUS_TRIGGERED, read.value, "unknown", "2026-12-17T12:00:00.000Z").counter : undefined).toEqual({ spins: 500, sinceCz: 200, misses: 1 })
     const none = readSeat({ total: "", bonuses: {}, sinceBonus: "200", sinceCz: "", misses: "", held: "", atToBonus: "", mode: "" }, [], BONUS_TRIGGERED)
-    expect(none.ok ? seatLineOf(BONUS_TRIGGERED, none.value, false, "2026-12-17T12:00:00.000Z").counter : undefined).toEqual({ spins: 200 })
+    expect(none.ok ? seatLineOf(BONUS_TRIGGERED, none.value, "unknown", "2026-12-17T12:00:00.000Z").counter : undefined).toEqual({ spins: 200 })
     expect(readSeat({ total: "", bonuses: {}, sinceBonus: "200", sinceCz: "", misses: "", held: "", atToBonus: "300", mode: "" }, [], BONUS_TRIGGERED)).toEqual({
       ok: false,
       error: [{ field: "atToBonus", reason: "no-misses" }],

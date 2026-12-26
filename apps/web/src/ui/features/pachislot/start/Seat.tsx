@@ -7,7 +7,7 @@ import { type Formula } from "../../../../core/pachislot/formula"
 import { snapshotOf } from "../../../../core/pachislot/snapshot"
 import { selectPrior, type PriorSelection } from "../../../../core/pachislot/prior"
 import { atModesOf, hasCz, resetMatters, type AtMode } from "../../../../core/pachislot/path"
-import { isAfterReset, SETTING_CHANGES, settingChangeOf } from "../../../../core/pachislot/setting-change"
+import { SETTING_CHANGES, settingChangeOf } from "../../../../core/pachislot/setting-change"
 import { atToBonusOf, counterIsSinceTrigger, type AtToBonus } from "../../../../core/pachislot/at-counter"
 import { counterBonusesOf, type Countable, type Weighing } from "../../../../core/pachislot/weighing"
 import type { PlayTerms } from "../../../../core/parlor/terms"
@@ -125,7 +125,7 @@ export const useSeat = (): SeatState => {
   const seat = createMemo(() => readSeat(seatForm(), counterBonuses().map((bonus) => bonus.id), weighing()?.formula.normalized))
   const firstLine = (at: string): Checkpoint | undefined => {
     const read = seat()
-    return read.ok ? seatLineOf(weighing()?.formula.normalized, read.value, isAfterReset(start.form().pachislot.seatSettingChange), at) : undefined
+    return read.ok ? seatLineOf(weighing()?.formula.normalized, read.value, start.form().pachislot.seatSettingChange, at) : undefined
   }
   return { detail, formulaSelection, priorSelection, weighing, counterBonuses, seat, atMachine, atToBonus, counterIsSinceTrigger: sinceTrigger, modes, firstLine }
 }

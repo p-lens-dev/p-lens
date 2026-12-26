@@ -61,6 +61,11 @@ describe("a book's plays as tables of their readings", () => {
     expect(rows[1]?.slice(18, 24)).toEqual(["AT終了", "はい", "2", "950", "", "grape=130"])
   })
 
+  test("say of a setting change what the first line says, and nothing where it says nothing", () => {
+    const said = ['"afterReset":true', '"settingChange":"none"', '"settingChange":"unknown"', '"outlay":0'].map((field) => playTableOf({ "pachislot-play/one.jsonl": `{"spins":0,${field}}\n` }, "pachislot")[1]?.at(-1))
+    expect(said).toEqual(["はい", "いいえ", "わからない", ""])
+  })
+
   test("is its column names alone where the book has no play of the game", () => {
     expect(playTableOf({ "main.journal": "" }, "pachislot")).toHaveLength(1)
   })

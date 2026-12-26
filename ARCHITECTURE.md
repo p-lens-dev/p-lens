@@ -2253,7 +2253,9 @@ only the primitives, the core and the application.
   games, the counter shows the games since the last AT, an AT is a jackpot
   and the counter starts over at it, and a CZ that missed is a `cz-missed`
   event. The first line may say the settings were changed (`afterReset`;
-  a change not known of is taken for none, `SettingChange`) and, where a CZ
+  one not known of is weighed as none, `SettingChange`, but the line keeps
+  which was said, `settingChange`: `unknown` or `none`; an older log says
+  neither) and, where a CZ
   brings the AT, give the games since the last CZ and the CZs missed (`counter.sinceCz`, `counter.misses`), and what a 有利区間 still
   carrying on held (`counter.held`). An AT's end is an `at-ended` event on
   the games it was won on — completed, its sets, its medals, each optional —

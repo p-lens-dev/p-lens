@@ -3,6 +3,7 @@ import type { NormalizedSpecDto } from "@p-lens/contracts/pachislot"
 import { atSeatOf, atToBonusWithoutMisses } from "../../../../core/pachislot/at-counter"
 import { seatCheckpoint } from "../../../../core/pachislot/reading"
 import { atSeatCheckpoint } from "../../../../core/pachislot/path"
+import type { SettingChange } from "../../../../core/pachislot/setting-change"
 import type { Checkpoint, Counts } from "../../../../core/play-log/checkpoint"
 import { Err, Ok, type Result } from "../../../../core/result/result"
 import { tidyTyped } from "../../../../core/text/tidy"
@@ -67,13 +68,13 @@ export const seatCountOf = (text: string): number | undefined => {
 
 /**
  * A play's first line from the seat's counter: an AT machine's, from where
- * its counter says it stands and whether its settings were changed; any
+ * its counter says it stands and what was said of its settings having been changed; any
  * other's — or one with no machine chosen — from the day's games and bonuses.
  */
-export const seatLineOf = (machine: NormalizedSpecDto | undefined, seat: Seat, afterReset: boolean, at: string): Checkpoint =>
+export const seatLineOf = (machine: NormalizedSpecDto | undefined, seat: Seat, settingChange: SettingChange, at: string): Checkpoint =>
   machine?.atRules === undefined
     ? seatCheckpoint(seat, at)
-    : atSeatCheckpoint(atSeatOf(machine, { counter: seat.sinceBonus, atToBonus: seat.atToBonus, sinceCz: seat.sinceCz, misses: seat.misses, held: seat.held, mode: seat.mode }, afterReset), at)
+    : atSeatCheckpoint(atSeatOf(machine, { counter: seat.sinceBonus, atToBonus: seat.atToBonus, sinceCz: seat.sinceCz, misses: seat.misses, held: seat.held, mode: seat.mode }, settingChange), at)
 
 /** The seat's counter read on the machine chosen, the bonuses being those the formula's counter shows; or every field that cannot be. */
 export const readSeat = (form: SeatForm, bonusIds: readonly string[], machine: NormalizedSpecDto | undefined): Result<Seat, readonly SeatProblem[]> => {

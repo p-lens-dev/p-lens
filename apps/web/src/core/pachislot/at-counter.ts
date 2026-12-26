@@ -2,6 +2,7 @@ import type { NormalizedSpecDto } from "@p-lens/contracts/pachislot"
 
 import type { Checkpoint } from "../play-log/checkpoint"
 import type { AtSeat } from "./path"
+import type { SettingChange } from "./setting-change"
 
 /** Whether a CZ's success brings a bonus before the AT: some setting pays the trigger's medals on only some CZs. */
 export const czBringsBonus = (normalized: NormalizedSpecDto): boolean => normalized.atRules?.triggerIsBonus !== true && normalized.tables.some((table) => table.at?.paid !== undefined)
@@ -54,8 +55,8 @@ export interface AtCounterSeen {
  * machine counts it, and across those bonuses it is both together. Left
  * out, no such bonus came since the AT.
  */
-export const atSeatOf = (normalized: NormalizedSpecDto, seen: AtCounterSeen, afterReset: boolean): AtSeat => {
-  const shared = { misses: seen.misses, afterReset, held: seen.held, mode: seen.mode }
+export const atSeatOf = (normalized: NormalizedSpecDto, seen: AtCounterSeen, settingChange: SettingChange): AtSeat => {
+  const shared = { misses: seen.misses, settingChange, held: seen.held, mode: seen.mode }
   const before = seen.atToBonus ?? 0
   switch (atToBonusOf(normalized)) {
     case undefined:
