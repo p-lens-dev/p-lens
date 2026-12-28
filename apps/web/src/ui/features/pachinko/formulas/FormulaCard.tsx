@@ -126,8 +126,8 @@ export function FormulaCard(props: {
           )}
         </Show>
       </dl>
-      <Show when={props.besideFigures}>
-        <div class="justify-self-end self-end @roomy:col-start-2 @roomy:row-start-3 @roomy:self-center">{props.besideFigures}</div>
+      <Show when={props.besideFigures} keyed>
+        {(beside) => <div class="justify-self-end self-end @roomy:col-start-2 @roomy:row-start-3 @roomy:self-center">{beside}</div>}
       </Show>
       <footer class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
         <Count icon={<ShieldIcon paint={checkPaint()} />} count={netVerifications(props.listing.standing)} label="検証OK−検証NG" filled={checkPaint() !== undefined} signed />

@@ -99,6 +99,9 @@ const isFormulaTab = (segment: string): segment is FormulaTab => (FORMULA_TABS a
  * `pachinko-formula-hunt` is a formula brought to its 遊タイム狙い table,
  * and `pachinko-machine-hunt` the way in to that from outside, standing
  * for the best formula of those that have the table.
+ * `pachinko-machine-sunk` is the machine's page with ハマり台計算 laid over
+ * it, of the best of its formulas that can be played out, and the page as it
+ * is where none can.
  * `pachinko-machine-lineage` is the machine's 更新履歴: its formulas as the
  * lineage of their forks.
  *
@@ -146,6 +149,7 @@ export type Place =
   | { readonly kind: "parlor-submitted" }
   | { readonly kind: "pachinko-machine"; readonly machineId: string }
   | { readonly kind: "pachinko-machine-lineage"; readonly machineId: string }
+  | { readonly kind: "pachinko-machine-sunk"; readonly machineId: string }
   | { readonly kind: "pachinko-formula"; readonly machineId: string; readonly formulaId: string }
   | { readonly kind: "pachinko-formula-grounds"; readonly machineId: string; readonly formulaId: string }
   | { readonly kind: "pachinko-formula-basis"; readonly machineId: string; readonly formulaId: string }
@@ -261,6 +265,7 @@ const pachinkoPlaceOf = (segments: readonly string[], path: string): Place => {
   if (first === "machines" && second !== undefined && third === "hunt" && fourth === undefined) return { kind: "pachinko-machine-hunt", machineId: second }
   if (first === "machines" && second !== undefined && third === "lab" && fourth === undefined) return { kind: "pachinko-machine-lab", machineId: second }
   if (first === "machines" && second !== undefined && third === "lineage" && fourth === undefined) return { kind: "pachinko-machine-lineage", machineId: second }
+  if (first === "machines" && second !== undefined && third === "sunk" && fourth === undefined) return { kind: "pachinko-machine-sunk", machineId: second }
   if (first === "machines" && second !== undefined && third === "formulas" && fourth !== undefined) {
     if (fifth === undefined) return { kind: "pachinko-formula", machineId: second, formulaId: fourth }
     if (fifth === "grounds") return { kind: "pachinko-formula-grounds", machineId: second, formulaId: fourth }
@@ -440,6 +445,8 @@ export const pathOf = (place: Place): string => {
       return `/pachinko/machines/${encode(place.machineId)}/lab`
     case "pachinko-machine-lineage":
       return `/pachinko/machines/${encode(place.machineId)}/lineage`
+    case "pachinko-machine-sunk":
+      return `/pachinko/machines/${encode(place.machineId)}/sunk`
     case "pachinko-formula-new":
       return `/pachinko/formulas/new/${place.tab}`
     case "pachislot-machine-search":
@@ -527,6 +534,7 @@ export const focusOf = (place: Place): Focus => {
     case "pachinko-formula-lab":
     case "pachinko-machine-lab":
     case "pachinko-machine-lineage":
+    case "pachinko-machine-sunk":
     case "pachinko-formula-new":
     case "pachislot-machine-search":
     case "pachislot-machine":
@@ -618,6 +626,7 @@ export const parentOf = (place: Place): Place | undefined => {
     case "pachinko-machine-hunt":
     case "pachinko-machine-lab":
     case "pachinko-machine-lineage":
+    case "pachinko-machine-sunk":
       return { kind: "pachinko-machine", machineId: place.machineId }
     case "pachinko-formula-basis":
       return { kind: "pachinko-formula-grounds", machineId: place.machineId, formulaId: place.formulaId }
@@ -687,6 +696,7 @@ export const inLiveSpace = (place: Place): boolean =>
     "pachinko-formula-lab",
     "pachinko-machine-lab",
     "pachinko-machine-lineage",
+    "pachinko-machine-sunk",
     "pachinko-formula-new",
     "pachislot-machine-search",
     "pachislot-machine",
@@ -718,7 +728,7 @@ export const inOddPrizeCalculator = (place: Place): boolean => place.kind === "o
 
 export const inSettings = (place: Place): boolean => place.kind === "settings" || place.kind === "settings-section" || place.kind === "document"
 
-/** A place apart from what it is narrowed to: the books a consolidation reads, the tallies a book's breakdown is of, the rates a book's savings show, who a book's calendar is of, whether a formula's 期待値算出 is laid over it or it is brought to its hunting table, whether a book's savings have an opening balance being registered over them, whether a tally's form has its machine being chosen over it, which tally of a book's list is opened beside it, which day of its pasture and whether it is laid out as a list, the tab a new formula is made in. */
+/** A place apart from what it is narrowed to: the books a consolidation reads, the tallies a book's breakdown is of, the rates a book's savings show, who a book's calendar is of, whether a formula's 期待値算出 is laid over it or it is brought to its hunting table, whether a machine's ハマり台計算 is laid over its page, whether a book's savings have an opening balance being registered over them, whether a tally's form has its machine being chosen over it, which tally of a book's list is opened beside it, which day of its pasture and whether it is laid out as a list, the tab a new formula is made in. */
 const unnarrowed = (place: Place): Place => {
   switch (place.kind) {
     case "consolidated-holdings":
@@ -729,6 +739,8 @@ const unnarrowed = (place: Place): Place => {
     case "pachinko-formula-value":
     case "pachinko-formula-hunt":
       return { kind: "pachinko-formula", machineId: place.machineId, formulaId: place.formulaId }
+    case "pachinko-machine-sunk":
+      return { kind: "pachinko-machine", machineId: place.machineId }
     case "pachislot-formula-value":
     case "pachislot-formula-hunt":
       return { kind: "pachislot-formula", machineId: place.machineId, formulaId: place.formulaId }

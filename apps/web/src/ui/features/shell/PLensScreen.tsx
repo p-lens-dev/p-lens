@@ -175,7 +175,14 @@ const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Elem
     case "parlor-submitted":
       return <SubmissionReturnView place={place} />
     case "pachinko-machine":
-      return <PachinkoViews.MachineView place={place} machineId={place.machineId} />
+    case "pachinko-machine-sunk":
+      return (
+        <PachinkoViews.MachineView
+          place={{ kind: "pachinko-machine", machineId: place.machineId }}
+          machineId={place.machineId}
+          sunkShown={live().kind === "pachinko-machine-sunk"}
+        />
+      )
     case "pachinko-formula":
     case "pachinko-formula-value":
     case "pachinko-formula-hunt":
@@ -332,7 +339,7 @@ const auxFor = (place: Place, query: () => string): JSX.Element | undefined => {
   return place.kind === "book-file" ? <FileDetail place={place} bookId={place.bookId} path={place.path} /> : undefined
 }
 
-/** Whether a place is where a person comes in from outside, and is not greeted over: a formula's 期待値算出, its hunting table, its スペックラボ or its grounds, the way in to the first three, a section of settings, or the live plays. */
+/** Whether a place is where a person comes in from outside, and is not greeted over: a formula's 期待値算出, its hunting table, its スペックラボ or its grounds, the way in to the first three, a machine's ハマり台計算, a section of settings, or the live plays. */
 const welcomeHeld = (place: Place): boolean =>
   [
     "live",
@@ -345,6 +352,7 @@ const welcomeHeld = (place: Place): boolean =>
     "pachinko-machine-hunt",
     "pachinko-formula-lab",
     "pachinko-machine-lab",
+    "pachinko-machine-sunk",
     "pachislot-formula-value",
     "pachislot-machine-value",
     "pachislot-formula-hunt",
