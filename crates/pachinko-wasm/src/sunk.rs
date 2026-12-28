@@ -9,8 +9,8 @@ use std::num::NonZeroU64;
 use pachinko_domain::normalized::NormalizedSpec;
 use pachinko_simulator::rng::Seed;
 use pachinko_simulator::sunk::{
-    Sunk, SunkSetup, SunkTally, Way, advance_sunk, dry_spell, few_one_in, mean_outlay, outlay_at,
-    way_of,
+    Sunk, SunkSetup, SunkTally, Way, advance_sunk, dry_spell, few_one_in, many_one_in, mean_outlay,
+    outlay_at, way_of,
 };
 use serde::{Deserialize, Serialize};
 
@@ -86,10 +86,13 @@ pub struct SunkSummaryDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dry_spell: Option<DrySpellDto>,
     /// How seldom a cabinet of the counter's spins has no more jackpots than
-    /// it, one in so many: once the run is finished, for days pinned of more
-    /// jackpots than one.
+    /// it, one in so many: once the run is finished, for days not searched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub few_one_in: Option<f64>,
+    /// How seldom one has at least its jackpots, told as `few_one_in` is, of
+    /// a counter of any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub many_one_in: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outlay: Option<OutlayDto>,
 }
@@ -193,6 +196,9 @@ fn summary_dto(
         }),
         few_one_in: finished
             .then(|| few_one_in(spec, setup, way, seed))
+            .flatten(),
+        many_one_in: finished
+            .then(|| many_one_in(spec, setup, way, seed))
             .flatten(),
         outlay: outlay_dto(&sunk.tally, setup, way),
     }

@@ -63,8 +63,10 @@ export interface SunkSummaryDto {
   readonly way: SunkWayDto
   /** The longest dry spell the counter is known to have had, where how seldom it comes is known exactly: on either side of a day's one jackpot, or since the last of more. */
   readonly drySpell?: DrySpellDto
-  /** How seldom a cabinet of the counter's spins has no more jackpots than it, one in so many: once the run is finished, for days pinned of more jackpots than one. */
+  /** How seldom a cabinet of the counter's spins has no more jackpots than it, one in so many: once the run is finished, for days not searched. */
   readonly fewOneIn?: number
+  /** How seldom one has at least its jackpots, told as `fewOneIn` is, of a counter of any. */
+  readonly manyOneIn?: number
   /** None until a day has matched, but for a dry day, known from the start. */
   readonly outlay?: OutlayDto
 }

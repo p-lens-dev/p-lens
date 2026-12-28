@@ -100,7 +100,7 @@ function Outcome(props: { readonly summary: SunkSummaryDto; readonly counter: As
               </Match>
             </Switch>
             <Show when={found().rarity} keyed>
-              {(rarity) => <p class="text-sm font-bold">{rarityText(rarity)}</p>}
+              {(rarity) => <p class="break-keep text-sm font-bold">{rarityText(rarity)}</p>}
             </Show>
             <Show when={found().rough}>
               <p class="text-xs text-text-muted">{ROUGH}</p>

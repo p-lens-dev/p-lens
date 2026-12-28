@@ -8,7 +8,8 @@ use pachinko_domain::version::SchemaVersion;
 use pachinko_simulator::combo::PayoutYield;
 use pachinko_simulator::rng::Seed;
 use pachinko_simulator::sunk::{
-    Sunk, SunkSetup, Way, advance_sunk, dry_spell, few_one_in, mean_outlay, outlay_at, way_of,
+    Sunk, SunkSetup, Way, advance_sunk, dry_spell, few_one_in, many_one_in, mean_outlay, outlay_at,
+    way_of,
 };
 
 /// A machine solvable by hand: one jackpot in 1,000 spins, ten rounds of
@@ -97,17 +98,20 @@ fn a_jackpot_told_without_where_is_taken_anywhere_alike() {
     assert!((mean - 35_250.0).abs() < 800.0, "{mean}");
 }
 
-/// A thousand spins without a jackpot at one in a thousand: once in (1000/999)^1000, e.
+/// A thousand spins without a jackpot at one in a thousand: one cabinet in
+/// (1000/999)^1000, e. The day is the spell, told of the cabinet alone, and
+/// every cabinet has none or more.
 #[test]
-fn how_seldom_a_dry_spell_comes_is_known_exactly() {
+fn how_seldom_a_dry_day_comes_is_known_exactly() {
     let dry = SunkSetup {
         jackpots: 0,
         ..setup(None)
     };
     assert_eq!(way_of(&plain(), &dry), Way::Dry);
-    let spell = dry_spell(&plain(), &dry, Way::Dry).expect("known");
-    assert_eq!(spell.spins, 1000);
-    assert!((spell.one_in - 2.7196).abs() < 1e-3, "{}", spell.one_in);
+    let one_in = few_one_in(&plain(), &dry, Way::Dry, Seed(7)).expect("told");
+    assert!((one_in - 2.7196).abs() < 1e-3, "{one_in}");
+    assert_eq!(dry_spell(&plain(), &dry, Way::Dry), None);
+    assert_eq!(many_one_in(&plain(), &dry, Way::Dry, Seed(7)), None);
 }
 
 /// A day of one jackpot shows two spells, and the longer is the one told of,
@@ -126,29 +130,35 @@ fn the_longest_spell_known_is_the_one_told_of() {
     assert_eq!(spins(2, 20), Some(20));
 }
 
-/// Two jackpots or fewer in 1,000 spins at one in 1,000, no combo ever
-/// having two: near enough a Poisson day of mean one, 2.5/e of them.
+/// Jackpots in 1,000 spins at one in 1,000, no combo ever having two: near
+/// enough a Poisson day of mean one, 2/e of them having one or fewer and
+/// 2.5/e two or fewer, and the rest more.
 #[test]
-fn how_seldom_a_day_has_so_few_jackpots_is_told_of_more_than_one() {
-    let few = |jackpots| {
+fn how_seldom_a_day_has_so_few_or_so_many_jackpots_is_told_of_each_side() {
+    let e = std::f64::consts::E;
+    let told = |jackpots| {
         let setup = SunkSetup {
             jackpots,
             ..setup(Some(20))
         };
-        few_one_in(&plain(), &setup, way_of(&plain(), &setup), Seed(7))
+        let way = way_of(&plain(), &setup);
+        (
+            few_one_in(&plain(), &setup, way, Seed(7)).expect("told"),
+            many_one_in(&plain(), &setup, way, Seed(7)).expect("told"),
+        )
     };
-    assert_eq!(few(1), None);
-    let one_in = few(2).expect("told");
-    assert!(
-        (one_in - std::f64::consts::E / 2.5).abs() < 1e-3,
-        "{one_in}"
-    );
+    let near = |(few, many): (f64, f64), (at_most, at_least): (f64, f64)| {
+        assert!((few * at_most - 1.0).abs() < 2e-3, "{few}");
+        assert!((many * at_least - 1.0).abs() < 2e-3, "{many}");
+    };
+    near(told(1), (2.0 / e, 1.0 - 1.0 / e));
+    near(told(2), (2.5 / e, 1.0 - 2.0 / e));
 }
 
 /// Where half the jackpots bring another, and that one no more, days
-/// played out freely have as few as often as it is told.
+/// played out freely have as few, and as many, as often as it is told.
 #[test]
-fn how_seldom_so_few_jackpots_come_is_what_days_played_out_say() {
+fn how_seldom_so_few_or_so_many_jackpots_come_is_what_days_played_out_say() {
     let half = Probability::new(0.5).expect("half");
     let outcome = |hits| Outcome {
         probability: half,
@@ -190,5 +200,10 @@ fn how_seldom_so_few_jackpots_come_is_what_days_played_out_say() {
     let told = few_one_in(&spec, &counter, way_of(&spec, &counter), Seed(7)).expect("told");
     #[allow(clippy::cast_precision_loss)]
     let share = played as f64 / trials.get() as f64;
+    assert!((share * told - 1.0).abs() < 0.03, "{share} {told}");
+    let fewer: u64 = (0..=2).map(matched).sum();
+    let told = many_one_in(&spec, &counter, way_of(&spec, &counter), Seed(7)).expect("told");
+    #[allow(clippy::cast_precision_loss)]
+    let share = 1.0 - fewer as f64 / trials.get() as f64;
     assert!((share * told - 1.0).abs() < 0.03, "{share} {told}");
 }

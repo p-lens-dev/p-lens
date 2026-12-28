@@ -42,16 +42,29 @@ export const describeProblem = (problem: Problem): string => {
 
 export const borderText = (border: number): string => `ボーダー ${border.toFixed(1)}回`
 
+/**
+ * One in so many, counted in 台 or 回: 「55台に1台」. What is no more seldom
+ * than that comes nearly every time, and is said out of ten instead, so
+ * that no one is told of 「1台に1台」.
+ */
+const shareText = (oneIn: number, counted: "台" | "回"): string => {
+  const times = Math.round(oneIn)
+  if (times > 1) return `${formatMan(times)}${counted}に1${counted}`
+  const outOfTen = Math.round(10 / oneIn)
+  return outOfTen >= 10 ? "ほとんど全部" : `10${counted}に${outOfTen}${counted}`
+}
+
 /** How seldom what the counter shows comes, said as the run can say it. */
 export const rarityText = (rarity: Rarity): string => {
-  const times = formatMan(Math.max(1, Math.round(rarity.oneIn)))
   switch (rarity.type) {
     case "dry":
-      return `${formatCount(rarity.spins)}回転ハマるのは ${times}回に1回`
+      return `${formatCount(rarity.spins)}回転ハマるのは ${shareText(rarity.oneIn, "回")}`
     case "few":
-      return `${formatCount(rarity.spins)}回転で大当り${formatCount(rarity.jackpots)}回以下の台は ${times}台に1台`
+      return `${formatCount(rarity.spins)}回転で大当り${formatCount(rarity.jackpots)}回${rarity.jackpots === 0 ? "" : "以下"}の台は ${shareText(rarity.oneIn, "台")}`
+    case "many":
+      return `${formatCount(rarity.spins)}回転で大当り${formatCount(rarity.jackpots)}回以上の台は ${shareText(rarity.oneIn, "台")}`
     case "day":
-      return `こんな台は ${times}台に1台`
+      return `こんな台は ${shareText(rarity.oneIn, "台")}`
   }
 }
 

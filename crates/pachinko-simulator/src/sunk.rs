@@ -332,18 +332,18 @@ pub struct DrySpell {
 }
 
 /// The longest dry spell the counter is known to have had, where how seldom
-/// it comes is known exactly — a machine with no 遊タイム, played as `Dry` or
-/// `Pinned`. A day of one jackpot shows both of its spells, the one the
+/// it comes is known exactly — a machine with no 遊タイム, and a counter of a
+/// jackpot at least: of none, the whole day is the spell, which `few_one_in`
+/// tells of. A day of one jackpot shows both of its spells, the one the
 /// jackpot ended and the one since; of more jackpots than one, only the
 /// spell since the last is known, the others being told apart by nothing.
 pub fn dry_spell(spec: &NormalizedSpec, setup: &SunkSetup, way: Way) -> Option<DrySpell> {
     let spins = match way {
-        Way::Dry => setup.spins,
         Way::Pinned { since_last } if setup.jackpots == 1 => {
             since_last.max(setup.spins.saturating_sub(since_last))
         }
         Way::Pinned { since_last } => since_last,
-        Way::Searched => return None,
+        Way::Dry | Way::Searched => return None,
     };
     Some(DrySpell {
         spins,
@@ -355,7 +355,7 @@ pub fn dry_spell(spec: &NormalizedSpec, setup: &SunkSetup, way: Way) -> Option<D
 /// gives a chance, not a yes or no, so a few thousand tell one in millions.
 const COMBO_RUNS: u32 = 10_000;
 
-/// The combos of a day that come to no more jackpots than the counter's:
+/// The combos of a day that come to no more jackpots than so many:
 /// how many, and the spins they played at the heso.
 #[derive(Clone, Copy)]
 struct Fitting {
@@ -366,7 +366,7 @@ struct Fitting {
     full: bool,
 }
 
-fn fitting(course: &Course<'_>, setup: &SunkSetup, rng: Rng) -> Fitting {
+fn fitting(course: &Course<'_>, most: u64, rng: Rng) -> Fitting {
     let start = Fitting {
         combos: 0,
         jackpots: 0,
@@ -380,7 +380,7 @@ fn fitting(course: &Course<'_>, setup: &SunkSetup, rng: Rng) -> Fitting {
         }
         let (combo, rng) = combo_following(course, WaitEnd::Jackpot, run.rng);
         let jackpots = run.jackpots + combo.hits.max(1);
-        Some(if jackpots > setup.jackpots {
+        Some(if jackpots > most {
             Fitting {
                 rng,
                 full: true,
@@ -413,18 +413,14 @@ fn chance_of_at_most(most: u64, spins: u64, hit: f64) -> f64 {
         .min(1.0)
 }
 
-/// How seldom a cabinet spun as many regular spins as the counter's has no
-/// more jackpots than it: one in so many. Said of a counter of more
-/// jackpots than one, whose spells between them are not known, on a machine
-/// with no 遊タイム. The combos are drawn; that no more of them than fit came
-/// in the day's spins is a chance known exactly for each run of them drawn.
-pub fn few_one_in(spec: &NormalizedSpec, setup: &SunkSetup, way: Way, seed: Seed) -> Option<f64> {
-    if !matches!(way, Way::Pinned { .. }) || setup.jackpots < 2 {
-        return None;
-    }
+/// The share of cabinets spun as many regular spins as the counter's that
+/// have `most` jackpots or fewer, on a machine with no 遊タイム. The combos
+/// are drawn; that no more of them than fit came in the day's spins is a
+/// chance known exactly for each run of them drawn.
+fn share_of_at_most(spec: &NormalizedSpec, setup: &SunkSetup, most: u64, seed: Seed) -> f64 {
     let course = Course::of(spec);
     let (chances, _) = (0..COMBO_RUNS).fold((0.0, Rng::from_seed(seed)), |(sum, rng), _| {
-        let run = fitting(&course, setup, rng);
+        let run = fitting(&course, most, rng);
         let chance = chance_of_at_most(
             run.combos,
             setup.spins.saturating_sub(run.spins),
@@ -432,7 +428,35 @@ pub fn few_one_in(spec: &NormalizedSpec, setup: &SunkSetup, way: Way, seed: Seed
         );
         (sum + chance, run.rng)
     });
-    (chances > 0.0).then(|| f64::from(COMBO_RUNS) / chances)
+    chances / f64::from(COMBO_RUNS)
+}
+
+/// One in so many, of a share of them; none of no share at all.
+fn one_in(share: f64) -> Option<f64> {
+    (share > 0.0).then(|| share.recip())
+}
+
+/// How seldom a cabinet spun as many regular spins as the counter's has no
+/// more jackpots than it: one in so many, on a machine with no 遊タイム.
+pub fn few_one_in(spec: &NormalizedSpec, setup: &SunkSetup, way: Way, seed: Seed) -> Option<f64> {
+    match way {
+        Way::Dry | Way::Pinned { .. } => {
+            one_in(share_of_at_most(spec, setup, setup.jackpots, seed))
+        }
+        Way::Searched => None,
+    }
+}
+
+/// How seldom a cabinet spun as many regular spins as the counter's has at
+/// least its jackpots: one in so many, on a machine with no 遊タイム. Of a
+/// counter of none it is not told, every cabinet having as many.
+pub fn many_one_in(spec: &NormalizedSpec, setup: &SunkSetup, way: Way, seed: Seed) -> Option<f64> {
+    match (way, setup.jackpots.checked_sub(1)) {
+        (Way::Pinned { .. }, Some(fewer)) => {
+            one_in(1.0 - share_of_at_most(spec, setup, fewer, seed))
+        }
+        _ => None,
+    }
 }
 
 /// A run part-way through: everything needed to resume it, so a long run can

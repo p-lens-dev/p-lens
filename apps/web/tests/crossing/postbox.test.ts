@@ -44,6 +44,13 @@ afterAll(() => {
   held.hledgers = []
 })
 
+const HOUR = 3_600_000
+const NOON_IN_JAPAN = Math.floor((Date.now() + 9 * HOUR) / (24 * HOUR)) * 24 * HOUR + 3 * HOUR
+const UNTIL_NOON = NOON_IN_JAPAN - Date.now()
+
+/** The time going on from noon in Japan, whenever the tests are run: a poster asks which day is meant by one posted between midnight and 05:00 there. */
+const daytime = (): number => Date.now() + UNTIL_NOON
+
 /** One page's work at a time, as the browser's lock has it over every page of the app. */
 const lock = (): PostboxPorts["alone"] => {
   const turns: { last: Promise<unknown> } = { last: Promise.resolve() }
@@ -60,7 +67,7 @@ const portsOf = (device: Device, changed: Partial<PostboxPorts> = {}): PostboxPo
   information: device.ports.information,
   lines: device.lines,
   relayUrl: device.ports.relayUrl ?? "",
-  clock: () => Date.now(),
+  clock: daytime,
   everHad: (bookId, ids) => everHad(device.session, bookId, ids),
   record: (bookId, tally) => recordPostedTally(device.session, bookId, tally, EMPTY_PARLOR_LIST),
   correct: (bookId, correction) => correctPostedTally(device.session, bookId, correction, EMPTY_PARLOR_LIST),
@@ -303,7 +310,7 @@ describe("a tally is never written twice", () => {
 
   test("by a program posting it again: the latest before it is read is the one, and nothing after", async () => {
     const device = await oneDevice()
-    const clock = { now: Date.now() }
+    const clock = { now: daytime() }
     const ports = portsOf(device, { clock: () => clock.now })
     const postbox = await opened(ports)
     const id = idOf(await postAs(ports, postbox, { outlay: 1000, takings: 0 }))
@@ -390,7 +397,7 @@ describe("a correction posted", () => {
 
   test("to a tally not in the book yet is made after it is, every one in the order they were posted", async () => {
     const device = await oneDevice()
-    const clock = { now: Date.now() }
+    const clock = { now: daytime() }
     const ports = portsOf(device, { clock: () => clock.now })
     const postbox = await opened(ports)
     const id = idOf(await postAs(ports, postbox, { outlay: 1000, takings: 0 }))
@@ -490,7 +497,7 @@ describe("what is posted and is no tally", () => {
     const v = postboxLineOf(address.pubkey)
     const poster = await ports.keys.signingKey(ports.keys.newSecret(), NAMES.posting)
     const sealKey = await ports.keys.sealKey(ports.keys.shared(poster, address.pubkey) ?? new Uint8Array(), NAMES.posting)
-    const eventOf = (content: string) => ports.keys.sign(poster, { created_at: Math.floor(Date.now() / 1000), kind: KIND.posting, tags: [["v", v]], content })
+    const eventOf = (content: string) => ports.keys.sign(poster, { created_at: Math.floor(daytime() / 1000), kind: KIND.posting, tags: [["v", v]], content })
     const sealed = async (value: unknown): Promise<string> => ((content) => (content.ok ? content.value : ""))(await ports.keys.sealJson(sealKey, { kind: KIND.posting, v, d: undefined, pubkey: poster.pubkey }, value))
     const whole = { playId: freshUuidV7(), date: "2026-12-17", gameKind: "pachinko", outlay: 1000, takings: 0 }
     const unposted = await Promise.all([{ ...whole, savings: 1 }, { ...whole, outlay: -1 }, { ...whole, machine: "a\n    資産:現金  1" }, [whole], "x"].map(sealed))
@@ -601,7 +608,7 @@ describe("a postbox", () => {
 
   test("is said to be open again each day the app is opened, and one not heard from for a month is closed to a program", async () => {
     const device = await oneDevice()
-    const clock = { now: Date.now() }
+    const clock = { now: daytime() }
     const ports = portsOf(device, { clock: () => clock.now })
     const postbox = await opened(ports)
     const opens = (): number => relayOf()?.events().filter((event) => event.kind === KIND.postbox).length ?? 0
@@ -704,7 +711,7 @@ describe("a program connected by a link", () => {
 
   test("whose link is over a day old is gone, opens no postbox, and is asked for again", async () => {
     const device = await oneDevice()
-    const clock = { now: Date.now() }
+    const clock = { now: daytime() }
     const ports = portsOf(device, { clock: () => clock.now })
     const poster = posterOf(ports)
     const first = await posted(poster, { connect: "Muse" }, 1_000)
@@ -719,7 +726,7 @@ describe("a program connected by a link", () => {
 
   test("answered in time is connected however late its program looks", async () => {
     const device = await oneDevice()
-    const clock = { now: Date.now() }
+    const clock = { now: daytime() }
     const ports = portsOf(device, { clock: () => clock.now })
     const poster = posterOf(ports)
     expect(await connectPostbox(ports, BOOK, requestIn(await posted(poster, { connect: "Muse" }, 1_000)))).toMatchObject({ ok: true })
@@ -744,7 +751,7 @@ describe("a program connected by a link", () => {
 
   test("asking to be cut off before the postbox was handed over again is passed over", async () => {
     const device = await oneDevice()
-    const clock = { now: Date.now() }
+    const clock = { now: daytime() }
     const ports = portsOf(device, { clock: () => clock.now })
     const poster = posterOf(ports)
     await connectPostbox(ports, BOOK, requestIn(await posted(poster, { connect: "Muse" }, 1_000)))

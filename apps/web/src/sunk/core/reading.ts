@@ -13,20 +13,21 @@ const FEW = 30
 
 /**
  * How seldom what the counter shows comes: the longest spell without a
- * jackpot it is known to have had (`dry`), a day of as many spins with no
- * more jackpots (`few`), or a day like it, by how many of the days searched
- * matched (`day`).
+ * jackpot it is known to have had (`dry`), a cabinet of as many spins with
+ * no more jackpots (`few`) or with at least as many (`many`), or a cabinet
+ * like it, by how many of the days searched matched (`day`).
  */
 export type Rarity =
   | { readonly type: "dry"; readonly spins: number; readonly oneIn: number }
   | { readonly type: "few"; readonly spins: number; readonly jackpots: number; readonly oneIn: number }
+  | { readonly type: "many"; readonly spins: number; readonly jackpots: number; readonly oneIn: number }
   | { readonly type: "day"; readonly oneIn: number }
 
 /**
  * What a run of a counter says so far.
  *
  * - `outlay`: what the cabinet took in cash, by the days that match its
- *   counter (`rough` while they are few), and how seldom it comes, where
+ *   counter (`rough` while they are few), and how seldom it comes, once
  *   that can be said.
  * - `unmatched`: no day matched the counter; where the run is over, none
  *   did in all it played (`played`).
@@ -39,17 +40,14 @@ export type Reading =
 const raritiesOf = (summary: SunkSummaryDto, counter: Counter): readonly Rarity[] => [
   ...(summary.drySpell === undefined ? [] : [{ type: "dry", ...summary.drySpell } as const]),
   ...(summary.fewOneIn === undefined ? [] : [{ type: "few", spins: counter.spins, jackpots: counter.jackpots, oneIn: summary.fewOneIn } as const]),
+  ...(summary.manyOneIn === undefined ? [] : [{ type: "many", spins: counter.spins, jackpots: counter.jackpots, oneIn: summary.manyOneIn } as const]),
   ...(summary.way === "searched" && summary.matched > 0 ? [{ type: "day", oneIn: summary.trials / summary.matched } as const] : []),
 ]
-
-/** Whether something so seldom is worth a word: what comes every time, to the nearest, is not. */
-const isSeldom = (rarity: Rarity): boolean => Math.round(rarity.oneIn) > 1
 
 /** The most seldom of what can be said, once a run is over: a run still going would say one and then another. */
 const rarityOf = (summary: SunkSummaryDto, counter: Counter): Rarity | undefined =>
   summary.finished || summary.way === "searched"
     ? raritiesOf(summary, counter)
-        .filter(isSeldom)
         .toSorted((one, other) => other.oneIn - one.oneIn)
         .at(0)
     : undefined

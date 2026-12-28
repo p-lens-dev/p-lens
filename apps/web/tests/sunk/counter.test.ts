@@ -5,6 +5,7 @@ import type { SunkSummaryDto } from "@p-lens/contracts/pachinko"
 import { askedOf, keyOf, type Typed } from "../../src/sunk/core/counter"
 import { doneShareOf, readingOf, spreadOf, tellsItsCount } from "../../src/sunk/core/reading"
 import { burstOf, busyWordAt, delayOf, LEAST_RUN_MILLIS, lingers, shownShareOf, shownTrialsOf, stepsOf } from "../../src/sunk/core/theatre"
+import { rarityText } from "../../src/sunk/ui/wording"
 
 const typed = (overrides: Partial<Typed>): Typed => ({ spins: "4100", jackpots: "0", sinceLast: "", spinPerformance: "17.0", ...overrides })
 
@@ -48,8 +49,8 @@ describe("what a run says", () => {
   })
 
   test("of a dry day is known from the start, with how seldom such a spell comes", () => {
-    const dry = { ...summary, trials: 0, finished: true, way: "dry", drySpell: { spins: 4100, oneIn: 378_899 }, outlay } as const
-    expect(readingOf(dry, { spins: 4100, jackpots: 0, sinceLast: 4100 })).toEqual({ type: "outlay", outlay, rough: false, rarity: { type: "dry", spins: 4100, oneIn: 378_899 } })
+    const dry = { ...summary, trials: 0, finished: true, way: "dry", fewOneIn: 378_899, outlay } as const
+    expect(readingOf(dry, { spins: 4100, jackpots: 0, sinceLast: 4100 })).toEqual({ type: "outlay", outlay, rough: false, rarity: { type: "few", spins: 4100, jackpots: 0, oneIn: 378_899 } })
   })
 
   test("is rough while few days matched, and says how seldom a searched day comes", () => {
@@ -57,17 +58,22 @@ describe("what a run says", () => {
     expect(readingOf({ ...summary, matched: 2_000, outlay }, counter)).toEqual({ type: "outlay", outlay, rough: false, rarity: { type: "day", oneIn: 500 } })
   })
 
-  test("of pinned days says, once over, the more seldom of the spell known and so few jackpots", () => {
+  test("of pinned days says, once over, the most seldom of the spell known, so few jackpots and so many", () => {
     const pinned = { ...summary, way: "pinned", matched: 20_000, finished: true, outlay } as const
     const rarity = (of: SunkSummaryDto): unknown => ((reading) => (reading.type === "outlay" ? reading.rarity : reading))(readingOf(of, { ...counter, jackpots: 3 }))
     expect(rarity({ ...pinned, drySpell: { spins: 20, oneIn: 1.06 }, fewOneIn: 900 })).toEqual({ type: "few", spins: 4000, jackpots: 3, oneIn: 900 })
     expect(rarity({ ...pinned, drySpell: { spins: 1500, oneIn: 110 }, fewOneIn: 1.1 })).toEqual({ type: "dry", spins: 1500, oneIn: 110 })
+    expect(rarity({ ...pinned, drySpell: { spins: 20, oneIn: 1.06 }, fewOneIn: 1.1, manyOneIn: 12 })).toEqual({ type: "many", spins: 4000, jackpots: 3, oneIn: 12 })
     expect(rarity({ ...pinned, finished: false, drySpell: { spins: 1500, oneIn: 110 } })).toBeUndefined()
   })
 
-  test("says nothing of what comes every time", () => {
-    const common = { ...summary, way: "pinned", matched: 20_000, finished: true, drySpell: { spins: 20, oneIn: 1.06 }, fewOneIn: 1.2, outlay } as const
-    expect(readingOf(common, { ...counter, jackpots: 20 })).toEqual({ type: "outlay", outlay, rough: false, rarity: undefined })
+  test("says how seldom it comes in cabinets, and of what comes nearly every time how many out of ten do", () => {
+    expect(rarityText({ type: "few", spins: 800, jackpots: 0, oneIn: 55.3 })).toBe("800回転で大当り0回の台は 55台に1台")
+    expect(rarityText({ type: "few", spins: 3000, jackpots: 2, oneIn: 900 })).toBe("3,000回転で大当り2回以下の台は 900台に1台")
+    expect(rarityText({ type: "many", spins: 3000, jackpots: 20, oneIn: 12.4 })).toBe("3,000回転で大当り20回以上の台は 12台に1台")
+    expect(rarityText({ type: "few", spins: 50, jackpots: 0, oneIn: 1.17 })).toBe("50回転で大当り0回の台は 10台に9台")
+    expect(rarityText({ type: "few", spins: 1, jackpots: 0, oneIn: 1.003 })).toBe("1回転で大当り0回の台は ほとんど全部")
+    expect(rarityText({ type: "dry", spins: 1500, oneIn: 110 })).toBe("1,500回転ハマるのは 110回に1回")
   })
 
   test("tells how many were checked, but for a run over with none matched", () => {
