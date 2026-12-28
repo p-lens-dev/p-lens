@@ -180,23 +180,35 @@ export const huntPlayOf = (terms: PlayTerms, rules: AtRulesDto, bet: number): Pl
   cashShare: Math.min(1, 50 / rules.base / bet),
 })
 
-/** Every name a formula counts by: each event, the bonus a part is part of, and the bonuses a data counter shows. */
+/** Every name a formula counts by: each thing a tile counts, the bonus a part is part of, and the bonuses a data counter shows. */
 const namedBy = (formula: FormulaSnapshot): ReadonlySet<string> =>
-  new Set([...eventsOf(formula.normalized).flatMap((event) => (event.group === undefined ? [event.id] : [event.id, event.group])), ...counterBonusesOf(formula).map((bonus) => bonus.id)])
+  new Set([
+    ...countablesOf(formula).map((each) => each.id),
+    ...eventsOf(formula.normalized).flatMap((event) => (event.group === undefined ? [] : [event.group])),
+    ...counterBonusesOf(formula).map((bonus) => bonus.id),
+  ])
 
 const countsNamed = (counts: Counts, named: ReadonlySet<string>): Counts => Object.fromEntries(Object.entries(counts).filter(([id]) => named.has(id)))
 
+/** A line's counts under the names given: none where it counted and none of what it counted is among them, which is not the line of no counts an older log began counting at. */
+const tallyNamed = (tally: Counts | undefined, named: ReadonlySet<string>): { readonly tally?: Counts } => {
+  if (tally === undefined) return {}
+  const kept = countsNamed(tally, named)
+  return Object.keys(kept).length === 0 && Object.keys(tally).length > 0 ? {} : { tally: kept }
+}
+
 /**
- * A log as another formula reads it. What a play counted, it counted under
- * the names of the formula it was begun with; a count under a name this
- * formula lacks is none of its to read — the engine refuses a play that
- * carries one — so it is let go of, and every count the two share stands.
+ * A log as a formula reads it, for weighing. A play put on another formula
+ * keeps everything it counted, under the names of whichever formula it was
+ * on; a count under a name this formula lacks is one it says nothing of —
+ * the engine refuses a play that carries one — so it is left out of what is
+ * weighed. The log itself is never written back from this.
  */
 export const readableBy = (formula: FormulaSnapshot, checkpoints: readonly Checkpoint[]): readonly Checkpoint[] => {
   const named = namedBy(formula)
-  return checkpoints.map((checkpoint) => ({
+  return checkpoints.map(({ tally, ...checkpoint }) => ({
     ...checkpoint,
     ...(checkpoint.counter?.bonuses === undefined ? {} : { counter: { ...checkpoint.counter, bonuses: countsNamed(checkpoint.counter.bonuses, named) } }),
-    ...(checkpoint.tally === undefined ? {} : { tally: countsNamed(checkpoint.tally, named) }),
+    ...tallyNamed(tally, named),
   }))
 }

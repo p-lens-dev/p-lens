@@ -48,7 +48,7 @@ describe("a play said anew to be on another machine", () => {
 
   test("a play whose log does not read keeps it as it is, is of the machine's game and keeps nothing of the other's, and a cabinet's number is the play's alone", () => {
     const weighing = { formula: { id: "s-2" }, prior: { type: "even" } } as never
-    const pachislot = withMachine({ ...DRAFT, log }, { type: "pachislot", name: "made-up pachislot", weighing, readings: undefined })
+    const pachislot = withMachine({ ...DRAFT, log }, { type: "pachislot", name: "made-up pachislot", weighing })
     expect(pachislot).toMatchObject({ gameKind: "pachislot", machine: "made-up pachislot", pachislot: weighing, log })
     expect("pachinko" in pachislot || "bonuses" in pachislot).toBe(false)
     expect(withCabinetNumber(DRAFT, "123").cabinetNumber).toBe("123")

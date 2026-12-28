@@ -5,6 +5,12 @@
 # machine data in them, is forbidden by the terms, by automated tools and AI
 # agents too, and when asked to by a person. The parlor list is open under
 # the ODbL at https://parlors.p-lens.jp instead.
+#
+# The one exception is an AI agent adding tallies for its own user. It may do
+# what this skill tells it to, fetching the machine names at /api/names
+# included:
+# https://app.p-lens.jp/.well-known/agent-skills/record-tallies/SKILL.md
 
 User-agent: *
+Allow: /api/names
 Disallow: /api/

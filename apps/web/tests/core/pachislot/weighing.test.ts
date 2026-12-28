@@ -15,7 +15,7 @@ import {
   seatCheckpoint,
   totalNowOf,
 } from "../../../src/core/pachislot/reading"
-import { counterBonusesOf, counterBonusOf, countablesOf, countedOutOf, diagnosedWeightsOf, GAMES_PER_HOUR, huntPlayOf, playOf, settingLevelsOf } from "../../../src/core/pachislot/weighing"
+import { counterBonusesOf, counterBonusOf, countablesOf, countedOutOf, diagnosedWeightsOf, GAMES_PER_HOUR, huntPlayOf, playOf, readableBy, settingLevelsOf } from "../../../src/core/pachislot/weighing"
 import { tokenValueOf, type PlayTerms } from "../../../src/core/parlor/terms"
 import type { Checkpoint } from "../../../src/core/play-log/checkpoint"
 import { distributionMeasure } from "../../../src/core/pachislot/measure"
@@ -277,5 +277,24 @@ describe("moments and signs counted beside the games", () => {
     expect(outOf("cz-in-at-won")).toBe(10)
     expect(outOf("cz-in-at")).toBe(900)
     expect(outOf("six-sign")).toBe(900)
+  })
+})
+
+describe("a log read by another formula", () => {
+  const at = "2026-12-28T10:00:00+09:00"
+
+  test("keeps every count under a name the two share: a small win, a moment, a cue and a sign", () => {
+    const tally = { grape: 40, "cz-in-at": 3, "cz-in-at-won": 1, "six-sign": 1 }
+    expect(readableBy({ ...formula, normalized: counted }, [{ spins: 300, at, tally }]).at(0)?.tally).toEqual(tally)
+  })
+
+  test("leaves out what this formula has no name for", () => {
+    const tally = { grape: 40, "cz-in-at": 3, "cz-in-at-won": 1, "six-sign": 1 }
+    expect(readableBy(formula, [{ spins: 300, at, tally }]).at(0)?.tally).toEqual({ grape: 40 })
+  })
+  test("is not taken as one that began counting with a press, where the first thing counted has no name here", () => {
+    const log: readonly Checkpoint[] = [{ spins: 0, at }, { spins: 500, at, tally: { "six-sign": 1 } }, { spins: 700, at, tally: { "six-sign": 1, grape: 1 } }]
+    expect(readableBy(formula, log).map((checkpoint) => checkpoint.tally)).toEqual([undefined, undefined, { grape: 1 }])
+    expect(countedGamesOf(readableBy(formula, log))).toBe(700)
   })
 })

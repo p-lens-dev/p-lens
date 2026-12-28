@@ -2,6 +2,7 @@ import { carriedInOf } from "../play-log/carried-in"
 import type { Checkpoint } from "../play-log/checkpoint"
 import { savingsDeductedFor, tokensRentedFor, tokenValueOf, type PlayTerms } from "../parlor/terms"
 import type { FormulaSnapshot } from "./snapshot"
+import { bonusesShownOf } from "./observation"
 
 /**
  * The medals in hand where they were last counted after the play began, and
@@ -58,9 +59,6 @@ const bonusGain = (formula: FormulaSnapshot, id: string): { readonly chance: num
   return { chance, gain: paid / chance }
 }
 
-/** The day's bonuses the counter last showed at or before a line, by id. */
-const bonusesAt = (ordered: readonly Checkpoint[], line: number): Readonly<Record<string, number>> => ordered.slice(0, line + 1).findLast((checkpoint) => checkpoint.counter?.bonuses !== undefined)?.counter?.bonuses ?? {}
-
 /**
  * What a bonus machine's games between two lines likely won or lost: each
  * bonus the counter came to show between them at what it gains, and every
@@ -69,8 +67,8 @@ const bonusesAt = (ordered: readonly Checkpoint[], line: number): Readonly<Recor
  */
 const bonusMachineNet = (ordered: readonly Checkpoint[], from: number, to: number, formula: FormulaSnapshot): number | undefined => {
   const figures = formula.figures.at(0)
-  const before = bonusesAt(ordered, from)
-  const after = bonusesAt(ordered, to)
+  const before = bonusesShownOf(ordered.slice(0, from + 1))
+  const after = bonusesShownOf(ordered.slice(0, to + 1))
   const bonuses = (figures?.bonuses ?? []).map((bonus) => ({ won: Math.max(0, (after[bonus.id] ?? 0) - (before[bonus.id] ?? 0)), gain: bonusGain(formula, bonus.id) }))
   if (figures === undefined || bonuses.some((bonus) => bonus.gain === undefined)) return undefined
   const chance = bonuses.reduce((sum, bonus) => sum + (bonus.gain?.chance ?? 0), 0)

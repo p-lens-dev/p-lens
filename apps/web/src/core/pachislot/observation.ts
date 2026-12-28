@@ -32,18 +32,31 @@ const onCounter = (counts: Counts, shownAs: (id: string) => string | undefined):
   }, {})
 
 /**
+ * The day's bonuses the counter has shown by the end of a log, each as the
+ * last reading that names it does. A reading taken while the play was on
+ * another formula names that formula's bonuses, and says nothing of the
+ * others.
+ */
+export const bonusesShownOf = (ordered: readonly Checkpoint[]): Counts => ordered.reduce<Counts>((shown, checkpoint) => ({ ...shown, ...checkpoint.counter?.bonuses }), {})
+
+/** The day's bonuses: each as the counter last showed it, with what was counted of it since that reading. */
+const dayBonusesOf = (ordered: readonly Checkpoint[], shownAs: (id: string) => string | undefined): Counts => {
+  const now = countsAt(ordered, ordered.length - 1)
+  const shown = bonusesShownOf(ordered)
+  const countedSince = (id: string): number => onCounter(subtract(now, countsAt(ordered, ordered.findLastIndex((checkpoint) => checkpoint.counter?.bonuses?.[id] !== undefined))), shownAs)[id] ?? 0
+  return Object.fromEntries(idsOf(shown, onCounter(now, shownAs)).map((id) => [id, (shown[id] ?? 0) + countedSince(id)]))
+}
+
+/**
  * The day as far as it is known: the last counter reading that gives the
- * day's games, plus what was played and counted since; or, with no such
- * reading, the play alone.
+ * day's games, plus what was played since; or, with no such reading, the
+ * play alone.
  */
 const dayOf = (ordered: readonly Checkpoint[], last: Checkpoint, shownAs: (id: string) => string | undefined): Stretch => {
-  const index = ordered.findLastIndex((checkpoint) => checkpoint.counter?.total !== undefined)
-  const reading = index < 0 ? undefined : ordered.at(index)
-  const now = countsAt(ordered, ordered.length - 1)
-  if (reading === undefined) return { games: last.spins, counts: onCounter(now, shownAs) }
+  const reading = ordered.findLast((checkpoint) => checkpoint.counter?.total !== undefined)
   return {
-    games: (reading.counter?.total ?? 0) + last.spins - reading.spins,
-    counts: add(reading.counter?.bonuses ?? {}, onCounter(subtract(now, countsAt(ordered, index)), shownAs)),
+    games: (reading?.counter?.total ?? 0) + last.spins - (reading?.spins ?? 0),
+    counts: dayBonusesOf(ordered, shownAs),
   }
 }
 

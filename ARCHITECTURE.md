@@ -637,9 +637,11 @@ play begun on the wrong model of a machine is put on the right one, not
 begun again. Its log is then read as that machine reads it — a pachinko
 play's jackpots left untold, since each named a bonus of the other
 machine (`withJackpotsUntold`), to be said again reading by reading; a
-pachislot play's counts kept where the new formula names them and let go
-of where it does not (`readableBy`), since the engine refuses a count it
-has no name for.
+pachislot play's log left as it is, everything it counted kept whatever
+formula it is put on. The engine refuses a count it has no name for, so
+what the formula in use does not name is left out as the play is weighed
+(`readableBy`), and never out of the log: put back on the formula that
+names it, the play has it again.
 
 The parlor's data counter is typed as it reads. Readings count from an anchor:
 the play's first point, whose counter still shows the previous player's spins,

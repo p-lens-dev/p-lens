@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { countedSegmentsOf, mirroredCountsOf, segmentsOf } from "../../../src/core/pachislot/observation"
+import { countedSegmentsOf, daySeenOf, mirroredCountsOf, segmentsOf } from "../../../src/core/pachislot/observation"
 import { parsePlayLog, type Checkpoint } from "../../../src/core/play-log/checkpoint"
 
 const shownAs = (id: string): string | undefined => (id.startsWith("reg") ? "reg" : id === "big" ? "big" : undefined)
@@ -147,5 +147,18 @@ describe("a pachislot log line", () => {
     expect(parsePlayLog('{"spins":1,"event":{"kind":"bonus","bonus":"big"}}')).toEqual({ ok: false, error: { type: "invalid-field", line: 1, field: "event" } })
     expect(parsePlayLog('{"spins":1,"tally":{"grape":-1}}')).toEqual({ ok: false, error: { type: "invalid-field", line: 1, field: "tally" } })
     expect(parsePlayLog('{"spins":1,"counter":{"bonuses":{"big":1.5}}}')).toEqual({ ok: false, error: { type: "invalid-field", line: 1, field: "counter" } })
+  })
+})
+
+describe("a day read while the play was on two formulas", () => {
+  test("has each bonus as the last reading that names it shows, and what was counted since", () => {
+    const there = log(
+      { spins: 0, counter: { total: 1000, bonuses: { big: 4, reg: 3 } } },
+      { spins: 200, counter: { total: 1200, bonuses: { big: 5, reg: 3 } }, tally: { big: 1 } },
+      { spins: 200, tally: { big: 2 } },
+      { spins: 400, counter: { total: 1400, bonuses: { "another-bonus": 6 } } },
+    )
+    expect(daySeenOf(there, shownAs)).toEqual({ games: 1400, bonuses: { big: 6, reg: 3, "another-bonus": 6 } })
+    expect(segmentsOf(there, shownAs).ok).toBe(true)
   })
 })

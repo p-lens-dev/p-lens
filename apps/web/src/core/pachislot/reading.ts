@@ -1,7 +1,7 @@
 import type { Checkpoint, Counts } from "../play-log/checkpoint"
 import { handsBeyondHand, heldNowOf } from "../play-log/held-now"
 import { Err, Ok, type Result } from "../result/result"
-import { countingStartOf } from "./observation"
+import { bonusesShownOf, countingStartOf } from "./observation"
 
 /**
  * The first line of a pachislot play's log: no games played and nothing
@@ -47,12 +47,10 @@ export const totalNowOf = (ordered: readonly Checkpoint[]): number => {
 }
 
 /** A bonus a reading counts fewer of than the counter last showed, with how many that was; a bonus the reading does not name is not asked about. */
-const bonusBehind = (ordered: readonly Checkpoint[], bonuses: Counts): { readonly id: string; readonly atLeast: number } | undefined => {
-  const shown = ordered.findLast((checkpoint) => checkpoint.counter?.bonuses !== undefined)?.counter?.bonuses ?? {}
-  return Object.entries(shown)
+const bonusBehind = (ordered: readonly Checkpoint[], bonuses: Counts): { readonly id: string; readonly atLeast: number } | undefined =>
+  Object.entries(bonusesShownOf(ordered))
     .map(([id, atLeast]) => ({ id, atLeast }))
     .find(({ id, atLeast }) => (bonuses[id] ?? atLeast) < atLeast)
-}
 
 /**
  * The line a counter reading adds, or why it cannot be added: the day's games

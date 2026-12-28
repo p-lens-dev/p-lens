@@ -93,7 +93,7 @@ export function StepReviser(props: {
   const [ended, setEnded] = createSignal<Ended>(props.step.type === "at-reading" ? props.step.ended : "going")
   const [state, setState] = createSignal<Revising>({ type: "typing" })
   const nudge = createNudge()
-  /** The step as typed now, or nothing while a field does not read. */
+  /** The step as typed now, or nothing while a field does not read. A bonus the reading names and this formula does not, read while the play was on another, stays as it was. */
   const revised = (): RevisedStep | undefined => {
     if (props.step.type === "reading") {
       const read = readReadingForm(
@@ -101,7 +101,7 @@ export function StepReviser(props: {
         props.step.input.bonuses,
         props.bonuses.map((bonus) => bonus.id),
       )
-      return read.ok ? { type: "reading", input: { ...withHeld(read.value), at: props.step.input.at } } : undefined
+      return read.ok ? { type: "reading", input: { ...withHeld(read.value), bonuses: { ...props.step.input.bonuses, ...read.value.bonuses }, at: props.step.input.at } } : undefined
     }
     const read = readAtReadingForm(atReading())
     return read.ok ? { type: "at-reading", input: { ...withHeld(read.value), at: props.step.input.at }, ended: ended(), startsOver: props.startsOver, afterMissedAt: props.step.afterMissedAt } : undefined

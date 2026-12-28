@@ -12,8 +12,7 @@ import type { MachineChange, PachislotDraft } from "../../../../core/live-play/d
 import type { Formula } from "../../../../core/pachislot/formula"
 import { selectPrior, type Prior } from "../../../../core/pachislot/prior"
 import { snapshotOf } from "../../../../core/pachislot/snapshot"
-import { readableBy, settingLevelsOf, type Weighing } from "../../../../core/pachislot/weighing"
-import { parsePlayLog } from "../../../../core/play-log/checkpoint"
+import { settingLevelsOf, type Weighing } from "../../../../core/pachislot/weighing"
 import { isWritableText } from "../../../../core/tally/validate"
 import { useApp } from "../../../context"
 import { useMoves } from "../../../navigation/moves"
@@ -57,8 +56,9 @@ type Saving = { readonly type: "typing" } | { readonly type: "keeping" } | { rea
  * A setting level the player has diagnosed the cabinet at (設定の自己診断)
  * is said here too: its setting level is still inferred, and its
  * theoretical value worked out at that level; another machine lets it go. What
- * the play has counted stands where the formula it is now weighed by names
- * it, and is let go of where that formula does not. It is laid out as the
+ * the play has counted stands, all of it: what the formula it is now
+ * weighed by has no name for is no part of what is weighed, and is there
+ * again when the play is put back. It is laid out as the
  * start screen's machine is — the machine, its formula beside it with the
  * button that opens its grounds — with the cabinet's number
  * across from the heading, a small field left open, since the number
@@ -129,8 +129,7 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
   /**
    * The machine the play is put on, where it is another than it is on, or
    * the same one weighed by another formula, another 設定配分 or another
-   * diagnosis; none where nothing of it changed. Its readings are read
-   * again only for another formula.
+   * diagnosis; none where nothing of it changed.
    */
   const machineChange = (): MachineChange | undefined => {
     const found = detail()
@@ -141,8 +140,7 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
     const level = diagnosed()
     const weighing: Weighing = { formula: before !== undefined && !formulaChanged() ? before.formula : snapshotOf(formula), prior: weighed, ...(level === undefined ? {} : { diagnosedSettingLevel: level }) }
     if (before !== undefined && !formulaChanged() && samePrior(before.prior, weighed) && before.diagnosedSettingLevel === level) return undefined
-    const read = parsePlayLog(props.draft.log)
-    return { type: "pachislot", name: bookNameOf(found.value.machine), weighing, readings: formulaChanged() && read.ok ? readableBy(weighing.formula, read.value) : undefined }
+    return { type: "pachislot", name: bookNameOf(found.value.machine), weighing }
   }
   /** A machine chosen whose formula is not yet known: its formulas are still being read, or it has none to weigh a play by. */
   const waitingOnFormula = (): boolean => machineId() !== undefined && selection() === undefined
@@ -254,7 +252,7 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
         <Show when={machineChange() !== undefined}>
           <p class="text-xs leading-5 text-text-muted">
             {formulaChanged()
-              ? "機種や算出条件を変えると、設定の推測と期待値をその内容で計算し直します。数えた小役やボーナスは、変更後の算出条件にある項目だけが残ります。"
+              ? "機種や算出条件を変えると、設定の推測と期待値をその内容で計算し直します。数えた記録はすべて残り、変更後の算出条件にある項目だけを計算に使います。"
               : "設定配分や設定の自己診断を変えると、設定の推測と期待値をその内容で計算し直します。"}
           </p>
         </Show>

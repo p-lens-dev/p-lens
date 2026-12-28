@@ -11,7 +11,7 @@ import type {
 import { countedSegmentsOf, mirroredCountsOf, segmentsOf } from "../../core/pachislot/observation"
 import { pathOf, standingOf } from "../../core/pachislot/path"
 import { priorFor } from "../../core/pachislot/prior"
-import { counterBonusOf, diagnosedWeightsOf, GAMES_PER_HOUR, huntPlayOf, playOf, settingLevelsOf, type Weighing } from "../../core/pachislot/weighing"
+import { counterBonusOf, diagnosedWeightsOf, GAMES_PER_HOUR, huntPlayOf, playOf, readableBy, settingLevelsOf, type Weighing } from "../../core/pachislot/weighing"
 import type { PlayTerms } from "../../core/parlor/terms"
 import type { Checkpoint } from "../../core/play-log/checkpoint"
 import { Err, Ok, mapOk } from "../../core/result/result"
@@ -99,9 +99,11 @@ interface Valued {
  * the theoretical value of the games played under those odds — on a machine
  * of bonuses, of an hour's play before any. The outlay and the savings drawn
  * the log last gives say how much of the play was rented for cash and how
- * much drawn from savings.
+ * much drawn from savings. What the log counted under names the formula
+ * lacks is left out (`readableBy`).
  */
-const valuedOf = async (engine: EngineClient, weighing: Weighing, ordered: readonly Checkpoint[], terms: PlayTerms | undefined): Promise<Outcome<Valued>> => {
+const valuedOf = async (engine: EngineClient, weighing: Weighing, log: readonly Checkpoint[], terms: PlayTerms | undefined): Promise<Outcome<Valued>> => {
+  const ordered = readableBy(weighing.formula, log)
   const played = ordered.at(-1)?.spins ?? 0
   const observed = observedOf(weighing, ordered, played)
   if (!observed.ok) return observed

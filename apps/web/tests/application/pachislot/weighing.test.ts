@@ -88,12 +88,13 @@ describe("weighing a pachislot play", () => {
     expect(outlook.value.theoreticalValue).toBeCloseTo(1000 * (outlook.value.netPerGame ?? Number.NaN) * 20, 6)
   })
 
-  test("what was counted under names the formula lacks is refused by the engine, and weighed once the log is read by the formula alone", async () => {
+  test("what was counted under names the formula lacks is left out of what is weighed", async () => {
     const played = [...seated, { spins: 0, at, tally: {} }, { spins: 1000, outlay: 10_000, at, counter: { total: 1000, bonuses: { big: 5, reg: 4, "another-machines-bonus": 3 } }, tally: { "another-machines-grape": 140 } }]
-    expect((await weighPlay(inProcessEngine, even, played, terms)).ok).toBe(false)
-    const read = readableBy(even.formula, played)
-    expect(read.at(-1)).toEqual({ spins: 1000, outlay: 10_000, at, counter: { total: 1000, bonuses: { big: 5, reg: 4 } }, tally: {} })
-    expect((await weighPlay(inProcessEngine, even, read, terms)).ok).toBe(true)
+    const known = [...seated, { spins: 0, at, tally: {} }, { spins: 1000, outlay: 10_000, at, counter: { total: 1000, bonuses: { big: 5, reg: 4 } } }]
+    expect(readableBy(even.formula, played)).toEqual(known)
+    const weighed = await weighPlay(inProcessEngine, even, played, terms)
+    expect(weighed.ok).toBe(true)
+    expect(weighed).toEqual(await weighPlay(inProcessEngine, even, known, terms))
   })
 
   test("with no terms, the medals are weighed and no yen is given", async () => {

@@ -152,14 +152,14 @@ export const withLog = <D extends PlayDraft>(draft: D, checkpoints: readonly Che
 /**
  * The machine a play is said anew to be on, with what it is weighed by: a
  * person finds the readings unlike what they feel at the cabinet, and sees
- * that the play was begun on another model of the same name. `readings`
- * is the play's log as that machine reads it — its game says how — and is
- * none where the log does not read, which is then left as it is.
+ * that the play was begun on another model of the same name. A pachinko
+ * play's `readings` are its log as that machine reads it, none where the
+ * log does not read, which is then left as it is; a pachislot play's log
+ * stands as it is, whatever machine it is put on.
  */
-export type MachineChange = (
-  | { readonly type: "pachinko"; readonly name: string; readonly formula: Pachinko.FormulaSnapshot; readonly bonuses: readonly MachineBonus[] }
+export type MachineChange =
+  | { readonly type: "pachinko"; readonly name: string; readonly formula: Pachinko.FormulaSnapshot; readonly bonuses: readonly MachineBonus[]; readonly readings: readonly Checkpoint[] | undefined }
   | { readonly type: "pachislot"; readonly name: string; readonly weighing: Pachislot.Weighing }
-) & { readonly readings: readonly Checkpoint[] | undefined }
 
 /** What a draft is whatever its game, its game's parts left out. */
 const ofAnyGame = (draft: PlayDraft): DraftOfAnyGame => {
@@ -173,7 +173,7 @@ const ofAnyGame = (draft: PlayDraft): DraftOfAnyGame => {
 
 /** The draft on another machine, of the machine's game and weighed by what it is, its log as that machine reads it. How its counter counts jackpots, and the person's usual over-entry there, stay: they are the cabinet's, not the machine's. */
 export const withMachine = (draft: PlayDraft, machine: MachineChange): PlayDraft => {
-  const read = ofAnyGame(machine.readings === undefined ? draft : withLog(draft, machine.readings))
+  const read = ofAnyGame(machine.type === "pachislot" || machine.readings === undefined ? draft : withLog(draft, machine.readings))
   const counting =
     draft.gameKind === "pachinko"
       ? {
