@@ -3,16 +3,17 @@ import { describe, expect, test } from "bun:test"
 import { createBookSession } from "../../src/application/book-session"
 import { moveRecordedTally, moveTally } from "../../src/application/move-tally"
 import { recordTokenTally, recordYenTally } from "../../src/application/record-tally"
-import { loadRecordedTally } from "../../src/application/revise-tally"
+import { loadRecordedTally, reviseTokenTally } from "../../src/application/revise-tally"
 import { firstBook } from "../../src/app/composition/first-book"
 import type { BookId } from "../../src/core/book/book"
 import type { IsoDate } from "../../src/core/calendar/calendar"
+import { tallyEntryFiled } from "../../src/core/journal/filing"
 import { playLogPath } from "../../src/core/play-log/checkpoint"
 import type { PlayId } from "../../src/core/play/play"
-import { mapOk } from "../../src/core/result/result"
+import { Ok, mapOk } from "../../src/core/result/result"
 import type { TokenTally, YenTally } from "../../src/core/tally/tally"
 import { createMemoryHistory } from "../../src/history/adapters/memory-history"
-import { ME, fixtureBook, inProcessHledger, memoryStorage } from "../support/in-process"
+import { FIXTURE_TRANSACTIONS, ME, fixtureBook, inProcessHledger, memoryStorage } from "../support/in-process"
 import { MALEHAN, PRICES, RENTED_PLAY, dec } from "../support/values"
 
 const FROM = "wrong-book" as BookId
@@ -74,5 +75,23 @@ describe("a recorded tally moved into another book", () => {
     expect(there.ok && there.value.type === "token" ? { ...there.value.tally, parlor: there.value.tally.parlor.name } : undefined).toEqual({ ...PLAYED, parlor: MALEHAN.name })
     expect(storage.peek(TO)?.files[playLogPath("pachinko", PLAYED.id)]).toBe(LOG)
     expect(await recordedIn(FROM, "moved")).toEqual({ ok: false, error: { type: "tally-missing" } })
+  })
+
+  test("takes what a hand wrote on its entry with it, set right first or not, in books hledger still reads", async () => {
+    const { storage, session } = await setUp()
+    expect((await recordTokenTally(session, FROM, PLAYED)).ok).toBe(true)
+    const byHand = await session.write(FROM, async (_journal, stored) => {
+      const text = stored.files[FIXTURE_TRANSACTIONS] ?? ""
+      const entry = tallyEntryFiled(stored.files, PLAYED.id) ?? ""
+      return Ok({ files: { ...stored.files, [FIXTURE_TRANSACTIONS]: text.replace(entry, `${entry.replace(/^(\S+) /, "$1 * ").replace(" JPY\n", " JPY  ; 朝イチの分\n")}\n    ; 隣の人が親切やった`) }, intent: { type: "file-edited", path: FIXTURE_TRANSACTIONS } })
+    })
+    expect(byHand.ok).toBe(true)
+    expect((await reviseTokenTally(session, FROM, { ...PLAYED, machine: "剣豪" })).ok).toBe(true)
+    expect((await moveRecordedTally(session, FROM, TO, ME, PLAYED.id)).ok).toBe(true)
+    const entry = tallyEntryFiled(storage.peek(TO)?.files ?? {}, PLAYED.id) ?? ""
+    expect(entry).toStartWith("2026-10-04 * ")
+    expect(entry).toContain("machine: 剣豪")
+    expect(entry).toContain(" JPY  ; 朝イチの分\n")
+    expect(entry).toEndWith("\n    ; 隣の人が親切やった")
   })
 })

@@ -52,6 +52,8 @@ export function YenTallyEditor(props: {
   /** The book the tally is typed into, which the survey brings the person back to. */
   readonly bookId: BookId
   readonly initial: YenTallyForm
+  /** The tally being set right, as its entry has it; none for one being added. */
+  readonly recorded: YenTally | undefined
   readonly dayParlor?: DayParlor
   /** The theoretical value of the recorded play set right, where the app may work it out again. */
   readonly recordedWorth?: YenTallyEditingGiven["recordedWorth"]
@@ -74,6 +76,7 @@ export function YenTallyEditor(props: {
     list: () => props.list,
     submissions: () => props.submissions,
     initial: props.initial,
+    recorded: props.recorded,
     playIdOn: props.playIdOn,
     aside: () => props.aside,
     leftFrom: (game) => ({ type: "entry", game, bookId: props.bookId }),
@@ -168,6 +171,7 @@ export function AddTallyView(props: { readonly place: Place; readonly bookId: Bo
                   submissions={offered.submissions()}
                   bookId={props.bookId}
                   initial={openedOn(found)}
+                  recorded={undefined}
                   {...recalledParlor()}
                   playIdOn={(date) => app.services.playIdOn(fresh, date)}
                   aside={NOTHING_ASIDE}

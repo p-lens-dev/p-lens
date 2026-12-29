@@ -3438,8 +3438,8 @@ A tally in the book is set right, or taken out, from its detail
   out that less its fee, and the tokens rented are the rest of what was
   spent — which reads an entry of either shape, rented tokens passed
   through savings or not. An entry that does not add up as one a form
-  makes, one a hand has changed, is refused as unreadable and is set right
-  in the book's own file.
+  makes, its figures or its header's tags changed by a hand, is refused as
+  unreadable and is set right in the book's own file.
 - **Written anew where it stands** (`core/tally/in-journal`): the entry is
   found by its `play-id` in whichever file of the transactions holds it and
   replaced, every other line as it was — moved to its new year's file where
@@ -3451,6 +3451,17 @@ A tally in the book is set right, or taken out, from its detail
   rate, written as a `P` directive in the same commit (`rateReachingBack`),
   rather than the tally refused: no day that had a rate is given another,
   and savings a tally so dated leaves short are the person's to adjust.
+- **What a hand wrote on it goes with it** (`core/journal/by-hand`): lines
+  of comment, a posting's comment and tags, a mark, a code, a second date,
+  a balance asserted, a description written over the app's. It is not a
+  list of things known: it is the entry's text less the entry the app
+  writes of what it reads there (`byHandIn`), so whatever is not the app's
+  own is a hand's. An entry is only ever replaced by a `Revision`, which
+  says both what the app would have written and what it writes now, so no
+  writer can leave it behind; a person's hand, a program's correction and a
+  play recorded again all go by it, and a tally moved into another book
+  takes it there, but for the balances asserted, which were that book's.
+  Where what it was written on is there no longer, it goes under the entry.
 - **Where and at what rate stay.** The parlor and the pool of a tally in
   tokens are not the form's to change: that is another savings account, and
   the tally is removed and recorded again. The book keeps no corner's terms,
@@ -3731,7 +3742,12 @@ cash it took and what came back.
   weighed is what the form said as it was pressed: once the form says
   anything else of the play, what the weighing came to is gone, and is
   asked for again by another press. A play recorded without the press is
-  recorded without an inferred value. What a weighing may be told beside
+  recorded without an inferred value. A recorded tally set right keeps the
+  one it has, with no press, while all it was weighed from is as it was
+  (`inferredStanding`), by the same rule for a person and for a program's
+  correction. A form reads an `UninferredTally`, which is none to write
+  until what it is inferred to be worth, or that it is nothing, is said
+  (`withInferred`). What a weighing may be told beside
   the form's own fields — the jackpots, the terms — is
   behind a button of its own beside the press (条件), its icon in the
   amateur colour: it is for anyone. A theoretical value typed in is behind

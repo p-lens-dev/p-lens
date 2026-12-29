@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { tallyNotesIn, withoutTallyEntry, withTallyEntriesRewritten, withTallyEntry } from "../../src/core/tally/in-journal"
+import type { Entry } from "../../src/core/journal/entry"
 import type { PlayId } from "../../src/core/play/play"
 
 const ONE = "2026-10-01 一  ; play-id: one, game-kind: pachinko\n    資産:現金  -1000 JPY\n    費用:遊技  1000 JPY\n"
@@ -10,15 +11,21 @@ const JOURNAL = `; 稼働\n\n${ONE}\n${TWO}\n${THREE}`
 
 const NEW = "2026-09-30 二改  ; play-id: two, game-kind: pachislot\n    資産:現金  500 JPY\n    収益:遊技  -500 JPY\n"
 
+const OF_TWO: Entry = { date: "2026-10-02" as never, description: "二", tags: [["play-id", "two"], ["game-kind", "pachislot"]], postings: [{ account: "費用:遊技", kind: "balancing" }] }
+
+const REVISION = { was: OF_TWO, now: { ...OF_TWO, date: "2026-09-30" as never, description: "二改" } }
+
+const REVISED = "2026-09-30 二改  ; play-id: two, game-kind: pachislot\n    費用:遊技\n"
+
 describe("a tally's entry in a journal's text", () => {
   test("is written anew where it stands, every other line as it was", () => {
-    expect(withTallyEntry(JOURNAL, "two" as PlayId, NEW)).toBe(`; 稼働\n\n${ONE}\n${NEW}\n${THREE}`)
+    expect(withTallyEntry(JOURNAL, "two" as PlayId, REVISION)).toBe(`; 稼働\n\n${ONE}\n${REVISED}\n${THREE}`)
   })
 
   test("is found by its play-id wherever the tag stands, and only by the whole id", () => {
-    expect(withTallyEntry(JOURNAL, "three" as PlayId, NEW)).toBe(`; 稼働\n\n${ONE}\n${TWO}\n${NEW}`)
-    expect(withTallyEntry(JOURNAL, "tw" as PlayId, NEW)).toBeUndefined()
-    expect(withTallyEntry(JOURNAL, "one, game-kind" as PlayId, NEW)).toBeUndefined()
+    expect(withTallyEntry(JOURNAL, "three" as PlayId, { ...REVISION, was: { ...OF_TWO, description: "三" } })).toBe(`; 稼働\n\n${ONE}\n${TWO}\n${REVISED}`)
+    expect(withTallyEntry(JOURNAL, "tw" as PlayId, REVISION)).toBeUndefined()
+    expect(withTallyEntry(JOURNAL, "one, game-kind" as PlayId, REVISION)).toBeUndefined()
   })
 
   test("are written anew several at once, each only where it still reads as it was written", () => {
@@ -37,7 +44,7 @@ describe("a tally's entry in a journal's text", () => {
   })
 
   test("that a journal does not hold is nothing to write over or take out", () => {
-    expect(withTallyEntry(JOURNAL, "four" as PlayId, NEW)).toBeUndefined()
+    expect(withTallyEntry(JOURNAL, "four" as PlayId, REVISION)).toBeUndefined()
     expect(withoutTallyEntry(JOURNAL, "four" as PlayId)).toBeUndefined()
   })
 })

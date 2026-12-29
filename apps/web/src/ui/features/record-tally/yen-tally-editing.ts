@@ -22,9 +22,10 @@ import type { ReportedRates } from "../../../core/parlor/reported-rates"
 import type { ParlorList, SharedParlorId } from "../../../core/parlor/shared"
 import { renderEntry } from "../../../core/journal/entry"
 import { composeYenTallyEntry } from "../../../core/tally/compose"
+import { inferredStanding, withInferred, type UninferredTally } from "../../../core/tally/inferred"
 import { withSavingsPoolKept } from "../../../core/tally/savings"
 import type { IsoDate } from "../../../core/calendar/calendar"
-import type { TallyAside, TallyError, YenTally } from "../../../core/tally/tally"
+import type { InferredWorth, TallyAside, TallyError, YenTally } from "../../../core/tally/tally"
 import type { PlayGameKind, PlayId } from "../../../core/play/play"
 import type { Entry } from "../../../core/journal/entry"
 import { mapOk, type Result } from "../../../core/result/result"
@@ -43,7 +44,7 @@ import * as PachinkoViews from "../pachinko"
 import * as PachislotViews from "../pachislot"
 import { offeredIdentity, offersByKey, parlorOffers, type ParlorOffer } from "../parlor-offers/parlor-offers"
 import type { FieldProblem, FormField } from "./form"
-import { atToldOf, cameOfNothing, savingsLeftOver, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, readYenTallyForm, resultOfYenTally, termsTypedOf, termsTypedOver, toldFiguresOf, weighingTermsFormOf, withDayParlor, withInferred, withLastTerms, withReportedRates, withReportMoved, type TermsHeld, type YenTallyForm } from "./yen-tally-form"
+import { atToldOf, cameOfNothing, savingsLeftOver, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, readYenTallyForm, resultOfYenTally, termsAsOpened, termsTypedOf, termsTypedOver, toldFiguresOf, weighingTermsFormOf, withDayParlor, withLastTerms, withReportedRates, withReportMoved, type TermsHeld, type YenTallyForm } from "./yen-tally-form"
 import { seal } from "../../../mummer"
 import { chosenParlorText } from "../../wording/parlor"
 import type { LocateError } from "../../../location/port/locator"
@@ -77,6 +78,8 @@ export interface YenTallyEditingGiven {
   readonly list: Accessor<ParlorList>
   readonly submissions: Accessor<readonly KeptSubmission[]>
   readonly initial: YenTallyForm
+  /** The tally being set right, as its entry has it; none for one being added. */
+  readonly recorded: YenTally | undefined
   /** The parlor the form is to be at once it is among those offered, where the person has not come to the field first. */
   readonly dayParlor?: DayParlor
   /** The id of the tally, given the day its play is said to have been played. */
@@ -400,16 +403,41 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     if (Object.values(lacking()).some((lacks) => lacks)) return weighNudge.nudge()
     nudge.nudge()
   }
-  /** The tally as it is written: what the form reads, with what it was weighed to be worth once it has been. */
-  const weighedRead = createMemo(() => {
-    const tally = read()
+  /** What the recorded tally was inferred to be worth, while it still stands for the tally typed. */
+  const inferredBefore = (tally: UninferredTally): InferredWorth | undefined =>
+    given.recorded === undefined || !termsAsOpened(form(), given.initial) ? undefined : inferredStanding(given.recorded, tally)
+  /** What a pachinko play typed is inferred to be worth: what it was just weighed to be, and what it was before while no weighing has answered. */
+  const weighedWorth = (tally: UninferredTally): InferredWorth | undefined => {
     const now = weighing()
-    const setting = settingInference()
+    const terms = readWeighingTerms(form().weighingTerms)
+    switch (now.type) {
+      case "weighed":
+        return terms === undefined ? undefined : Pachinko.inferredWorthOf(now.weighed, now.formulaId, terms)
+      case "resting":
+      case "weighing":
+      case "failed":
+        return inferredBefore(tally)
+      case "unweighable":
+      case "anomalous":
+      case "vague":
+        return undefined
+    }
+  }
+  /** What a pachislot play typed is inferred to be worth, the same way. */
+  const settingWorth = (tally: UninferredTally): InferredWorth | undefined => {
+    const now = settingInference()
     const terms = readMedalTerms(form().medalTerms)
-    const weighingTerms = readWeighingTerms(form().weighingTerms)
-    if (tally.ok && tally.value.gameKind === "pachislot" && setting.type === "inferred" && terms !== undefined) return { ok: true as const, value: withInferred(tally.value, Pachislot.inferredWorthOf(setting.inferred.formulaId, setting.inferred.theoreticalValue, terms)) }
-    return tally.ok && tally.value.gameKind === "pachinko" && now.type === "weighed" && weighingTerms !== undefined ? { ok: true as const, value: withInferred(tally.value, Pachinko.inferredWorthOf(now.weighed, now.formulaId, weighingTerms)) } : tally
-  })
+    switch (now.type) {
+      case "inferred":
+        return terms === undefined ? undefined : Pachislot.inferredWorthOf(now.inferred.formulaId, now.inferred.theoreticalValue, terms)
+      case "resting":
+      case "inferring":
+      case "failed":
+        return inferredBefore(tally)
+    }
+  }
+  /** The tally as it is written: what the form reads, with what its play is inferred to be worth. */
+  const weighedRead = createMemo(() => mapOk(read(), (tally) => withInferred(tally, tally.gameKind === "pachinko" ? weighedWorth(tally) : settingWorth(tally))))
   const preview = createMemo((): Result<Entry, TallyError> | undefined => {
     const tally = weighedRead()
     return tally.ok ? composeYenTallyEntry(withSavingsPoolKept(tally.value)) : undefined

@@ -1,3 +1,5 @@
+import { byHandIn } from "../journal/by-hand"
+import { renderEntryKeeping, type Entry } from "../journal/entry"
 import { TALLY_TAGS } from "./tally"
 import type { PlayId } from "../play/play"
 
@@ -30,16 +32,32 @@ const spanOf = (lines: readonly string[], id: PlayId): Span | undefined => {
   return { start, end: after === -1 ? lines.length : start + 1 + after }
 }
 
+/** A tally's entry as a journal has it, its header and the lines under it; undefined if the journal holds no entry of the tally. */
+export const tallyEntryIn = (text: string, id: PlayId): string | undefined => {
+  const lines = text.split("\n")
+  const span = spanOf(lines, id)
+  return span === undefined ? undefined : lines.slice(span.start, span.end).join("\n")
+}
+
+/** A tally's entry set right: the one the app writes of what the book had, and the one it writes now. Neither is said without the other, so that what a hand wrote on the one goes with the other. */
+export interface Revision {
+  readonly was: Entry
+  readonly now: Entry
+}
+
+/** An entry's text as a revision leaves it, all a hand wrote on it kept. */
+export const revisedText = (text: string, { was, now }: Revision): string => renderEntryKeeping(now, byHandIn(text, was))
+
 /**
- * A journal's text with a tally's entry written anew where it stands,
- * every other line as it was; undefined if the journal holds no entry of
+ * A journal's text with a tally's entry set right where it stands, what a
+ * hand wrote on it kept and every other line as it was; undefined if the journal holds no entry of
  * the tally. The entry keeps its place whatever day it now says: hledger reads
  * entries by their dates, not by where they are written.
  */
-export const withTallyEntry = (text: string, id: PlayId, entry: string): string | undefined => {
+export const withTallyEntry = (text: string, id: PlayId, revision: Revision): string | undefined => {
   const lines = text.split("\n")
   const span = spanOf(lines, id)
-  return span === undefined ? undefined : [...lines.slice(0, span.start), ...entry.replace(/\n$/, "").split("\n"), ...lines.slice(span.end)].join("\n")
+  return span === undefined ? undefined : [...lines.slice(0, span.start), ...revisedText(lines.slice(span.start, span.end).join("\n"), revision).replace(/\n$/, "").split("\n"), ...lines.slice(span.end)].join("\n")
 }
 
 /** A journal's text without a tally's entry, and without the blank line that set it apart; undefined if the journal holds no entry of the tally. */

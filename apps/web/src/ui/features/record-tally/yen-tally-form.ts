@@ -8,7 +8,8 @@ import type { SharedParlorId } from "../../../core/parlor/shared"
 import { statedExchangeOf } from "../../../core/parlor/terms"
 import * as Pachinko from "../../../core/pachinko"
 import * as Pachislot from "../../../core/pachislot"
-import type { InferredWorth, Settlement, TallySavings, TallyTold, YenTally } from "../../../core/tally/tally"
+import type { UninferredTally } from "../../../core/tally/inferred"
+import type { InferredWorth, Settlement, TallySavings, YenTally } from "../../../core/tally/tally"
 import { savingsPoolOf, savingsTermsOf, savingsTermsRead, savingsYenOf } from "../../../core/tally/savings"
 import type { PlayGameKind, PlayId } from "../../../core/play/play"
 import { Err, Ok, type Result } from "../../../core/result/result"
@@ -242,11 +243,11 @@ const readOptionalCount = (text: string, field: "jackpots"): Read<number | undef
 }
 
 /** What was told of the play beside its two sides: nothing unless its hours are said, its jackpots being told of a play whose hours are known. */
-const readTold = (form: YenTallyForm): Read<TallyTold | undefined> => {
+const readTold = (form: YenTallyForm): Read<UninferredTally["told"]> => {
   const hours = parseDecimal(form.hours)
   const jackpots = readOptionalCount(form.jackpots, "jackpots")
   if (!jackpots.ok) return jackpots
-  return Ok(form.hours === "" || !hours.ok ? undefined : { hours: hours.value, netJackpots: jackpots.value, inferred: undefined })
+  return Ok(form.hours === "" || !hours.ok ? undefined : { hours: hours.value, netJackpots: jackpots.value })
 }
 
 const problemOf = (read: Read<unknown>): readonly FieldProblem[] => (read.ok ? [] : [read.error])
@@ -265,9 +266,10 @@ const settlementTyped = (form: Pick<YenTallyForm, "settlement">): Settlement => 
  * The form read into a tally in yen, or every field that could not be
  * read. Whether the tally can be written is the core's to say afterwards.
  * The tally's id is asked for once its date is read: a tally added by hand
- * is named for the day its play was played.
+ * is named for the day its play was played. What the play was inferred to
+ * be worth no field holds, and the tally read says nothing of it.
  */
-export const readYenTallyForm = (form: YenTallyForm, parlors: readonly Parlor[], idOn: (date: IsoDate) => PlayId): Result<YenTally, readonly FieldProblem[]> => {
+export const readYenTallyForm = (form: YenTallyForm, parlors: readonly Parlor[], idOn: (date: IsoDate) => PlayId): Result<UninferredTally, readonly FieldProblem[]> => {
   const date = parseIsoDate(form.date)
   const dateRead: Read<IsoDate> = date.ok ? date : Err({ field: "date", reason: "not-a-date" })
   const parlor = readParlor(form.parlorKey, parlors)
@@ -298,7 +300,7 @@ export const readYenTallyForm = (form: YenTallyForm, parlors: readonly Parlor[],
 }
 
 /** What was told of a play, as the figures it is weighed from; none for a play whose hours are not said. */
-export const toldFiguresOf = (tally: YenTally): Pachinko.Told | undefined =>
+export const toldFiguresOf = (tally: UninferredTally): Pachinko.Told | undefined =>
   tally.told?.hours === undefined
     ? undefined
     : { hours: Number(toPlainString(tally.told.hours)), outlay: Number(toPlainString(tally.outlay)), takings: Number(toPlainString(tally.takings)), jackpots: tally.told.netJackpots }
@@ -373,6 +375,12 @@ export const termsTypedOver = (form: Pick<YenTallyForm, "gameKind"> & TermsHeld,
 /** The terms a form says for the game it is of, where they read. */
 export const termsTypedOf = (form: Pick<YenTallyForm, "gameKind" | "weighingTerms" | "medalTerms">): InferenceTerms | undefined =>
   form.gameKind === "pachinko" ? readWeighingTerms(form.weighingTerms) : readMedalTerms(form.medalTerms)
+
+/** Whether a form's terms for the game it is of come to those it opened on: ones that do not read come to none. */
+export const termsAsOpened = (form: Pick<YenTallyForm, "gameKind"> & TermsHeld, opened: TermsHeld): boolean => {
+  const [now, then] = [termsTypedOf(form), termsTypedOf({ ...opened, gameKind: form.gameKind })]
+  return now !== undefined && now.rentedPerThousand === then?.rentedPerThousand && now.exchangedPerHundred === then.exchangedPerHundred
+}
 
 /** A pachislot play's medal terms as the form holds them. */
 interface MedalTermsForm {
@@ -456,10 +464,6 @@ export const atToldOf = (form: YenTallyForm): Pachislot.AtTold | undefined => {
   if (sinceAt === undefined || since === undefined || !Number.isFinite(outlay) || read.length < ats.length) return undefined
   return read.length === 0 && since === 0 ? undefined : { sinceAt, afterReset: Pachislot.isAfterReset(history.settingChange), ats: read, since, outlay }
 }
-
-/** A tally with what its play was taken to be worth; one whose hours were not said is told of by that alone. */
-export const withInferred = (tally: YenTally, inferred: InferredWorth | undefined): YenTally =>
-  inferred === undefined && tally.told === undefined ? tally : { ...tally, told: { ...(tally.told ?? { hours: undefined, netJackpots: undefined }), inferred } }
 
 /** The terms a recorded tally was weighed on, where it was: those its savings were weighed by, else those its play was inferred on. */
 const termsWeighedOf = (tally: YenTally): Pick<InferredWorth, "tokenRental" | "tokenExchange"> | undefined => tally.savings ?? tally.told?.inferred

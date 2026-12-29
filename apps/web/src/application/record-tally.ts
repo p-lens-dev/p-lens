@@ -2,7 +2,7 @@ import { memberCan, type BookId, type MemberId } from "../core/book/book"
 import type { KeptInferenceTerms } from "../core/book/settings"
 import { withEntryFiled } from "../core/journal/filing"
 import { appendEntry, BOOK_FILES, type BookFiles } from "../core/journal/layout"
-import { renderEntry, type Entry } from "../core/journal/entry"
+import { NOTHING_BY_HAND, renderEntryKeeping, type ByHand, type Entry } from "../core/journal/entry"
 import { keptIn } from "../core/parlor/kept"
 import { parlorDeclaration } from "../core/parlor/opening"
 import { parlorsFromDeclarations, sameIdentity, type Parlor } from "../core/parlor/parlor"
@@ -11,6 +11,7 @@ import type { ParlorList } from "../core/parlor/shared"
 import type { TallyError, TallyHead, TokenTally, YenTally } from "../core/tally/tally"
 import { playLogPath } from "../core/play-log/checkpoint"
 import { pricePointsOf } from "../core/report/holdings"
+import type { RecordedTally } from "../core/report/recorded-tally"
 import { Err, Ok, andThen, mapOk, type Result } from "../core/result/result"
 import { savingsRateOf } from "../core/tally/savings"
 import { openPool } from "./parlors"
@@ -108,6 +109,9 @@ export const composedInYen =
   () =>
     mapOk(composeYenTallyEntry(tally), (entry) => ({ entry, price: undefined }))
 
+/** A recorded tally composed as its kind is. */
+export const composedAsRecorded = (recorded: RecordedTally): Composer => (recorded.type === "token" ? composedOnBookRates(recorded.tally) : composedInYen(recorded.tally))
+
 /** The book's files with the accounts an entry posts to declared, where the book lacks them: a gain in yen is written to the prize accounts, a theoretical value nobody measured to an account of its own, savings the book does not keep and tokens handed between players to theirs, and a play's time to its account in seconds, and a book made before any was has none. */
 export const withAccountsFor = (files: ProposedChange["files"], entry: Entry): ProposedChange["files"] => {
   const accounts = files[BOOK_FILES.accounts] ?? ""
@@ -136,6 +140,8 @@ interface Writing {
   readonly parlor: Parlor | undefined
   readonly compose: Composer
   readonly log: string | undefined
+  /** What a hand had written on its entry, where it had one before. */
+  readonly byHand: ByHand
 }
 
 /** What writing a tally does to a book, as the book stands at the moment of writing; the tally is asked for once the parlors the book keeps are known. */
@@ -144,10 +150,10 @@ const changeWriting = async (journal: JournalAccess, stored: StoredBook, writing
   return andThen(fromHledger(accounts), (declared) =>
     andThen(fromHledger(prices), (directives) => {
       const kept = parlorsFromDeclarations(declared)
-      const { head, parlor, compose, log } = writingAmong(kept)
+      const { head, parlor, compose, log, byHand } = writingAmong(kept)
       return mapOk(fromTally(compose(pricePointsOf(directives))), ({ entry, price }): ProposedChange => ({
         files: {
-          ...withEntryFiled(withPrice(withAccountsFor(withParlorDeclaredFor(stored.files, kept, head, parlor), entry), price), entry.date, renderEntry(entry)),
+          ...withEntryFiled(withPrice(withAccountsFor(withParlorDeclaredFor(stored.files, kept, head, parlor), entry), price), entry.date, renderEntryKeeping(entry, byHand)),
           ...(log === undefined ? {} : { [playLogPath(head.gameKind, head.id)]: log }),
         },
         intent: { type: "play-recorded", playId: head.id, description: entry.description, theoreticalValue: head.theoreticalValue },
@@ -156,8 +162,8 @@ const changeWriting = async (journal: JournalAccess, stored: StoredBook, writing
   )
 }
 
-const writeTally = (session: BookSession, bookId: BookId, head: TallyHead, parlor: Parlor | undefined, compose: Composer, log: string | undefined): Promise<Outcome<CommitId>> =>
-  session.write(bookId, (journal, stored) => changeWriting(journal, stored, () => ({ head, parlor, compose, log })))
+const writeTally = (session: BookSession, bookId: BookId, head: TallyHead, parlor: Parlor | undefined, compose: Composer, log: string | undefined, byHand: ByHand): Promise<Outcome<CommitId>> =>
+  session.write(bookId, (journal, stored) => changeWriting(journal, stored, () => ({ head, parlor, compose, log, byHand })))
 
 /**
  * Write one tally in tokens into the book as one entry and one commit, with its play's log
@@ -166,7 +172,7 @@ const writeTally = (session: BookSession, bookId: BookId, head: TallyHead, parlo
  * a day the book has no rate for is given the pool's first, in the same commit.
  */
 export const recordTokenTally = (session: BookSession, bookId: BookId, tally: TokenTally, log?: string): Promise<Outcome<CommitId>> =>
-  writeTally(session, bookId, tally, tally.parlor, composedOnBookRates(tally), log)
+  writeTally(session, bookId, tally, tally.parlor, composedOnBookRates(tally), log, NOTHING_BY_HAND)
 
 /**
  * A tally in yen made ready to be written: where it moves a parlor's
@@ -184,7 +190,13 @@ export const withSavingsPoolOpened = async (session: BookSession, bookId: BookId
 /** Write one tally kept in yen into the book, as one entry and one commit, with its play's log when there is one; the savings it moves at a parlor are opened there first (`withSavingsPoolOpened`). */
 export const recordYenTally = async (session: BookSession, bookId: BookId, tally: YenTally, log?: string): Promise<Outcome<CommitId>> => {
   const ready = await withSavingsPoolOpened(session, bookId, tally)
-  return ready.ok ? writeTally(session, bookId, ready.value, ready.value.parlor, composedInYen(ready.value), log) : ready
+  return ready.ok ? writeTally(session, bookId, ready.value, ready.value.parlor, composedInYen(ready.value), log, NOTHING_BY_HAND) : ready
+}
+
+/** Write a tally another book had into this one, as `recordTokenTally` and `recordYenTally` write one, with what a hand had written on its entry there. */
+export const recordMovedTally = async (session: BookSession, bookId: BookId, moved: RecordedTally, log: string | undefined, byHand: ByHand): Promise<Outcome<CommitId>> => {
+  const ready = moved.type === "yen" ? mapOk(await withSavingsPoolOpened(session, bookId, moved.tally), (tally): RecordedTally => ({ type: "yen", tally })) : Ok(moved)
+  return ready.ok ? writeTally(session, bookId, ready.value.tally, ready.value.tally.parlor, composedAsRecorded(ready.value), log, byHand) : ready
 }
 
 /** Whether a book has a tally, or ever had it, or had a correction made: its activity names every tally recorded in it for good, one since taken out included, and every correction a program posted. */
@@ -209,7 +221,7 @@ export const recordPostedTally = async (session: BookSession, bookId: BookId, po
       ? Err({ type: "tally-in-book" })
       : changeWriting(journal, stored, (kept) => {
           const parlor = tally.parlor === undefined ? undefined : keptIn(kept, list)(tally.parlor, tally.savings?.pool)
-          return { head: tally, parlor, compose: composedInYen({ ...tally, parlor }), log: undefined }
+          return { head: tally, parlor, compose: composedInYen({ ...tally, parlor }), log: undefined, byHand: NOTHING_BY_HAND }
         }),
   )
 }

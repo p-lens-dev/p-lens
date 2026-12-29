@@ -6,8 +6,9 @@ import type { SharedParlorId } from "../../src/core/parlor/shared"
 import type { PlayId } from "../../src/core/play/play"
 import * as Pachinko from "../../src/core/pachinko"
 import * as Pachislot from "../../src/core/pachislot"
+import { inferredStanding, withInferred } from "../../src/core/tally/inferred"
 import type { YenTally } from "../../src/core/tally/tally"
-import { atToldOf, emptyYenTallyForm, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, termsTypedOf, termsTypedOver, withDayParlor, withInferred, withLastTerms, withReportedRates, yenTallyFormOf, HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, readYenTallyForm, resultOfYenTally, savingsLeftOver, cameOfNothing } from "../../src/ui/features/record-tally/yen-tally-form"
+import { atToldOf, emptyYenTallyForm, medalTermsFormOf, pachislotToldOf, readMedalTerms, readWeighingTerms, termsAsOpened, termsTypedOf, termsTypedOver, withDayParlor, withLastTerms, withReportedRates, yenTallyFormOf, HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, readYenTallyForm, resultOfYenTally, savingsLeftOver, cameOfNothing } from "../../src/ui/features/record-tally/yen-tally-form"
 import { MALEHAN, dec } from "../support/values"
 
 const ID = "new" as PlayId
@@ -211,5 +212,17 @@ describe("the tally form", () => {
     expect(yenTallyFormOf(pachislot, kept).medalTerms).toEqual({ rentedPerThousand: "47", exchangedPerHundred: "5.6" })
     expect(yenTallyFormOf({ ...tally, gameKind: "pachislot" }, {}).medalTerms).toEqual({ rentedPerThousand: "46", exchangedPerHundred: "5.6" })
     expect(medalTermsFormOf({ rentedPerThousand: 46, exchangedPerHundred: 5.15 })).toEqual({ rentedPerThousand: "46", exchangedPerHundred: "5.15" })
+  })
+
+  test("set right, leaves what its play was inferred to be worth standing until what that was weighed from is changed", () => {
+    const inferred = { value: dec("4321"), formulaId: "f", tokenRental: dec("4"), tokenExchange: dec("28"), spinPerformance: undefined }
+    const tally: YenTally = { id: ID, date: "2026-12-28" as IsoDate, parlor: undefined, gameKind: "pachinko", machine: "流星", cabinetNumber: "7", outlay: dec("15000"), takings: dec("3000"), settlement: { type: "cash-and-prizes" }, theoreticalValue: undefined, told: { hours: dec("3"), netJackpots: 5, inferred } }
+    const opened = yenTallyFormOf(tally, {})
+    const standing = (changed: Partial<typeof opened>) => ((read) => (read.ok ? inferredStanding(tally, read.value) : "unread"))(readYenTallyForm({ ...opened, ...changed }, [MALEHAN], () => ID))
+    for (const changed of [{}, { cabinetNumber: "8" }, { userMemo: "角台" }, { date: "2026-12-27" }, { outlay: "15,000" }]) expect(standing(changed)).toEqual(inferred)
+    for (const changed of [{ machine: "剣豪" }, { outlay: "16000" }, { takings: "0" }, { hours: "4" }, { jackpots: "6" }, { theoreticalValue: "100" }]) expect(standing(changed)).toBeUndefined()
+    expect(termsAsOpened(opened, opened)).toBe(true)
+    expect(termsAsOpened({ ...opened, weighingTerms: { ...opened.weighingTerms, exchangedPerHundred: "27.5" } }, opened)).toBe(false)
+    expect(termsAsOpened({ ...opened, medalTerms: { ...opened.medalTerms, exchangedPerHundred: "6" } }, opened)).toBe(true)
   })
 })

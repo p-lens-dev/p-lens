@@ -3,7 +3,8 @@ import { tokenCommodity } from "../core/commodity/commodity"
 import type { Parlor, SavingsPool } from "../core/parlor/parlor"
 import { tokenKindOf } from "../core/play/play"
 import { playLogPath } from "../core/play-log/checkpoint"
-import { withoutTallyFiled } from "../core/journal/filing"
+import { byHandElsewhere, byHandIn } from "../core/journal/by-hand"
+import { tallyEntryFiled, withoutTallyFiled } from "../core/journal/filing"
 import type { RecordedTally } from "../core/report/recorded-tally"
 import { Err, Ok, andThen } from "../core/result/result"
 import type { PlayId } from "../core/play/play"
@@ -14,9 +15,9 @@ import { tallyTerm } from "../hledger/query/terms"
 import type { CommitId } from "../history/port/history-port"
 import type { BookSession, ProposedChange } from "./book-session"
 import type { Outcome } from "./errors"
-import { fromHledger } from "./lift"
+import { fromHledger, fromTally } from "./lift"
 import { openPool } from "./parlors"
-import { recordTokenTally, recordYenTally } from "./record-tally"
+import { composedAsRecorded, recordMovedTally } from "./record-tally"
 import { loadRecordedTally } from "./revise-tally"
 
 /**
@@ -57,8 +58,8 @@ const takenOut = (session: BookSession, from: BookId, head: TallyHead): Promise<
   )
 
 /**
- * Move a recorded tally, as it was set right, into another of the person's
- * books, whole: written into that book first — the pool it needs opened
+ * Move a recorded tally into another of the person's books, whole, with
+ * what a hand wrote on its entry: written into that book first — the pool it needs opened
  * there, a copy of its play's log beside it — and only then taken out of
  * the one it was in, so that a move cut short leaves it in both, never in
  * neither. A
@@ -67,18 +68,20 @@ const takenOut = (session: BookSession, from: BookId, head: TallyHead): Promise<
  */
 export const moveTally = async (session: BookSession, from: BookId, to: BookId, moved: RecordedTally, prices: readonly PricePoint[]): Promise<Outcome<CommitId>> => {
   const head: TallyHead = moved.tally
-  const there = await holds(session, to, head)
-  if (!there.ok) return there
-  if (there.value) return Err({ type: "tally-in-book" })
+  const held = await holds(session, to, head)
+  if (!held.ok) return held
+  if (held.value) return Err({ type: "tally-in-book" })
   const stored = await session.stored(from)
   if (!stored.ok) return stored
+  const text = tallyEntryFiled(stored.value.files, head.id)
+  if (text === undefined) return Err({ type: "tally-missing" })
+  const was = fromTally(composedAsRecorded(moved)(prices))
+  if (!was.ok) return was
   const log = stored.value.files[playLogPath(head.gameKind, head.id)]
   const parlor = await parlorThere(session, to, moved, prices)
   if (!parlor.ok) return parlor
-  const written =
-    moved.type === "token"
-      ? await recordTokenTally(session, to, { ...moved.tally, parlor: parlor.value ?? moved.tally.parlor }, log)
-      : await recordYenTally(session, to, { ...moved.tally, parlor: parlor.value }, log)
+  const there: RecordedTally = moved.type === "token" ? { type: "token", tally: { ...moved.tally, parlor: parlor.value ?? moved.tally.parlor } } : { type: "yen", tally: { ...moved.tally, parlor: parlor.value } }
+  const written = await recordMovedTally(session, to, there, log, byHandElsewhere(byHandIn(text, was.value.entry)))
   return written.ok ? takenOut(session, from, head) : written
 }
 

@@ -165,6 +165,7 @@ export function ReviseTallyView(props: { readonly place: Place; readonly bookId:
                           submissions={offered.submissions()}
                           bookId={props.bookId}
                           initial={yenTallyFormOf(recorded.tally, found.context.inferenceTerms)}
+                          recorded={recorded.tally}
                           playIdOn={() => props.playId}
                           aside={aside()}
                           words={REVISING}

@@ -1,6 +1,6 @@
 import { memberCan, type BookId, type MemberId } from "../core/book/book"
 import type { Decimal } from "../core/decimal/decimal"
-import { renderEntry } from "../core/journal/entry"
+import type { Entry } from "../core/journal/entry"
 import { parlorsFromDeclarations, type Parlor } from "../core/parlor/parlor"
 import { withoutTallyFiled, withTallyFiled } from "../core/journal/filing"
 import { isPosted } from "../core/tally/aside"
@@ -18,13 +18,14 @@ import { Err, Ok, andThen, mapOk } from "../core/result/result"
 import { accountsRequest, talliesRequest, pricesRequest } from "../hledger/query/requests"
 import type { JournalAccess } from "../hledger/client/client"
 import { tallyTerm } from "../hledger/query/terms"
+import type { PricePoint } from "../core/valuation/valuation"
 import type { CommitId } from "../history/port/history-port"
 import type { BookSession, ProposedChange } from "./book-session"
 import type { Outcome } from "./errors"
 import { fromHledger, fromTally } from "./lift"
 import { keptInferenceTermsOf } from "./inference-terms"
 import { openPool } from "./parlors"
-import { composedInYen, composedOnBookRates, hasEverHad, withAccountsFor, withPrice, withParlorDeclaredFor, withSavingsPoolOpened, type ComposedTally, type Composer, type RecordingContext } from "./record-tally"
+import { composedAsRecorded, composedInYen, composedOnBookRates, hasEverHad, withAccountsFor, withPrice, withParlorDeclaredFor, withSavingsPoolOpened, type ComposedTally, type Composer, type RecordingContext } from "./record-tally"
 import { askUserTags } from "./user-tags"
 
 /** A recorded tally as it is set right: what the book knows before anything is typed, and the tally read back from its entry. */
@@ -70,9 +71,17 @@ const logAfter = (files: ProposedChange["files"], head: TallyHead, parlor: Parlo
   return kept === undefined ? undefined : withParlorInHead(kept, parlor === undefined ? undefined : { name: parlor.name, identity: parlor.identity })
 }
 
-/** The book's files with a tally's entry put in place of the one it has, if it has one, and the rate its day lacked beside it. */
-const revised = (files: ProposedChange["files"], head: TallyHead, parlor: Parlor | undefined, { entry, price }: ComposedTally, given: string | undefined, correctionId?: string): Outcome<ProposedChange> => {
-  const filed = withTallyFiled(withPrice(withAccountsFor(files, entry), price), head.id, entry.date, renderEntry(entry))
+/** A tally's entry as the app writes what the book has of it now, which is what tells a hand's writing on it apart: none for a tally no form wrote, whose entry is a hand's to set right. */
+const entryBefore = async (journal: JournalAccess, id: PlayId, parlors: readonly Parlor[], prices: readonly PricePoint[]): Promise<Outcome<Entry>> =>
+  andThen(fromHledger(await journal.ask(talliesRequest(tallyTerm(id), { limit: 1, offset: 0 }))), ({ items: [transaction] }): Outcome<Entry> => {
+    if (transaction === undefined) return Err({ type: "tally-missing" })
+    const recorded = recordedTallyOf(transaction, parlors)
+    return recorded === undefined ? Err({ type: "tally-unreadable" }) : mapOk(fromTally(composedAsRecorded(recorded)(prices)), ({ entry }) => entry)
+  })
+
+/** The book's files with a tally's entry put in place of the one it has, what a hand wrote on that kept, and the rate its day lacked beside it. */
+const revised = (files: ProposedChange["files"], head: TallyHead, parlor: Parlor | undefined, was: Entry, { entry, price }: ComposedTally, given: string | undefined, correctionId?: string): Outcome<ProposedChange> => {
+  const filed = withTallyFiled(withPrice(withAccountsFor(files, entry), price), head.id, { was, now: entry })
   const log = logAfter(files, head, parlor, given)
   return filed === undefined
     ? Err({ type: "tally-missing" })
@@ -81,17 +90,19 @@ const revised = (files: ProposedChange["files"], head: TallyHead, parlor: Parlor
 
 const revise = (session: BookSession, bookId: BookId, head: TallyHead, parlor: Parlor | undefined, compose: Composer, log: string | undefined): Promise<Outcome<CommitId>> =>
   session.write(bookId, async (journal, stored) => {
-    const [accounts, prices] = await Promise.all([journal.ask(accountsRequest), journal.ask(pricesRequest(""))])
-    return andThen(fromHledger(accounts), (declared) =>
-      andThen(fromHledger(prices), (directives) =>
-        andThen(fromTally(compose(pricePointsOf(directives))), (composed) => revised(withParlorDeclaredFor(stored.files, parlorsFromDeclarations(declared), head, parlor), head, parlor, composed, log)),
-      ),
+    const [accounts, directives] = await Promise.all([journal.ask(accountsRequest), journal.ask(pricesRequest(""))])
+    const kept = mapOk(fromHledger(accounts), parlorsFromDeclarations)
+    if (!kept.ok) return kept
+    const prices = mapOk(fromHledger(directives), pricePointsOf)
+    if (!prices.ok) return prices
+    return andThen(await entryBefore(journal, head.id, kept.value, prices.value), (was) =>
+      andThen(fromTally(compose(prices.value)), (composed) => revised(withParlorDeclaredFor(stored.files, kept.value, head, parlor), head, parlor, was, composed, log)),
     )
   })
 
 /**
- * Set a recorded tally right: its entry written anew where it stands, as
- * one commit. A rental is split at the book's rate for the day the tally now
+ * Set a recorded tally right: its entry written anew where it stands, what a
+ * hand wrote on it kept, as one commit. One no form wrote is refused. A rental is split at the book's rate for the day the tally now
  * says, as it is when a tally is recorded, and a day moved to before any rate
  * the book has is given the pool's first. Its log is left as it is unless
  * one is given: a play recorded again from its readings, set right since,
@@ -134,9 +145,9 @@ export const correctPostedTally = async (session: BookSession, bookId: BookId, c
     const [accounts, prices, after] = await Promise.all([journal.ask(accountsRequest), journal.ask(pricesRequest("")), correctedIn(journal, correction, list)])
     return andThen(fromHledger(accounts), (declared) =>
       andThen(fromHledger(prices), (directives) =>
-        andThen(after, (tally) =>
+        andThen(after, ({ was, tally }) =>
           andThen(fromTally(composedInYen(tally)(pricePointsOf(directives))), (composed) =>
-            revised(withParlorDeclaredFor(stored.files, parlorsFromDeclarations(declared), tally, tally.parlor), tally, tally.parlor, composed, undefined, correction.id),
+            revised(withParlorDeclaredFor(stored.files, parlorsFromDeclarations(declared), tally, tally.parlor), tally, tally.parlor, was, composed, undefined, correction.id),
           ),
         ),
       ),
@@ -144,17 +155,17 @@ export const correctPostedTally = async (session: BookSession, bookId: BookId, c
   })
 }
 
-/** A posted tally as a correction leaves it, read back from its entry as the book has it now: not found where no program posted it, and none a correction can make where it holds what one cannot set right. */
-const correctedIn = async (journal: JournalAccess, { playId, changes }: TallyCorrection, list: Pick<ParlorList, "parlors" | "merged">): Promise<Outcome<YenTally>> => {
+/** A posted tally's entry as the app writes what the book has, and the tally as a correction leaves it, read back from its entry as the book has it now: not found where no program posted it, and none a correction can make where it holds what one cannot set right. */
+const correctedIn = async (journal: JournalAccess, { playId, changes }: TallyCorrection, list: Pick<ParlorList, "parlors" | "merged">): Promise<Outcome<{ readonly was: Entry; readonly tally: YenTally }>> => {
   const [accounts, entries] = await Promise.all([journal.ask(accountsRequest), journal.ask(talliesRequest(tallyTerm(playId), { limit: 1, offset: 0 }))])
   return andThen(fromHledger(accounts), (declared) =>
-    andThen(fromHledger(entries), ({ items: [transaction] }): Outcome<YenTally> => {
+    andThen(fromHledger(entries), ({ items: [transaction] }): Outcome<{ readonly was: Entry; readonly tally: YenTally }> => {
       if (transaction === undefined || !isPosted(transaction.ttags)) return Err({ type: "tally-missing" })
       const parlors = parlorsFromDeclarations(declared)
       const recorded = recordedTallyOf(transaction, parlors)
       if (recorded === undefined) return Err({ type: "tally-unreadable" })
       const tally = recorded.type === "yen" ? corrected(recorded.tally, { ...changes, ...(changes.parlor === undefined ? {} : { parlor: keptIn(parlors, list)(changes.parlor) }) }) : undefined
-      return tally === undefined ? Err({ type: "tally-uncorrectable" }) : Ok(tally)
+      return tally === undefined ? Err({ type: "tally-uncorrectable" }) : mapOk(fromTally(composedAsRecorded(recorded)([])), ({ entry }) => ({ was: entry, tally }))
     }),
   )
 }
@@ -163,7 +174,7 @@ const correctedIn = async (journal: JournalAccess, { playId, changes }: TallyCor
 const withCorrectedPoolOpened = async (session: BookSession, bookId: BookId, correction: TallyCorrection, list: Pick<ParlorList, "parlors" | "merged">): Promise<Outcome<void>> => {
   const after = await session.read(bookId, async (journal, stored) => (hasEverHad(stored.files, correction.id) ? Ok(undefined) : correctedIn(journal, correction, list)))
   if (!after.ok || after.value === undefined) return Ok(undefined)
-  const opened = await withSavingsPoolOpened(session, bookId, after.value)
+  const opened = await withSavingsPoolOpened(session, bookId, after.value.tally)
   return opened.ok ? Ok(undefined) : opened
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import type { IsoDate } from "../../src/core/calendar/calendar"
 import { entryDaysOf, includingYear, isTransactionsFile, withEntriesFiled, withEntryFiled, withoutTallyFiled, withTallyFiled, yearFileOf } from "../../src/core/journal/filing"
+import type { Entry } from "../../src/core/journal/entry"
 import { appendEntry, BOOK_FILES, type BookFiles } from "../../src/core/journal/layout"
 import type { PlayId } from "../../src/core/play/play"
 
@@ -9,7 +10,7 @@ const day = (text: string): IsoDate => text as IsoDate
 
 const MAIN = "; a book\n\ninclude accounts.journal\ninclude prices.journal\n"
 
-const tally = (date: string, id: string, yen = "-1000"): string => `${date} 店 | 機種  ; play-id: ${id}\n    資産:現金  ${yen} JPY\n    費用:遊技\n`
+const tally = (date: string, id: string): string => `${date} 店 | 機種  ; play-id: ${id}\n    資産:現金  -1000 JPY\n    費用:遊技\n`
 
 describe("the file a transaction is kept in", () => {
   test("is its day's year's, and a book's transactions are the years' alone", () => {
@@ -59,6 +60,12 @@ describe("an entry filed", () => {
   })
 })
 
+const entry = (date: IsoDate, id: string): Entry => ({ date, description: "店 | 機種", tags: [["play-id", id]], postings: [{ account: "費用:遊技", kind: "balancing" }] })
+
+const revision = (id: string, was: IsoDate, now: IsoDate) => ({ was: entry(was, id), now: entry(now, id) })
+
+const written = (date: string, id: string): string => `${date} 店 | 機種  ; play-id: ${id}\n    費用:遊技\n`
+
 describe("a tally's entry written anew", () => {
   const filed = withEntriesFiled(
     { [BOOK_FILES.main]: MAIN },
@@ -66,18 +73,18 @@ describe("a tally's entry written anew", () => {
   )
 
   test("stays where it stood in its year, every other line as it was", () => {
-    const revised = withTallyFiled(filed, "t0" as PlayId, day("2026-03-02"), tally("2026-03-02", "t0", "-2000"))
-    expect(revised?.["transactions/2026.journal"]).toBe(appendEntry(tally("2026-03-02", "t0", "-2000"), tally("2026-04-01", "t1")))
+    const revised = withTallyFiled(filed, "t0" as PlayId, revision("t0", day("2026-03-01"), day("2026-03-02")))
+    expect(revised?.["transactions/2026.journal"]).toBe(appendEntry(written("2026-03-02", "t0"), tally("2026-04-01", "t1")))
   })
 
   test("moves to its new year's file where its day moved to another year", () => {
-    const revised = withTallyFiled(filed, "t1" as PlayId, day("2025-04-01"), tally("2025-04-01", "t1"))
-    expect([revised?.["transactions/2026.journal"], revised?.["transactions/2025.journal"]]).toEqual([tally("2026-03-01", "t0"), tally("2025-04-01", "t1")])
+    const revised = withTallyFiled(filed, "t1" as PlayId, revision("t1", day("2026-04-01"), day("2025-04-01")))
+    expect([revised?.["transactions/2026.journal"], revised?.["transactions/2025.journal"]]).toEqual([tally("2026-03-01", "t0"), written("2025-04-01", "t1")])
     expect(revised?.[BOOK_FILES.main]).toContain("include transactions/2025.journal\ninclude transactions/2026.journal\n")
   })
 
   test("is none, and so is one taken out, where no file holds the tally", () => {
-    expect(withTallyFiled(filed, "nowhere" as PlayId, day("2026-01-01"), tally("2026-01-01", "nowhere"))).toBeUndefined()
+    expect(withTallyFiled(filed, "nowhere" as PlayId, revision("nowhere", day("2026-01-01"), day("2026-01-01")))).toBeUndefined()
     expect(withoutTallyFiled(filed, "nowhere" as PlayId)).toBeUndefined()
     expect(withoutTallyFiled(filed, "t0" as PlayId)?.["transactions/2026.journal"]).toBe(tally("2026-04-01", "t1"))
   })

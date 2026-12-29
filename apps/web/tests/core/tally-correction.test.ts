@@ -41,6 +41,10 @@ describe("a tally corrected", () => {
     expect(corrected({ ...TALLY, told: { hours: undefined, netJackpots: undefined, inferred: INFERRED } }, { takings: yen(1) })?.told).toBeUndefined()
   })
 
+  test("keeps what it was inferred to be worth where the correction says again what the book has", () => {
+    expect(corrected(TALLY, { outlay: yen(20000), hours: yen(3), cabinetNumber: "13" })?.told).toEqual(TALLY.told as NonNullable<YenTally["told"]>)
+  })
+
   test("is refused where it holds tokens a correction cannot set right", () => {
     expect(corrected({ ...TALLY, handed: yen(100) }, { outlay: yen(1) })).toBeUndefined()
     expect(corrected({ ...TALLY, settlement: { type: "off-book-savings", cash: yen(100) } }, { outlay: yen(1) })).toBeUndefined()

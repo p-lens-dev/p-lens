@@ -2,8 +2,9 @@ import type { IsoDate } from "../calendar/calendar"
 import { ZERO, isZero, type Decimal } from "../decimal/decimal"
 import type { Parlor } from "../parlor/parlor"
 import type { PlayGameKind, PlayId } from "../play/play"
+import { inferredStanding, withInferred, type UninferredTally } from "./inferred"
 import { savingsPoolOf } from "./savings"
-import type { TallySavings, TallyTold, YenTally } from "./tally"
+import type { TallySavings, YenTally } from "./tally"
 
 /** What a correction says otherwise of a tally: whatever it leaves out stays as the book has it. */
 export interface TallyChanges {
@@ -48,15 +49,10 @@ const beyond = (tally: YenTally, { date, machine, parlor }: TallyChanges): boole
   tally.settlement?.type === "off-book-exchanged" ||
   (tally.savings !== undefined && (date !== undefined || parlor !== undefined || (machine !== undefined && machine.gameKind !== tally.gameKind)))
 
-/** What was told of a play, once its tally is corrected: its hours as the correction says them, where it does; what it was inferred to be worth goes with the machine, the two sides and the hours it was weighed from, and its jackpots with the game they were counted on. */
-const toldAfter = (tally: YenTally, { machine, outlay, takings, hours }: TallyChanges): TallyTold | undefined => {
-  if (tally.told === undefined && hours === undefined) return undefined
-  const told: TallyTold = {
-    hours: hours ?? tally.told?.hours,
-    netJackpots: machine === undefined || machine.gameKind === tally.gameKind ? tally.told?.netJackpots : undefined,
-    inferred: machine === undefined && outlay === undefined && takings === undefined && hours === undefined ? tally.told?.inferred : undefined,
-  }
-  return told.hours === undefined && told.inferred === undefined ? undefined : told
+/** What was told of a play, once its tally is corrected: its hours as the correction says them, where it does, and its jackpots with the game they were counted on; nothing where its hours are not said. */
+const toldAfter = (tally: YenTally, { machine, hours: said }: TallyChanges): UninferredTally["told"] => {
+  const hours = said ?? tally.told?.hours
+  return hours === undefined ? undefined : { hours, netJackpots: machine === undefined || machine.gameKind === tally.gameKind ? tally.told?.netJackpots : undefined }
 }
 
 /** The savings a tally moves once corrected: those the correction says put over those the book has, on the terms it says, of the pool they name at the parlor the tally is at then; none where they move nothing any way. */
@@ -70,7 +66,7 @@ const savingsAfter = (tally: YenTally, said: SavingsChanges | undefined, parlor:
   return { drawn, deposited, redeemed, ...terms, pool: parlor === undefined ? undefined : savingsPoolOf(gameKind, terms) }
 }
 
-/** A tally as a correction leaves it: what it says put in place, and everything else — a person's own hand since included — as it was. None where the tally holds what a correction cannot set right. */
+/** A tally as a correction leaves it: what it says put in place, and everything else — a person's own hand since included — as it was, what it was inferred to be worth while that stands (`inferredStanding`). None where the tally holds what a correction cannot set right. */
 export const corrected = (tally: YenTally, changes: TallyChanges): YenTally | undefined => {
   if (beyond(tally, changes)) return undefined
   const { machine, hours: _hours, savings: said, ...rest } = changes
@@ -78,5 +74,6 @@ export const corrected = (tally: YenTally, changes: TallyChanges): YenTally | un
   const gameKind = machine?.gameKind ?? tally.gameKind
   const savings = savingsAfter(tally, said, parlor, gameKind)
   const { savings: _was, ...kept } = tally
-  return { ...kept, ...rest, ...(machine === undefined ? {} : { machine: machine.name, gameKind }), told: toldAfter(tally, changes), ...(savings === undefined ? {} : { savings }) }
+  const after: UninferredTally = { ...kept, ...rest, ...(machine === undefined ? {} : { machine: machine.name, gameKind }), told: toldAfter(tally, changes), ...(savings === undefined ? {} : { savings }) }
+  return withInferred(after, inferredStanding(tally, after))
 }

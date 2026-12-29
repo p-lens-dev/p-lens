@@ -1,6 +1,6 @@
 import type { IsoDate } from "../calendar/calendar"
 import type { PlayId } from "../play/play"
-import { withoutTallyEntry, withTallyEntry } from "../tally/in-journal"
+import { revisedText, tallyEntryIn, withoutTallyEntry, withTallyEntry, type Revision } from "../tally/in-journal"
 import { appendEntry, BOOK_FILES, prependEntry, type BookFiles } from "./layout"
 
 /**
@@ -66,19 +66,24 @@ const holding = (files: BookFiles, id: PlayId): string | undefined =>
     .filter(isTransactionsFile)
     .find((path) => withoutTallyEntry(files[path] ?? "", id) !== undefined)
 
+/** A tally's entry as a book's files have it; none where no file of the book's transactions holds it. */
+export const tallyEntryFiled = (files: BookFiles, id: PlayId): string | undefined => ((path) => (path === undefined ? undefined : tallyEntryIn(files[path] ?? "", id)))(holding(files, id))
+
 /**
- * A book's files with a tally's entry written anew: where it stands, if its
+ * A book's files with a tally's entry set right, what a hand wrote on it kept: where it stands, if its
  * day is still of that file's year — every other line as it was — or else
  * taken out of where it stood and written at the end of its new year's file. None where no file of the book's
  * transactions holds it.
  */
-export const withTallyFiled = (files: BookFiles, id: PlayId, date: IsoDate, entry: string): BookFiles | undefined => {
+export const withTallyFiled = (files: BookFiles, id: PlayId, revision: Revision): BookFiles | undefined => {
   const path = holding(files, id)
-  if (path === undefined) return undefined
+  const before = tallyEntryFiled(files, id)
+  if (path === undefined || before === undefined) return undefined
+  const { date } = revision.now
   const stays = path === yearFileOf(date)
-  const text = stays ? withTallyEntry(files[path] ?? "", id, entry) : withoutTallyEntry(files[path] ?? "", id)
+  const text = stays ? withTallyEntry(files[path] ?? "", id, revision) : withoutTallyEntry(files[path] ?? "", id)
   if (text === undefined) return undefined
-  return stays ? { ...files, [path]: text } : withEntryFiled({ ...files, [path]: text }, date, entry)
+  return stays ? { ...files, [path]: text } : withEntryFiled({ ...files, [path]: text }, date, revisedText(before, revision))
 }
 
 /** A book's files without a tally's entry, wherever it stood; none where no file of the book's transactions holds it. */
