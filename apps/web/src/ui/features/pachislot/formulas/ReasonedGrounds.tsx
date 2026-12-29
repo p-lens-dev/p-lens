@@ -11,7 +11,7 @@ import { Loaded } from "../../../primitives/states"
 import { groundsLines, groundsStanding, type GroundsPart, type GroundsTone } from "../../../wording/pachislot/grounds"
 import { GroundsText } from "./GroundsText"
 
-const MARKS: Readonly<Record<GroundsTone, string>> = { plain: "", holds: "✓ ", fails: "✗ ", unverified: "？ ", odd: "△ " }
+const MARKS: Readonly<Record<GroundsTone, string>> = { plain: "", holds: "✓ ", fails: "✗ ", unverified: "", odd: "△ " }
 
 /** A line of grounds in its tone's colour, with its mark before it and its figures in bold. */
 function Toned(props: { readonly tone: GroundsTone; readonly parts: readonly GroundsPart[] }): JSX.Element {
@@ -21,7 +21,7 @@ function Toned(props: { readonly tone: GroundsTone; readonly parts: readonly Gro
         "text-text-secondary": props.tone === "plain",
         "text-positive": props.tone === "holds",
         "text-negative": props.tone === "fails",
-        "text-text-muted": props.tone === "unverified",
+        "text-unverified": props.tone === "unverified",
         "text-warning": props.tone === "odd",
       }}
     >

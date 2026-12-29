@@ -10,7 +10,7 @@ import { useApp } from "../../../context"
 import { Loaded } from "../../../primitives/states"
 import { groundsLines, groundsStanding, type GroundsTone } from "../../../wording/pachinko/grounds"
 
-const MARKS: Readonly<Record<GroundsTone, string>> = { plain: "", holds: "✓ ", fails: "✗ ", unverified: "？ ", odd: "△ " }
+const MARKS: Readonly<Record<GroundsTone, string>> = { plain: "", holds: "✓ ", fails: "✗ ", unverified: "", odd: "△ " }
 
 /** A line of grounds in its tone's colour, with its mark before it. */
 function Toned(props: { readonly tone: GroundsTone; readonly text: string }): JSX.Element {
@@ -20,7 +20,7 @@ function Toned(props: { readonly tone: GroundsTone; readonly text: string }): JS
         "text-text-secondary": props.tone === "plain",
         "text-positive": props.tone === "holds",
         "text-negative": props.tone === "fails",
-        "text-text-muted": props.tone === "unverified",
+        "text-unverified": props.tone === "unverified",
         "text-warning": props.tone === "odd",
       }}
     >

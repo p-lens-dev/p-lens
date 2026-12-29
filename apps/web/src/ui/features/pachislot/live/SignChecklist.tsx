@@ -38,7 +38,7 @@ export function SignChecklist(props: {
           type="button"
           aria-expanded={open()}
           onClick={() => setOpen((was) => !was)}
-          class="flex items-center gap-1.5 self-center rounded-full bg-surface-2 py-1 pl-3 pr-2 text-xs font-semibold text-text-secondary ring-1 ring-border hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring"
+          class="flex items-center gap-1.5 self-center rounded-full bg-surface-2 py-1 pl-3 pr-2 text-xs font-semibold text-text-secondary ring-1 ring-current/80 hover:bg-surface-3 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring"
         >
           確定演出
           <span class="font-normal tabular-nums text-text-muted">

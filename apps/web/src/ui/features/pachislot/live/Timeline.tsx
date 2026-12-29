@@ -201,7 +201,7 @@ export function Timeline(props: {
               >
                 <button
                   type="button"
-                  class={cn(shape(), "hover:bg-surface-3/40", props.revising === row.step && "bg-warning/10 ring-1 ring-warning/50", inSpan(press.span(), row.step) && "bg-accent/30")}
+                  class={cn(shape(), "hover:bg-surface-3/40", strip() && "border border-text-secondary/80", props.revising === row.step && "bg-warning/10 ring-1 ring-warning/50", inSpan(press.span(), row.step) && "bg-accent/30")}
                   aria-label={`${formatCount(row.checkpoint.spins)}Gの記録を修正`}
                   onClick={() => {
                     if (row.step === undefined || press.wasHeld() || props.onRevise === undefined) return

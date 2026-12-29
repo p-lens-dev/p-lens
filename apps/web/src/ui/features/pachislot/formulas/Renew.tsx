@@ -10,7 +10,7 @@ import { remadeIn } from "./remaking"
 /** One of the two figures a person may have in hand, with what is made of it. */
 function Choice(props: { readonly icon: string; readonly figures: string; readonly makes: string; readonly onPress: () => void }): JSX.Element {
   return (
-    <button type="button" onClick={() => props.onPress()} class="flex items-center gap-3 rounded-lg border border-border px-3 py-2 text-left hover:bg-surface-3">
+    <button type="button" onClick={() => props.onPress()} class="flex items-center gap-3 rounded-lg border border-text-secondary/80 px-3 py-2 text-left hover:bg-surface-3">
       <span class="text-xl" aria-hidden="true">
         {props.icon}
       </span>

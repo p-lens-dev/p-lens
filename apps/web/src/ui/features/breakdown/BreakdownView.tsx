@@ -62,7 +62,7 @@ function GroupFigure(props: { readonly label: string; readonly spaced?: boolean;
  */
 export function GroupRow(props: { readonly name: string; readonly group: Group; readonly strong: boolean; readonly theoreticalKept: boolean; readonly onOpen?: (() => void) | undefined }): JSX.Element {
   return (
-    <li class="rounded-md" classList={{ "bg-surface-1": !props.strong, "border border-border": props.strong }}>
+    <li class="rounded-md" classList={{ "bg-surface-1": !props.strong, "border border-border": props.strong && props.onOpen === undefined, "border border-text-secondary/80": props.strong && props.onOpen !== undefined }}>
       <Show when={props.onOpen} keyed fallback={<GroupFigures {...props} />}>
         {(open) => (
           <button type="button" onClick={() => open()} class="flex w-full items-center rounded-md text-left transition-colors hover:bg-surface-3/60">

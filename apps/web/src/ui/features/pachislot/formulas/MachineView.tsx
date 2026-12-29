@@ -111,7 +111,7 @@ export function MachineView(props: { readonly place: Place; readonly machineId: 
           {(listing) => <Card listing={listing} found={props.found} best />}
         </Show>
         <Show when={others.length > 0}>
-          <details class="rounded-lg border border-border px-4" open={othersOpen() ?? keepsOne()}>
+          <details class="rounded-lg border border-border not-open:border-text-secondary/80 px-4" open={othersOpen() ?? keepsOne()}>
             <summary
               class="cursor-pointer py-3 text-sm font-semibold text-text-secondary"
               onClick={(event) => {

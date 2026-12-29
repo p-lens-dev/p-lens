@@ -72,7 +72,7 @@ export function TagsField(props: {
         <div class={cn("flex flex-wrap gap-1", props.offeredClass)}>
           <For each={shown()}>
             {(tag) => (
-              <button type="button" class="h-7 rounded border border-border px-2 text-xs text-text-secondary hover:bg-surface-3 hover:text-text-primary" onMouseDown={(event) => event.preventDefault()} onClick={() => put(tag)}>
+              <button type="button" class="h-7 rounded border border-current/80 px-2 text-xs text-text-secondary hover:bg-surface-3 hover:text-text-primary" onMouseDown={(event) => event.preventDefault()} onClick={() => put(tag)}>
                 {tag}
               </button>
             )}

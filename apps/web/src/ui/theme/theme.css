@@ -61,6 +61,10 @@
  * the same as other colours today and names of their own so that they need
  * not stay so, as `amateur` is.
  *
+ * What a formula's grounds took without checking (`unverified`) is a dark
+ * yellow, low enough to read as a sentence and no `warning`: nothing is
+ * wrong there, it is only not known to be right.
+ *
  * The bar a pachinko play shows while the 電サポ runs is the loudest thing
  * on its screen, so that nobody types a regular reading under it: 確変 in a
  * vivid purple (`special-banner`), 時短 in a vivid yellow-green
@@ -118,6 +122,7 @@
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);
+  --color-unverified: var(--unverified);
   --color-focus-ring: var(--focus-ring);
   --color-amateur: var(--amateur);
   --color-amateur-hover: var(--amateur-hover);

@@ -1230,6 +1230,6 @@ export const groundsStanding = (proof: Proof): Said => {
   }
   const checks = ["検算 ", figure(`${tally.holds}件`), "はすべて一致しました"]
   if (tally.odd > 0) return { parts: said(...checks, "が、珍しいとみている点が ", figure(`${tally.odd}件`), "あります。珍しいかどうかは推測で、確かめたものではありません。解析値を見直してください。"), tone: "odd" }
-  if (tally.unverified > 0) return { parts: said(...checks, "。ただし、確かめていない点が ", figure(`${tally.unverified}件`), "あります。"), tone: "unverified" }
+  if (tally.unverified > 0) return { parts: said("一部未確認：", ...checks, "。ただし確かめていない点が ", figure(`${tally.unverified}件`), "あります。"), tone: "unverified" }
   return { parts: said(...checks, "。"), tone: "holds" }
 }

@@ -2,6 +2,7 @@ import { createSignal, Index, Show, untrack, type JSX } from "solid-js"
 
 import { Button } from "../../../primitives/button"
 import { TrashIcon } from "../../../primitives/icons"
+import { InfoNote } from "../../../primitives/popover"
 import { Select, type SelectOption } from "../../../primitives/select"
 import { TextField } from "../../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../../primitives/toggle-group"
@@ -40,6 +41,7 @@ import {
 } from "./world-form"
 import { additionsTo } from "./additions"
 import { settingLevelMark, settingLevelText } from "../../../wording/pachislot/setting-level"
+import { ACROSS_BONUSES_NOTE, atCeilingNote, BASES_NOTE, BELOW_CEILINGS_NOTE, BONUS_TRIGGER_NOTE, CAP_NOTE, CEILING_GAIN_NOTE, CEILING_PAYOUT_NOTE, CZ_THEN_BONUS_NOTE, DIRECT_BONUS_NOTE, ENDINGS_NOTE, LCD_NOTE, METER_NOTE, MISSES_NOTE, NET_NOTE, REDRAW_NOTE, rowNote, SINCE_AT_NOTE, UNIT_NOTE, type ZoneBrings, ZONES_NOTE } from "./world-notes"
 
 const KINDS: readonly SelectOption[] = [
   { value: "bonus", label: "ボーナス" },
@@ -68,6 +70,16 @@ const isMirror = (value: string): value is EntityRow["mirror"] => MIRRORS.some((
 const replaced = <T,>(items: readonly T[], index: number, item: T): readonly T[] => items.map((existing, at) => (at === index ? item : existing))
 
 const LABEL = "text-xs font-bold uppercase tracking-wide text-text-secondary"
+
+/** The name over figures typed for each setting level, or over a choice, with what to put in it behind an i. */
+function Named(props: { readonly label: string; readonly note: string }): JSX.Element {
+  return (
+    <div class="flex items-center gap-0.5">
+      <span class={LABEL}>{props.label}</span>
+      <InfoNote label={`${props.label}について`}>{props.note}</InfoNote>
+    </div>
+  )
+}
 
 /** Which setting levels the machine has: all six, or some of them, and 設定L, 0, H or V where it names one beside them. */
 function LevelPicker(props: { readonly levels: readonly number[]; readonly onChange: (levels: readonly number[]) => void }): JSX.Element {
@@ -184,6 +196,7 @@ function CzDepths(props: { readonly row: EntityRow; readonly form: WorldForm; re
         <div class="w-36">
           <TextField
             label="スルー天井"
+            note={MISSES_NOTE}
             value={props.row.misses}
             onChange={(misses) => props.onChange({ ...props.row, misses })}
             inputMode="numeric"
@@ -194,6 +207,7 @@ function CzDepths(props: { readonly row: EntityRow; readonly form: WorldForm; re
         <div class="w-40">
           <TextField
             label="ATから数える天井"
+            note={SINCE_AT_NOTE}
             value={props.row.sinceAtCeiling}
             onChange={(sinceAtCeiling) => props.onChange({ ...props.row, sinceAtCeiling })}
             inputMode="numeric"
@@ -222,9 +236,6 @@ function CzDepths(props: { readonly row: EntityRow; readonly form: WorldForm; re
             </ToggleGroup>
           </div>
         </Show>
-        <p class="basis-full text-xs text-text-muted">
-          スルー天井は、AT後にCZをこの回数失敗すると次のCZで必ずATに当たる、という回数です。ATから数える天井は、ATに入らなかったボーナスでは数え直さず、AT後このゲーム数で1回だけ必ずCZ（ボーナス）が来る、という天井です。AT間天井と同じか手前にしてください。モードのある機種では、モードごとに入れると、そのモードではCZのものに代わります。
-        </p>
       </div>
     </Show>
   )
@@ -278,7 +289,7 @@ export function RowEditor(props: {
     <section class="flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
       <div class="flex flex-wrap items-end gap-2">
         <div class="min-w-24 flex-1">
-          <TextField label="名前" value={props.row.label} onChange={(label) => props.onChange({ ...props.row, label })} placeholder="BIG・ブドウ…" />
+          <TextField label="名前" {...((note) => (note === undefined ? {} : { note }))(rowNote(props.row.kind, props.manual))} value={props.row.label} onChange={(label) => props.onChange({ ...props.row, label })} placeholder="BIG・ブドウ…" />
         </div>
         <Show when={!props.manual && !fixed()}>
           <div class="w-28">
@@ -453,6 +464,7 @@ export function RowEditor(props: {
             <div class="w-64">
               <TextField
                 label="ATから数えるAT間天井（ボーナスで戻らない）"
+                note={ACROSS_BONUSES_NOTE}
                 value={props.row.ceilingAcrossBonuses}
                 onChange={(ceilingAcrossBonuses) => props.onChange({ ...props.row, ceilingAcrossBonuses })}
                 inputMode="numeric"
@@ -526,25 +538,18 @@ export function RowEditor(props: {
       </Show>
       <Show when={brought()}>
         <p class="text-xs text-text-muted">ATの初当たりは、CZ合算と成功率・天井から正確に計算します。</p>
-        <Show when={restartsAtBonus(props.form)}>
-          <p class="text-xs text-text-muted">
-            ATなしボーナスで天井を数え直す機種では、AT間天井もボーナスから数え直します。ボーナスでは戻らず、ATからだけ数えるAT間天井（ボーナス間800G・AT間1600Gの1600G）があれば「ATから数えるAT間天井」に入れます。どちらか早いほうでATに当たります。
-          </p>
-        </Show>
         <Show when={hasAtCeiling(props.form)}>
           <div class="flex flex-col gap-1.5">
-            <span class={LABEL}>AT間天井での当選</span>
+            <Named label="AT間天井での当選" note={atCeilingNote(ceilingTriggerWord(props.form))} />
             <ToggleGroup value={props.row.ceilingAt} onChange={(value: string | null) => value !== null && props.onChange({ ...props.row, ceilingAt: value === "triggered" ? "triggered" : "outright" })}>
               <ToggleGroupItem value="outright">ATに直接</ToggleGroupItem>
               <ToggleGroupItem value="triggered">{`天井で${ceilingTriggerWord(props.form)}当選（合算に含む）`}</ToggleGroupItem>
             </ToggleGroup>
           </div>
-          <p class="text-xs text-text-muted">
-            AT間天井で、ATが確定した{ceilingTriggerWord(props.form)}が来る機種は「天井で{ceilingTriggerWord(props.form)}当選」を選びます。その{ceilingTriggerWord(props.form)}は公表の合算に含まれ、ボーナスなら枚数も獲得するものとして計算します。
-          </p>
           <Show when={props.row.ceilingAt === "triggered" && ceilingBringsBonus(props.form)}>
             <TextField
               label="天井で当たるボーナスの枚数（任意）"
+              note={CEILING_PAYOUT_NOTE}
               value={props.row.ceilingPayout}
               onChange={(ceilingPayout) => props.onChange({ ...props.row, ceilingPayout })}
               inputMode="decimal"
@@ -552,14 +557,13 @@ export function RowEditor(props: {
               placeholder="ボーナスと同じ"
               compact
             />
-            <p class="text-xs text-text-muted">天井で当たるのが決まったボーナス（BBなど）で、ボーナスの平均と獲得枚数が違うときに入れます。空けると、ほかのボーナスと同じ枚数で計算します。</p>
           </Show>
         </Show>
         <span class={LABEL}>直撃AT（任意）</span>
         <LevelCells name={`${name("AT")} 直撃`} levels={props.form.settingLevels} values={props.row.chances} placeholder="なし" onChange={(chances) => props.onChange({ ...props.row, chances })} />
         <p class="text-xs text-text-muted">CZやボーナスを通らずにATに当たる確率（1Gあたり）です。公表されている直撃の確率を入れます。</p>
         <Show when={bringsBonus(props.form)}>
-          <span class={LABEL}>直撃ボーナス（任意）</span>
+          <Named label="直撃ボーナス（任意）" note={DIRECT_BONUS_NOTE} />
           <LevelCells
             name={`${name("AT")} 直撃ボーナス`}
             levels={props.form.settingLevels}
@@ -567,21 +571,10 @@ export function RowEditor(props: {
             placeholder="なし"
             onChange={(directBonuses) => props.onChange({ ...props.row, directBonuses })}
           />
-          <p class="text-xs text-text-muted">
-            CZを通らずに、CZ成功で入るボーナスに直接当たる確率（1Gあたり）です。強チェリーからの直撃などを入れます。そのボーナスはボーナスの枚数を獲得し、ボーナスからのAT率でATを抽選します。ATに入らなかったときは、天井やスルーの数え方を変えずにそのまま続くものとして計算します。CZ合算には含めません。
-          </p>
         </Show>
       </Show>
       <Show when={props.row.kind === "side"}>
         <ChanceKindToggle row={props.row} onChange={props.onChange} />
-        <p class="text-xs text-text-muted">
-          ATやCZとは別に抽選され、自分の天井を持つボーナス（フランボーナスなど）です。天井は、前回のこのボーナスからの通常ゲーム数で数え、ATでは戻りません。ATには当たらないものとして、獲得枚数を機械割と期待値に入れます。
-        </p>
-      </Show>
-      <Show when={props.row.kind === "watch"}>
-        <p class="text-xs text-text-muted">
-          ボーナスや出来事1回で何回見るかを入れます。BIG中のスイカならBIGのゲーム数、REG中のランプやAT終了画面なら1回です。示唆の確率は、その1回あたりで入れてください。どれかが必ず出る場面（終了画面など）は、全部の示唆を足して100%にします。
-        </p>
       </Show>
       <Show when={props.row.kind === "moment"}>
         <div class="w-56">
@@ -595,10 +588,6 @@ export function RowEditor(props: {
             }}
           />
         </div>
-        <p class="text-xs text-text-muted">記録との連動を選ぶと、ライブ計測のCZ失敗・AT当選などの記録をそのまま数えます。小役カウンターにタイルは出ません。ATのある機種だけで選べます。</p>
-        <p class="text-xs text-text-muted">
-          AT中のCZ、CZ失敗、AT終了、ポイント到達など、通常ゲームの小役とは別に手で数える出来事です。それだけでは設定を見ませんが、示唆を見る場面の「1回」になります。AT中のCZの成功率なら、この出来事で見る場面を作り、「成功」を示唆として設定ごとの成功率を入れます。小役カウンターでは、AT中も数えられます。
-        </p>
       </Show>
       <Show when={props.row.kind === "sign"}>
         <div class="flex flex-col gap-1.5">
@@ -615,7 +604,7 @@ export function RowEditor(props: {
       </Show>
       <Show when={props.row.kind === "cz"}>
         <div class="flex flex-col gap-1.5">
-          <span class={LABEL}>ATを抽選するのは</span>
+          <Named label="ATを抽選するのは" note={props.row.trigger === "cz-then-bonus" ? CZ_THEN_BONUS_NOTE : BONUS_TRIGGER_NOTE} />
           <ToggleGroup value={props.row.trigger} onChange={(value: string | null) => value !== null && props.onChange({ ...props.row, trigger: czTriggerNamed(value) })}>
             <ToggleGroupItem value="cz">CZ</ToggleGroupItem>
             <ToggleGroupItem value="bonus">ボーナス</ToggleGroupItem>
@@ -623,7 +612,9 @@ export function RowEditor(props: {
           </ToggleGroup>
         </div>
         <ChanceKindToggle row={props.row} onChange={props.onChange} />
-        <span class={LABEL}>{props.row.chanceKind === "below" ? "CZ確率（天井を除いた通常時1Gあたり）" : "CZ合算（公表値・天井込み）"}</span>
+        <Show when={props.row.chanceKind === "below"} fallback={<span class={LABEL}>CZ合算（公表値・天井込み）</span>}>
+          <Named label="CZ確率（天井を除いた通常時1Gあたり）" note={BELOW_CEILINGS_NOTE} />
+        </Show>
         <LevelCells
           name={`${name("CZ")} ${props.row.chanceKind === "below" ? "天井を除いた確率" : "合算"}`}
           levels={props.form.settingLevels}
@@ -631,9 +622,6 @@ export function RowEditor(props: {
           placeholder="1/"
           onChange={(chances) => props.onChange({ ...props.row, chances })}
         />
-        <Show when={props.row.chanceKind === "below"}>
-          <p class="text-xs text-text-muted">公表値が天井やスルーを含まない、通常時1Gあたりの確率のときに選びます。そのまま抽選確率として使い、天井込みの合算は計算で出します。</p>
-        </Show>
         <span class={LABEL}>CZ成功率</span>
         <LevelCells
           name={`${name("CZ")} 成功率`}
@@ -662,18 +650,6 @@ export function RowEditor(props: {
           />
         </Show>
         <CzDepths row={props.row} form={props.form} onChange={props.onChange} />
-        <Show
-          when={props.row.trigger === "cz-then-bonus"}
-          fallback={
-            <p class="text-xs text-text-muted">
-              ボーナスがATを抽選する機種は「ボーナス」を選び、ここに入れます。CZ合算にボーナス合算、CZ成功率にボーナスからATに入る割合、天井にボーナス間天井を入れ、ボーナスの獲得と純増を足すと、ATに入らなかったボーナスの枚数も期待値に入ります。
-            </p>
-          }
-        >
-          <p class="text-xs text-text-muted">
-            CZに成功するとボーナスに入り、ボーナスからATを抽選する機種は「CZ→ボーナス」を選びます。枚数と純増にはボーナスの獲得を入れます。CZ成功率とボーナスからのAT率が公表されていなければ、予想で入れてもかまいません。ボーナスからのAT率を空けると、ボーナスは必ずATに入るものとして計算し、ボーナスの枚数を入れなければCZのように計算します。ATに入らなかったボーナスは、「そのまま数える」ならスルー天井で1回のスルーと数えます。「数え直す」なら、そのボーナスからATのあとと同じように天井・スルー・モードを数え直します（ボーナス&AT間天井の機種）。
-          </p>
-        </Show>
       </Show>
       <Show
         when={!["mode", "cz", "watch", "moment", "sign"].includes(props.row.kind) && !brought()}
@@ -749,7 +725,7 @@ function AtEndings(props: { readonly row: EntityRow; readonly form: WorldForm; r
   const setEndings = (endings: readonly EndingForm[]): void => props.onChange({ ...props.row, endings })
   return (
     <div class="flex flex-col gap-2">
-      <span class={LABEL}>ATの終わり方（任意）</span>
+      <Named label="ATの終わり方（任意）" note={ENDINGS_NOTE} />
       <Index each={props.row.endings}>
         {(ending, index) => (
           <div class="flex flex-col gap-1.5 rounded-md border border-border p-2">
@@ -769,9 +745,6 @@ function AtEndings(props: { readonly row: EntityRow; readonly form: WorldForm; r
         <Button variant="ghost" size="small" onClick={() => setEndings([...props.row.endings, newEnding(props.form.rows)])}>
           終わり方を追加
         </Button>
-        <p class="basis-full text-xs text-text-muted">
-          ATの終わり方（駆け抜け・上位ATなど）でAT後のモード振り分けが変わる機種は、終わり方とATがそう終わる割合を入れます（設定ごとに合計100%）。終わり方のあとの振り分けは、モードごとに入れます。空けたモードは「AT後の振り分け」を使います。どのモードにも全部の終わり方のあとの振り分けを入れたときは、「AT後の振り分け」は空けられます（入れるなら、終わり方の割合で混ぜた値と同じにします）。機械割や初当たりは、終わり方の割合で振り分けを混ぜて計算します。天井狙いの表では、前のATの終わり方を選べます。
-        </p>
       </div>
     </div>
   )
@@ -838,7 +811,7 @@ function ModeChain(props: { readonly row: EntityRow; readonly form: WorldForm; r
       </div>
       <span class={LABEL}>このモードのCZ成功率（任意）</span>
       <LevelCells name={`${name()} CZ成功率`} levels={props.form.settingLevels} values={props.row.success} suffix="%" placeholder="CZの" onChange={(success) => props.onChange({ ...props.row, success })} />
-      <span class={LABEL}>CZに失敗したときの移り先（任意）</span>
+      <Named label="CZに失敗したときの移り先（任意）" note={REDRAW_NOTE} />
       <Index each={modes()}>
         {(to) => (
           <div class="flex flex-col gap-1">
@@ -872,9 +845,6 @@ function ModeChain(props: { readonly row: EntityRow; readonly form: WorldForm; r
           )}
         </Index>
       </Show>
-      <p class="text-xs text-text-muted">
-        CZに失敗するたびにモードを選び直す機種は、移り先ごとの割合を入れます（設定ごとに合計100%）。空けたモードは、失敗してもATまでそのままです。天井で入ったCZの失敗で次の天井が変わる機種は、その移り先を天井の欄に入れます（空けると普通の失敗と同じ）。CZ失敗後に成功率の上がる高確は、成功率を入れたモードにします。CZのあとしばらくCZが来やすいCZ連は、CZ確率と抜けるまでのゲーム数を入れたモードにして、CZ失敗の移り先にします。公表されていなければ予想で入れてかまいません。
-      </p>
     </div>
   )
 }
@@ -925,20 +895,12 @@ function Meter(props: {
         <Button variant="ghost" size="small" onClick={() => props.onGains([...props.gains, EMPTY_METER_GAIN])}>
           貯まり方を足す
         </Button>
-        <p class="basis-full text-xs text-text-muted">
-          CZに失敗するたびに貯まるメーター（宿怨ポイントなど）が満タンになると、次のCZが確定でATに当たります。貯まる量ごとに、CZ失敗のうちその量が貯まる割合を入れます。残りの割合は貯まりません。ATに当たると空に戻ります。公表されていなければ予想で入れてかまいません。
-        </p>
+        <span class="-ml-4 flex h-4">
+          <InfoNote label="貯まり方の入れ方">{METER_NOTE}</InfoNote>
+        </span>
       </div>
     </div>
   )
-}
-
-/** What a zone brings: the CZ, and at a share of its own the AT; or on a machine without a CZ the AT alone. */
-type ZoneBrings = "cz" | "at"
-
-const ZONES_HELP: Readonly<Record<ZoneBrings, string>> = {
-  cz: "100G・200Gのように、AT後のゲーム数で抽選する区切り（ゾーン）を入れます。そのゲームまでCZもATも来ていなければ、CZに入る割合とATに直撃する割合で抽選します。長さを入れると、その割合をそのゲーム数のあいだに均して抽選します（AT後66Gの引き戻しなら、1Gから長さ66G、ATに直撃する割合に引き戻し率）。公表されていなければ予想で入れてかまいません。",
-  at: "100G・350Gのように、AT後のゲーム数で抽選する区切り（ゾーン）を入れます。そのゲームまでATが来ていなければ、ATに当たる割合で抽選します。長さを入れると、その割合をそのゲーム数のあいだに均して抽選します（AT後66Gの引き戻しなら、1Gから長さ66G、ATに当たる割合に引き戻し率）。初当たり確率はゾーンで当たる分も含んだ値のままで、ゾーン以外で当たる分をそれに合わせて計算します。公表されていなければ予想で入れてかまいません。",
 }
 
 /**
@@ -998,9 +960,9 @@ export function Zones(props: {
         <Button variant="ghost" size="small" onClick={() => props.onChange([...props.gates, EMPTY_GATE])}>
           ゾーンを足す
         </Button>
-        <p class="basis-full text-xs text-text-muted">
-          {ZONES_HELP[props.brings]}
-        </p>
+        <span class="-ml-4 flex h-4">
+          <InfoNote label="ゾーンの入れ方">{ZONES_NOTE[props.brings]}</InfoNote>
+        </span>
       </div>
     </div>
   )
@@ -1130,7 +1092,7 @@ export function AtDepths(props: { readonly world: WorldForm; readonly opened?: b
   }
   const startsOpen = untrack(() => props.opened === true || typedDepths(props.world, law()))
   return (
-    <details class="rounded-lg border border-border px-4 py-3" open={startsOpen}>
+    <details class="rounded-lg border border-border not-open:border-text-secondary/80 px-4 py-3" open={startsOpen}>
       <summary class="cursor-pointer text-sm font-semibold text-text-secondary">獲得の分布・有利区間</summary>
       <div class="mt-3 flex flex-col gap-4">
         <div class="flex flex-col gap-1.5">
@@ -1157,7 +1119,7 @@ export function AtDepths(props: { readonly world: WorldForm; readonly opened?: b
         <Show when={law().shape === "rate"}>
           <div class="flex items-end gap-2">
             <div class="w-32">
-              <TextField label="純増" value={law().net} onChange={(net) => setLaw({ ...law(), net })} inputMode="decimal" suffix="枚/G" />
+              <TextField label="純増" note={NET_NOTE} value={law().net} onChange={(net) => setLaw({ ...law(), net })} inputMode="decimal" suffix="枚/G" />
             </div>
             <Button variant="secondary" size="small" onClick={() => setLaw({ ...law(), otherNets: [...law().otherNets, EMPTY_OTHER_NET] })}>
               別の純増を追加
@@ -1174,9 +1136,6 @@ export function AtDepths(props: { readonly world: WorldForm; readonly opened?: b
               </div>
             )}
           </Index>
-          <p class="text-xs text-text-muted">
-            平均獲得枚数は、各設定の機械割・初当たり・ベースと純増から計算します。ATからATまでの通常ゲームとATのゲームを通して、払い出しの総数を投入の総数で割ると機械割になる、という関係を獲得枚数について解いたものです。上位ATなど純増の違う区間があるATは、その純増と、ATの獲得枚数のうちそこで取る割合を「別の純増」に入れます。残りは上の純増で取るものとして、同じ枚数にかかるゲーム数を合わせます。
-          </p>
         </Show>
         <Show when={law().shape === "sets" || law().shape === "table"}>
           <p class="text-xs text-text-muted">平均獲得枚数は、この分布と有利区間の上限から計算します。</p>
@@ -1185,6 +1144,7 @@ export function AtDepths(props: { readonly world: WorldForm; readonly opened?: b
           <div class="w-52">
             <TextField
               label="天井で当たったATの平均獲得（任意）"
+              note={CEILING_GAIN_NOTE}
               value={law().ceilingGain}
               onChange={(ceilingGain) => setLaw({ ...law(), ceilingGain })}
               inputMode="decimal"
@@ -1192,12 +1152,12 @@ export function AtDepths(props: { readonly world: WorldForm; readonly opened?: b
               placeholder="同じ"
             />
           </div>
-          <p class="text-xs text-text-muted">天井で当たるとATの継続率などが変わる機種で入れます。平均獲得枚数と機械割は変わらず、天井以外で当たったATの獲得を、全体の平均に合うように計算します。</p>
         </div>
         <div class="flex flex-wrap items-end gap-3">
           <div class="w-40">
             <TextField
               label="有利区間の上限"
+              note={CAP_NOTE}
               value={props.world.cap}
               onChange={(cap) => props.onChange({ ...props.world, cap })}
               inputMode="numeric"
@@ -1223,9 +1183,6 @@ export function AtDepths(props: { readonly world: WorldForm; readonly opened?: b
             <ToggleGroupItem value="reset">リセット後と同じ</ToggleGroupItem>
           </ToggleGroup>
         </div>
-        <p class="text-xs text-text-muted">
-          有利区間の上限（例: 2400枚）に届いたATはそこで終わり、有利区間も終わります。届かずに終わったATの獲得は、引き戻しのゲーム数のあいだ持ち越され、その間に当たったATはその分だけ早く上限に届きます。上限・引き戻し・完走後の扱いは、上限を入れたときだけ使います。
-        </p>
       </div>
     </details>
   )
@@ -1267,6 +1224,7 @@ export function CountedIn(props: { readonly world: WorldForm; readonly onChange:
       <div class="w-44">
         <TextField
           label="液晶の加算（任意）"
+          note={LCD_NOTE}
           value={props.world.lcdRate}
           onChange={(lcdRate) => props.onChange({ ...props.world, lcdRate })}
           inputMode="decimal"
@@ -1275,7 +1233,7 @@ export function CountedIn(props: { readonly world: WorldForm; readonly onChange:
         />
       </div>
       <div class="w-36">
-        <TextField label="天井の単位（任意）" value={props.world.unitName} onChange={(unitName) => props.onChange({ ...props.world, unitName })} placeholder="pt・周期" />
+        <TextField label="天井の単位（任意）" note={UNIT_NOTE} value={props.world.unitName} onChange={(unitName) => props.onChange({ ...props.world, unitName })} placeholder="pt・周期" />
       </div>
       <Show when={props.world.unitName.trim() !== ""}>
         <div class="w-40">
@@ -1297,7 +1255,7 @@ export function CountedIn(props: { readonly world: WorldForm; readonly onChange:
 export function LevelBases(props: { readonly world: WorldForm; readonly onChange: (world: WorldForm) => void }): JSX.Element {
   return (
     <section class="flex flex-col gap-2 rounded-lg border border-border px-4 py-3">
-      <span class={LABEL}>設定ごとのベース（任意）</span>
+      <Named label="設定ごとのベース（任意）" note={BASES_NOTE} />
       <LevelCells name="ベース" levels={props.world.settingLevels} values={props.world.bases} suffix="G" placeholder="" onChange={(bases) => props.onChange({ ...props.world, bases })} />
     </section>
   )
@@ -1337,11 +1295,6 @@ export function ManualEditor(props: { readonly form: ManualForm; readonly onChan
       <Rows form={world()} manual onChange={setWorld} />
       <Show when={isAtMachine(world())}>
         <AtDepths world={world()} onChange={setWorld} />
-      </Show>
-      <Show when={isAtMachine(world())}>
-        <p class="text-xs text-text-muted">
-          天井の液晶ゲーム数がスイカなどで加算される機種は、液晶のゲーム数÷実ゲーム数の平均（例: 1.6倍）を入れると、天井を実ゲーム数に直して計算します。天井がptや周期で数えられる機種は、その単位の名前と1単位あたりの平均G数を入れます（液晶の加算とはどちらか一方）。モードを足すと、天井はモードごとに入れます。ベースが設定で違う機種は、設定ごとのベースを全部の設定に入れると、設定ごとにそのベースで計算します（上のベースは空でも構いません）。小役は、通常時に数える設定差のあるもの（共通ベルなど）を設定ごとの確率で入れます。払い出しはベースに含まれるので枚数は入れず、CZやATに直結する小役（強チェリーなど）は入れないでください。
-        </p>
       </Show>
       <Additions form={world()} manual onChange={setWorld} />
     </div>

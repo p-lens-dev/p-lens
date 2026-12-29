@@ -36,7 +36,7 @@ const UNITS = { ball: "玉", medal: "枚" } as const
 /** What is open under a pool's row: nothing, the form that records a prize exchange, or the one that puts the count right. */
 type Opened = "none" | "prize-exchange" | "adjustment"
 
-const ROW_BUTTON = "shrink-0 rounded border border-border px-2 py-0.5 text-xs text-text-secondary hover:border-text-secondary hover:text-text-primary"
+const ROW_BUTTON = "shrink-0 rounded border border-current/80 px-2 py-0.5 text-xs text-text-secondary hover:text-text-primary"
 
 /** One pool's savings on a line: how many, at what rate, worth what. */
 function TokenFigures(props: { readonly token: TokenHolding }): JSX.Element {

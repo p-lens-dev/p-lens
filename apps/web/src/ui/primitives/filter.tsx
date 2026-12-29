@@ -8,7 +8,7 @@ import { CloseIcon, FilterIcon } from "./icons"
 import { createBubble } from "./one-bubble"
 
 /** The outline of a filter's button: drawn darker while it holds something back. */
-export const filterButtonClass = (narrowed: boolean): string => cn(buttonVariants({ variant: "outline", size: "icon" }), "relative shrink-0 [&_svg]:size-5", narrowed && "border-text-secondary text-text-primary")
+export const filterButtonClass = (narrowed: boolean): string => cn(buttonVariants({ variant: "outline", size: "icon" }), "relative shrink-0 [&_svg]:size-5", narrowed && "text-text-primary")
 
 /**
  * What a filter's button shows: a hollow funnel while everything passes
@@ -78,7 +78,7 @@ function Ticks(props: { readonly offered: readonly Offered[]; readonly chosen: C
 
 /** The outline of a filter's button that says in words what it filters, or what it lets through, beside its funnel. */
 const namedFilterButtonClass = (narrowed: boolean): string =>
-  cn(buttonVariants({ variant: "outline", size: "small" }), "relative max-w-[12rem] shrink-0 gap-1.5 [&_svg]:size-4", narrowed && "border-text-secondary text-text-primary")
+  cn(buttonVariants({ variant: "outline", size: "small" }), "relative max-w-[12rem] shrink-0 gap-1.5 [&_svg]:size-4", narrowed && "text-text-primary")
 
 /**
  * A filter behind a funnel: pressed, it opens beside the button with a

@@ -289,7 +289,7 @@ function Restore(props: { readonly store: BackupStore | undefined }): JSX.Elemen
                                     <button
                                       type="button"
                                       aria-label={`${each.backup.name} を${destinationName(answered.store.destination)}から削除`}
-                                      class="flex size-9 shrink-0 items-center justify-center rounded border border-border text-text-secondary hover:border-negative hover:text-negative [&_svg]:size-4"
+                                      class="flex size-9 shrink-0 items-center justify-center rounded border border-current/80 text-text-secondary hover:text-negative [&_svg]:size-4"
                                       onClick={() => setRemoving({ store: answered.store, backup: each.backup })}
                                     >
                                       <TrashIcon />

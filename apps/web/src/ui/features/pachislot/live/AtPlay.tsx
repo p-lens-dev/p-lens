@@ -347,7 +347,7 @@ export function AtReadingComposer(props: { readonly reading: AtReading }): JSX.E
         void props.reading.send("going", false)
       }}
     >
-      <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-1.5 @roomy:max-w-xs">
+      <div class="grid grid-cols-[50%_auto_auto] items-end justify-start gap-1.5 @roomy:max-w-sm">
         <TextField
           label={`${props.reading.sinceName()}G`}
           value={props.reading.form().sinceAt}

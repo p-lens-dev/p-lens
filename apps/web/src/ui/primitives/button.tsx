@@ -7,6 +7,12 @@ import { splitProps, type JSX, type ValidComponent } from "solid-js"
 
 import { cn } from "./cn"
 
+/**
+ * How a button looks. One drawn as an outline is edged in the colour of its
+ * own words, thinned so that the edge is not louder than they are: a box that only holds
+ * things together is edged in `border`, which is nearly the surface, and what
+ * can be pressed is never taken for one.
+ */
 export const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[3px] text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
@@ -15,7 +21,7 @@ export const buttonVariants = cva(
         primary: "bg-accent text-accent-contrast hover:bg-accent-hover",
         secondary: "bg-surface-3 text-text-primary hover:bg-surface-0",
         ghost: "text-text-secondary hover:bg-surface-3 hover:text-text-primary",
-        outline: "border border-border text-text-secondary hover:border-text-secondary hover:text-text-primary",
+        outline: "border border-current/80 text-text-secondary hover:text-text-primary",
         danger: "bg-negative text-accent-contrast hover:opacity-90",
         amateur: "bg-amateur text-on-amateur hover:bg-amateur-hover",
         semipro: "bg-semipro font-semibold text-on-semipro hover:bg-semipro-hover",

@@ -381,6 +381,6 @@ export const groundsStanding = (proof: Proof): Omit<GroundsLine, "depth"> => {
   }
   const checks = `検算 ${tally.holds}件はすべて一致しました`
   if (tally.odd > 0) return { text: `${checks}が、珍しいとみている点が ${tally.odd}件あります。珍しいかどうかは推測で、確かめたものではありません。期待値基礎値を見直してください。`, tone: "odd" }
-  if (tally.unverified > 0) return { text: `${checks}。ただし、確かめていない点が ${tally.unverified}件あります。`, tone: "unverified" }
+  if (tally.unverified > 0) return { text: `一部未確認：${checks}。ただし確かめていない点が ${tally.unverified}件あります。`, tone: "unverified" }
   return { text: `${checks}。`, tone: "holds" }
 }

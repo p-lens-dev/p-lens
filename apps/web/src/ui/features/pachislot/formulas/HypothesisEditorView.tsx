@@ -151,7 +151,7 @@ function OtherGuesses(props: { readonly typed: HypothesisForm; readonly base: Hy
   const added = (): readonly EntityRow[] => addedRows(props.typed, props.base)
   const startsOpen = open().length > 0 || added().length > 0 || zoned(world()).length === 0
   return (
-    <details class="rounded-lg border border-border px-4 py-3" open={startsOpen}>
+    <details class="rounded-lg border border-border not-open:border-text-secondary/80 px-4 py-3" open={startsOpen}>
       <summary class="cursor-pointer text-sm font-semibold text-text-secondary">ほかに予想するところ</summary>
       <div class="mt-3 flex flex-col gap-4">
         <div class="flex flex-col gap-2">
