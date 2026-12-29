@@ -73,5 +73,5 @@ export const inferSettingLevels = async (engine: EngineClient, formula: FormulaS
     fromPachislotEngine(await engine.call("theoreticalValue", { source, conditions: formula.conditions, weights: posterior.value.settingLevels, play, played: asked.played }))
   const unpriced = await weigh({ medalValue: 1, rentalPrice: 1, cashShare: 0 })
   if (!unpriced.ok) return unpriced
-  return mapOk(await weigh(pricedPlayOf(playTermsOf(terms), { bet: formula.normalized.bet, games: asked.games, outlay: asked.outlay, replay: undefined, payoutRate: unpriced.value.payoutRate })), (value) => ({ formulaId: formula.id, settingLevels: posterior.value.settingLevels, theoreticalValue: value.yen }))
+  return mapOk(await weigh(pricedPlayOf(playTermsOf(terms), { bet: formula.normalized.bet, games: asked.games, outlay: asked.outlay, replay: undefined, likelyNeeded: undefined, payoutRate: unpriced.value.payoutRate })), (value) => ({ formulaId: formula.id, settingLevels: posterior.value.settingLevels, theoreticalValue: value.yen }))
 }

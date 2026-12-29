@@ -4,6 +4,7 @@ import type {
   AnalysisDto,
   ConditionsDto,
   EngineErrorDto,
+  HypothesisDto,
   NewFormulaKindDto,
   NormalizedSpecDto,
   FormulaSettingLevelFiguresDto,
@@ -11,7 +12,9 @@ import type {
 } from "@p-lens/contracts/pachislot"
 import { isSettingLevel } from "@p-lens/contracts/pachislot"
 
-import { all, type Body, decentName, isBody, object, oneOf, optionalContributorName, optionalId } from "../body"
+import { HYPOTHESES_CARRIED } from "@p-lens/contracts"
+
+import { all, type Body, decentName, isBody, object, oneOf, id, optionalContributorName, optionalHypothesisName, optionalId } from "../body"
 import type { ApiError } from "../errors"
 import { Err, Ok, type Result } from "../result"
 
@@ -22,9 +25,17 @@ export interface SentFormula {
   readonly spec: Body
   readonly conditions: ConditionsDto
   readonly derivedFrom: string | undefined
+  readonly hypothesis: HypothesisDto | undefined
   readonly contributorName: string | undefined
   /** The normalised spec the sender's device made, sent again after the API found the 解析値 too heavy to solve. */
   readonly solvedOnDevice: NormalizedSpecDto | undefined
+}
+
+/** A hypothesis sent to come over to the formula it is sent with, checked for shape: which it was, and its name. */
+export interface SentCarried {
+  readonly formula: SentFormula
+  readonly derivedFrom: string
+  readonly name: string | undefined
 }
 
 /** A pachislot formula ready to store: with the normalised spec made here, or — where solving it was too heavy here — the one its sender's device made, unchecked. */
@@ -125,6 +136,15 @@ const readConditions = (body: Body): Result<ConditionsDto, ApiError> => {
   return rates.ok ? Ok({ payoutRate: { type: "measured", bySettingLevel: rates.value } }) : rates
 }
 
+/** What a formula is sent as a 仮説条件 of, where it is one. */
+const readHypothesis = (value: unknown): Result<HypothesisDto | undefined, ApiError> => {
+  if (value === undefined) return Ok(undefined)
+  if (!isBody(value)) return invalid("hypothesis", "not-json")
+  const read = all({ of: id(value, "of"), name: optionalHypothesisName(value, "name") })
+  if (!read.ok) return read.error.type === "invalid-body" ? invalid(`hypothesis.${read.error.field}`, read.error.reason) : read
+  return Ok({ of: read.value.of, ...(read.value.name === undefined ? {} : { name: read.value.name }) })
+}
+
 /**
  * Whether a basis states its 機械割 — measured, or given for an AT's medals
  * to follow from — rather than leaving it to come of the 解析値.
@@ -152,6 +172,8 @@ export const readFormula = (body: Body): Result<SentFormula, ApiError> => {
     contributorName: optionalContributorName(body, "contributorName"),
   })
   if (!head.ok) return head
+  const hypothesis = readHypothesis(body["hypothesis"])
+  if (!hypothesis.ok) return hypothesis
   const figures = readFigures(body)
   if (!figures.ok) return figures
   const parts = all({ spec: object(head.value.basis, "spec"), conditions: object(head.value.basis, "conditions") })
@@ -167,9 +189,33 @@ export const readFormula = (body: Body): Result<SentFormula, ApiError> => {
     spec: parts.value.spec,
     conditions: conditions.value,
     derivedFrom: head.value.derivedFrom,
+    hypothesis: hypothesis.value,
     contributorName: head.value.contributorName,
     solvedOnDevice: solvedOnDevice.value,
   })
+}
+
+/** An error in a body within a body, named by its path from the outer one. */
+const within = <T>(path: string, read: Result<T, ApiError>): Result<T, ApiError> =>
+  !read.ok && read.error.type === "invalid-body" ? invalid(`${path}.${read.error.field}`, read.error.reason) : read
+
+const readCarriedOne = (value: unknown): Result<SentCarried, ApiError> => {
+  if (!isBody(value)) return invalid("hypothesis", "not-json")
+  const said = all({ derivedFrom: id(value, "derivedFrom"), name: optionalHypothesisName(value, "name") })
+  if (!said.ok) return said
+  const { kind, figures, basis } = value
+  const formula = readFormula({ kind, figures, basis })
+  return formula.ok ? Ok({ formula: formula.value, derivedFrom: said.value.derivedFrom, name: said.value.name }) : formula
+}
+
+/** The hypotheses sent to come over to a formula with it, read for shape: none where none is sent, and none taken on a hypothesis. */
+export const readCarried = (body: Body): Result<readonly SentCarried[], ApiError> => {
+  const sent = body["carried"]
+  if (sent === undefined) return Ok([])
+  if (!Array.isArray(sent)) return invalid("carried", "not-a-list")
+  if (body["hypothesis"] !== undefined) return invalid("carried")
+  if (sent.length > HYPOTHESES_CARRIED) return invalid("carried", "too-many")
+  return each(sent.map((one: unknown, index) => within(`carried[${index}]`, readCarriedOne(one))))
 }
 
 /** Two figures equal as the engine's own arithmetic makes them, allowing for nothing but rounding. */

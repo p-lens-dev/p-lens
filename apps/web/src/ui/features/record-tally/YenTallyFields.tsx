@@ -17,6 +17,7 @@ import { Select } from "../../primitives/select"
 import { TextField } from "../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
 import { describeError } from "../../wording/errors"
+import { OUTLAY_LIKELY } from "../../wording/fields"
 import * as PachinkoWording from "../../wording/pachinko/inference"
 import { leaveFor, stayWhileOffline } from "../../primitives/leaving"
 import { InlineNumberInput } from "../../primitives/inline-number-input"
@@ -434,6 +435,9 @@ export function SidesFields(props: { readonly editing: YenTallyEditing; readonly
         </output>
         <Show when={parts()}>{(text) => <span class="tabular-nums"> ＝ {text()}</span>}</Show>
       </p>
+      <Show when={editing.outlayLikely()}>
+        <p class="col-span-3 -mt-2 text-xs text-text-muted">{OUTLAY_LIKELY}</p>
+      </Show>
       <Show when={returnedShort()}>
         <p class="col-span-3 -mt-2 text-xs text-warning">回収額が、替えた{savings()}より少なくなっています。前からの{savings()}を替えた分も回収額に入れてください。</p>
       </Show>

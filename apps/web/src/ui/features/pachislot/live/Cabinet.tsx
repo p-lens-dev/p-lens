@@ -7,7 +7,6 @@ import { changeCabinet } from "../../../../application/live-play"
 import { loadMachine } from "../../../../application/pachislot/formulas"
 import { bookNameOf, shownNameOf, type MachineSummary } from "../../../../core/catalog/catalog"
 import { machineMatches } from "../../../../core/catalog/description"
-import { autoSelect, selectById, type Selection } from "../../../../core/formula/standing"
 import type { MachineChange, PachislotDraft } from "../../../../core/live-play/draft"
 import type { Formula } from "../../../../core/pachislot/formula"
 import { selectPrior, type Prior } from "../../../../core/pachislot/prior"
@@ -33,10 +32,12 @@ import { diagnosisText, formulaChoiceAmong, UNDIAGNOSED } from "../../../wording
 import { useBookFavorites } from "../../live/book-favorites"
 import { useStartForm, type CabinetChoice, type PachislotCabinetChoice } from "../../live/start-form"
 import { ViewHeader } from "../../shell/ViewHeader"
+import { useMiddle } from "../use-middle"
 import { ChoiceReason } from "../start/ChoiceFields"
 import { cabinetFieldMasked } from "../../../wording/cabinet"
 import { seal } from "../../../../mummer"
-import { distributionMeasure, measure } from "../../../../core/pachislot/measure"
+import { distributionMeasure } from "../../../../core/pachislot/measure"
+import { playable, selectFormula, type Choice } from "../../../../core/pachislot/selecting"
 import { chosenPriorOf, priorOptions, priorValue, samePrior } from "../prior-choice"
 
 /** What the 設定の自己診断 list holds while no setting level is said: no setting level's number. */
@@ -92,16 +93,18 @@ export function Cabinet(props: { readonly place: Place; readonly draft: Pachislo
   const [detail] = createResource(machineId, (id) => loadMachine(app.services.catalog, id))
   const favorites = useBookFavorites()
   /** The formula the play is to be weighed by: the one chosen, or — a machine just chosen — the one the machine's own standing gives. */
-  const selection = createMemo((): Selection<Formula> | undefined => {
+  const middle = useMiddle(() => ((found) => (found?.ok === true && found.value.machine.id === machineId() ? found.value : undefined))(detail()))
+  const selection = createMemo((): Choice | undefined => {
     const found = detail()
-    const kept = found?.ok === true ? favorites.keptAmong(found.value.formulas.map((listing) => listing.formula.id)) : undefined
+    const kept = found?.ok === true ? favorites.keptAmong(playable(found.value).map((listing) => listing.formula.id)) : undefined
     if (found?.ok !== true || kept === undefined || found.value.machine.id !== machineId()) return undefined
-    const byHand = formulaId()
-    return (byHand === undefined ? undefined : selectById(found.value.formulas, byHand)) ?? autoSelect(found.value.formulas, measure, kept)
+    const between = middle()
+    const selected = selectFormula(found.value, formulaId(), kept, between.type === "found" ? between.id : undefined)
+    return selected?.by === "ranking" && between.type === "finding" ? undefined : selected
   })
   const formulas = (): readonly Formula[] => {
     const found = detail()
-    return found?.ok === true && found.value.machine.id === machineId() ? found.value.formulas.map((listing) => listing.formula) : []
+    return found?.ok === true && found.value.machine.id === machineId() ? playable(found.value).map((listing) => listing.formula) : []
   }
   /** The 設定配分 the play is to be weighed by: the one chosen here by hand; else, on the machine it is on, the one it was begun with; on another, a book's favourite or the ordinary day's. */
   const prior = createMemo(

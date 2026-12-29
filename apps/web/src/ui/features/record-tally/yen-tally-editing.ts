@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, untrack, type Accessor } from "solid-js"
 
+import type { RecordedValue } from "../../../application/pachislot/recorded-value"
 import type { ApplicationError, Outcome } from "../../../application/errors"
 import type { TermsUsed } from "../../../application/inference-terms"
 import { recalledTermsAt, rememberTallyTerms } from "../../../application/last-terms"
@@ -48,6 +49,7 @@ import { chosenParlorText } from "../../wording/parlor"
 import type { LocateError } from "../../../location/port/locator"
 import { leaveFor } from "../../primitives/leaving"
 import { locateRequest, SURVEY_OFFLINE } from "../../wording/parlor"
+import { createRevisedWorth } from "./revised-worth"
 
 /** Where a submission is: being typed, pressed and waiting for the parlors the book keeps, being written, or refused with why. */
 type Submission =
@@ -86,6 +88,8 @@ export interface YenTallyEditingGiven {
   readonly submit: (tally: YenTally, used: TermsUsed | undefined) => Promise<Outcome<unknown>>
   /** Told the tally once it is recorded, with the catalog's id of its machine where it names one of the catalog's. */
   readonly onRecorded: (tally: YenTally, machineId: MachineId | undefined) => void
+  /** The theoretical value of a recorded play as its log comes to it, where a tally is set right and it is the app's to work out again, and what the outlay typed is in cash. */
+  readonly recordedWorth?: { readonly recorded: () => Promise<RecordedValue | undefined>; readonly cashOf: (outlay: number) => number }
   /** Told each game the person switches the tally to, for a form that remembers it. */
   readonly onGameSwitched?: (gameKind: PlayGameKind) => void
   /** Told each parlor the person chooses, by its key — none, the empty key — for a form that remembers it. */
@@ -97,6 +101,8 @@ export interface YenTallyEditing {
   readonly form: Accessor<YenTallyForm>
   readonly setForm: (change: (current: YenTallyForm) => YenTallyForm) => void
   readonly set: <K extends keyof YenTallyForm>(key: K) => (value: YenTallyForm[K]) => void
+  /** Whether the theoretical value of the play set right stands on an outlay nobody has said, told from its games. */
+  readonly outlayLikely: Accessor<boolean>
   /** Choose the parlor by its key: each game's terms become those it was last on there, else what players reported of a listed one's corners, once, to be typed over. */
   readonly chooseParlor: (key: string) => void
   /** What players report otherwise of the parlor chosen than when the form's game was last on the terms recalled there, while those stand untouched; none until the reports are read. */
@@ -170,9 +176,17 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   const app = useApp()
   const [form, setForm] = createSignal<YenTallyForm>(given.initial)
   const [submission, setSubmission] = createSignal<Submission>({ type: "editing" })
+  const worth = createRevisedWorth({
+    recorded: given.recordedWorth?.recorded ?? (() => Promise.resolve(undefined)),
+    outlay: () => form().outlay,
+    replay: () => "",
+    cashOf: given.recordedWorth?.cashOf ?? ((outlay) => outlay),
+    fill: (theoreticalValue) => setForm((current) => ({ ...current, theoreticalValue })),
+  })
   const set =
     <K extends keyof YenTallyForm>(key: K) =>
     (value: YenTallyForm[K]): void => {
+      worth.typedByPerson(key)
       setForm((current) => ({ ...current, [key]: value }))
     }
 
@@ -455,13 +469,14 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
   const saving = (): boolean => submission().type === "saving" || submission().type === "awaiting-parlors"
   /** Record the form as it stands, the parlors the book keeps being known. */
   const record = async (): Promise<void> => {
+    setSubmission({ type: "saving" })
+    await worth.settled()
     const tally = weighedRead()
     if (!tally.ok || preview()?.ok !== true || typedOnly()) {
       setSubmission({ type: "editing" })
       nudge.nudge()
       return
     }
-    setSubmission({ type: "saving" })
     const recorded = await given.submit(tally.value, ((terms) => (terms === undefined ? undefined : { game: tally.value.gameKind, terms }))(termsTypedOf(form())))
     if (!recorded.ok) {
       setSubmission({ type: "failed", error: recorded.error })
@@ -495,6 +510,7 @@ export const createYenTallyEditing = (given: YenTallyEditingGiven): YenTallyEdit
     form,
     setForm,
     set,
+    outlayLikely: worth.outlayLikely,
     chooseParlor,
     reportMoved: moved,
     applyReportMoved,

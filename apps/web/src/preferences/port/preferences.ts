@@ -1,3 +1,4 @@
+import type { DraftKey } from "../../core/catalog/draft"
 import type { BookId } from "../../core/book/book"
 import type { BusinessDayTurn, IsoDate } from "../../core/calendar/calendar"
 import type { GameKind } from "../../core/catalog/catalog"
@@ -32,9 +33,9 @@ export interface Preferences {
   /** The huddle this device is in, as it was written when it was joined, or none. */
   readonly huddle: () => string | undefined
   readonly setHuddle: (written: string | undefined) => void
-  /** A formula of a game the shared catalog did not take, as it was written to be sent again, or none. */
-  readonly formulaDraft: (gameKind: GameKind) => string | undefined
-  readonly setFormulaDraft: (gameKind: GameKind, written: string | undefined) => void
+  /** A formula the shared catalog did not take, by what it is kept as, as it was written to be sent again, or none. */
+  readonly formulaDraft: (key: DraftKey) => string | undefined
+  readonly setFormulaDraft: (key: DraftKey, written: string | undefined) => void
   /** Whether a game's play in progress shows all its figures, unfolded; not, until it is unfolded: a play shows the few figures anyone reads first. */
   readonly figuresUnfolded: (gameKind: GameKind) => boolean
   readonly setFiguresUnfolded: (gameKind: GameKind, unfolded: boolean) => void

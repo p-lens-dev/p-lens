@@ -9,8 +9,9 @@ import type { PlayId } from "../core/play/play"
 import { corrected, type TallyCorrection } from "../core/tally/correction"
 import { keptIn } from "../core/parlor/kept"
 import type { ParlorList } from "../core/parlor/shared"
+import type { PlayTerms } from "../core/parlor/terms"
 import { playLogPath } from "../core/play-log/checkpoint"
-import { withParlorInHead } from "../core/play-log/head"
+import { termsInHead, withParlorInHead } from "../core/play-log/head"
 import { pricePointsOf } from "../core/report/holdings"
 import { recordedTallyOf, type RecordedTally } from "../core/report/recorded-tally"
 import { Err, Ok, andThen, mapOk } from "../core/result/result"
@@ -30,6 +31,15 @@ import { askUserTags } from "./user-tags"
 export interface Revising {
   readonly context: RecordingContext
   readonly recorded: RecordedTally
+  /** The corner's terms its play was on, as its log says: none for a tally with no log, or a log that says none. */
+  readonly terms: PlayTerms | undefined
+}
+
+/** The terms a tally's log says in its head, where the book keeps one that says any. */
+const termsLogged = (files: ProposedChange["files"], { tally }: RecordedTally): PlayTerms | undefined => {
+  const log = files[playLogPath(tally.gameKind, tally.id)]
+  const said = log === undefined ? undefined : termsInHead(log)
+  return said?.type === "stated" ? said.terms : undefined
 }
 
 /**
@@ -47,7 +57,7 @@ export const loadRecordedTally = (session: BookSession, bookId: BookId, member: 
           if (transaction === undefined) return Err({ type: "tally-missing" })
           const parlors = parlorsFromDeclarations(declared)
           const recorded = recordedTallyOf(transaction, parlors)
-          return recorded === undefined ? Err({ type: "tally-unreadable" }) : Ok({ context: { parlors, prices: pricePointsOf(directives), canWrite: memberCan(stored.book, member, "write"), inferenceTerms: keptInferenceTermsOf(stored.files), userTags: tags }, recorded })
+          return recorded === undefined ? Err({ type: "tally-unreadable" }) : Ok({ context: { parlors, prices: pricePointsOf(directives), canWrite: memberCan(stored.book, member, "write"), inferenceTerms: keptInferenceTermsOf(stored.files), userTags: tags }, recorded, terms: termsLogged(stored.files, recorded) })
         }),
       ),
     )

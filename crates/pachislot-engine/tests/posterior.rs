@@ -286,3 +286,21 @@ fn cues_are_no_regular_games_and_never_more_than_their_bonus_gives() {
         })
     );
 }
+
+#[test]
+fn how_likely_what_was_seen_was_is_told_beside_the_settings_by_hand() {
+    let log = |p_big: f64, p_reg: f64| {
+        5.0 * p_big.ln() + 3.0 * p_reg.ln() + 992.0 * (1.0 - p_big - p_reg).ln()
+    };
+    let (low, high) = (log(0.004, 0.0025).exp(), log(0.005, 0.004).exp());
+    let seen = [counter(1_000, 5, 3)];
+    let even = posterior(&spec(), None, &seen, None).expect("infers");
+    assert!(close(even.log_evidence, f64::midpoint(low, high).ln()));
+    let leaning = posterior(&spec(), Some(&prior(9_000, 1_000)), &seen, None).expect("infers");
+    assert!(close(
+        leaning.log_evidence,
+        0.9_f64.mul_add(low, 0.1 * high).ln()
+    ));
+    let nothing = posterior(&spec(), Some(&prior(7_500, 2_500)), &[], None).expect("infers");
+    assert!(close(nothing.log_evidence, 0.0));
+}

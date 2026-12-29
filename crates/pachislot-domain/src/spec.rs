@@ -238,10 +238,10 @@ pub struct Components {
     /// setting. The bonus pays the CZ's `payout`, over its `net_per_game`,
     /// each time a CZ succeeds; a bonus missing the AT is a CZ missed.
     pub bonus_share: BTreeMap<EntityId, PerSettingLevel<BasisPoints>>,
-    /// ゾーン: the regular games since the last AT at which a mode — or the
-    /// CZ of a machine without modes — draws besides its chance a game: the
-    /// trigger at one share, and the AT outright at another, under each
-    /// setting. 規定ゲーム数 zones, 100G gates, a 周期 drawn every so many
+    /// ゾーン: the regular games since the last AT at which a mode — or, on a
+    /// machine without modes, its CZ, or its AT where no CZ brings it —
+    /// draws besides its chance a game: the trigger at one share, and the AT
+    /// outright at another, under each setting. 規定ゲーム数 zones, 100G gates, a 周期 drawn every so many
     /// games.
     pub gates: BTreeMap<EntityId, Vec<Gate>>,
     /// On a mode: the trigger's chance a regular game in it, under each
@@ -779,6 +779,8 @@ pub struct At {
     /// What it gains on average where a ceiling wins it, where that is not
     /// what it gains otherwise.
     pub ceiling_gain: Option<Medals>,
+    /// Its zones, on a machine with neither a CZ nor modes.
+    pub gates: Vec<Gate>,
 }
 
 /// A bonus: BIG, REG. Its chance is either one figure per setting or the sum

@@ -498,6 +498,19 @@ describe("an AT machine's grounds, reasoned", () => {
     }
   })
 
+  test("a machine won directly with zones of its AT takes the engine's cycle the same, said to be unchecked", async () => {
+    const at = atSpec as SpecDto
+    const share = [
+      { settingLevel: 1, value: 1_500 },
+      { settingLevel: 6, value: 2_500 },
+    ]
+    const zoned = solved({ ...at, components: { ...at.components, netPerGame: { at: 4 }, gates: { at: [{ game: 350, trigger: share }] } } })
+    const proof = await proved(zoned.basis, zoned.analysis)
+    expect(amiss(proof).filter(([, standing]) => standing !== "holds")).toEqual([["unverified_gated_cycle", "unverified"]])
+    const lines = groundsLines(proof, groundsNamingOf(zoned.basis)).map((line) => plainOf(line.parts))
+    expect(lines).toContain("未確認：ゾーンでATを抽選する機種の1周期は、計算エンジンが解いた値をそのまま使っています")
+  })
+
   test("a machine whose failed CZ moves play between modes takes the engine's cycle, said to be unchecked", async () => {
     const modes = modesSpec as SpecDto
     const { firstHit: _, ...components } = modes.components

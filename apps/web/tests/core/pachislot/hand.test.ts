@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { handOf, likelyHeldOf } from "../../../src/core/pachislot/hand"
+import { handOf, likelyHeldOf, likelyNeededOf } from "../../../src/core/pachislot/hand"
 import type { FormulaSnapshot } from "../../../src/core/pachislot/snapshot"
 import { checkpointForReading } from "../../../src/core/pachislot/reading"
 import { checkpointsForReading } from "../../../src/core/play-log/live"
@@ -97,5 +97,35 @@ describe("the medals likely in hand at a play's last line", () => {
     const ordered: readonly Checkpoint[] = [{ spins: 0, at: AT, counter: { spins: 0 } }, { spins: 2000, at: AT, counter: { spins: 2000 } }]
     expect(likelyHeldOf(ordered, atMachine, TERMS)).toBe(0)
     expect(likelyHeldOf(ordered, atMachine, undefined)).toBeUndefined()
+  })
+
+  test("needs every medal its games lost until the first AT, and none while what an AT paid lasts", () => {
+    const seat: Checkpoint = { spins: 0, outlay: 0, at: AT, counter: { spins: 0 } }
+    const won: readonly Checkpoint[] = [seat, { spins: 320, at: AT, event: { kind: "jackpot" } }]
+    expect(likelyNeededOf([seat, { spins: 320, at: AT }], atMachine)).toBeCloseTo(500, 9)
+    expect(likelyNeededOf(won, atMachine)).toBeCloseTo(500, 9)
+    expect(likelyNeededOf([...won, { spins: 576, at: AT }], atMachine)).toBeCloseTo(500, 9)
+    expect(likelyNeededOf([...won, { spins: 640, at: AT }], atMachine)).toBeCloseTo(600, 9)
+    expect(likelyNeededOf([...won, { spins: 320, at: AT, event: { kind: "at-ended", medals: 50 } }, { spins: 640, at: AT }], atMachine)).toBeCloseTo(950, 9)
+  })
+
+  test("needs less by what was begun with and what other players handed in, and starts anew from a count", () => {
+    const seat: Checkpoint = { spins: 0, outlay: 0, held: 200, at: AT, counter: { spins: 0 } }
+    expect(likelyNeededOf([seat, { spins: 320, at: AT }], atMachine)).toBeCloseTo(300, 9)
+    expect(likelyNeededOf([seat, { spins: 0, handed: 100, at: AT }, { spins: 320, handed: 100, at: AT }], atMachine)).toBeCloseTo(200, 9)
+    expect(likelyNeededOf([seat, { spins: 320, held: 500, at: AT }, { spins: 640, at: AT }], atMachine)).toBeCloseTo(300, 9)
+  })
+
+  test("takes the bonuses a reading of a bonus machine shows to have come evenly over its games", () => {
+    const seat: Checkpoint = { spins: 0, outlay: 0, at: AT, counter: { spins: 0, total: 0, bonuses: { big: 0, reg: 0 } } }
+    const none = likelyNeededOf([seat, { spins: 300, at: AT, counter: { total: 300, bonuses: { big: 0, reg: 0 } } }], bonusMachine) ?? Number.NaN
+    const one = likelyNeededOf([seat, { spins: 301, at: AT, counter: { total: 301, bonuses: { big: 1, reg: 0 } } }], bonusMachine) ?? Number.NaN
+    expect(none).toBeGreaterThan(200)
+    expect(one).toBeCloseTo(none / 2, 9)
+  })
+
+  test("cannot be told where the formula does not say what its games lose", () => {
+    const unsaid = { ...bonusMachine, figures: [] } as unknown as FormulaSnapshot
+    expect(likelyNeededOf([{ spins: 0, at: AT }, { spins: 300, at: AT }], unsaid)).toBeUndefined()
   })
 })

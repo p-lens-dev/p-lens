@@ -83,7 +83,7 @@ export interface EntityRow {
   readonly ceilingPayout: string
   /** An AT's AT間天井 counted from the last AT across the bonuses that start play again, which none of them starts again, as typed; empty for none. */
   readonly ceilingAcrossBonuses: string
-  /** A mode's zones, or a CZ's on a machine without modes, in the order typed. */
+  /** A mode's zones, or on a machine without modes its CZ's, or its AT's where no CZ brings it, in the order typed. */
   readonly gates: readonly GateForm[]
   /** Where a failed CZ in a mode moves play: each mode by its key, with its share in percent by the level; empty where play stays. */
   readonly redraw: Readonly<Record<string, Readonly<Record<string, string>>>>
@@ -124,7 +124,7 @@ export interface EndingForm {
   readonly shares: Readonly<Record<string, string>>
 }
 
-/** A zone as typed: the regular game since the last AT it is on, and the shares of play still going there that it brings the trigger to and wins the AT outright on, in percent by the level — the AT's left empty where there is none. */
+/** A zone as typed: the regular game since the last AT it is on, and the shares of play still going there that it brings the trigger to — on a machine without a CZ, the AT — and wins the AT outright on, in percent by the level — the AT's left empty where there is none, and always where the trigger is the AT. */
 export interface GateForm {
   readonly game: string
   /** The games it draws over, as typed; empty for one. */
@@ -469,8 +469,8 @@ const rateOf = (text: string, field: string): Read<number> => {
   return read.ok && read.value === 0 ? Err({ field, reason: "out-of-range" }) : read
 }
 
-/** Whether a row takes zones: a mode, or the CZ of a machine without modes. */
-export const takesGates = (form: WorldForm, entity: EntityRow): boolean => entity.kind === "mode" || (entity.kind === "cz" && !hasModes(form))
+/** Whether a row takes zones: a mode, or on a machine without modes its CZ, or its AT where no CZ brings it. */
+export const takesGates = (form: WorldForm, entity: EntityRow): boolean => entity.kind === "mode" || (!hasModes(form) && (entity.kind === "cz" || (entity.kind === "at" && !hasCz(form))))
 
 /** A zone read: its game, a whole number of games, and its shares under every level, the AT's where any is typed; the first thing wrong with it otherwise. */
 const gateOf = (form: WorldForm, gate: GateForm, name: string): Read<GateDto> => {
@@ -480,8 +480,8 @@ const gateOf = (form: WorldForm, gate: GateForm, name: string): Read<GateDto> =>
   if (game.value === undefined) return Err({ field: `${field} ゲーム数`, reason: "required" })
   const span = ceilingOf(gate.span, `${field} 長さ`)
   if (!span.ok) return span
-  const trigger = sharesOf(form, gate.trigger, `${field} CZ`, false) ?? []
-  const at = sharesOf(form, gate.at, `${field} AT`, true)
+  const trigger = sharesOf(form, gate.trigger, `${field} ${hasCz(form) ? "CZ" : "AT"}`, false) ?? []
+  const at = hasCz(form) ? sharesOf(form, gate.at, `${field} AT`, true) : undefined
   const [problem] = problemsOf([...trigger, ...(at ?? [])])
   if (problem !== undefined) return Err(problem)
   return Ok({ game: game.value, ...(span.value === undefined || span.value === 1 ? {} : { span: span.value }), trigger: valuesOf(trigger), ...(at === undefined ? {} : { at: valuesOf(at) }) })
@@ -1117,13 +1117,17 @@ const ceilingsOf = (spec: SpecDto, entity: string): Pick<EntityRow, "ceiling" | 
     : { ceiling, resetCeiling, unitCeiling: typedCount(components.unitCeiling?.[entity]), resetUnitCeiling: typedCount(components.resetUnitCeiling?.[entity]) }
 }
 
-/** A stored zone as typed again. */
-const gateFormOf = (gate: GateDto): GateForm => ({
-  game: String(gate.game),
-  span: gate.span === undefined ? "" : String(gate.span),
-  trigger: Object.fromEntries(gate.trigger.map((each) => [String(each.settingLevel), String(each.value / 100)])),
-  at: Object.fromEntries((gate.at ?? []).map((each) => [String(each.settingLevel), String(each.value / 100)])),
-})
+/** A stored zone as typed again: on a machine without a CZ, where the trigger is the AT, its two shares as the one they come to. */
+const gateFormOf = (spec: SpecDto, gate: GateDto): GateForm => {
+  const outright = new Map((gate.at ?? []).map((each) => [each.settingLevel, each.value]))
+  const brought = (spec.components.cz ?? []).length > 0
+  return {
+    game: String(gate.game),
+    span: gate.span === undefined ? "" : String(gate.span),
+    trigger: percentsOf(brought ? gate.trigger : gate.trigger.map((each) => ({ ...each, value: each.value + (outright.get(each.settingLevel) ?? 0) }))),
+    at: brought ? percentsOf(gate.at) : {},
+  }
+}
 
 /** What a stored CZ is: a CZ whose success brings a bonus where it has the bonus's share, a bonus where it is marked one, else a CZ. */
 const czTriggerOf = (spec: SpecDto, entity: string): CzTrigger => {
@@ -1180,7 +1184,7 @@ export const worldFormOf = (spec: SpecDto): WorldForm => ({
     ceilingPayout: spec.components.ceilingPayout?.[entity] === undefined ? "" : String(spec.components.ceilingPayout[entity]),
     ceilingAcrossBonuses: typedCount(spec.components.ceilingAcrossBonuses?.[entity]),
     bonusShares: Object.fromEntries((spec.components.bonusShare?.[entity] ?? []).map((each) => [String(each.settingLevel), String(each.value / 100)])),
-    gates: (spec.components.gates?.[entity] ?? []).map(gateFormOf),
+    gates: (spec.components.gates?.[entity] ?? []).map((gate) => gateFormOf(spec, gate)),
     redraw: redrawFormOf(spec.components.redraw?.[entity]),
     ceilingRedraw: redrawFormOf(spec.components.ceilingRedraw?.[entity]),
     triggerChances: Object.fromEntries((spec.components.triggerChance?.[entity] ?? []).map((each) => [String(each.settingLevel), chanceText(each.value)])),

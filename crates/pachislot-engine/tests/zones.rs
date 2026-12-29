@@ -14,7 +14,8 @@ use pachislot_engine::error::SpecError;
 use pachislot_engine::hunt::hunt;
 use pachislot_engine::normalize::normalize;
 use support::{
-    ceiled, cz_spec, id, mode, mode_spec, odds, rules, setting_level, shares, start, table, through,
+    at_spec, ceiled, cz_spec, id, mode, mode_spec, odds, rules, setting_level, shares, start,
+    table, through,
 };
 
 fn near(left: f64, right: f64) -> bool {
@@ -265,5 +266,63 @@ fn a_zone_with_a_span_draws_its_shares_evenly_over_its_games_and_refuses_one_it_
             entity: id("cz"),
             game: NonZeroU32::new(30).expect("a game")
         })
+    );
+}
+
+#[test]
+fn an_at_no_cz_brings_draws_at_zones_of_its_own_and_its_published_chance_counts_them() {
+    let mut zoned = at_spec();
+    zoned
+        .components
+        .ceiling
+        .insert(id("at"), NonZeroU32::new(800).expect("a ceiling"));
+    let without = normalize(&zoned).expect("normalises");
+    zoned
+        .components
+        .gates
+        .insert(id("at"), vec![spec_gate(150, shares(1_000, 3_000), None)]);
+    let with = normalize(&zoned).expect("normalises");
+    for level in 0..2 {
+        let before = without.tables[level].at.as_ref().expect("an AT table");
+        let held = with.tables[level].at.as_ref().expect("an AT table");
+        let share = [0.1, 0.3][level];
+        assert!(
+            held.gates
+                .iter()
+                .all(|each| *each == vec![gate(150, share, 0.0)])
+        );
+        assert!(held.chance.value() < before.chance.value());
+        let miss = 1.0 - held.chance.value();
+        let by_hand = (0..150_i32).map(|game| miss.powi(game)).sum::<f64>()
+            + (150..800_i32)
+                .map(|game| miss.powi(game) * (1.0 - share))
+                .sum::<f64>();
+        let machine = with.at_rules.as_ref().expect("the AT's rules");
+        let after_at = &held.allotments.after_at;
+        let found = cycle(machine, Odds::of(held), after_at);
+        assert!((found.games - by_hand).abs() < 1e-6 * by_hand);
+        let published = cycle(
+            without.at_rules.as_ref().expect("the AT's rules"),
+            Odds::of(before),
+            &before.allotments.after_at,
+        );
+        assert!((found.games - published.games).abs() < 1e-6 * by_hand);
+    }
+}
+
+#[test]
+fn an_at_s_zones_are_refused_beside_a_cz_or_modes() {
+    let zones = || vec![spec_gate(150, shares(1_000, 1_000), None)];
+    let mut brought = cz_spec();
+    brought.components.gates.insert(id("at"), zones());
+    assert_eq!(
+        normalize(&brought),
+        Err(SpecError::GatesBesideCz { entity: id("at") })
+    );
+    let mut moded = mode_spec();
+    moded.components.gates.insert(id("at"), zones());
+    assert_eq!(
+        normalize(&moded),
+        Err(SpecError::GatesBesideModes { entity: id("at") })
     );
 }

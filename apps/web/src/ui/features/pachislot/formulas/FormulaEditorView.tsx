@@ -1,23 +1,25 @@
 import { namesSettingLevel } from "@p-lens/contracts"
-import { createMemo, createResource, createSignal, For, Show, type JSX } from "solid-js"
+import { createMemo, createResource, createSignal, Show, type JSX } from "solid-js"
 import { MainContent } from "solid-gathering-shell"
 
-import { dropDraft, keepDraft, keptDraft, loadQuota } from "../../../../application/catalog"
-import type { ApplicationError, Outcome } from "../../../../application/errors"
-import { addFormula, analyzeBasis, loadFormula, registerMachine } from "../../../../application/pachislot/formulas"
+import { dropDraft, keepDraft, keptDraft } from "../../../../application/catalog"
+import type { Outcome } from "../../../../application/errors"
+import { addFormula, analyzeBasis, loadMachine, registerMachine } from "../../../../application/pachislot/formulas"
 import { bookNameOf, shownNameOf } from "../../../../core/catalog/catalog"
 import { readKeywords, readModelName, readName } from "../../../../core/catalog/description"
 import { readContributorName } from "../../../../core/catalog/contributor"
 import type { DraftTarget, FormulaDraft } from "../../../../core/catalog/draft"
-import { type RegistrationKind, standingFor } from "../../../../core/catalog/quota"
+import type { RegistrationKind } from "../../../../core/catalog/quota"
 import { readReleaseDate } from "../../../../core/catalog/release"
 import type { MachineId } from "../../../../core/machine/machine"
 import type { Formula } from "../../../../core/pachislot/formula"
-import { Ok } from "../../../../core/result/result"
-import type { NewMachine, NewPachislotFormula } from "../../../../core/catalog/catalog"
+import { baseIn, hangingOn } from "../../../../core/pachislot/hanging"
+import { playable } from "../../../../core/pachislot/selecting"
+import { Err, Ok } from "../../../../core/result/result"
+import type { NewMachine, NewPachislotFormula, PachislotMachineDetail } from "../../../../core/catalog/catalog"
 import { useApp } from "../../../context"
 import { Button } from "../../../primitives/button"
-import { createNudge, redText } from "../../../primitives/nudge"
+import { createNudge } from "../../../primitives/nudge"
 import { Loaded } from "../../../primitives/states"
 import { CalculatorIcon, FistIcon } from "../../../primitives/icons"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../primitives/tabs"
@@ -26,25 +28,23 @@ import { toast } from "../../../primitives/toast"
 import { useMoves } from "../../../navigation/moves"
 import type { FormulaTab, Place } from "../../../navigation/place"
 import {
-  CONTRIBUTOR_NAME_NOTE,
-  describeContributorNameProblem,
   describeDescriptionProblem,
   describeReleaseDateError,
-  quotaStandingText,
-  REGISTER_OFFLINE,
   REGISTRATION_SENDING,
   SETTING_LEVEL_IN_NAME,
 } from "../../../wording/catalog"
-import { isUnreached } from "../../catalog/unreached"
-import { describeError } from "../../../wording/errors"
 import { SHARED_UNCHECKED } from "../../../wording/pachislot/formula"
 import { useStartForm } from "../../live/start-form"
 import { ViewHeader } from "../../shell/ViewHeader"
+import { CarriedHypotheses, createCarriedHypotheses } from "./CarriedHypotheses"
 import { CopyFromMachine } from "./CopyFromMachine"
 import { FiguresTable } from "./FiguresTable"
 import { remadeIn } from "./remaking"
+import { ContributorField } from "./ContributorField"
+import { Problems } from "./Problems"
 import { SamplingRun } from "./SamplingRun"
-import { Resending, RESENDING_SHOWN_FOR } from "./Resending"
+import { createSharing } from "./sharing"
+import { SharingLines } from "./SharingLines"
 import { ManualEditor, WorldEditor } from "./WorldEditor"
 import {
   type FormProblem,
@@ -62,32 +62,8 @@ import {
 
 const isTab = (value: string): value is FormulaTab => value === "manual" || value === "basis"
 
-const REASONS: Readonly<Record<FormProblem["reason"], string>> = {
-  required: "未入力",
-  "not-a-number": "数字ではありません",
-  "too-fine": "小数は2桁までです",
-  "out-of-range": "範囲外です",
-  "no-bonus": "ボーナスが1つもありません",
-  "not-whole": "合計が100%ではありません",
-}
-
 /** The machine and the formula each sit behind a bar of their own. */
 const PART = "flex flex-col gap-5 border-l-2 border-border pl-3"
-
-/** How many problems are listed by name; a fresh 解析値 table would otherwise list every one of its cells. */
-const PROBLEMS_SHOWN = 5
-
-function Problems(props: { readonly problems: readonly FormProblem[]; readonly nudged: boolean }): JSX.Element {
-  const hidden = (): number => props.problems.length - PROBLEMS_SHOWN
-  return (
-    <ul class="flex flex-col gap-0.5 text-sm" classList={redText(props.nudged)}>
-      <For each={props.problems.slice(0, PROBLEMS_SHOWN)}>{(problem) => <li>{problem.field}: {REASONS[problem.reason]}</li>}</For>
-      <Show when={hidden() > 0}>
-        <li>ほか {hidden()} 件</li>
-      </Show>
-    </ul>
-  )
-}
 
 /** Where an editor starts: from nothing, or from the formula being remade. */
 interface Start {
@@ -113,7 +89,15 @@ const startFromDraft = (formula: NewPachislotFormula): Start =>
     ? { manual: manualFormOf(formula.basis.spec, formula.basis.conditions), world: STARTING_WORLD, contributorName: formula.contributorName ?? "" }
     : { manual: STARTING_MANUAL, world: worldFormOf(formula.basis.spec), contributorName: formula.contributorName ?? "" }
 
-function Editor(props: { readonly place: Place & { readonly kind: "pachislot-formula-new" }; readonly start: Start; readonly from: Formula | undefined }): JSX.Element {
+/** The machine a formula is made for, where the catalog has it, and the formula of it being remade. */
+interface MadeFor {
+  readonly detail: PachislotMachineDetail | undefined
+  readonly from: Formula | undefined
+}
+
+const NOTHING_YET: MadeFor = { detail: undefined, from: undefined }
+
+function Editor(props: { readonly place: Place & { readonly kind: "pachislot-formula-new" }; readonly start: Start; readonly madeFor: MadeFor }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
   const startForm = useStartForm()
@@ -142,25 +126,9 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachislot-for
   const [world, setWorld] = createSignal(props.start.world)
   const [contributorTyped, setContributorTyped] = createSignal(props.start.contributorName)
   const contributorName = createMemo(() => readContributorName(contributorTyped()))
-  const contributorWording = (): string | undefined => {
-    const read = contributorName()
-    return read.ok ? undefined : describeContributorNameProblem(read.error)
-  }
-  const [failure, setFailure] = createSignal<ApplicationError | undefined>(undefined)
-  /** Where sending the formula stands: not sent, being sent, or being sent again with what this device solved. */
-  const [sending, setSending] = createSignal<"idle" | "sending" | "resending">("idle")
-  /** What saving here registers, and where this device stands against its quota: asked once the editor opens, and again after a save is refused. */
+  /** What saving here registers. */
   const registrationKind = (): RegistrationKind => (pachislot().machine.type === "catalog" ? "addition" : "machine")
-  const [quota, { refetch: askQuotaAgain }] = createResource(() => loadQuota(app.services.catalog))
-  const standing = createMemo(() => {
-    const asked = quota()
-    return asked?.ok === true ? standingFor(asked.value, registrationKind()) : undefined
-  })
-  /** Whether the last save was refused for the quota: its words already say from when the next is taken, so the standing is not said beside them. */
-  const refusedForNow = (): boolean => {
-    const error = failure()
-    return error?.type === "catalog" && error.error.type === "quota-reached"
-  }
+  const sharing = createSharing(registrationKind)
   /** What the formula on screen is for, as a draft keeps it: the machine chosen, or the new one as typed. */
   const draftTarget = (): DraftTarget => {
     const machine = pachislot().machine
@@ -185,23 +153,29 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachislot-for
     (made: ReadWorld) => analyzeBasis(app.services.pachislot, made.spec, made.conditions),
   )
 
+  /** The formula whose hypotheses may come over: the one being remade, or the machine's best where a draft taken back says none. */
+  const earlier = ((detail) => (detail === undefined ? undefined : (props.madeFor.from ?? baseIn(detail.formulas, undefined))))(props.madeFor.detail)
+  const hypotheses = createCarriedHypotheses(earlier, props.madeFor.detail === undefined || earlier === undefined ? [] : hangingOn(props.madeFor.detail, earlier.id).prominent, () => ((current) => (current.ok ? current.value : undefined))(read()))
+
   /** The formula the tab on screen would make, or undefined while it cannot make one. */
   const proposed = (): NewPachislotFormula | undefined => {
     const made = analyzed()
     const signed = contributorName()
     if (read().ok !== true || made?.ok !== true || !signed.ok) return undefined
-    const derivedFrom = props.from?.id
-    return { kind: props.place.tab === "manual" ? "manual" : "simulated", figures: made.value.figures, basis: made.value.basis, derivedFrom, contributorName: signed.value }
+    const derivedFrom = props.madeFor.from?.id
+    return { kind: props.place.tab === "manual" ? "manual" : "simulated", figures: made.value.figures, basis: made.value.basis, derivedFrom, hypothesis: undefined, contributorName: signed.value }
   }
 
   /** Where a formula is shared: added to the machine chosen, or registered with a new one — or nowhere yet, if the new one is not filled in. */
   type Saved = Outcome<{ readonly machineId: MachineId; readonly name: string; readonly formulaId: string; readonly unchecked: boolean }>
   const saveTo = async (formula: NewPachislotFormula, onResending: () => void): Promise<Saved | undefined> => {
     const machine = pachislot().machine
-    if (machine.type === "catalog")
-      return addFormula(app.services.catalog, machine.machineId, formula, onResending).then((done) =>
-        done.ok ? Ok({ machineId: machine.machineId, name: machine.name, formulaId: done.value.id, unchecked: done.value.unchecked }) : done,
-      )
+    if (machine.type === "catalog") {
+      const { carried, refused } = await hypotheses.taken()
+      const done = await addFormula(app.services.catalog, machine.machineId, formula, onResending, carried)
+      if (done.ok && refused.length > 0) toast({ title: "連れていけなかった仮説条件があります", description: `${refused.join("、")}。前の算出条件に残っています。`, stays: "read" })
+      return done.ok ? Ok({ machineId: machine.machineId, name: machine.name, formulaId: done.value.id, unchecked: done.value.unchecked }) : done
+    }
     const registering = newMachine()
     if (registering === undefined) return undefined
     return registerMachine(app.services.catalog, registering, formula, onResending).then((done) =>
@@ -226,23 +200,13 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachislot-for
 
   const save = async (): Promise<void> => {
     settleTyping()
-    if (sending() !== "idle" || nudgeWhatIsMissing()) return
+    if (sharing.sending() !== "idle" || nudgeWhatIsMissing()) return
     const formula = proposed()
     if (formula === undefined) return
-    setFailure(undefined)
-    setSending("sending")
-    const held: { shown: Promise<void> | undefined } = { shown: undefined }
-    const saved = await saveTo(formula, () => {
-      setSending("resending")
-      held.shown = new Promise((resolve) => setTimeout(resolve, RESENDING_SHOWN_FOR))
-    })
-    await held.shown
-    setSending("idle")
+    const saved = await sharing.share((onResending) => saveTo(formula, onResending))
     if (saved === undefined) return
     if (!saved.ok) {
       keepDraft(app.services.preferences, { target: draftTarget(), formula: { gameKind: "pachislot", formula } })
-      setFailure(saved.error)
-      void askQuotaAgain()
       return
     }
     dropDraft(app.services.preferences, "pachislot")
@@ -363,29 +327,16 @@ function Editor(props: { readonly place: Place & { readonly kind: "pachislot-for
             <Preview />
           </TabsContent>
         </section>
+        <Show when={pachislot().machine.type === "catalog"}>
+          <CarriedHypotheses state={hypotheses} base={earlier} />
+        </Show>
         <section aria-label="情報提供" class={PART}>
-          <div class="flex max-w-md flex-col gap-1">
-            <div class="max-w-[14em]">
-              <TextField label="投稿者名（任意）" value={contributorTyped()} onChange={setContributorTyped} invalid={!contributorName().ok} error={contributorWording()} />
-            </div>
-            <p class="text-xs text-text-muted">{CONTRIBUTOR_NAME_NOTE}</p>
-          </div>
+          <ContributorField typed={contributorTyped()} onChange={setContributorTyped} />
         </section>
-        <Show when={sending() === "resending"}>
-          <Resending />
-        </Show>
-        <Show when={failure()} keyed>
-          {(error) => <p role="alert" class="text-sm text-negative">{describeError(error)}</p>}
-        </Show>
-        <Show when={refusedForNow() ? undefined : standing()} keyed>
-          {(where) => <p class="text-xs text-text-muted">{quotaStandingText(registrationKind(), where)}</p>}
-        </Show>
-        <Show when={failure() === undefined && isUnreached(quota())}>
-          <p class="text-xs text-text-muted">{REGISTER_OFFLINE}</p>
-        </Show>
+        <SharingLines sharing={sharing} kind={registrationKind()} />
         <div>
-          <Button variant="semipro" onClick={() => void save()} aria-busy={sending() !== "idle"}>
-            {sending() !== "idle" ? REGISTRATION_SENDING : pachislot().machine.type === "catalog" ? "この算出条件を追加する" : "機種と算出条件を登録する"}
+          <Button variant="semipro" onClick={() => void save()} aria-busy={sharing.sending() !== "idle"}>
+            {sharing.sending() !== "idle" ? REGISTRATION_SENDING : pachislot().machine.type === "catalog" ? "この算出条件を追加する" : "機種と算出条件を登録する"}
           </Button>
         </div>
       </div>
@@ -407,12 +358,14 @@ export function FormulaEditorView(props: { readonly place: Place & { readonly ki
     return machine.type === "catalog" ? machine.machineId : undefined
   })
   const remakeFrom = createMemo(() => startForm.form().pachislot.remakeFrom)
-  const [from] = createResource(
+  const [madeFor] = createResource(
     () => ({ machineId: machineId(), remakeFrom: remakeFrom() }),
-    async (source): Promise<Outcome<Formula | undefined>> => {
-      if (source.machineId === undefined || source.remakeFrom === undefined) return Ok(undefined)
-      const found = await loadFormula(app.services.catalog, source.machineId, source.remakeFrom)
-      return found.ok ? Ok(found.value.listing.formula) : found
+    async (source): Promise<Outcome<MadeFor>> => {
+      if (source.machineId === undefined) return Ok(NOTHING_YET)
+      const detail = await loadMachine(app.services.catalog, source.machineId)
+      if (!detail.ok) return detail
+      const from = playable(detail.value).find((listing) => listing.formula.id === source.remakeFrom)?.formula
+      return from === undefined && source.remakeFrom !== undefined ? Err({ type: "catalog", error: { type: "formula-missing", id: source.remakeFrom } }) : Ok({ detail: detail.value, from })
     },
   )
   /** The machine as a value of its own, so the trail stands while the rest of the form is typed into. */
@@ -488,10 +441,10 @@ export function FormulaEditorView(props: { readonly place: Place & { readonly ki
             <CopyFromMachine onCopied={copy} />
           </div>
         </Show>
-        <Loaded outcome={from()}>
-          {(formula) => (
+        <Loaded outcome={madeFor()}>
+          {(found) => (
             <Show when={[restored()]} keyed>
-              {([start]) => <Editor place={props.place} start={start ?? startFrom(formula)} from={formula} />}
+              {([start]) => <Editor place={props.place} start={start ?? startFrom(found.from)} madeFor={found} />}
             </Show>
           )}
         </Loaded>

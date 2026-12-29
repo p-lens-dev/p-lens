@@ -62,7 +62,7 @@ export interface MachineDescription {
 /** A search term as a LIKE pattern that matches it anywhere, its own `%` and `_` taken literally. */
 const containing = (term: string): string => `%${term.replace(/[\\%_]/g, (character) => `\\${character}`)}%`
 
-const FORMULA_COUNT = "(SELECT COUNT(*) FROM formulas f WHERE f.machine_id = m.id AND f.hidden_at IS NULL) AS formula_count"
+const FORMULA_COUNT = "(SELECT COUNT(*) FROM formulas f WHERE f.machine_id = m.id AND f.hidden_at IS NULL AND f.hypothesis_of IS NULL) AS formula_count"
 
 const KEYWORDS = "(SELECT json_group_array(keyword) FROM (SELECT k.keyword FROM machine_keywords k WHERE k.machine_id = m.id ORDER BY k.position)) AS keywords"
 
@@ -232,13 +232,20 @@ const contributorsOf = (formulas: readonly FormulaRow[]): { readonly contributor
   return names.length === 0 ? {} : { contributors: names }
 }
 
+/** A pachislot machine's shown formulas, its 仮説条件 apart from the rest and left out where it has none. */
+const pachislotFormulasOf = (rows: readonly FormulaRow[]): Pick<Extract<MachineDetailDto, { readonly distributions: unknown }>, "formulas" | "hypotheses"> => {
+  const served = rows.map((row) => formulaOf<PachislotContract.FormulaDto>(row))
+  const hypotheses = served.filter((formula) => formula.hypothesis !== undefined)
+  return { formulas: served.filter((formula) => formula.hypothesis === undefined), ...(hypotheses.length === 0 ? {} : { hypotheses }) }
+}
+
 /** A machine with its formulas, and a pachislot machine with its 設定配分: the game is the machine's, and decides the shape. */
 const detailOf = (machine: MachineRow, formulas: readonly FormulaRow[], distributions: readonly DistributionRow[]): MachineDetailDto =>
   machine.game_kind === "pachinko"
     ? { machine: { ...summaryOf(machine), gameKind: "pachinko" }, formulas: formulas.map(pachinkoFormulaOf), ...contributorsOf(formulas) }
     : {
         machine: { ...summaryOf(machine), gameKind: "pachislot" },
-        formulas: formulas.map((row) => formulaOf<PachislotContract.FormulaDto>(row)),
+        ...pachislotFormulasOf(formulas),
         distributions: distributions.map(distributionOf),
         ...contributorsOf(formulas),
       }

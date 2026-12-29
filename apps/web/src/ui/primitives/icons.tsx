@@ -71,19 +71,6 @@ export const ShieldOffIcon = (props: Painted) => (
   </Icon>
 )
 
-/** The outermost outline of a hand held up, as one closed shape. */
-const HAND_HELD_UP = "M9 14V6a1.5 1.5 0 0 1 3 0V5a1.5 1.5 0 0 1 3 0V7a1.5 1.5 0 0 1 3 0V16a4 4 0 0 1-4 4H12.5A5 5 0 0 1 8.5 18.5L5 14a1.5 1.5 0 0 1 2-2z"
-
-/** Rejected: a hand held up, crossed. */
-export const HandOffIcon = (props: Painted) => (
-  <Icon>
-    <Inside d={HAND_HELD_UP} paint={props.paint} />
-    <path d="M18 11V7a1.5 1.5 0 0 0-3 0v4M15 10V5a1.5 1.5 0 0 0-3 0v5M12 9.5V6a1.5 1.5 0 0 0-3 0v8l-2-2a1.5 1.5 0 0 0-2 2l3.5 4.5A5 5 0 0 0 12.5 20H14a4 4 0 0 0 4-4v-5" />
-    <Rim d={HAND_HELD_UP} paint={props.paint} />
-    <path d="M4 4l16 16" />
-  </Icon>
-)
-
 /** Refresh: an arrow come round to its start. */
 export const RefreshIcon = () => (
   <Icon>
@@ -162,6 +149,14 @@ export const MedalIcon = () => (
   <Icon>
     <circle cx="12" cy="15" r="5" />
     <path d="M9 3l3 7 3-7M7 3h10" />
+  </Icon>
+)
+
+/** Chosen as the one between the others: a point in the middle of a line's two ends. */
+export const MiddleIcon = () => (
+  <Icon>
+    <path d="M3 7v10M21 7v10M3 12h5M16 12h5" />
+    <circle cx="12" cy="12" r="4" fill="currentColor" />
   </Icon>
 )
 
@@ -590,6 +585,15 @@ export const NotepadIcon = () => (
     <rect x="5" y="5" width="14" height="16" rx="2" />
     <path d="M9 3v4M12 3v4M15 3v4" />
     <path d="M9 12h6M9 16h4" />
+  </Icon>
+)
+
+/** A banknote, its figure in a round and a mark at either end: the cash put into a play. */
+export const BanknoteIcon = () => (
+  <Icon>
+    <rect x="2.5" y="6" width="19" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M6 12h.01M18 12h.01" />
   </Icon>
 )
 

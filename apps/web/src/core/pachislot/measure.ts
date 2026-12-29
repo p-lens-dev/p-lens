@@ -19,5 +19,12 @@ const NO_DETAILS: ReadonlySet<string> = new Set()
  */
 export const measure: Measure<Formula> = { tier: tierOf, details: () => NO_DETAILS, worth: worthOf }
 
+/**
+ * How a formula's hypotheses are set against each other: by their marks,
+ * one refuted more than verified below the rest. What a counter tells is
+ * mostly the formula's they hang under, and never puts one guess first.
+ */
+export const hypothesisMeasure: Measure<Formula> = { tier: (listing) => (netVerifications(listing.standing) < 0 ? 0 : 1), details: () => NO_DETAILS, worth: worthOf }
+
 /** How a machine's 設定配分 are set against each other: by their marks, in one tier. */
 export const distributionMeasure: Measure<SettingDistribution> = { tier: () => 0, details: () => NO_DETAILS, worth: () => 0 }

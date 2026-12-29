@@ -23,9 +23,11 @@ export const readOptionalYen = (text: string, field: NumericField): Read<Decimal
   return parsed.ok ? parsed : Err({ field, reason: "not-a-number" })
 }
 
-/** What a play followed live comes to by its log, for recording it: yen spent, tokens drawn from savings, the tokens it was begun with in hand, those other players handed in or were handed, the tokens in hand at its last line and — a pachinko play's — the spin performance it measured and, where it carries a formula, the border it broke even at (実質ボーダー), each where the log says. Its theoretical value is not among them: the form works it out as it opens, and again as the hand changes (`createFollowedWorth`), so that nothing waits on it. */
+/** What a play followed live comes to by its log, for recording it: yen spent, tokens drawn from savings, the tokens it was begun with in hand, those other players handed in or were handed, the tokens in hand at its last line and — a pachinko play's — the spin performance it measured and, where it carries a formula, the border it broke even at (実質ボーダー), each where the log says. Its theoretical value is not among them: the form works it out as it opens, and again as the hand and what was spent change (`createFollowedWorth`), so that nothing waits on it. */
 export interface PlayedSoFar {
   readonly outlay: number | undefined
+  /** Whether nobody has said the outlay of a pachislot play worth something, so that its value is told from its games. */
+  readonly outlayLikely: boolean
   readonly replay: number | undefined
   readonly carriedIn: number | undefined
   /** Tokens other players handed in over the play, below none where more were handed to them. */

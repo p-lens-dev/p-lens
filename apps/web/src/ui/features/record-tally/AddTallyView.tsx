@@ -30,7 +30,7 @@ import { Withheld } from "../mummer/Withheld"
 import { RECORDING, type SubmitWords } from "./form"
 import { createOffered } from "../parlor-offers/offered"
 import { ParlorListNote } from "../parlor-offers/ParlorListNote"
-import { createYenTallyEditing, type DayParlor } from "./yen-tally-editing"
+import { createYenTallyEditing, type DayParlor, type YenTallyEditingGiven } from "./yen-tally-editing"
 import { DayAndHours, EntryAndSubmit, GameKindField, HALF_ON_A_WIDE_SCREEN, MachineField, ParlorField, Weighing, SidesFields } from "./YenTallyFields"
 import { emptyYenTallyForm, type YenTallyForm } from "./yen-tally-form"
 import { recalledTallyParlor, writtenTallyParlor } from "./tally-parlor"
@@ -53,6 +53,8 @@ export function YenTallyEditor(props: {
   readonly bookId: BookId
   readonly initial: YenTallyForm
   readonly dayParlor?: DayParlor
+  /** The theoretical value of the recorded play set right, where the app may work it out again. */
+  readonly recordedWorth?: YenTallyEditingGiven["recordedWorth"]
   /** The id of the tally, given the day its play is said to have been played. */
   readonly playIdOn: (date: IsoDate) => PlayId
   /** What is written beside the tally, as its entry says where it is set right; nothing for a tally added. */
@@ -77,6 +79,7 @@ export function YenTallyEditor(props: {
     leftFrom: (game) => ({ type: "entry", game, bookId: props.bookId }),
     submit: props.submit,
     onRecorded: props.onRecorded,
+    ...(props.recordedWorth === undefined ? {} : { recordedWorth: props.recordedWorth }),
     ...(props.dayParlor === undefined ? {} : { dayParlor: props.dayParlor }),
     ...(props.onGameSwitched === undefined ? {} : { onGameSwitched: props.onGameSwitched }),
     ...(props.onParlorChosen === undefined ? {} : { onParlorChosen: props.onParlorChosen }),

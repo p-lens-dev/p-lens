@@ -16,7 +16,8 @@ import type { PlaySender } from "../../../crossing"
 import * as Pachinko from "../../../core/pachinko"
 import type { PlayDraft } from "../../../core/live-play/draft"
 import { parsePlayLog } from "../../../core/play-log/checkpoint"
-import { finishCounterOf, finishedBy, lastWrittenAt, PLAYED_ON_FOR, type Finish, type FinishCounter } from "../../../core/play-log/finish"
+import { finishCounterOf, finishedBy, lastWrittenAt, PLAYED_ON_FOR, withFinish, type Finish, type FinishCounter, type Spent } from "../../../core/play-log/finish"
+import { outlayToldOf } from "../../../core/play-log/outlay-told"
 import { liveSummary } from "../../../core/play-log/live"
 import { carriedInOf } from "../../../core/play-log/carried-in"
 import { inPlayOrder } from "../../../core/play-log/performance"
@@ -31,6 +32,7 @@ import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { createOffered } from "../parlor-offers/offered"
 import { bookTitle } from "../../wording/book"
+import * as PachislotViews from "../pachislot"
 import { ViewHeader } from "../shell/ViewHeader"
 import { RECORDING, RECORDING_AGAIN, SEE_IN_BOOK, type PlayedSoFar, type SubmitWords } from "./finish-tally-reading"
 import { finishTokenTallyFormOf, playedOnTerms, type PlayedOnTerms } from "./finish-token-tally-form"
@@ -49,7 +51,7 @@ import { leftAt, leftBy, tokensKeptAfter, type TokensLeft } from "./tokens-in-ha
 /** A log that does not read leaves the form to the draft alone. A pachinko play's spin performance and border are as its live screen last showed them. What was handed between players is the log's running total at its last. A pachislot play's medals in hand are those counted at its last line, or else what its formula says they likely are by then, to be counted and typed over. */
 const playedOf = (draft: PlayDraft): PlayedSoFar => {
   const parsed = parsePlayLog(draft.log)
-  if (!parsed.ok) return { outlay: undefined, replay: undefined, carriedIn: undefined, handed: undefined, held: undefined, heldLikely: false, spinPerformance: undefined, realBorder: undefined }
+  if (!parsed.ok) return { outlay: undefined, outlayLikely: false, replay: undefined, carriedIn: undefined, handed: undefined, held: undefined, heldLikely: false, spinPerformance: undefined, realBorder: undefined }
   const ordered = inPlayOrder(parsed.value)
   const summary = liveSummary(ordered)
   const replay = ordered.findLast((checkpoint) => checkpoint.replay !== undefined)?.replay
@@ -60,7 +62,8 @@ const playedOf = (draft: PlayDraft): PlayedSoFar => {
   const spinPerformance = draft.gameKind === "pachislot" || terms === undefined ? undefined : Pachinko.measuredSpinPerformance(ordered, terms)
   const realBorder = draft.gameKind === "pachislot" || terms === undefined || draft.pachinko === undefined ? undefined : Pachinko.playTheoreticalValue(draft.pachinko.figures, terms, Pachinko.consumptionOf(ordered, terms, draft.pachinko), draft.overEntry)?.border
   const heldLikely = draft.gameKind === "pachislot" && held !== undefined && ordered.at(-1)?.held === undefined
-  return { outlay: summary.outlay, replay, carriedIn, handed, held, heldLikely, spinPerformance, realBorder }
+  const outlayLikely = draft.gameKind === "pachislot" && draft.pachislot !== undefined && terms !== undefined && summary.spins > 0 && outlayToldOf(ordered) === undefined
+  return { outlay: summary.outlay, outlayLikely, replay, carriedIn, handed, held, heldLikely, spinPerformance, realBorder }
 }
 
 /** A play as its recording opens, with all its form is filled in from, and who sent it where someone did. */
@@ -133,6 +136,17 @@ function BookField(props: { readonly draft: PlayDraft; readonly bookId: BookId; 
   )
 }
 
+/** What a pachislot play says of its machine's hypotheses, finished as the form above says; nothing for a pachinko play, or one no formula weighs. */
+function Reading(props: { readonly draft: PlayDraft; readonly finish: Finish }): JSX.Element {
+  const weighing = props.draft.gameKind === "pachislot" ? props.draft.pachislot : undefined
+  const ordered = createMemo(() => ((read) => (read.ok ? inPlayOrder(read.value) : undefined))(parsePlayLog(withFinish(props.draft.log, props.finish, props.draft.gameKind, undefined))))
+  return (
+    <Show when={weighing} keyed>
+      {(weighed) => <Show when={ordered()}>{(log) => <PachislotViews.FittingHypotheses weighing={weighed} ordered={log()} />}</Show>}
+    </Show>
+  )
+}
+
 /**
  * A play started at no parlor, as it is recorded: the parlor it may still
  * be said to have been at is chosen above the form, and the form follows
@@ -150,8 +164,9 @@ function AtNoParlor(props: {
   readonly aside: () => TallyAside
   readonly words: SubmitWords
   readonly worthAt: Accessor<WorthAt>
-  readonly recordInTokens: (tally: TokenTally) => Promise<Outcome<unknown>>
-  readonly recordInYen: (tally: YenTally, held: number | undefined) => Promise<Outcome<unknown>>
+  readonly reading: JSX.Element
+  readonly recordInTokens: (tally: TokenTally, spent: Spent) => Promise<Outcome<unknown>>
+  readonly recordInYen: (tally: YenTally, held: number | undefined, spent: Spent) => Promise<Outcome<unknown>>
   readonly onRecordedInTokens: (tally: TokenTally) => void
   readonly onRecordedInYen: (tally: YenTally, held: number | undefined) => void
 }): JSX.Element {
@@ -172,6 +187,7 @@ function AtNoParlor(props: {
           <FinishYenTallyEditor
             initial={finishYenTallyFormOf(props.draft, props.played)}
             heldLikely={props.played.heldLikely}
+            outlayLikely={props.played.outlayLikely}
             gameKind={props.draft.gameKind}
             terms={terms}
             parlor={parlor}
@@ -180,6 +196,7 @@ function AtNoParlor(props: {
             aside={props.aside}
             words={props.words}
             worthAt={props.worthAt}
+            reading={props.reading}
             submit={props.recordInYen}
             onRecorded={props.onRecordedInYen}
           />
@@ -192,10 +209,12 @@ function AtNoParlor(props: {
             placeName={undefined}
             initial={finishTokenTallyFormOf(props.draft, props.played)}
             heldLikely={props.played.heldLikely}
+            outlayLikely={props.played.outlayLikely}
             playId={props.draft.id}
             aside={props.aside}
             words={props.words}
             worthAt={props.worthAt}
+            reading={props.reading}
             submit={props.recordInTokens}
             onRecorded={props.onRecordedInTokens}
           />
@@ -268,7 +287,7 @@ export function FinishPlayView(props: { readonly place: Place; readonly playId: 
               const words = draft.recorded === undefined ? RECORDING : RECORDING_AGAIN
               const finished = (): Finish => readFinishForm(finish(), draft.startedAt)
               /** What the play comes to finished as the form above now says, for the tokens in hand the form below says. */
-              const worthAt = (): WorthAt => ((at) => (held) => theoreticalValueAtFinish(app.services.pachislot, draft, at, held))(readFinishForm(finish(), draft.startedAt))
+              const worthAt = (): WorthAt => ((at) => (held, spent) => theoreticalValueAtFinish(app.services.pachislot, draft, { ...at, ...spent }, held))(readFinishForm(finish(), draft.startedAt))
               /** Keeps what the play left in hand for the day's next at its place. */
               const keepInHand = (left: TokensLeft | undefined): void => {
                 if (left === undefined || sender !== undefined) return
@@ -295,11 +314,12 @@ export function FinishPlayView(props: { readonly place: Place; readonly playId: 
                       submissions={offered.submissions}
                       aside={aside}
                       words={words}
-                      recordInTokens={(record) => (sender === undefined ? finishPlay(app.services.session, app.services.drafts, draft, bookId, record, finished(), app.services.now()) : recordSentPlay(app.services.session, draft, bookId, record, finished()))}
-                      recordInYen={(play, inHand) =>
-                        sender === undefined ? finishPlayInYen(app.services.session, app.services.drafts, draft, bookId, play, finished(), app.services.now(), inHand) : recordSentPlayInYen(app.services.session, draft, bookId, play, finished(), inHand)
+                      recordInTokens={(record, spent) => (sender === undefined ? finishPlay(app.services.session, app.services.drafts, draft, bookId, record, { ...finished(), ...spent }, app.services.now()) : recordSentPlay(app.services.session, draft, bookId, record, { ...finished(), ...spent }))}
+                      recordInYen={(play, inHand, spent) =>
+                        sender === undefined ? finishPlayInYen(app.services.session, app.services.drafts, draft, bookId, play, { ...finished(), ...spent }, app.services.now(), inHand) : recordSentPlayInYen(app.services.session, draft, bookId, play, { ...finished(), ...spent }, inHand)
                       }
                       worthAt={worthAt}
+                      reading={<Reading draft={draft} finish={finished()} />}
                       onRecordedInTokens={(record) => {
                         keepInHand(leftBy(record))
                         recorded(record.id)
@@ -320,11 +340,13 @@ export function FinishPlayView(props: { readonly place: Place; readonly playId: 
                         placeName={listedNameIn(offered.list(), venue.parlor.identity) ?? venue.parlor.name}
                         initial={finishTokenTallyFormOf(draft, played)}
                         heldLikely={played.heldLikely}
+                        outlayLikely={played.outlayLikely}
                         playId={draft.id}
                         aside={aside}
                         words={words}
                         worthAt={worthAt}
-                        submit={(record) => (sender === undefined ? finishPlay(app.services.session, app.services.drafts, draft, bookId, record, finished(), app.services.now()) : recordSentPlay(app.services.session, draft, bookId, record, finished()))}
+                        reading={<Reading draft={draft} finish={finished()} />}
+                        submit={(record, spent) => (sender === undefined ? finishPlay(app.services.session, app.services.drafts, draft, bookId, record, { ...finished(), ...spent }, app.services.now()) : recordSentPlay(app.services.session, draft, bookId, record, { ...finished(), ...spent }))}
                         onRecorded={(record) => {
                           keepInHand(leftBy({ ...record, parlor: venue.parlor }))
                           recorded(record.id)

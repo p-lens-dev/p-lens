@@ -154,7 +154,7 @@ export interface ComponentsDto {
   readonly meter?: Readonly<Record<string, MeterDto>>
   /** On a CZ or a side bonus: the games each of it lasts, on a machine whose ceilings count every game — 実ゲーム数, its CZs and bonuses included. Given on any, the ceilings in games come that much sooner in regular games, at each one's chance under the lowest setting. */
   readonly games?: Readonly<Record<string, number>>
-  /** ゾーン: on a mode, or on the CZ of a machine without modes, the regular games since the last AT it draws at besides its chance a game. */
+  /** ゾーン: on a mode, or on a machine without modes on its CZ — or on its AT, where no CZ brings it — the regular games since the last AT it draws at besides its chance a game. */
   readonly gates?: Readonly<Record<string, readonly GateDto[]>>
   /** On a mode: where a missed trigger in it moves play — the mode drawn again at each failed CZ — each mode it may go to with its share under each setting, the whole of it. A mode without stays. */
   readonly redraw?: Readonly<Record<string, readonly RedrawDto[]>>
@@ -557,6 +557,8 @@ export interface WeightDto {
 
 export interface PosteriorDto {
   readonly settingLevels: readonly WeightDto[]
+  /** How likely what was seen was, as a natural logarithm less what its counts alone come to: for setting formulas against each other over one same play, and nothing by itself. */
+  readonly logEvidence: number
 }
 
 export interface TheoreticalValueRequest {
@@ -745,6 +747,7 @@ export type EngineErrorDto =
   | { readonly type: "gate-beyond-whole"; readonly entity: string; readonly game: number; readonly settingLevel: number }
   | { readonly type: "gate-twice"; readonly entity: string; readonly game: number }
   | { readonly type: "gates-beside-modes"; readonly entity: string }
+  | { readonly type: "gates-beside-cz"; readonly entity: string }
   | { readonly type: "needs-cz"; readonly entity: string; readonly component: string }
   | { readonly type: "redraw-to-unknown"; readonly entity: string; readonly to: string }
   | { readonly type: "redraw-not-whole"; readonly entity: string; readonly settingLevel: number; readonly sum: number }

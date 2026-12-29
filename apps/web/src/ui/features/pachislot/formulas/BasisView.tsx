@@ -14,7 +14,7 @@ import { describeError } from "../../../wording/errors"
 import { ViewHeader } from "../../shell/ViewHeader"
 import { trailTo } from "./trail"
 import { useActions } from "./use-actions"
-import { type EntityKindName, manualFormOf, worldFormOf } from "./world-form"
+import { type EntityKindName, hasCz, hasModes, manualFormOf, type WorldForm, worldFormOf } from "./world-form"
 import { missingUndelivered } from "../../catalog/undelivered"
 
 const KIND_NAMES: Readonly<Record<EntityKindName, string>> = {
@@ -30,6 +30,54 @@ const KIND_NAMES: Readonly<Record<EntityKindName, string>> = {
   cue: "示唆",
   sign: "確定演出",
   side: "別枠ボーナス",
+}
+
+/** One zone of a formula, as a line of its table: where it is, what it brings, and how often under each setting level. */
+interface ZoneLine {
+  readonly drawnBy: string
+  readonly games: string
+  readonly brings: string
+  readonly shares: Readonly<Record<string, string>>
+}
+
+const zonesOf = (world: WorldForm): readonly ZoneLine[] =>
+  world.rows.flatMap((row) =>
+    row.gates.flatMap((gate): readonly ZoneLine[] => {
+      const line = { drawnBy: row.label, games: gate.span === "" ? `${gate.game}G` : `${gate.game}Gから${gate.span}G間` }
+      const trigger = { ...line, brings: hasCz(world) ? "CZ" : "AT", shares: gate.trigger }
+      return Object.keys(gate.at).length === 0 ? [trigger] : [trigger, { ...line, brings: "AT直撃", shares: gate.at }]
+    }),
+  )
+
+/** A formula's zones: the games after an AT each is on, and the share it brings a CZ or the AT at. */
+function ZoneTable(props: { readonly world: WorldForm }): JSX.Element {
+  return (
+    <div class="overflow-x-auto rounded-lg border border-border">
+      <table class="w-full whitespace-nowrap text-sm tabular-nums">
+        <thead class="text-xs text-text-muted">
+          <tr>
+            <th class="px-3 py-2 text-left font-normal">ゾーン（AT後）</th>
+            <th class="px-3 py-2 text-left font-normal">当選</th>
+            <Index each={props.world.settingLevels}>{(level) => <th class="px-3 py-2 text-right font-normal">設定{level()}</th>}</Index>
+          </tr>
+        </thead>
+        <tbody>
+          <Index each={zonesOf(props.world)}>
+            {(zone) => (
+              <tr class="border-t border-border">
+                <td class="px-3 py-2 text-text-primary">
+                  {zone().games}
+                  <Show when={hasModes(props.world)}>（{zone().drawnBy}）</Show>
+                </td>
+                <td class="px-3 py-2 text-text-secondary">{zone().brings}</td>
+                <Index each={props.world.settingLevels}>{(level) => <td class="px-3 py-2 text-right text-text-primary">{zone().shares[String(level())] ?? "--"}%</td>}</Index>
+              </tr>
+            )}
+          </Index>
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 /** Which way a check just given went. */
@@ -183,6 +231,9 @@ export function BasisView(props: { readonly place: Place; readonly machineId: st
                         </tbody>
                       </table>
                     </div>
+                    <Show when={zonesOf(world()).length > 0}>
+                      <ZoneTable world={world()} />
+                    </Show>
                     <Show when={failure()} keyed>
                       {(error) => <p role="alert" class="text-sm text-negative">{describeError(error)}</p>}
                     </Show>

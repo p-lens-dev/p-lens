@@ -107,7 +107,9 @@ const isFormulaTab = (segment: string): segment is FormulaTab => (FORMULA_TABS a
  *
  * These are under `/pachinko`. Pachislot machines are under `/pachislot`, the
  * same depths in the same order — `pachislot-formula-basis` is a formula's 解析値 —
- * and `pachislot-distribution-new` registers a machine's 設定配分.
+ * `pachislot-distribution-new` registers a machine's 設定配分, and
+ * `pachislot-hypothesis-new` a 仮説条件 of it, `from` naming the formula it is
+ * to hang under, or another 仮説条件 it is begun from. `pachislot-hypotheses` lists every 仮説条件 hung under a formula.
  */
 export type Place =
   | { readonly kind: "live" }
@@ -172,6 +174,8 @@ export type Place =
   | { readonly kind: "pachislot-machine-hunt"; readonly machineId: string }
   | { readonly kind: "pachislot-formula-new"; readonly tab: FormulaTab }
   | { readonly kind: "pachislot-distribution-new"; readonly machineId: string }
+  | { readonly kind: "pachislot-hypotheses"; readonly machineId: string; readonly formulaId: string }
+  | { readonly kind: "pachislot-hypothesis-new"; readonly machineId: string; readonly from: string | undefined }
   | { readonly kind: "odd-prize-calculator" }
   | { readonly kind: "odd-prize-calculator-game"; readonly game: PlayGameKind }
   | { readonly kind: "consolidated" }
@@ -243,12 +247,14 @@ const pachislotPlaceOf = (segments: readonly string[], path: string): Place => {
   if (first === "machines" && second !== undefined && third === "lineage" && fourth === undefined) return { kind: "pachislot-machine-lineage", machineId: second }
   if (first === "machines" && second !== undefined && third === "distributions" && fourth === "new" && fifth === undefined)
     return { kind: "pachislot-distribution-new", machineId: second }
+  if (first === "machines" && second !== undefined && third === "hypotheses" && fourth === "new") return { kind: "pachislot-hypothesis-new", machineId: second, from: fifth }
   if (first === "machines" && second !== undefined && third === "formulas" && fourth !== undefined) {
     if (fifth === undefined) return { kind: "pachislot-formula", machineId: second, formulaId: fourth }
     if (fifth === "grounds") return { kind: "pachislot-formula-grounds", machineId: second, formulaId: fourth }
     if (fifth === "basis") return { kind: "pachislot-formula-basis", machineId: second, formulaId: fourth }
     if (fifth === "value") return { kind: "pachislot-formula-value", machineId: second, formulaId: fourth }
     if (fifth === "hunt") return { kind: "pachislot-formula-hunt", machineId: second, formulaId: fourth }
+    if (fifth === "hypotheses") return { kind: "pachislot-hypotheses", machineId: second, formulaId: fourth }
   }
   if (first === "formulas" && second === "new" && third !== undefined && fourth === undefined && isFormulaTab(third))
     return { kind: "pachislot-formula-new", tab: third }
@@ -473,6 +479,10 @@ export const pathOf = (place: Place): string => {
       return `/pachislot/formulas/new/${place.tab}`
     case "pachislot-distribution-new":
       return `/pachislot/machines/${encode(place.machineId)}/distributions/new`
+    case "pachislot-hypotheses":
+      return `/pachislot/machines/${encode(place.machineId)}/formulas/${encode(place.formulaId)}/hypotheses`
+    case "pachislot-hypothesis-new":
+      return `/pachislot/machines/${encode(place.machineId)}/hypotheses/new${place.from === undefined ? "" : `/${encode(place.from)}`}`
     case "odd-prize-calculator":
       return "/odd-prize-calculator"
     case "odd-prize-calculator-game":
@@ -548,6 +558,8 @@ export const focusOf = (place: Place): Focus => {
     case "pachislot-machine-lineage":
     case "pachislot-formula-new":
     case "pachislot-distribution-new":
+    case "pachislot-hypotheses":
+    case "pachislot-hypothesis-new":
     case "book-view":
     case "book-breakdown":
     case "opening-balance-new":
@@ -636,6 +648,8 @@ export const parentOf = (place: Place): Place | undefined => {
       return { kind: "live-new", game: "pachislot" }
     case "pachislot-formula":
     case "pachislot-distribution-new":
+    case "pachislot-hypotheses":
+    case "pachislot-hypothesis-new":
       return { kind: "pachislot-machine", machineId: place.machineId }
     case "pachislot-formula-grounds":
     case "pachislot-formula-value":
@@ -710,6 +724,8 @@ export const inLiveSpace = (place: Place): boolean =>
     "pachislot-machine-lineage",
     "pachislot-formula-new",
     "pachislot-distribution-new",
+    "pachislot-hypotheses",
+    "pachislot-hypothesis-new",
   ].includes(place.kind)
 
 /** Whether a place is in the room of the huddle the device is in. */

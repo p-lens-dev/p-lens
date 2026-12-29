@@ -1,3 +1,4 @@
+import type { FindMiddle } from "./pachislot/middle"
 import type { BackupStore } from "../backup/port/backup-store"
 import type { MemberId } from "../core/book/book"
 import type { Documents } from "../core/document/document"
@@ -67,6 +68,8 @@ export interface Services {
   readonly pachinkoReasoner: ReasonerClient
   /** The pachislot engine, started the first time a pachislot formula or play needs it. */
   readonly pachislot: PachislotEngine.EngineClient
+  /** Which hypothesis of a pachislot machine a play is weighed by where nobody chose, each worked out once. */
+  readonly pachislotMiddle: FindMiddle
   /** The reasoner an AT machine's grounds are proved by, with pachislot's rules, started the first time they are opened. */
   readonly pachislotReasoner: ReasonerClient
   /** Where a sample book's days are played, a worker of their own each time one is made. */

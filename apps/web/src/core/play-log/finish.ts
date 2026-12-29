@@ -14,6 +14,12 @@ export interface Finish {
   readonly counter: number | undefined
 }
 
+/** What was spent over a pachislot play, whose value it reaches, as said where it is recorded or set right: the yen put in and the medals drawn from savings, each where said. */
+export interface Spent {
+  readonly outlay?: number
+  readonly replay?: number
+}
+
 /** A pachislot counter is followed by the day's games where it was read by them, and by the games since the last AT where not; a pachinko counter by its spins since the last jackpot. */
 const figureOf = (gameKind: PlayGameKind, counter: Counter): FinishCounter["figure"] => (gameKind === "pachislot" && counter.total !== undefined ? "total" : "spins")
 
@@ -67,11 +73,13 @@ export const finishedBy = (now: string, lastWritten: string | undefined, minutes
  * play finished, the counter as it then stood where that is further on
  * than it was last read — the games between are the line's, as any
  * reading's are — and the tokens in hand as the play was recorded with
- * them, where it was: a count, which the play is measured to. A counter
+ * them, where it was: a count, which the play is measured to; and a
+ * pachislot play's outlay and savings drawn, where its recording said
+ * them. A counter
  * given as it was last read, or behind it, adds no games. A log that does
  * not read is left as it is.
  */
-export const withFinish = (log: string, finish: Finish, gameKind: PlayGameKind, held: number | undefined): string => {
+export const withFinish = (log: string, finish: Finish & Spent, gameKind: PlayGameKind, held: number | undefined): string => {
   const parsed = parsePlayLog(log)
   if (!parsed.ok) return log
   const ordered = inPlayOrder(parsed.value)
@@ -82,7 +90,15 @@ export const withFinish = (log: string, finish: Finish, gameKind: PlayGameKind, 
     spins: spins + (further?.by ?? 0),
     ...(finish.at === undefined ? {} : { at: finish.at }),
     ...(further === undefined ? {} : { counter: { [further.figure]: further.count } }),
+    ...(gameKind !== "pachislot" || finish.outlay === undefined ? {} : { outlay: finish.outlay }),
+    ...(gameKind !== "pachislot" || finish.replay === undefined ? {} : { replay: finish.replay }),
     ...(held === undefined ? {} : { held }),
     event: { kind: "finished" },
   })
+}
+
+/** A finished play's lines with what was spent over it set right on the last of them, where it is said. */
+export const withSpent = (ordered: readonly Checkpoint[], spent: Spent): readonly Checkpoint[] => {
+  const last = ordered.at(-1)
+  return last === undefined ? ordered : [...ordered.slice(0, -1), { ...last, ...spent }]
 }

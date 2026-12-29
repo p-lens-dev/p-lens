@@ -356,7 +356,7 @@ fn checked<'a>(
         });
     }
     direct_bonused(at, cz)?;
-    zoned(cz, &modes)?;
+    zoned(at, cz, &modes)?;
     redrawn(cz, &modes)?;
     restarted(cz, &modes)?;
     across_bonuses(at, cz)?;
@@ -504,17 +504,30 @@ fn direct_bonused(at: &At, cz: Option<&Cz>) -> Result<(), SpecError> {
     Ok(())
 }
 
-/// Zones on the modes, or on the CZ of a machine without them, and never
-/// two on one game.
-fn zoned(cz: Option<&Cz>, modes: &[&Mode]) -> Result<(), SpecError> {
-    if let Some(cz) = cz.filter(|cz| !modes.is_empty() && !cz.gates.is_empty()) {
-        return Err(SpecError::GatesBesideModes {
-            entity: cz.id.clone(),
+/// The zones of what a regular game brings, and whose they are: the CZ's,
+/// or the AT's own without one.
+fn trigger_gates_of<'a>(at: &'a At, cz: Option<&'a Cz>) -> (&'a EntityId, &'a [SpecGate]) {
+    cz.map_or((&at.id, at.gates.as_slice()), |cz| {
+        (&cz.id, cz.gates.as_slice())
+    })
+}
+
+/// Zones on the modes, or on a machine without them on its CZ, or on its AT
+/// where no CZ brings it; and never two on one game.
+fn zoned(at: &At, cz: Option<&Cz>, modes: &[&Mode]) -> Result<(), SpecError> {
+    if cz.is_some() && !at.gates.is_empty() {
+        return Err(SpecError::GatesBesideCz {
+            entity: at.id.clone(),
         });
     }
-    cz.map(|cz| (&cz.id, &cz.gates))
-        .into_iter()
-        .chain(modes.iter().map(|mode| (&mode.id, &mode.gates)))
+    let (trigger, shared) = trigger_gates_of(at, cz);
+    if !modes.is_empty() && !shared.is_empty() {
+        return Err(SpecError::GatesBesideModes {
+            entity: trigger.clone(),
+        });
+    }
+    std::iter::once((trigger, shared))
+        .chain(modes.iter().map(|mode| (&mode.id, mode.gates.as_slice())))
         .try_for_each(|(entity, gates)| {
             let mut seen = BTreeSet::new();
             gates
@@ -1623,17 +1636,16 @@ fn gates_under(
 }
 
 /// Each mode's zones under a setting, in the order of the rules' modes: a
-/// machine's own modes' each, or on one without modes the CZ's in each of
-/// its own.
+/// machine's own modes' each, or on one without modes the CZ's — the AT's
+/// without one — in each of its own.
 fn gates_of(
     machine: &AtMachine<'_>,
     rules: &AtRules,
     setting_level: SettingLevel,
 ) -> Result<Vec<Vec<Gate>>, SpecError> {
     if machine.modes.is_empty() {
-        let shared = machine.cz.map_or(Ok(Vec::new()), |cz| {
-            gates_under(&cz.id, &cz.gates, setting_level)
-        })?;
+        let (trigger, gates) = trigger_gates_of(machine.at, machine.cz);
+        let shared = gates_under(trigger, gates, setting_level)?;
         return Ok(rules.modes.iter().map(|_| shared.clone()).collect());
     }
     machine
@@ -2072,11 +2084,13 @@ pub(crate) fn coverage(
         .map(|each| (&mode.id, each))
     }))
     .chain(
-        machine
-            .cz
-            .map(|cz| (&cz.id, &cz.gates))
-            .into_iter()
-            .chain(machine.modes.iter().map(|mode| (&mode.id, &mode.gates)))
+        std::iter::once(trigger_gates_of(machine.at, machine.cz))
+            .chain(
+                machine
+                    .modes
+                    .iter()
+                    .map(|mode| (&mode.id, mode.gates.as_slice())),
+            )
             .flat_map(|(entity, gates)| {
                 gates.iter().flat_map(move |gate| {
                     [Some(levels(&gate.trigger)), gate.at.as_ref().map(levels)]

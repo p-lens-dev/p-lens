@@ -999,6 +999,7 @@ pub struct WeightDto {
 #[serde(rename_all = "camelCase")]
 pub struct PosteriorDto {
     pub setting_levels: Vec<WeightDto>,
+    pub log_evidence: f64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -1471,6 +1472,9 @@ pub enum ErrorDto {
         game: u32,
     },
     GatesBesideModes {
+        entity: String,
+    },
+    GatesBesideCz {
         entity: String,
     },
     NeedsCz {

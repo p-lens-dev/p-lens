@@ -134,20 +134,21 @@ export const diagnosedWeightsOf = (weighing: Weighing): readonly WeightDto[] | u
  * rented for cash — the outlay in medals over the medals played — and drawn
  * from savings, at the medals a replay takes off them for each it pays out.
  * The rented and the drawn are taken as played first, the rented before the
- * drawn. With neither known, or no game played yet, the cash share is what a
- * machine paying back `payoutRate` leaves short over a long play,
- * `1 − payoutRate`, and none above 100%, where the play runs on what it pays
- * out; with savings drawn and no outlay said, savings cover that shortfall
- * first. None without terms.
+ * drawn. With no outlay said, the cash is what the play likely needed by its
+ * games (`likelyNeededOf`), less what was drawn from savings; and where that
+ * cannot be told, or no game is played yet, what a machine paying back
+ * `payoutRate` leaves short over a long play, `1 − payoutRate`, and none
+ * above 100%, where the play runs on what it pays out. None without terms.
  */
 export const playOf = (terms: PlayTerms | undefined, play: PlayCounted): PlayDto | undefined => (terms === undefined ? undefined : pricedPlayOf(terms, play))
 
-/** What a play's medals are weighed by beside its terms: its bet, the games played, the outlay and the medals drawn from savings where said, and what the machine pays back. */
+/** What a play's medals are weighed by beside its terms: its bet, the games played, the outlay and the medals drawn from savings where said, the medals it likely had to buy or draw by its games where that can be told, and what the machine pays back. */
 interface PlayCounted {
   readonly bet: number
   readonly games: number
   readonly outlay: number | undefined
   readonly replay: number | undefined
+  readonly likelyNeeded: number | undefined
   readonly payoutRate: number
 }
 
@@ -155,9 +156,9 @@ interface PlayCounted {
 export const pricedPlayOf = (terms: PlayTerms, play: PlayCounted): PlayDto => {
   const played = play.games * play.bet
   const shortfall = Math.min(1, Math.max(0, 1 - play.payoutRate))
-  const known = played > 0 && (play.outlay !== undefined || play.replay !== undefined)
-  const drawnShare = known ? (play.replay ?? 0) / played : 0
-  const cashShare = !known ? shortfall : play.outlay === undefined ? Math.max(0, shortfall - drawnShare) : Math.min(1, (play.outlay * terms.rental.tokens) / terms.rental.yen / played)
+  const drawnShare = played > 0 ? (play.replay ?? 0) / played : 0
+  const neededShare = played > 0 && play.likelyNeeded !== undefined ? play.likelyNeeded / played : shortfall
+  const cashShare = Math.min(1, played > 0 && play.outlay !== undefined ? (play.outlay * terms.rental.tokens) / terms.rental.yen / played : Math.max(0, neededShare - drawnShare))
   return {
     medalValue: tokenValueOf(terms),
     rentalPrice: terms.rental.yen / terms.rental.tokens,

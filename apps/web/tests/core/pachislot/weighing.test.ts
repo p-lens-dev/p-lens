@@ -151,7 +151,7 @@ describe("a pachislot formula at the cabinet", () => {
 
   test("the share played from cash is the outlay in medals over the medals played, or what the machine leaves short before that is known", () => {
     const terms: PlayTerms = { rental: { yen: 1000, tokens: 46 }, exchange: { tokens: 50, yen: 1000 }, replay: { paidOut: 1, deducted: 1 } }
-    const play = { bet: 3, games: 100, outlay: 1000, replay: undefined, payoutRate: 0.97 }
+    const play = { bet: 3, games: 100, outlay: 1000, replay: undefined, likelyNeeded: undefined, payoutRate: 0.97 }
     expect(playOf(terms, play)).toEqual({ medalValue: 20, rentalPrice: 1000 / 46, cashShare: 46 / 300, replayShare: 0, replayRate: 1, gamesPerHour: GAMES_PER_HOUR })
     expect(playOf(terms, { ...play, outlay: 10_000 })?.cashShare).toBe(1)
     expect(playOf(terms, { ...play, games: 0 })?.cashShare).toBeCloseTo(0.03, 12)
@@ -159,9 +159,19 @@ describe("a pachislot formula at the cabinet", () => {
     expect(playOf(undefined, play)).toBeUndefined()
   })
 
+  test("the share played from cash of a play nobody said the outlay of is what its games likely needed, less what was drawn from savings", () => {
+    const terms: PlayTerms = { rental: { yen: 1000, tokens: 46 }, exchange: { tokens: 50, yen: 1000 }, replay: { paidOut: 1, deducted: 1 } }
+    const play = { bet: 3, games: 100, outlay: undefined, replay: undefined, likelyNeeded: 150, payoutRate: 0.97 }
+    expect(playOf(terms, play)?.cashShare).toBeCloseTo(0.5, 12)
+    expect(playOf(terms, { ...play, replay: 60 })).toMatchObject({ cashShare: 0.3, replayShare: 0.2 })
+    expect(playOf(terms, { ...play, replay: 200 })?.cashShare).toBe(0)
+    expect(playOf(terms, { ...play, outlay: 0 })?.cashShare).toBe(0)
+    expect(playOf(terms, { ...play, likelyNeeded: 900 })?.cashShare).toBe(1)
+  })
+
   test("the share drawn from savings is the medals drawn over the medals played, after the rented, at the medals a replay takes for each it pays out", () => {
     const terms: PlayTerms = { rental: { yen: 1000, tokens: 46 }, exchange: { tokens: 50, yen: 1000 }, replay: { paidOut: 100, deducted: 110 } }
-    const play = { bet: 3, games: 100, outlay: 1000, replay: 60, payoutRate: 0.97 }
+    const play = { bet: 3, games: 100, outlay: 1000, replay: 60, likelyNeeded: undefined, payoutRate: 0.97 }
     expect(playOf(terms, play)).toMatchObject({ cashShare: 46 / 300, replayShare: 60 / 300, replayRate: 1.1 })
     expect(playOf(terms, { ...play, outlay: 10_000 })).toMatchObject({ cashShare: 1, replayShare: 0 })
     expect(playOf(terms, { ...play, outlay: undefined, replay: 3 })?.cashShare).toBeCloseTo(0.02, 12)

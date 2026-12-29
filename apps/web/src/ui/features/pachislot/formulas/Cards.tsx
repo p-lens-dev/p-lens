@@ -1,34 +1,15 @@
 import { Index, Show, type JSX } from "solid-js"
 
-import { netAdoptions, netVerifications, type FormulaListing, type Mark, type MyMarks } from "../../../../core/formula/standing"
+import { type FormulaListing, type MyMarks } from "../../../../core/formula/standing"
 import { discriminationOf } from "../../../../core/pachislot/discrimination"
 import { combinedTellsMore } from "../../../../core/pachislot/figures"
 import type { Formula, SettingDistribution } from "../../../../core/pachislot/formula"
-import { HandIcon, HeartIcon, QuestionIcon, ShieldIcon } from "../../../primitives/icons"
+import { Button } from "../../../primitives/button"
+import { HeartIcon, QuestionIcon } from "../../../primitives/icons"
 import { formulaIdLabel } from "../../../wording/catalog"
-import { discriminationText, oddsText, formulaText, payoutRateText, sharesText, UNCHECKED } from "../../../wording/pachislot/formula"
+import { discriminationText, formulaText, oddsText, payoutRateText, sharesText, UNCHECKED } from "../../../wording/pachislot/formula"
+import { Counts } from "./Counts"
 import { KindMark } from "./KindMark"
-import { isMine, OWN_LINES, ownPaintOf } from "./vote-fill"
-
-/** A count of what people did, or of marks set against each other, which may fall below nothing; checks set against each other are shown in the colour of whichever is ahead, and a filled count — the person's own mark among it — is drawn in the text's own colour, its icon painted in the mark's where it has one. */
-function Count(props: { readonly icon: JSX.Element; readonly count: number; readonly label: string; readonly filled: boolean; readonly signed?: boolean }): JSX.Element {
-  return (
-    <span
-      class="flex items-center gap-1 tabular-nums [&_svg]:size-4"
-      classList={{
-        [OWN_LINES]: props.filled,
-        "text-positive": !props.filled && props.signed === true && props.count > 0,
-        "text-negative": !props.filled && props.signed === true && props.count < 0,
-        "text-text-muted": !props.filled && (props.signed !== true || props.count === 0),
-      }}
-      aria-label={`${props.label} ${props.count}`}
-      title={props.label}
-    >
-      {props.icon}
-      {props.count}
-    </span>
-  )
-}
 
 function Favorite(props: { readonly on: boolean; readonly label: string; readonly onToggle: () => void }): JSX.Element {
   return (
@@ -51,21 +32,25 @@ function Standing(props: {
   readonly mine: MyMarks
   readonly favorite: boolean
   readonly verifiable: boolean
+  /** Whether one of its hypotheses is used in its place where nobody chooses: it is then taken as itself, without them. */
+  readonly passedOver?: boolean
   readonly onUse: () => void
 }): JSX.Element {
-  const filled = (mark: Mark): boolean => isMine(mark, props.mine, props.favorite)
-  const checkPaint = () => ownPaintOf(["verification", "refutation"], props.mine)
-  const adoptionPaint = () => ownPaintOf(["adoption", "rejection"], props.mine)
   return (
     <footer class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-      <Show when={props.verifiable}>
-        <Count icon={<ShieldIcon paint={checkPaint()} />} count={netVerifications(props.listing.standing)} label="検証OK−検証NG" filled={checkPaint() !== undefined} signed />
+      <Counts standing={props.listing.standing} mine={props.mine} favorite={props.favorite} verifiable={props.verifiable} favoritesShown />
+      <Show
+        when={props.passedOver === true}
+        fallback={
+          <button type="button" onClick={() => props.onUse()} class="ml-auto shrink-0 whitespace-nowrap rounded bg-amateur px-3 py-1 text-sm font-medium text-on-amateur hover:bg-amateur-hover">
+            これを使う
+          </button>
+        }
+      >
+        <Button variant="outline" size="small" class="ml-auto shrink-0" onClick={() => props.onUse()}>
+          仮説なしで使う
+        </Button>
       </Show>
-      <Count icon={<HandIcon paint={adoptionPaint()} />} count={netAdoptions(props.listing.standing)} label="イチオシ−非推奨" filled={adoptionPaint() !== undefined} />
-      <Count icon={<HeartIcon filled={filled("favorite")} />} count={props.listing.standing.favorites} label="お気に入り" filled={filled("favorite")} />
-      <button type="button" onClick={() => props.onUse()} class="ml-auto shrink-0 whitespace-nowrap rounded bg-amateur px-3 py-1 text-sm font-medium text-on-amateur hover:bg-amateur-hover">
-        これを使う
-      </button>
     </footer>
   )
 }
@@ -75,7 +60,7 @@ function Standing(props: {
  * to the highest, which is its name, its id under it, its 判別力 — what it
  * ranks by first — each level's rate and odds — its 合算 where that says
  * more than its bonuses, else each bonus's, a CZ's beside an AT's — and
- * what people have done with it.
+ * what people have done with it; and under all that its hypotheses.
  */
 export function FormulaCard(props: {
   readonly listing: FormulaListing<Formula>
@@ -83,6 +68,9 @@ export function FormulaCard(props: {
   readonly favorite: boolean
   /** What this member has done with it, as their own books say. */
   readonly mine: MyMarks
+  readonly passedOver: boolean
+  /** The hypotheses hung under it, none where it has none. */
+  readonly hypotheses: JSX.Element
   readonly onHelp: () => void
   readonly onToggleFavorite: () => void
   readonly onUse: () => void
@@ -126,7 +114,8 @@ export function FormulaCard(props: {
           )}
         </Index>
       </ul>
-      <Standing listing={props.listing} mine={props.mine} favorite={props.favorite} verifiable onUse={props.onUse} />
+      <Standing listing={props.listing} mine={props.mine} favorite={props.favorite} verifiable passedOver={props.passedOver} onUse={props.onUse} />
+      {props.hypotheses}
     </article>
   )
 }

@@ -294,13 +294,15 @@ fn at(spec: &Spec, entity: &EntityId) -> Result<At, SpecError> {
         ceiling_across_bonuses: components.ceiling_across_bonuses.get(entity).copied(),
         ceiling_payout: components.ceiling_payout.get(entity).copied(),
         ceiling_gain: components.ceiling_gain.get(entity).copied(),
+        gates: components.gates.get(entity).cloned().unwrap_or_default(),
     })
 }
 
 /// The kind an entity lacks for a component it has that only an AT, a CZ
 /// or a mode has: a 初当たり or a ceiling after a reset an AT or a CZ, a
 /// ceiling one of the three, an allotment a mode, a success rate, a スルー
-/// 天井 or a ceiling counted from the AT a CZ — the last two a mode too — and
+/// 天井 or a ceiling counted from the AT a CZ — the last two a mode too, zones
+/// an AT besides — and
 /// that ceiling after a setting change a CZ alone; the games a ceiling
 /// counts of it a CZ or a side bonus.
 fn misplaced(spec: &Spec, entity: &EntityId, kinds: &[Component]) -> Option<Component> {
@@ -359,7 +361,7 @@ fn misplaced(spec: &Spec, entity: &EntityId, kinds: &[Component]) -> Option<Comp
             || components.bonus_share.contains_key(entity)
             || components.restart.contains(entity)
             || components.ceiling_wins.contains(entity)
-            || (!mode && components.gates.contains_key(entity))
+            || (!mode && !at && components.gates.contains_key(entity))
             || (!mode && components.misses.contains_key(entity))
             || (!mode && components.since_at_ceiling.contains_key(entity))
             || components.reset_since_at_ceiling.contains_key(entity)

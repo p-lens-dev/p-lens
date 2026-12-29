@@ -1,34 +1,14 @@
 import { For, Show, type JSX } from "solid-js"
 
 import { borderOf } from "../../../../core/pachinko/theoretical-value"
-import { netAdoptions, netVerifications, type FormulaListing, type Mark, type MyMarks, type Selection } from "../../../../core/formula/standing"
+import type { FormulaListing, MyMarks, Selection } from "../../../../core/formula/standing"
 import { assumedSettingLevelOf, supportDriftOf, type Formula } from "../../../../core/pachinko/formula"
-import { HandIcon, HeartIcon, QuestionIcon, ShieldIcon } from "../../../primitives/icons"
+import { HeartIcon, QuestionIcon, ShieldIcon } from "../../../primitives/icons"
 import { formulaIdLabel } from "../../../wording/catalog"
 import { formulaBorderLines, markedFormulaText, oneInText } from "../../../wording/pachinko/formula"
+import { Counts } from "./Counts"
 import { KindMark } from "./KindMark"
 import { SelectionReason } from "./SelectionReason"
-import { isMine, OWN_LINES, ownPaintOf } from "./vote-fill"
-
-/** A count of what people did, or of marks set against each other, which may fall below nothing; checks set against each other are shown in the colour of whichever is ahead, and a filled count — the person's own mark among it — is drawn in the text's own colour, its icon painted in the mark's where it has one. */
-function Count(props: { readonly icon: JSX.Element; readonly count: number; readonly label: string; readonly filled: boolean; readonly signed?: boolean }): JSX.Element {
-  return (
-    <span
-      class="flex items-center gap-1 tabular-nums [&_svg]:size-4"
-      classList={{
-        [OWN_LINES]: props.filled,
-        "text-positive": !props.filled && props.signed === true && props.count > 0,
-        "text-negative": !props.filled && props.signed === true && props.count < 0,
-        "text-text-muted": !props.filled && (props.signed !== true || props.count === 0),
-      }}
-      aria-label={`${props.label} ${props.count}`}
-      title={props.label}
-    >
-      {props.icon}
-      {props.count}
-    </span>
-  )
-}
 
 /**
  * One formula at a glance: its key figures, which are its name — enough for most people — its id
@@ -57,9 +37,6 @@ export function FormulaCard(props: {
   readonly besideFigures?: JSX.Element
 }): JSX.Element {
   const figures = (): FormulaListing<Formula>["formula"]["figures"] => props.listing.formula.figures
-  const filled = (mark: Mark): boolean => isMine(mark, props.mine, props.favorite)
-  const checkPaint = () => ownPaintOf(["verification", "refutation"], props.mine)
-  const adoptionPaint = () => ownPaintOf(["adoption", "rejection"], props.mine)
   return (
     <article class="grid grid-cols-[1fr_auto] items-center gap-2 rounded-lg border border-border px-4 py-3 @roomy:grid-cols-[1fr_auto_auto]" classList={{ "border-accent bg-accent/5": props.reason !== undefined }}>
       <header class="col-span-full flex items-center gap-2">
@@ -130,9 +107,7 @@ export function FormulaCard(props: {
         {(beside) => <div class="justify-self-end self-end @roomy:col-start-2 @roomy:row-start-3 @roomy:self-center">{beside}</div>}
       </Show>
       <footer class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <Count icon={<ShieldIcon paint={checkPaint()} />} count={netVerifications(props.listing.standing)} label="検証OK−検証NG" filled={checkPaint() !== undefined} signed />
-        <Count icon={<HandIcon paint={adoptionPaint()} />} count={netAdoptions(props.listing.standing)} label="イチオシ−非推奨" filled={adoptionPaint() !== undefined} />
-        <Count icon={<HeartIcon filled={filled("favorite")} />} count={props.listing.standing.favorites} label="お気に入り" filled={filled("favorite")} />
+        <Counts standing={props.listing.standing} mine={props.mine} favorite={props.favorite} />
       </footer>
       <Show when={props.onUse} keyed>
         {(use) => (

@@ -291,9 +291,13 @@ pub enum SpecError {
         entity: EntityId,
         game: NonZeroU32,
     },
-    /// Zones on the CZ of a machine with modes, where each mode draws at
-    /// its own.
+    /// Zones on the CZ or the AT of a machine with modes, where each mode
+    /// draws at its own.
     GatesBesideModes {
+        entity: EntityId,
+    },
+    /// Zones on an AT a CZ brings, where the CZ draws at them.
+    GatesBesideCz {
         entity: EntityId,
     },
     /// A mode's own success rate, or a redraw at a missed trigger, on a

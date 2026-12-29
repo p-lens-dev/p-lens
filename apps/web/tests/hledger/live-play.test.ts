@@ -106,6 +106,17 @@ describe("a play followed live", () => {
     expect(netCountsAtFinish({ ...pachislot, pachislot: { formula: { normalized: {} } } } as never, FINISH)).toEqual({ type: "bonus-machine", games: 30, bonuses: 0 })
   })
 
+  test("keeps what its recording said was spent in its log in the book, and none of it in the play the device keeps", async () => {
+    const { storage, drafts, session } = await setUp()
+    const pachislot = { ...DRAFT, gameKind: "pachislot" } as PlayDraft
+    await startPlay(drafts, pachislot)
+    const recorded = await finishPlayInYen(session, drafts, { ...pachislot, venue: { type: "none", terms: DRAFT.venue.terms } }, BOOK, { id: ID, date: RECORD.date, parlor: undefined, gameKind: "pachislot", machine: "", cabinetNumber: undefined, outlay: dec("5000"), takings: dec("0"), settlement: { type: "cash-and-prizes" }, theoreticalValue: undefined, told: undefined }, { ...FINISH, outlay: 5000, replay: 40 }, NOW, undefined)
+    expect(recorded.ok).toBe(true)
+    expect(storage.peek(BOOK)?.files[`pachislot-play/${ID}.jsonl`]).toContain('"outlay":5000,"replay":40')
+    const kept = await loadDrafts(drafts)
+    expect(kept.ok && kept.value[0]?.recorded).toEqual({ at: NOW, finish: FINISH } as never)
+  })
+
   test("is unknown to every book until it is recorded, when its parlor's pool is opened in the book it goes into", async () => {
     const { storage, drafts, session } = await setUp()
     const parlor = { identity: { type: "listed" as const, id: "osm-77" as never }, name: "新規店", pools: [{ kind: "ball" as const, tier: "4円" }] }

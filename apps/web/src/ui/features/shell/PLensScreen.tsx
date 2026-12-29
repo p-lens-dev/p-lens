@@ -241,6 +241,10 @@ const mainFor = (place: Place, query: () => string, live: () => Place): JSX.Elem
       return <PachislotViews.FormulaEditorView place={liveAs(live, place)} />
     case "pachislot-distribution-new":
       return <PachislotViews.SettingDistributionEditorView place={place} machineId={place.machineId} />
+    case "pachislot-hypotheses":
+      return <PachislotViews.HypothesesView place={place} machineId={place.machineId} formulaId={place.formulaId} />
+    case "pachislot-hypothesis-new":
+      return <PachislotViews.HypothesisEditorView place={place} machineId={place.machineId} from={place.from} />
     case "consolidated":
       return <ChooseFromList place={place} title="連結" hint="左のリストからビューを選んでください。" />
     case "consolidated-holdings":

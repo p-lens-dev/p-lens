@@ -1137,7 +1137,7 @@ const lineOf = (step: Step, naming: GroundsNaming): Said | undefined => {
     case "unverified_metered_cycle":
       return { parts: said(`未確認：${triggerWord(naming)}に失敗するたびに貯まるメーターが満タンになると、次の${triggerWord(naming)}が確定で成功する機種の1周期は、計算エンジンが解いた値をそのまま使っています`), tone: "unverified" }
     case "unverified_gated_cycle":
-      return { parts: said(`未確認：ゾーンで${triggerWord(naming)}やATを抽選する機種の1周期は、計算エンジンが解いた値をそのまま使っています`), tone: "unverified" }
+      return { parts: said(`未確認：ゾーンで${naming.trigger.type === "at" ? "" : `${triggerWord(naming)}や`}ATを抽選する機種の1周期は、計算エンジンが解いた値をそのまま使っています`), tone: "unverified" }
     case "unverified_direct_cycle":
       return { parts: said(`未確認：${triggerWord(naming)}を通らない直撃ATや直撃ボーナスがある機種の1周期は、計算エンジンが解いた値をそのまま使っています`), tone: "unverified" }
     case "unverified_direct_bonuses":

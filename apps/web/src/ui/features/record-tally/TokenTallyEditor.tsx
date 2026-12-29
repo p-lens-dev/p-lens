@@ -3,6 +3,7 @@ import { NotesButton, NotesRow } from "./NotesRow"
 import { Unfolding } from "../../primitives/unfolding"
 
 import type { ApplicationError, Outcome } from "../../../application/errors"
+import type { RecordedValue } from "../../../application/pachislot/recorded-value"
 import type { RecordingContext } from "../../../application/record-tally"
 import { bookNameOf } from "../../../core/catalog/catalog"
 import type { TokenKind } from "../../../core/commodity/commodity"
@@ -20,10 +21,11 @@ import { SignFlip } from "../../primitives/sign-flip"
 import { createNudge, redText } from "../../primitives/nudge"
 import { settleTyping, TextField } from "../../primitives/text-field"
 import { describeError, describeTallyError } from "../../wording/errors"
-import { FIELD_PROBLEM_TEXT, HANDED_TALLY_NOTE } from "../../wording/fields"
+import { FIELD_PROBLEM_TEXT, HANDED_TALLY_NOTE, VALUE_FROM_GAMES } from "../../wording/fields"
 import { formatSignedYen, formatTokens, toneOf, tokenUnit, UNSEEN_ACTUAL } from "../../wording/numbers"
 import { parlorNameText } from "../../wording/parlor"
 import { IN_HAND_LABELS, pricesPlayedAt, readTokenTallyForm, type FieldProblem, type FormField, type PlayedAt, type TokenTallyForm, type SubmitWords } from "./form"
+import { createRevisedWorth } from "./revised-worth"
 import { seal } from "../../../mummer"
 import { BorrowedMachineChooser } from "./BorrowedMachineChooser"
 import { ChosenMachineField, type MachineChoosing } from "./MachineChoosing"
@@ -63,14 +65,24 @@ export function TokenTallyEditor(props: {
   readonly submit: (tally: TokenTally) => Promise<Outcome<unknown>>
   readonly onRecorded: (tally: TokenTally) => void
   readonly choosing: MachineChoosing
+  /** The play's theoretical value as its log comes to it, where it is the app's to work out again. */
+  readonly recordedValue: () => Promise<RecordedValue | undefined>
 }): JSX.Element {
   const [form, setForm] = createSignal<TokenTallyForm>(props.initial)
   /** Whether the tags and note are open: from the first where the tally holds some, so a tally set right shows them. */
   const [notesOpen, setNotesOpen] = createSignal(props.initial.userTags.length > 0 || props.initial.userMemo !== "")
   const [submission, setSubmission] = createSignal<Submission>({ type: "editing" })
+  const worth = createRevisedWorth({
+    recorded: props.recordedValue,
+    outlay: () => form().outlay,
+    replay: () => form().replayPaidOut,
+    cashOf: (outlay) => outlay,
+    fill: (theoreticalValue) => setForm((current) => ({ ...current, theoreticalValue })),
+  })
   const set =
     <K extends keyof TokenTallyForm>(key: K) =>
     (value: TokenTallyForm[K]): void => {
+      worth.typedByPerson(key)
       setForm((current) => ({ ...current, [key]: value }))
     }
 
@@ -122,13 +134,19 @@ export function TokenTallyEditor(props: {
   const submit = async (event: SubmitEvent): Promise<void> => {
     event.preventDefault()
     settleTyping()
-    const found = read()
     if (submission().type === "saving") return
-    if (!found.ok || preview()?.ok !== true || machineMissing()) {
+    if (!read().ok || preview()?.ok !== true || machineMissing()) {
       nudge.nudge()
       return
     }
     setSubmission({ type: "saving" })
+    await worth.settled()
+    const found = read()
+    if (!found.ok) {
+      setSubmission({ type: "editing" })
+      nudge.nudge()
+      return
+    }
     const recorded = await props.submit(found.value)
     if (!recorded.ok) {
       setSubmission({ type: "failed", error: recorded.error })
@@ -167,6 +185,9 @@ export function TokenTallyEditor(props: {
               <Show when={tally()?.rental} keyed>
                 {(rental) => <span class="text-xs text-text-muted">貸{unit()} {formatTokens(seal.tally(rental.tokens), kind())}</span>}
               </Show>
+            </Show>
+            <Show when={worth.outlayLikely()}>
+              <span class="text-xs text-text-muted">{VALUE_FROM_GAMES}</span>
             </Show>
           </div>
           <div class="flex flex-col gap-1">

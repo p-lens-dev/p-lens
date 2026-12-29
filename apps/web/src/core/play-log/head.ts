@@ -125,3 +125,26 @@ export const termsInHead = (log: string): HeadTerms => {
     ? { type: "stated", terms: { rental: { yen: rental.yen, tokens: rental.tokens }, exchange: { yen: exchange.yen, tokens: exchange.tokens }, replay: { paidOut: replay.paidOut, deducted: replay.deducted } } }
     : { type: "unreadable" }
 }
+
+/** What a recorded pachislot play was weighed by, as its log's head names it: its machine as its entry says it, its formula and its prior by their ids, and the setting level the player diagnosed. */
+export interface HeadWeighed {
+  readonly machine: string
+  readonly formulaId: string
+  readonly prior: NonNullable<PlayLogHead["prior"]>
+  readonly diagnosedSettingLevel: number | undefined
+}
+
+const priorIn = (said: unknown): PlayLogHead["prior"] => {
+  if (!isFields(said)) return undefined
+  if (said["type"] === "even") return { type: "even" }
+  if (said["type"] === "distribution" && typeof said["id"] === "string") return { type: "distribution", id: said["id"] }
+  return said["type"] === "stock" && typeof said["key"] === "string" ? { type: "stock", key: said["key"] } : undefined
+}
+
+/** What a recorded play's log says in its head it was weighed by: none for a log with no head, or a play weighed by no formula. */
+export const weighedInHead = (log: string): HeadWeighed | undefined => {
+  const fields = headFields(log.split("\n").find((line) => line.trim() !== "") ?? "")
+  const prior = priorIn(fields?.["prior"])
+  const [machine, formulaId, diagnosed] = [fields?.["machine"], fields?.["formulaId"], fields?.["diagnosedSettingLevel"]]
+  return typeof machine !== "string" || typeof formulaId !== "string" || prior === undefined ? undefined : { machine, formulaId, prior, diagnosedSettingLevel: typeof diagnosed === "number" ? diagnosed : undefined }
+}

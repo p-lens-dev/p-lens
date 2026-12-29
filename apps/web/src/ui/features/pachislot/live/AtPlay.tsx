@@ -4,6 +4,7 @@ import { createEffect, createMemo, createSignal, Index, on, Show, type Accessor,
 import type { ApplicationError } from "../../../../application/errors"
 import { atGainMatters, type AtEnding, ceilingsOf, hasCz, missedOn, pathOf, standingOf, withLastTakenBack, type Missed, type TakeBackRefusal, type TakenBack } from "../../../../core/pachislot/path"
 import type { Checkpoint } from "../../../../core/play-log/checkpoint"
+import { outlayToldOf } from "../../../../core/play-log/outlay-told"
 import { checkpointsForReading, liveSummary, type ReadingRefusal } from "../../../../core/play-log/live"
 import { mapOk } from "../../../../core/result/result"
 import { useApp } from "../../../context"
@@ -22,6 +23,7 @@ import { describeAtReadingRefusal, describeTakeBackRefusal } from "../../../word
 import { atCeilingName, missedName, sinceAtName, triggerWordsOf, typedSinceName, type TriggerWords } from "../../../wording/pachislot/trigger"
 import type { Post } from "./NoticeBoard"
 import { HandedDetail } from "./HandedDetail"
+import { SpentDetail } from "./SpentDetail"
 import { type AtReadingForm, type AtReadingProblem, type AtStanding, atReadingFrom, readAtReadingForm } from "./at-reading-form"
 import { type AtResultForm, type AtResultProblem, atResultLine, type Completion, EMPTY_AT_RESULT, endingOfValue, endingValueOf, readAtResultForm, UNSAID_ENDING } from "./at-result-form"
 import type { PlayTerms } from "../../../../core/parlor/terms"
@@ -40,6 +42,7 @@ import type { PlayHold } from "../../live/play-hold"
  */
 export function AtFigures(props: { readonly ordered: readonly Checkpoint[]; readonly terms: PlayTerms | undefined; readonly normalized: NormalizedSpecDto }): JSX.Element {
   const summary = () => liveSummary(props.ordered)
+  const outlay = (): number | undefined => outlayToldOf(props.ordered)
   const cz = () => hasCz(props.normalized)
   const trigger = () => triggerWordsOf(props.normalized)
   const standing = () => {
@@ -52,7 +55,7 @@ export function AtFigures(props: { readonly ordered: readonly Checkpoint[]; read
   }
   return (
     <dl class="grid grid-cols-3 gap-2">
-      <Tile label="現金投資" value={summary().outlay === undefined ? "--" : `¥${amountText(seal.play(summary().outlay ?? 0))}`} />
+      <Tile label="現金投資" value={outlay() === undefined ? "--" : `¥${amountText(seal.play(outlay() ?? 0))}`} />
       <Tile label="打ったゲーム数" value={formatCount(summary().spins)} note="G" />
       <Tile label={`${sinceAtName(props.normalized)}のゲーム数`} value={formatCount(standing()?.sinceAt ?? 0)} note="G" />
       <Show when={cz()}>
@@ -328,9 +331,10 @@ export const createAtReading = (standing: () => AtStanding, trigger: () => Trigg
 
 /**
  * Where an AT machine's counter is typed at the cabinet's foot, in one row as
- * a bonus machine's is: the games since the last AT, the cash spent and the
- * medals drawn from savings so far, and the medals in hand, empty until
- * counted — on a medalless cabinet, the figure it shows.
+ * a bonus machine's is: the games since the last AT, and behind the
+ * banknote beside them (`SpentDetail`) the cash spent and the medals drawn
+ * from savings so far, and the medals in hand, empty until counted — on a
+ * medalless cabinet, the figure it shows.
  */
 export function AtReadingComposer(props: { readonly reading: AtReading }): JSX.Element {
   const errorOf = (field: keyof AtReadingForm): string | undefined => (props.reading.problemOf(field)?.reason === "not-a-count" ? FIELD_PROBLEM_TEXT["not-a-count"] : undefined)
@@ -343,7 +347,7 @@ export function AtReadingComposer(props: { readonly reading: AtReading }): JSX.E
         void props.reading.send("going", false)
       }}
     >
-      <div class="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-end gap-1.5">
+      <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-1.5 @roomy:max-w-xs">
         <TextField
           label={`${props.reading.sinceName()}G`}
           value={props.reading.form().sinceAt}
@@ -355,39 +359,7 @@ export function AtReadingComposer(props: { readonly reading: AtReading }): JSX.E
           onFocus={props.reading.settle}
           compact
         />
-        <TextField
-          label="投資"
-          value={props.reading.form().outlay}
-          onChange={(outlay) => props.reading.typed({ outlay })}
-          inputMode="numeric"
-          suffix="円"
-          error={errorOf("outlay")}
-          invalid={invalid("outlay")}
-          onFocus={props.reading.settle}
-          compact
-        />
-        <TextField
-          label="貯メダル"
-          value={props.reading.form().replay}
-          onChange={(replay) => props.reading.typed({ replay })}
-          inputMode="numeric"
-          suffix="枚"
-          error={errorOf("replay")}
-          invalid={invalid("replay")}
-          onFocus={props.reading.settle}
-          compact
-        />
-        <TextField
-          label="持ちメダル"
-          value={props.reading.form().held}
-          onChange={(held) => props.reading.typed({ held, heldCarried: false })}
-          inputMode="numeric"
-          suffix="枚"
-          error={errorOf("held")}
-          invalid={invalid("held")}
-          onFocus={props.reading.settle}
-          compact
-        />
+        <SpentDetail typed={props.reading.form()} errorOf={errorOf} invalid={invalid} onTyped={(change) => props.reading.typed(change)} onFocus={props.reading.settle} />
         <HandedDetail handing={props.reading.form().handing} handed={props.reading.form().handed} invalid={invalid("handed")} onHanded={(change) => props.reading.typed(change)} onFocus={props.reading.settle} />
       </div>
       <div>

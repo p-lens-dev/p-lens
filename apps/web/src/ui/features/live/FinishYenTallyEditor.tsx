@@ -1,11 +1,13 @@
 import { For, Show, type Accessor, type JSX } from "solid-js"
 
 import type { Outcome } from "../../../application/errors"
+import type { Spent } from "../../../core/play-log/finish"
 import type { PlayTerms } from "../../../core/parlor/terms"
 import { tokenKindOf, type PlayGameKind, type PlayId } from "../../../core/play/play"
 import type { TallyAside, YenTally } from "../../../core/tally/tally"
 import { TextField } from "../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
+import { VALUE_FROM_GAMES } from "../../wording/fields"
 import { formatTokens, formatYen, tokenUnit } from "../../wording/numbers"
 import { EXCHANGE_OFF_THE_RATE } from "../../wording/tallies"
 import type { SubmitWords } from "./finish-tally-reading"
@@ -39,6 +41,8 @@ export function FinishYenTallyEditor(props: {
   readonly initial: FinishYenTallyForm
   /** Whether the tokens in hand open on what is likely in hand rather than a count, which is said under them. */
   readonly heldLikely: boolean
+  /** Whether the play opens with its outlay said by nobody, its value told from its games, which is said under the outlay until it is typed. */
+  readonly outlayLikely: boolean
   readonly gameKind: PlayGameKind
   readonly terms: PlayTerms | undefined
   /** The parlor chosen above the form, where one is: a play with terms at a parlor is not recorded here. */
@@ -51,8 +55,10 @@ export function FinishYenTallyEditor(props: {
   readonly words: SubmitWords
   /** What the play comes to finished as said above the form, asked again as what is typed here changes. */
   readonly worthAt: Accessor<WorthAt>
+  /** What the play says beyond its figures, drawn at the form's end. */
+  readonly reading: JSX.Element
   /** Given the tokens in hand as the play finished, where it is counted by them. */
-  readonly submit: (tally: YenTally, held: number | undefined) => Promise<Outcome<unknown>>
+  readonly submit: (tally: YenTally, held: number | undefined, spent: Spent) => Promise<Outcome<unknown>>
   /** Told the tokens in hand as the play finished, where it was counted by them. */
   readonly onRecorded: (tally: YenTally, held: number | undefined) => void
 }): JSX.Element {
@@ -74,8 +80,9 @@ export function FinishYenTallyEditor(props: {
       parlor={props.parlor.chosen()?.identity}
       heldLikely={props.heldLikely}
       words={props.words}
+      reading={props.reading}
       outlayBeside={
-        <Show when={editing.rented()} keyed>
+        <Show when={editing.rented()} keyed fallback={<Show when={props.outlayLikely && editing.outlayUntyped()}><span class="text-xs text-text-muted">{VALUE_FROM_GAMES}</span></Show>}>
           {(rented) => <span class="text-xs text-text-muted">貸{tokenUnit(tokenKindOf(props.gameKind))} {formatTokens(seal.play(rented), tokenKindOf(props.gameKind))}</span>}
         </Show>
       }

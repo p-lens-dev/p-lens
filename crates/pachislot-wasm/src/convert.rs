@@ -1715,6 +1715,9 @@ pub fn spec_error_dto(error: &SpecError) -> ErrorDto {
         SpecError::GatesBesideModes { entity } => ErrorDto::GatesBesideModes {
             entity: named(entity),
         },
+        SpecError::GatesBesideCz { entity } => ErrorDto::GatesBesideCz {
+            entity: named(entity),
+        },
         SpecError::NeedsCz { entity, component } => ErrorDto::NeedsCz {
             entity: named(entity),
             component: component_name(*component),
@@ -1853,6 +1856,7 @@ pub fn posterior_dto(posterior: &Posterior) -> PosteriorDto {
                 probability: *probability,
             })
             .collect(),
+        log_evidence: posterior.log_evidence,
     }
 }
 

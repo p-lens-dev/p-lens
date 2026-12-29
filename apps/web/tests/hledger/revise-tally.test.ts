@@ -53,6 +53,16 @@ describe("a recorded tally, read back from its entry", () => {
     expect(await recordedOf(session, "full")).toEqual({ ok: true, value: { type: "token", tally: FULL } })
   })
 
+  test("comes with the terms its play's log says, and none where it has no log", async () => {
+    const { session } = await setUp()
+    const terms = { rental: { yen: 1000, tokens: 250 }, exchange: { yen: 1000, tokens: 280 }, replay: { paidOut: 250, deducted: 275 } }
+    await recordTokenTally(session, BOOK, TODAY)
+    await recordTokenTally(session, BOOK, FULL, `${JSON.stringify({ header: true, v: 1, terms })}\n{"spins":0}\n`)
+    const termsOf = async (id: string) => mapOk(await loadRecordedTally(session, BOOK, ME, id as PlayId), (found) => found.terms)
+    expect(await termsOf("full")).toEqual({ ok: true, value: terms })
+    expect(await termsOf("today")).toEqual({ ok: true, value: undefined })
+  })
+
   test("is the tally a play followed live was written from, with what its log counted of the person's own playing, of either game", async () => {
     const { session } = await setUp()
     const spun: TokenTally = { ...TODAY, id: "spun" as PlayId, netCounts: { type: "pachinko", spins: 700, regularSpins: 470, jackpots: 3 } }

@@ -106,18 +106,21 @@ export const describeCatalogError = (error: CatalogError): string => {
       return `${REGISTRATION_NAMES[error.kind]}は、${formatMoment(error.nextAt)} から送れます。入力した内容はこの端末に残してあるので、その時刻になったらもう一度登録を押してください。`
     case "contributor-name-refused":
       return "この投稿者名は共有カタログが受け付けませんでした。別の名前にするか、空欄のまま登録してください。"
+    case "hypothesis-name-refused":
+      return "この仮説条件の名前は共有カタログが受け付けませんでした。別の名前にするか、空欄のまま追加してください。"
     case "refused":
       return refusal(error.reason)
   }
 }
 
-const REGISTRATION_NAMES = { machine: "機種の登録", addition: "算出条件の追加" } as const
+const REGISTRATION_NAMES = { machine: "機種の登録", addition: "算出条件の追加", hypothesis: "仮説条件の追加" } as const
 
 /**
  * Where the device stands against a quota, said before anything is typed:
- * from when the next can be sent if not now, and how many more today.
+ * from when the next can be sent if not now, and how many more today. A
+ * hypothesis is counted among the additions, and called what it is.
  */
-export const quotaStandingText = (kind: RegistrationKind, standing: QuotaStanding): string => {
+export const quotaStandingText = (kind: RegistrationKind | "hypothesis", standing: QuotaStanding): string => {
   const left = `今日はあと${standing.remaining}件`
   return standing.nextAt === undefined
     ? `${REGISTRATION_NAMES[kind]}は、${left}送れます。`

@@ -329,10 +329,15 @@ const missedBeforeCounter = (normalized: NormalizedSpecDto, misses: number, atTo
 export const huntsJustAfterMissed = (normalized: NormalizedSpecDto, misses: number, atToBonus: number | undefined): boolean =>
   missedBeforeCounter(normalized, misses, atToBonus) > 0 && !counterIsSinceTrigger(normalized) && counterShiftOf(normalized, atToBonus) === 0
 
+/** How far down a hunt table play can be sat down at, by the games the data counter shows — short of `ceiling` — and where play stands at one of them. */
+export interface HuntingGround {
+  readonly ceiling: number
+  readonly seatAt: (counter: number) => AtStanding
+}
+
 /**
- * The seats 天井狙い is weighed at down a table, by the games the data
- * counter shows: from none, every 50 games — every 100 past a 500-game
- * ceiling — short of the deepest ceiling play may be under, the AT間天井 —
+ * Where 天井狙い may be begun on a machine, by the games the data
+ * counter shows: from none, short of the deepest ceiling play may be under, the AT間天井 —
  * or the one counted from the AT across bonuses, where it comes sooner —
  * or, where the AT is won directly, its 天井; up to 1000 games without one.
  * Where a bonus that misses the AT starts the counter again, the games
@@ -355,7 +360,7 @@ export const huntsJustAfterMissed = (normalized: NormalizedSpecDto, misses: numb
  * game as in the long run. Where the mode play is in is said, the seats
  * say so and reach that mode alone.
  */
-export const huntSeatsOf = (
+export const huntingGroundOf = (
   normalized: NormalizedSpecDto,
   afterReset: boolean,
   misses: number,
@@ -363,9 +368,9 @@ export const huntSeatsOf = (
   sinceSideBonus?: number,
   mode?: string,
   atToBonus?: number,
-): readonly AtStanding[] => {
+): HuntingGround | undefined => {
   const rules = normalized.atRules
-  if (rules === undefined) return []
+  if (rules === undefined) return undefined
   const ended = afterReset || ending === undefined || !(rules.endings ?? []).includes(ending) ? undefined : ending
   const said = rules.modes.find((each) => each.id === mode)?.id
   const modes = saidOr(normalized, said, reachableModes(normalized, afterReset, ended))
@@ -388,9 +393,8 @@ export const huntSeatsOf = (
           : deepest(modes.map((mode) => sooner(mode.ceiling, mode.sinceAtCeiling)))
   const sure = rules.forcedCz === "wins" ? fromAt(deepest(modes.map((mode) => mode.sinceAtCeiling))) : undefined
   const ceiling = Math.max(1, Math.min(atCeiling, czCeiling ?? atCeiling, sure ?? atCeiling))
-  const step = ceiling > 500 ? 100 : 50
   const sideCeiling = rules.sideBonus?.ceiling
-  return Array.from({ length: Math.ceil(ceiling / step) }, (_, index) => index * step).map((counter) => ({
+  const seatAt = (counter: number): AtStanding => ({
     sinceTrigger: justAfter ? 0 : counter,
     sinceAt: shift + counter,
     misses: missed,
@@ -399,7 +403,17 @@ export const huntSeatsOf = (
     ...(ended === undefined ? {} : { ending: ended }),
     ...(said === undefined ? {} : { mode: said }),
     ...(sinceSideBonus === undefined || sideCeiling === undefined ? {} : { sinceSideBonus: Math.min(sinceSideBonus, sideCeiling - 1) }),
-  }))
+  })
+  return { ceiling, seatAt }
+}
+
+/** The games a counter shows from none, every so many, short of a ceiling. */
+export const countersTo = (ceiling: number, step: number): readonly number[] => Array.from({ length: Math.ceil(ceiling / step) }, (_, index) => index * step)
+
+/** The seats 天井狙い is weighed at down a formula's table, over its whole ground (`huntingGroundOf`): every 50 games, every 100 past a 500-game ceiling. */
+export const huntSeatsOf = (...asked: Parameters<typeof huntingGroundOf>): readonly AtStanding[] => {
+  const ground = huntingGroundOf(...asked)
+  return ground === undefined ? [] : countersTo(ground.ceiling, ground.ceiling > 500 ? 100 : 50).map(ground.seatAt)
 }
 
 /** One way an AT of the machine ends, by its id and as its sheet names it. */

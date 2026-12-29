@@ -149,6 +149,8 @@ export function FinishTallyForm(props: {
   /** Whether the tokens in hand opened on what is likely in hand, not a count: said under them, to be counted and typed over. */
   readonly heldLikely: boolean
   readonly words: SubmitWords
+  /** What the play says beyond its figures, read last before it is recorded; none where it says nothing. */
+  readonly reading: JSX.Element
 }): JSX.Element {
   const app = useApp()
   /** Whether the tags and note are open: closed as a play is recorded, until the person opens them. */
@@ -266,6 +268,7 @@ export function FinishTallyForm(props: {
           </div>
         )}
       </Show>
+      {props.reading}
       <div>
         <Button type="submit">{editing.saving() ? props.words.busy : props.words.idle}</Button>
       </div>

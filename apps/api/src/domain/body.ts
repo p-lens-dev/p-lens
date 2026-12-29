@@ -1,4 +1,4 @@
-import { comparableName, CONTRIBUTOR_NAME, isHitChanceText, isPresence, readableContributorName, keptName, MACHINE_BONUSES, MACHINE_KEYWORDS, type MachineBonusDto, namesSettingLevel, type PresenceDto, releaseDateProblem } from "@p-lens/contracts"
+import { comparableName, CONTRIBUTOR_NAME, HYPOTHESIS_NAME, isHitChanceText, isHypothesisName, isPresence, readableContributorName, keptName, MACHINE_BONUSES, MACHINE_KEYWORDS, type MachineBonusDto, namesSettingLevel, type PresenceDto, releaseDateProblem } from "@p-lens/contracts"
 import { isUuidV7, type UuidV7 } from "@p-lens/uuidv7"
 
 import type { ApiError } from "./errors"
@@ -54,6 +54,17 @@ export const optionalContributorName = (body: Body, field: string): Result<strin
   if (!read.ok || read.value === undefined) return read
   if ([...read.value].length > CONTRIBUTOR_NAME.length) return invalid(field, "too-long")
   return /\p{Cc}|https?:|www\./iu.test(read.value) || !readableContributorName(read.value) ? invalid(field, "unknown-value") : read
+}
+
+/**
+ * What a 仮説条件 is named, or none where it is left out or left empty:
+ * decent, short, on one line, holding no link, and ending as one is named.
+ */
+export const optionalHypothesisName = (body: Body, field: string): Result<string | undefined, ApiError> => {
+  const read = optionalDecentName(body, field)
+  if (!read.ok || read.value === undefined) return read
+  if ([...read.value].length > HYPOTHESIS_NAME.length) return invalid(field, "too-long")
+  return /\p{Cc}|https?:|www\./iu.test(read.value) || !isHypothesisName(read.value) ? invalid(field, "unknown-value") : read
 }
 
 /**

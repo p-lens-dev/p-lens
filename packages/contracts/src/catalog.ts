@@ -43,6 +43,7 @@ export interface MachineSummaryDto {
   readonly hitChance?: string
   /** When the machine came out, YYYY-MM-DD. */
   readonly releasedOn: string
+  /** How many formulas it has, its 仮説条件 not counted. */
   readonly formulaCount: number
 }
 
@@ -67,6 +68,8 @@ export type MachineDetailDto =
   | {
       readonly machine: MachineSummaryDto & { readonly gameKind: "pachislot" }
       readonly formulas: readonly Pachislot.FormulaDto[]
+      /** Its 仮説条件, apart from its formulas so that nothing choosing among those takes one for them; left out where it has none. */
+      readonly hypotheses?: readonly Pachislot.FormulaDto[]
       readonly distributions: readonly Pachislot.SettingDistributionDto[]
       readonly contributors?: readonly string[]
     }

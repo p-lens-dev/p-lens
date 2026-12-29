@@ -12,11 +12,12 @@ import { mapOk } from "../../../core/result/result"
 import { createNudge } from "../../primitives/nudge"
 import { settleTyping } from "../../primitives/text-field"
 import { describeTallyError } from "../../wording/errors"
-import { FIELD_PROBLEM_TEXT } from "../../wording/fields"
+import { FIELD_PROBLEM_TEXT, VALUE_FROM_GAMES } from "../../wording/fields"
 import { formatSignedYen, formatTokens, toneOf, tokenUnit, UNSEEN_ACTUAL } from "../../wording/numbers"
 import { type FieldProblem, type FormField, type SubmitWords } from "./finish-tally-reading"
 import { FinishTallyForm, type FinishTallyEditing } from "./FinishTallyForm"
 import { pricesPlayedOn, readFinishTokenTallyForm, type FinishTokenTallyForm, type PlayedOnTerms } from "./finish-token-tally-form"
+import type { Spent } from "../../../core/play-log/finish"
 import { createFollowedWorth, heldTyped, type WorthAt } from "./followed-worth"
 import { seal } from "../../../mummer"
 import { bookNameText, parlorNameText } from "../../wording/parlor"
@@ -42,13 +43,17 @@ export function FinishTokenTallyEditor(props: {
   readonly initial: FinishTokenTallyForm
   /** Whether the tokens in hand open on what is likely in hand rather than a count, which is said under them. */
   readonly heldLikely: boolean
+  /** Whether the play opens with its outlay said by nobody, its value told from its games, which is said under the outlay until it is typed. */
+  readonly outlayLikely: boolean
   readonly playId: PlayId
   /** What is written beside the tally that the form does not ask. */
   readonly aside: () => TallyAside
   readonly words: SubmitWords
   /** What the play comes to finished as said above the form, asked again as what is typed here changes. */
   readonly worthAt: Accessor<WorthAt>
-  readonly submit: (tally: TokenTally) => Promise<Outcome<unknown>>
+  /** What the play says beyond its figures, drawn at the form's end. */
+  readonly reading: JSX.Element
+  readonly submit: (tally: TokenTally, spent: Spent) => Promise<Outcome<unknown>>
   readonly onRecorded: (tally: TokenTally) => void
 }): JSX.Element {
   const [form, setForm] = createSignal<FinishTokenTallyForm>(props.initial)
@@ -58,11 +63,11 @@ export function FinishTokenTallyEditor(props: {
     (value: FinishTokenTallyForm[K]): void => {
       setForm((current) => ({ ...current, [key]: value }))
     }
-  const worth = createFollowedWorth({ worthAt: props.worthAt, held: () => heldTyped(form().payout), fill: fill("theoreticalValue") })
+  const worth = createFollowedWorth({ worthAt: props.worthAt, held: () => heldTyped(form().payout), outlay: () => form().outlay, replay: () => form().replayPaidOut, fill: fill("theoreticalValue") })
   const set =
     <K extends keyof FinishTokenTallyForm>(key: K) =>
     (value: FinishTokenTallyForm[K]): void => {
-      if (key === "theoreticalValue") worth.typedByPerson()
+      worth.typedByPerson(key)
       fill(key)(value)
     }
 
@@ -126,7 +131,7 @@ export function FinishTokenTallyEditor(props: {
       nudge.nudge()
       return
     }
-    const recorded = await props.submit(found.value)
+    const recorded = await props.submit(found.value, worth.spent())
     if (!recorded.ok) {
       setSubmission({ type: "failed", error: recorded.error })
       return
@@ -164,6 +169,7 @@ export function FinishTokenTallyEditor(props: {
       parlor={props.at.parlor.identity}
       heldLikely={props.heldLikely}
       words={props.words}
+      reading={props.reading}
       place={
         <Show when={props.placeName}>
           {(name) => (
@@ -180,7 +186,7 @@ export function FinishTokenTallyEditor(props: {
         </Show>
       }
       outlayBeside={
-        <Show when={tally()?.rental} keyed>
+        <Show when={tally()?.rental} keyed fallback={<Show when={props.outlayLikely && worth.byPlay() && worth.spent().outlay === undefined}><span class="text-xs text-text-muted">{VALUE_FROM_GAMES}</span></Show>}>
           {(rental) => <span class="text-xs text-text-muted">貸{unit()} {formatTokens(seal.play(rental.tokens), kind())}</span>}
         </Show>
       }

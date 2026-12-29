@@ -118,3 +118,75 @@ export const likelyHeldOf = (ordered: readonly Checkpoint[], formula: FormulaSna
   const handed = runningAt(ordered, last, (checkpoint) => checkpoint.handed) - runningAt(ordered, from, (checkpoint) => checkpoint.handed)
   return Math.max(0, Math.round((ordered[from]?.held ?? 0) + rented + drawn + handed + net))
 }
+
+/** Some of a play's games as medals: what they lost first, and what was then won. */
+interface Step {
+  readonly lost: number
+  readonly won: number
+}
+
+/** The medals in hand as a play goes on, and those it has had to buy or draw so far. */
+interface Purse {
+  readonly hand: number
+  readonly needed: number
+}
+
+const stepped = (purse: Purse, step: Step): Purse => ({
+  hand: Math.max(0, purse.hand - step.lost) + step.won,
+  needed: purse.needed + Math.max(0, step.lost - purse.hand),
+})
+
+/** What the AT a line won paid: what its result says it took, where one was told before the next AT, else what an AT gains on average, or nothing where the formula does not say. */
+const wonByAt = (ordered: readonly Checkpoint[], line: number, gain: number | undefined): number => {
+  if (ordered[line]?.event?.kind !== "jackpot") return 0
+  const next = ordered.findIndex((checkpoint, index) => index > line && checkpoint.event?.kind === "jackpot")
+  const told = ordered.slice(line + 1, next < 0 ? undefined : next).flatMap((checkpoint) => (checkpoint.event?.kind === "at-ended" && checkpoint.event.medals !== undefined ? [checkpoint.event.medals] : []))
+  return Math.max(0, told.at(-1) ?? gain ?? 0)
+}
+
+/** The games up to a line of an AT machine's play, the AT it won coming after them all. */
+const atSteps = (ordered: readonly Checkpoint[], formula: FormulaSnapshot): ((line: number) => readonly Step[]) | undefined => {
+  const figures = formula.figures.at(0)
+  const base = formula.normalized.tables.find((table) => table.settingLevel === figures?.settingLevel)?.at?.base ?? formula.normalized.atRules?.base
+  if (base === undefined) return undefined
+  return (line) => [{ lost: (((ordered[line]?.spins ?? 0) - (ordered[line - 1]?.spins ?? 0)) * BASE_MEDALS) / base, won: wonByAt(ordered, line, figures?.at?.gain) }]
+}
+
+/**
+ * The games up to a line of a bonus machine's play: a reading says how many
+ * bonuses came since the one before it and not when, so they are taken to
+ * have come evenly over its games.
+ */
+const bonusSteps = (ordered: readonly Checkpoint[], formula: FormulaSnapshot): ((line: number) => readonly Step[]) | undefined => {
+  const lossPerGame = ((net) => (net === undefined ? undefined : Math.max(0, -net)))(bonusMachineNet([{ spins: 0 }, { spins: 1 }], 0, 1, formula))
+  if (lossPerGame === undefined) return undefined
+  const gains = (formula.figures.at(0)?.bonuses ?? []).map((bonus) => ({ id: bonus.id, gain: Math.max(0, bonusGain(formula, bonus.id)?.gain ?? 0) }))
+  return (line) => {
+    const after = ordered[line]?.counter?.bonuses
+    const before = after === undefined ? {} : bonusesShownOf(ordered.slice(0, line))
+    const wins = gains.flatMap(({ id, gain }) => Array.from({ length: Math.max(0, (after?.[id] ?? before[id] ?? 0) - (before[id] ?? 0)) }, () => gain))
+    const lost = (Math.max(0, (ordered[line]?.spins ?? 0) - (ordered[line - 1]?.spins ?? 0) - wins.length) * lossPerGame) / (wins.length + 1)
+    return [...wins.map((won) => ({ lost, won })), { lost, won: 0 }]
+  }
+}
+
+/**
+ * The medals a play likely had to buy or draw from savings to be played as
+ * far as its log goes, told from its games alone, for a play nobody has said
+ * the outlay of: those its games lost beyond what was in hand — what it was
+ * begun with, what other players handed in, and what its wins paid — the
+ * hand taken as counted where it was. So every medal is bought until the
+ * first win. None where the formula does not say what its games lose.
+ */
+export const likelyNeededOf = (ordered: readonly Checkpoint[], formula: FormulaSnapshot): number | undefined => {
+  const steps = formula.normalized.atRules === undefined ? bonusSteps(ordered, formula) : atSteps(ordered, formula)
+  if (steps === undefined) return undefined
+  return ordered.slice(1).reduce<Purse & { readonly handed: number }>(
+    (purse, checkpoint, index) => {
+      const played = steps(index + 1).reduce(stepped, purse)
+      const handed = checkpoint.handed ?? purse.handed
+      return { needed: played.needed, hand: checkpoint.held ?? Math.max(0, played.hand + handed - purse.handed), handed }
+    },
+    { hand: carriedInOf(ordered) ?? 0, needed: 0, handed: 0 },
+  ).needed
+}

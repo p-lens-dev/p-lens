@@ -2,6 +2,7 @@ import type { HuntDto } from "@p-lens/contracts/pachislot"
 import { Show, type JSX } from "solid-js"
 
 import type { PlayOutlook } from "../../../../application/pachislot/weighing"
+import { OUTLAY_LIKELY } from "../../../wording/fields"
 import { theoreticalFigureText } from "../../../wording/numbers"
 import { aboutText, diagnosisText, medalsPerGameText, payoutRateText, shareText, signedMedalsText, UNSEEN } from "../../../wording/pachislot/formula"
 import { SettingLevelOdds } from "./SettingLevelOdds"
@@ -20,9 +21,10 @@ function Tile(props: { readonly label: string; readonly value: string }): JSX.El
  * 天井狙い at an AT machine: what playing on from where it stands until the
  * next AT is over is worth — in yen with terms, else in medals — the
  * regular games it takes, what the AT gains on average and, where bonuses
- * bring it, what they pay on the way, and how often a ceiling wins it.
+ * bring it, what they pay on the way, and how often a ceiling wins it; and
+ * under them how far that goes by the machine's hypotheses (`spread`).
  */
-function Hunt(props: { readonly hunt: HuntDto; readonly priced: boolean; readonly grounded: boolean }): JSX.Element {
+function Hunt(props: { readonly hunt: HuntDto; readonly priced: boolean; readonly grounded: boolean; readonly spread: JSX.Element }): JSX.Element {
   const shown = (text: string, unseen: string): string => (props.grounded ? text : unseen)
   return (
     <section class="flex flex-col gap-2">
@@ -36,6 +38,7 @@ function Hunt(props: { readonly hunt: HuntDto; readonly priced: boolean; readonl
         </Show>
         <Tile label="天井で当選" value={shown(shareText(props.hunt.byCeiling), UNSEEN.share)} />
       </dl>
+      <Show when={props.grounded}>{props.spread}</Show>
       <p class="text-xs text-text-muted">ここから打ち続けて、次のATが終わるまでの平均です。</p>
     </section>
   )
@@ -51,7 +54,7 @@ function Hunt(props: { readonly hunt: HuntDto; readonly priced: boolean; readonl
  * inferred and shown, and the figures after them are that level's, which
  * is said in bold above them.
  */
-export function OutlookPanel(props: { readonly outlook: PlayOutlook; readonly prior: string }): JSX.Element {
+export function OutlookPanel(props: { readonly outlook: PlayOutlook; readonly prior: string; readonly spread: JSX.Element }): JSX.Element {
   const valued = (): boolean => props.outlook.grounded || props.outlook.diagnosedSettingLevel !== undefined
   return (
     <div class="flex flex-col gap-3">
@@ -75,8 +78,11 @@ export function OutlookPanel(props: { readonly outlook: PlayOutlook; readonly pr
           <Tile label="期待値（ここまで）" value={valued() ? theoreticalFigureText(seal.play(props.outlook.theoreticalValue ?? 0)) : UNSEEN.yen} />
         </Show>
       </dl>
+      <Show when={props.outlook.outlayLikely && valued()}>
+        <p class="text-xs text-text-muted">{OUTLAY_LIKELY}</p>
+      </Show>
       <Show when={props.outlook.hunt} keyed>
-        {(hunt) => <Hunt hunt={hunt} priced={props.outlook.priced} grounded={valued()} />}
+        {(hunt) => <Hunt hunt={hunt} priced={props.outlook.priced} grounded={valued()} spread={props.spread} />}
       </Show>
       <Show when={!props.outlook.priced}>
         <p class="text-xs text-text-muted">貸枚のレートと交換率を入れると、期待値が円で出ます。</p>

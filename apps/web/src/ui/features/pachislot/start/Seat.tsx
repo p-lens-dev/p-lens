@@ -2,8 +2,7 @@ import { createMemo, createResource, For, Index, Show, type Accessor, type JSX }
 
 import { loadMachine } from "../../../../application/pachislot/formulas"
 import { weighPlay } from "../../../../application/pachislot/weighing"
-import { autoSelect, selectById, type Selection } from "../../../../core/formula/standing"
-import { type Formula } from "../../../../core/pachislot/formula"
+import type { FormulaId } from "../../../../core/pachislot/formula"
 import { snapshotOf } from "../../../../core/pachislot/snapshot"
 import { selectPrior, type PriorSelection } from "../../../../core/pachislot/prior"
 import { atModesOf, hasCz, resetMatters, type AtMode } from "../../../../core/pachislot/path"
@@ -25,15 +24,20 @@ import { SEAT_PROBLEM_TEXT } from "../../../wording/pachislot/play"
 import { triggerWordsOf } from "../../../wording/pachislot/trigger"
 import { useBookFavorites } from "../../live/book-favorites"
 import { useStartForm } from "../../live/start-form"
+import { createHuntSpread, HuntSpread } from "../HuntSpread"
 import { OutlookPanel } from "../live/OutlookPanel"
+import { useMiddle } from "../use-middle"
 import { AtToBonusButton } from "../AtToBonusButton"
 import { readSeat, type Seat, type SeatForm, type SeatProblem, seatLineOf } from "./seat-form"
-import { distributionMeasure, measure } from "../../../../core/pachislot/measure"
+import { distributionMeasure } from "../../../../core/pachislot/measure"
+import { playable, selectFormula, type Choice } from "../../../../core/pachislot/selecting"
 
 /** What the pachislot start form has come to for a machine from the catalog: what it is weighed by, and the seat's counter as read. */
 export interface SeatState {
   readonly detail: Accessor<PachislotMachineDetail | undefined>
-  readonly formulaSelection: Accessor<Selection<Formula> | undefined>
+  readonly formulaSelection: Accessor<Choice | undefined>
+  /** Whether the machine's formula waits on which of its hypotheses is the middle one. */
+  readonly finding: Accessor<boolean>
   readonly priorSelection: Accessor<PriorSelection | undefined>
   readonly weighing: Accessor<Weighing | undefined>
   readonly counterBonuses: Accessor<readonly Countable[]>
@@ -82,13 +86,17 @@ export const useSeat = (): SeatState => {
   const favorites = useBookFavorites()
   const chosenFormula = createMemo(() => start.form().pachislot.formulaId)
   const chosenPrior = createMemo(() => start.form().pachislot.prior)
-  const formulaSelection = createMemo((): Selection<Formula> | undefined => {
+  const middle = useMiddle(detail)
+  const formulaSelection = createMemo((): Choice | undefined => {
     const found = detail()
     const chosen = chosenFormula()
-    const kept = found === undefined ? undefined : favorites.keptAmong(found.formulas.map((listing) => listing.formula.id))
+    const kept = found === undefined ? undefined : favorites.keptAmong(playable(found).map((listing) => listing.formula.id))
     if (found === undefined || kept === undefined) return undefined
-    return (chosen === undefined ? undefined : selectById(found.formulas, chosen)) ?? autoSelect(found.formulas, measure, kept)
+    const between = middle()
+    const selected = selectFormula(found, chosen, kept, between.type === "found" ? between.id : undefined)
+    return selected?.by === "ranking" && between.type === "finding" ? undefined : selected
   })
+  const finding = (): boolean => middle().type === "finding" && formulaSelection() === undefined
   const priorSelection = createMemo((): PriorSelection | undefined => {
     const found = detail()
     const kept = found === undefined ? undefined : favorites.keptAmong(found.distributions.map((listing) => listing.formula.id))
@@ -127,7 +135,7 @@ export const useSeat = (): SeatState => {
     const read = seat()
     return read.ok ? seatLineOf(weighing()?.formula.normalized, read.value, start.form().pachislot.seatSettingChange, at) : undefined
   }
-  return { detail, formulaSelection, priorSelection, weighing, counterBonuses, seat, atMachine, atToBonus, counterIsSinceTrigger: sinceTrigger, modes, firstLine }
+  return { detail, formulaSelection, finding, priorSelection, weighing, counterBonuses, seat, atMachine, atToBonus, counterIsSinceTrigger: sinceTrigger, modes, firstLine }
 }
 
 /**
@@ -305,16 +313,20 @@ function SeatCounter(props: { readonly state: SeatState; readonly nudged: boolea
  * odds from the counter as found, under the prior chosen, and what an hour's
  * play there is worth in theory on the corner's terms.
  */
-function SeatOutlook(props: { readonly weighing: Weighing; readonly line: Checkpoint; readonly terms: PlayTerms | undefined }): JSX.Element {
+function SeatOutlook(props: { readonly weighing: Weighing; readonly line: Checkpoint; readonly terms: PlayTerms | undefined; readonly onUse: (id: FormulaId) => void }): JSX.Element {
   const app = useApp()
   const [outlook] = createResource(
     () => ({ weighing: props.weighing, line: props.line, terms: props.terms }),
     (source) => weighPlay(app.services.pachislot, source.weighing, [source.line], source.terms),
   )
+  const spread = createHuntSpread(
+    () => ({ weighing: props.weighing, ordered: [props.line], terms: props.terms }),
+    () => !outlook.loading,
+  )
   return (
     <section class="flex flex-col gap-2">
       <h3 class="text-xs font-bold uppercase tracking-wide text-text-secondary">この台の今</h3>
-      <Loaded outcome={outlook()}>{(found) => <OutlookPanel outlook={found} prior={priorName(props.weighing.prior)} />}</Loaded>
+      <Loaded outcome={outlook()}>{(found) => <OutlookPanel outlook={found} prior={priorName(props.weighing.prior)} spread={<HuntSpread state={spread} current={props.weighing.formula.id} priced={found.priced} onUse={props.onUse} />} />}</Loaded>
     </section>
   )
 }
@@ -333,13 +345,14 @@ export function SeatFields(props: {
   /** What stands at the end of the seat's row, beside its counts: the small button for what few seats have. */
   readonly beside: JSX.Element
 }): JSX.Element {
+  const start = useStartForm()
   const terms = createMemo(() => props.terms, undefined, { equals: sameJson })
   const line = createMemo(() => props.state.firstLine(""), undefined, { equals: sameJson })
   return (
     <div class="flex flex-col gap-4">
       <SeatCounter state={props.state} nudged={props.nudged} onFocus={props.onFocus} beside={props.beside} />
       <Show when={props.state.weighing()}>
-        {(weighing) => <Show when={line()}>{(found) => <SeatOutlook weighing={weighing()} line={found()} terms={terms()} />}</Show>}
+        {(weighing) => <Show when={line()}>{(found) => <SeatOutlook weighing={weighing()} line={found()} terms={terms()} onUse={(formulaId) => start.updatePachislot({ formulaId })} />}</Show>}
       </Show>
     </div>
   )

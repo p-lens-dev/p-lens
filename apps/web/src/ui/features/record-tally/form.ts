@@ -72,20 +72,20 @@ export interface PlayedAt {
 const countOf = (value: Decimal): number => Number(value.mantissa) / 10 ** value.places
 
 /**
- * A recorded tally being set right, counted as it was recorded: the book
- * keeps no corner's terms, but the tally's own entry says what its outlay
- * rented and what its replay took, and a sum typed anew is counted in the
- * same proportion. A tally that rented nothing, or replayed nothing, has no
- * proportion to give, and that count is typed. Its tokens exchange at the
+ * A recorded tally being set right, counted as it was recorded: its own
+ * entry says what its outlay rented and what its replay took, and a sum typed
+ * anew is counted in the same proportion. A tally that rented nothing, or
+ * replayed nothing, has no proportion to give, and is counted on the terms
+ * its play's log says; one with neither has that count typed. Its tokens exchange at the
  * book's rate for the day, or at the pool's first where the day is before
  * any rate the book has.
  */
-export const playedAsRecorded = (tally: TokenTally, prices: readonly PricePoint[]): PlayedAt => ({
+export const playedAsRecorded = (tally: TokenTally, prices: readonly PricePoint[], terms: PlayTerms | undefined): PlayedAt => ({
   parlor: tally.parlor,
   gameKind: tally.gameKind,
   pool: tally.pool,
-  rental: tally.rental === undefined ? undefined : { yen: countOf(tally.rental.outlay), tokens: countOf(tally.rental.tokens) },
-  replay: isZero(tally.replay.paidOut) ? undefined : { paidOut: countOf(tally.replay.paidOut), deducted: countOf(tally.replay.deducted) },
+  rental: tally.rental === undefined ? terms?.rental : { yen: countOf(tally.rental.outlay), tokens: countOf(tally.rental.tokens) },
+  replay: isZero(tally.replay.paidOut) ? terms?.replay : { paidOut: countOf(tally.replay.paidOut), deducted: countOf(tally.replay.deducted) },
   exchangeRateOn: (date) => {
     const commodity = tokenCommodity(tally.pool.kind, tally.parlor.name, tally.pool.tier)
     return (rateOn(prices, commodity, date) ?? rateReachingBack(prices, commodity, date))?.rate
@@ -98,8 +98,8 @@ export const playedAsRecorded = (tally: TokenTally, prices: readonly PricePoint[
  * the rate that parlor's pool has for the day, or the rate it was counted at
  * where that parlor has none.
  */
-export const playedAsRecordedAt = (tally: TokenTally, parlor: Parlor, prices: readonly PricePoint[]): PlayedAt => {
-  const recorded = playedAsRecorded(tally, prices)
+export const playedAsRecordedAt = (tally: TokenTally, parlor: Parlor, prices: readonly PricePoint[], terms: PlayTerms | undefined): PlayedAt => {
+  const recorded = playedAsRecorded(tally, prices, terms)
   const commodity = tokenCommodity(tally.pool.kind, parlor.name, tally.pool.tier)
   return {
     ...recorded,

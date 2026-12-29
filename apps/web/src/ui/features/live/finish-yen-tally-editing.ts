@@ -16,6 +16,7 @@ import { FIELD_PROBLEM_TEXT } from "../../wording/fields"
 import { formatSignedYen, toneOf, UNSEEN_ACTUAL } from "../../wording/numbers"
 import { type FieldProblem, type FormField } from "./finish-tally-reading"
 import { exchangedFrom, heldIn, offBookDeductedOf, oddPrizesOf, offTheRate, readFinishYenTallyForm, rentedOf, resultOfFinishYenTally, type FinishYenTallyForm } from "./finish-yen-tally-form"
+import type { Spent } from "../../../core/play-log/finish"
 import { createFollowedWorth, type WorthAt } from "./followed-worth"
 import type { FinishTallyEditing } from "./FinishTallyForm"
 import type { ParlorChoice } from "./parlor-choice"
@@ -40,7 +41,7 @@ interface FinishYenTallyEditingGiven {
   /** What the play comes to finished as said above the form, asked again as what is typed here changes. */
   readonly worthAt: Accessor<WorthAt>
   /** Given the tokens in hand as the play finished, where it is counted by them. */
-  readonly submit: (tally: YenTally, held: number | undefined) => Promise<Outcome<unknown>>
+  readonly submit: (tally: YenTally, held: number | undefined, spent: Spent) => Promise<Outcome<unknown>>
   readonly onRecorded: (tally: YenTally) => void
 }
 
@@ -51,6 +52,8 @@ interface FinishYenTallyEditing {
   readonly deducted: () => Decimal | undefined
   /** The tokens the cash spent rented, where the play has terms. */
   readonly rented: () => Decimal | undefined
+  /** Whether the value shown stands on no outlay typed here. */
+  readonly outlayUntyped: () => boolean
   readonly takings: () => string
   readonly setTakings: (typed: string) => void
   /** The tokens in hand as typed. */
@@ -86,11 +89,11 @@ export const createFinishYenTallyEditing = (given: FinishYenTallyEditingGiven): 
     }
   /** The tokens in hand as the play finished, where it is counted by them: a play with terms. */
   const held = (): number | undefined => (given.terms === undefined ? undefined : heldIn({ payout: form().payout }))
-  const worth = createFollowedWorth({ worthAt: given.worthAt, held, fill: fill("theoreticalValue") })
+  const worth = createFollowedWorth({ worthAt: given.worthAt, held, outlay: () => form().outlay, replay: () => form().replayPaidOut, fill: fill("theoreticalValue") })
   const set =
     <K extends keyof FinishYenTallyForm>(key: K) =>
     (value: FinishYenTallyForm[K]): void => {
-      if (key === "theoreticalValue") worth.typedByPerson()
+      worth.typedByPerson(key)
       fill(key)(value)
     }
   const read = createMemo(() => mapOk(readFinishYenTallyForm(form(), given.terms, given.parlor.chosen(), given.playId), (tally) => withAside(tally, given.aside())))
@@ -125,7 +128,7 @@ export const createFinishYenTallyEditing = (given: FinishYenTallyEditingGiven): 
       nudge.nudge()
       return
     }
-    const recorded = await given.submit(tally.value, held())
+    const recorded = await given.submit(tally.value, held(), worth.spent())
     if (!recorded.ok) {
       setSubmission({ type: "failed", error: recorded.error })
       return
@@ -158,6 +161,7 @@ export const createFinishYenTallyEditing = (given: FinishYenTallyEditingGiven): 
       submit,
     },
     deducted: () => (given.terms === undefined ? undefined : offBookDeductedOf(form(), given.terms)),
+    outlayUntyped: () => worth.byPlay() && worth.spent().outlay === undefined,
     rented: () => (given.terms === undefined ? undefined : rentedOf(form(), given.terms)),
     takings: () => form().takings,
     setTakings: set("takings"),

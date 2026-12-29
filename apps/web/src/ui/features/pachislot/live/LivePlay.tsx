@@ -20,6 +20,7 @@ import { withStepsMerged, type Span } from "../../../../core/pachislot/merging"
 import { stepsOf, withStepRemoved, type RevisionRefusal } from "../../../../core/pachislot/revision"
 import { besideGames, counterBonusesOf, counterBonusOf, countablesOf, countedOutOf, settingLevelsOf, type Countable, type Tappable, type Weighing } from "../../../../core/pachislot/weighing"
 import { parsePlayLog, type Checkpoint, type PlayLogError, type Counts } from "../../../../core/play-log/checkpoint"
+import { outlayToldOf } from "../../../../core/play-log/outlay-told"
 import { liveSummary } from "../../../../core/play-log/live"
 import { heldNowOf } from "../../../../core/play-log/held-now"
 import { inPlayOrder } from "../../../../core/play-log/performance"
@@ -50,10 +51,12 @@ import { AtCounting, AtFigures, AtReadingComposer, createAtReading } from "./AtP
 import { awaitsAtResult } from "./at-result-form"
 import { CornerTerms } from "./CornerTerms"
 import { createNoticeBoard, NoticeStack, type Post } from "./NoticeBoard"
+import { createHuntSpread, HuntSpread } from "../HuntSpread"
 import { OutlookPanel } from "./OutlookPanel"
 import { StepReviser, type RevisedStep } from "./StepReviser"
 import { Timeline } from "./Timeline"
 import { HandedDetail } from "./HandedDetail"
+import { SpentDetail } from "./SpentDetail"
 import { readingFrom, readReadingForm, type ReadingField, type ReadingForm, type Standing } from "./reading-form"
 import { RoleCounter } from "./RoleCounter"
 import { SignChecklist } from "./SignChecklist"
@@ -79,7 +82,7 @@ const replayOf = (ordered: readonly Checkpoint[]): number | undefined => ordered
 
 /** Where the play stands by its log, three to a row: the cash spent, the games played and the day's, the medals drawn from savings, the medals in hand where last counted with what the play had come to there, and each bonus of the day with how often it has come. */
 export function PlayFigures(props: { readonly ordered: readonly Checkpoint[]; readonly terms: PlayTerms | undefined; readonly bonuses: readonly Countable[]; readonly day: { readonly games: number; readonly bonuses: Counts } | undefined }): JSX.Element {
-  const outlay = (): number | undefined => props.ordered.findLast((checkpoint) => checkpoint.outlay !== undefined)?.outlay
+  const outlay = (): number | undefined => outlayToldOf(props.ordered)
   const replay = (): number | undefined => replayOf(props.ordered)
   const dayGames = (): number => props.day?.games ?? totalNowOf(props.ordered)
   return (
@@ -104,8 +107,8 @@ export function PlayFigures(props: { readonly ordered: readonly Checkpoint[]; re
 
 /**
  * Where readings of the data counter are typed, in one row: the day's games,
- * the cash spent and the medals drawn from savings so far, and the medals
- * in hand, empty until counted — the bonuses
+ * and behind the banknote beside them (`SpentDetail`) the cash spent and the
+ * medals drawn from savings so far, and the medals in hand, empty until counted — the bonuses
  * being counted on the tiles, a reading takes them as they stand — each opening on where the play stands, to be typed
  * over. Until something is typed the form follows the play — a tap on a
  * tile moves the games it shows — and once a reading is kept it follows
@@ -188,7 +191,7 @@ function ReadingComposer(props: { readonly bonuses: readonly Countable[]; readon
         void send()
       }}
     >
-      <div class="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-end gap-1.5">
+      <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-1.5 @roomy:max-w-xs">
         <TextField
           label="累計G"
           value={form().total}
@@ -200,39 +203,7 @@ function ReadingComposer(props: { readonly bonuses: readonly Countable[]; readon
           onFocus={nudge.settle}
           compact
         />
-        <TextField
-          label="投資"
-          value={form().outlay}
-          onChange={(outlay) => typed({ outlay })}
-          inputMode="numeric"
-          suffix="円"
-          error={errorOf("outlay")}
-          invalid={invalid("outlay")}
-          onFocus={nudge.settle}
-          compact
-        />
-        <TextField
-          label="貯メダル"
-          value={form().replay}
-          onChange={(replay) => typed({ replay })}
-          inputMode="numeric"
-          suffix="枚"
-          error={errorOf("replay")}
-          invalid={invalid("replay")}
-          onFocus={nudge.settle}
-          compact
-        />
-        <TextField
-          label="持ちメダル"
-          value={form().held}
-          onChange={(held) => typed({ held, heldCarried: false })}
-          inputMode="numeric"
-          suffix="枚"
-          error={errorOf("held")}
-          invalid={invalid("held")}
-          onFocus={nudge.settle}
-          compact
-        />
+        <SpentDetail typed={form()} errorOf={errorOf} invalid={invalid} onTyped={typed} onFocus={nudge.settle} />
         <HandedDetail handing={form().handing} handed={form().handed} invalid={invalid("handed")} onHanded={typed} onFocus={nudge.settle} />
       </div>
       <div>
@@ -304,7 +275,11 @@ function Outlook(props: { readonly draft: PachislotDraft; readonly weighing: Wei
     () => ({ weighing: props.weighing, ordered: props.ordered, terms: props.draft.venue.terms }),
     (source) => weighPlay(app.services.pachislot, source.weighing, source.ordered, source.terms),
   )
-  return <Loaded outcome={outlook()}>{(found) => <OutlookPanel outlook={found} prior={priorName(props.weighing.prior)} />}</Loaded>
+  const spread = createHuntSpread(
+    () => ({ weighing: props.weighing, ordered: props.ordered, terms: props.draft.venue.terms }),
+    () => !outlook.loading,
+  )
+  return <Loaded outcome={outlook()}>{(found) => <OutlookPanel outlook={found} prior={priorName(props.weighing.prior)} spread={<HuntSpread state={spread} current={props.weighing.formula.id} priced={found.priced} />} />}</Loaded>
 }
 
 const orderedOf = (draft: PlayDraft) => {

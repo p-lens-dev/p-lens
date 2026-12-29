@@ -30,16 +30,15 @@ import {
   hasCz,
   everyEndingAllotted,
   hasModes,
-  hasSideBonus,
   isAtMachine,
   type ManualForm,
-  newRow,
   restartsAtBonus,
   STARTING_AT_MANUAL,
   STARTING_MANUAL,
   takesGates,
   type WorldForm,
 } from "./world-form"
+import { additionsTo } from "./additions"
 import { settingLevelMark, settingLevelText } from "../../../wording/pachislot/setting-level"
 
 const KINDS: readonly SelectOption[] = [
@@ -244,11 +243,13 @@ function ChanceKindToggle(props: { readonly row: EntityRow; readonly onChange: (
   )
 }
 
-function RowEditor(props: {
+export function RowEditor(props: {
   readonly row: EntityRow
   readonly form: WorldForm
   /** Typed in by hand: only bonuses, and a payout that may be left out. */
   readonly manual: boolean
+  /** Its zones are typed elsewhere on the screen, and are not asked for here. */
+  readonly zonesApart?: boolean
   readonly onChange: (row: EntityRow) => void
   readonly onRemove: () => void
 }): JSX.Element {
@@ -718,8 +719,8 @@ function RowEditor(props: {
       <Show when={props.row.kind === "at" && hasModes(props.form)}>
         <AtEndings row={props.row} form={props.form} onChange={props.onChange} />
       </Show>
-      <Show when={takesGates(props.form, props.row)}>
-        <Zones name={name(props.row.kind === "cz" ? "CZ" : "モード")} levels={props.form.settingLevels} gates={props.row.gates} onChange={(gates) => props.onChange({ ...props.row, gates })} />
+      <Show when={props.zonesApart !== true && takesGates(props.form, props.row)}>
+        <Zones name={name(props.row.kind === "cz" ? "CZ" : props.row.kind === "at" ? "AT" : "モード")} brings={hasCz(props.form) ? "cz" : "at"} levels={props.form.settingLevels} gates={props.row.gates} onChange={(gates) => props.onChange({ ...props.row, gates })} />
       </Show>
       <Show when={props.row.kind === "cz"}>
         <Meter
@@ -932,13 +933,28 @@ function Meter(props: {
   )
 }
 
+/** What a zone brings: the CZ, and at a share of its own the AT; or on a machine without a CZ the AT alone. */
+type ZoneBrings = "cz" | "at"
+
+const ZONES_HELP: Readonly<Record<ZoneBrings, string>> = {
+  cz: "100G・200Gのように、AT後のゲーム数で抽選する区切り（ゾーン）を入れます。そのゲームまでCZもATも来ていなければ、CZに入る割合とATに直撃する割合で抽選します。長さを入れると、その割合をそのゲーム数のあいだに均して抽選します（AT後66Gの引き戻しなら、1Gから長さ66G、ATに直撃する割合に引き戻し率）。公表されていなければ予想で入れてかまいません。",
+  at: "100G・350Gのように、AT後のゲーム数で抽選する区切り（ゾーン）を入れます。そのゲームまでATが来ていなければ、ATに当たる割合で抽選します。長さを入れると、その割合をそのゲーム数のあいだに均して抽選します（AT後66Gの引き戻しなら、1Gから長さ66G、ATに当たる割合に引き戻し率）。初当たり確率はゾーンで当たる分も含んだ値のままで、ゾーン以外で当たる分をそれに合わせて計算します。公表されていなければ予想で入れてかまいません。",
+}
+
 /**
- * A mode's zones, or a CZ's on a machine without modes: each the game since
- * the last AT it is on, the share of play still going there that the CZ
- * comes to, and the share that wins the AT outright, under each setting.
- * Zones are an `<Index>`, so typing never remounts a field.
+ * The zones of a mode, or on a machine without modes of its CZ, or of its
+ * AT where no CZ brings it: each the game since the last AT it is on, the
+ * share of play still going there that what it brings comes to, and beside
+ * a CZ the share that wins the AT outright, under each setting. Zones are
+ * an `<Index>`, so typing never remounts a field.
  */
-function Zones(props: { readonly name: string; readonly levels: readonly number[]; readonly gates: readonly GateForm[]; readonly onChange: (gates: readonly GateForm[]) => void }): JSX.Element {
+export function Zones(props: {
+  readonly name: string
+  readonly brings: ZoneBrings
+  readonly levels: readonly number[]
+  readonly gates: readonly GateForm[]
+  readonly onChange: (gates: readonly GateForm[]) => void
+}): JSX.Element {
   return (
     <div class="flex flex-col gap-2">
       <Index each={props.gates}>
@@ -969,10 +985,12 @@ function Zones(props: { readonly name: string; readonly levels: readonly number[
                 <TrashIcon />
               </Button>
             </div>
-            <span class={LABEL}>CZに入る割合</span>
-            <LevelCells name={`${props.name} ゾーン CZ`} levels={props.levels} values={gate().trigger} suffix="%" placeholder="" onChange={(trigger) => props.onChange(replaced(props.gates, index, { ...gate(), trigger }))} />
-            <span class={LABEL}>ATに直撃する割合（任意）</span>
-            <LevelCells name={`${props.name} ゾーン AT`} levels={props.levels} values={gate().at} suffix="%" placeholder="0" onChange={(at) => props.onChange(replaced(props.gates, index, { ...gate(), at }))} />
+            <span class={LABEL}>{props.brings === "cz" ? "CZに入る割合" : "ATに当たる割合"}</span>
+            <LevelCells name={`${props.name} ゾーン ${props.brings === "cz" ? "CZ" : "AT"}`} levels={props.levels} values={gate().trigger} suffix="%" placeholder="" onChange={(trigger) => props.onChange(replaced(props.gates, index, { ...gate(), trigger }))} />
+            <Show when={props.brings === "cz"}>
+              <span class={LABEL}>ATに直撃する割合（任意）</span>
+              <LevelCells name={`${props.name} ゾーン AT`} levels={props.levels} values={gate().at} suffix="%" placeholder="0" onChange={(at) => props.onChange(replaced(props.gates, index, { ...gate(), at }))} />
+            </Show>
           </div>
         )}
       </Index>
@@ -981,7 +999,7 @@ function Zones(props: { readonly name: string; readonly levels: readonly number[
           ゾーンを足す
         </Button>
         <p class="basis-full text-xs text-text-muted">
-          100G・200Gのように、AT後のゲーム数で抽選する区切り（ゾーン）を入れます。そのゲームまでCZもATも来ていなければ、CZに入る割合とATに直撃する割合で抽選します。長さを入れると、その割合をそのゲーム数のあいだに均して抽選します（AT後66Gの引き戻しなら、1Gから長さ66G、ATに直撃する割合に引き戻し率）。公表されていなければ予想で入れてかまいません。
+          {ZONES_HELP[props.brings]}
         </p>
       </div>
     </div>
@@ -1004,19 +1022,20 @@ function Rows(props: { readonly form: WorldForm; readonly manual: boolean; reado
   )
 }
 
-const ADDABLE: readonly { readonly kind: EntityKindName; readonly label: string }[] = [
-  { kind: "bonus", label: "ボーナスを追加" },
-  { kind: "part", label: "内訳を追加" },
-  { kind: "role", label: "小役を追加" },
-  { kind: "replay", label: "リプレイを追加" },
-  { kind: "moment", label: "出来事を追加" },
-  { kind: "watch", label: "見る場面を追加" },
-  { kind: "cue", label: "示唆を追加" },
-  { kind: "sign", label: "確定演出を追加" },
-]
-
-/** What a typed-in formula may count beside its games, on a machine of bonuses or of an AT alike. */
-const COUNTED_BESIDE: readonly { readonly kind: EntityKindName; readonly label: string }[] = ADDABLE.filter((addable) => ["moment", "watch", "cue", "sign"].includes(addable.kind))
+/** A button for each thing that may be added to a machine as it stands typed. */
+export function Additions(props: { readonly form: WorldForm; readonly manual: boolean; readonly onChange: (form: WorldForm) => void }): JSX.Element {
+  return (
+    <div class="flex flex-wrap gap-2">
+      <Index each={additionsTo(props.form, props.manual)}>
+        {(addition) => (
+          <Button variant="secondary" size="small" onClick={() => props.onChange(addition().added(props.form))}>
+            {addition().label}
+          </Button>
+        )}
+      </Index>
+    </div>
+  )
+}
 
 /**
  * A machine's 解析値: its setting levels, its bet, and each entity — a bonus,
@@ -1035,28 +1054,9 @@ export function WorldEditor(props: { readonly form: WorldForm; readonly onChange
         </div>
       </div>
       <Rows form={props.form} manual={false} onChange={props.onChange} />
-      <div class="flex flex-wrap gap-2">
-        <Index each={ADDABLE}>
-          {(addable) => (
-            <Button variant="secondary" size="small" onClick={() => props.onChange({ ...props.form, rows: [...props.form.rows, newRow(props.form.rows, addable().kind)] })}>
-              {addable().label}
-            </Button>
-          )}
-        </Index>
-      </div>
+      <Additions form={props.form} manual={false} onChange={props.onChange} />
     </div>
   )
-}
-
-/**
- * A machine whose AT a CZ now brings: a CZ row, placed after the AT, and the
- * AT's own 初当たり and ceiling after a setting change let go — the CZ's
- * figures give them.
- */
-const withCz = (form: WorldForm): WorldForm => {
-  const cz: EntityRow = { ...newRow(form.rows, "cz"), label: "CZ" }
-  const rows = form.rows.flatMap((each) => (each.kind === "at" ? [{ ...each, chances: {}, ceiling: "", resetCeiling: "" }, cz] : [each]))
-  return { ...form, rows }
 }
 
 const SHAPES: readonly { readonly value: PayoutShape; readonly label: string }[] = [
@@ -1116,19 +1116,19 @@ function PayoutRows(props: { readonly world: WorldForm; readonly law: AtLawForm;
 
 /**
  * What an AT gains past its average, and its 有利区間, folded behind the AT
- * and open once anything in it is typed: its medals as sets carried on at a
+ * and open where it was asked for or anything in it is typed: its medals as sets carried on at a
  * 継続率 or as a table, what one a ceiling wins gains, the cap on what a 有利区間 gains, the games it carries
  * on after an AT short of the cap, and how play starts again once an AT
  * reaches it.
  */
-function AtDepths(props: { readonly world: WorldForm; readonly onChange: (world: WorldForm) => void }): JSX.Element {
+export function AtDepths(props: { readonly world: WorldForm; readonly opened?: boolean; readonly onChange: (world: WorldForm) => void }): JSX.Element {
   const index = (): number => props.world.rows.findIndex((row) => row.kind === "at")
   const law = (): AtLawForm => props.world.rows[index()]?.law ?? EMPTY_LAW
   const setLaw = (changed: AtLawForm): void => {
     const at = props.world.rows[index()]
     if (at !== undefined) props.onChange({ ...props.world, rows: replaced(props.world.rows, index(), { ...at, law: changed }) })
   }
-  const startsOpen = untrack(() => typedDepths(props.world, law()))
+  const startsOpen = untrack(() => props.opened === true || typedDepths(props.world, law()))
   return (
     <details class="rounded-lg border border-border px-4 py-3" open={startsOpen}>
       <summary class="cursor-pointer text-sm font-semibold text-text-secondary">獲得の分布・有利区間</summary>
@@ -1257,6 +1257,62 @@ function MachineShape(props: { readonly form: ManualForm; readonly onChange: (fo
   )
 }
 
+/** What a machine's games and ceilings are counted by: its ベース, what its screen adds, and the unit a ceiling is in where it is no games. */
+export function CountedIn(props: { readonly world: WorldForm; readonly onChange: (world: WorldForm) => void }): JSX.Element {
+  return (
+    <>
+      <div class="w-36">
+        <TextField label="ベース" value={props.world.base} onChange={(base) => props.onChange({ ...props.world, base })} inputMode="decimal" suffix="G/50枚" />
+      </div>
+      <div class="w-44">
+        <TextField
+          label="液晶の加算（任意）"
+          value={props.world.lcdRate}
+          onChange={(lcdRate) => props.onChange({ ...props.world, lcdRate })}
+          inputMode="decimal"
+          suffix="倍"
+          placeholder="なし"
+        />
+      </div>
+      <div class="w-36">
+        <TextField label="天井の単位（任意）" value={props.world.unitName} onChange={(unitName) => props.onChange({ ...props.world, unitName })} placeholder="pt・周期" />
+      </div>
+      <Show when={props.world.unitName.trim() !== ""}>
+        <div class="w-40">
+          <TextField
+            label={`1${props.world.unitName.trim()}あたり`}
+            value={props.world.unitGames}
+            onChange={(unitGames) => props.onChange({ ...props.world, unitGames })}
+            inputMode="decimal"
+            suffix="G"
+            placeholder="32"
+          />
+        </div>
+      </Show>
+    </>
+  )
+}
+
+/** The ベース under each setting level, where it is not one for all. */
+export function LevelBases(props: { readonly world: WorldForm; readonly onChange: (world: WorldForm) => void }): JSX.Element {
+  return (
+    <section class="flex flex-col gap-2 rounded-lg border border-border px-4 py-3">
+      <span class={LABEL}>設定ごとのベース（任意）</span>
+      <LevelCells name="ベース" levels={props.world.settingLevels} values={props.world.bases} suffix="G" placeholder="" onChange={(bases) => props.onChange({ ...props.world, bases })} />
+    </section>
+  )
+}
+
+/** Each setting level's 機械割, as published or measured. */
+export function LevelRates(props: { readonly form: ManualForm; readonly onChange: (form: ManualForm) => void }): JSX.Element {
+  return (
+    <section class="flex flex-col gap-2 rounded-lg border border-border px-4 py-3">
+      <span class={LABEL}>機械割</span>
+      <LevelCells name="機械割" levels={props.form.world.settingLevels} values={props.form.rates} suffix="%" placeholder="" onChange={(rates) => props.onChange({ ...props.form, rates })} />
+    </section>
+  )
+}
+
 /**
  * A formula typed in by hand: its setting levels, its bonuses' odds — their
  * payout may be left out — and what is watched over them, or its AT's, with the AT's payout, its ceilings
@@ -1271,46 +1327,13 @@ export function ManualEditor(props: { readonly form: ManualForm; readonly onChan
       <div class="flex flex-wrap items-end gap-4">
         <LevelPicker levels={world().settingLevels} onChange={(settingLevels) => setWorld({ ...world(), settingLevels })} />
         <Show when={isAtMachine(world())}>
-          <div class="w-36">
-            <TextField label="ベース" value={world().base} onChange={(base) => setWorld({ ...world(), base })} inputMode="decimal" suffix="G/50枚" />
-          </div>
-          <div class="w-44">
-            <TextField
-              label="液晶の加算（任意）"
-              value={world().lcdRate}
-              onChange={(lcdRate) => setWorld({ ...world(), lcdRate })}
-              inputMode="decimal"
-              suffix="倍"
-              placeholder="なし"
-            />
-          </div>
-          <div class="w-36">
-            <TextField label="天井の単位（任意）" value={world().unitName} onChange={(unitName) => setWorld({ ...world(), unitName })} placeholder="pt・周期" />
-          </div>
-          <Show when={world().unitName.trim() !== ""}>
-            <div class="w-40">
-              <TextField
-                label={`1${world().unitName.trim()}あたり`}
-                value={world().unitGames}
-                onChange={(unitGames) => setWorld({ ...world(), unitGames })}
-                inputMode="decimal"
-                suffix="G"
-                placeholder="32"
-              />
-            </div>
-          </Show>
+          <CountedIn world={world()} onChange={setWorld} />
         </Show>
       </div>
       <Show when={isAtMachine(world())}>
-        <section class="flex flex-col gap-2 rounded-lg border border-border px-4 py-3">
-          <span class={LABEL}>設定ごとのベース（任意）</span>
-          <LevelCells name="ベース" levels={world().settingLevels} values={world().bases} suffix="G" placeholder="" onChange={(bases) => setWorld({ ...world(), bases })} />
-        </section>
+        <LevelBases world={world()} onChange={setWorld} />
       </Show>
-      <section class="flex flex-col gap-2 rounded-lg border border-border px-4 py-3">
-        <span class={LABEL}>機械割</span>
-        <LevelCells name="機械割" levels={world().settingLevels} values={props.form.rates} suffix="%" placeholder="" onChange={(rates) => props.onChange({ ...props.form, rates })} />
-      </section>
+      <LevelRates form={props.form} onChange={props.onChange} />
       <Rows form={world()} manual onChange={setWorld} />
       <Show when={isAtMachine(world())}>
         <AtDepths world={world()} onChange={setWorld} />
@@ -1320,37 +1343,7 @@ export function ManualEditor(props: { readonly form: ManualForm; readonly onChan
           天井の液晶ゲーム数がスイカなどで加算される機種は、液晶のゲーム数÷実ゲーム数の平均（例: 1.6倍）を入れると、天井を実ゲーム数に直して計算します。天井がptや周期で数えられる機種は、その単位の名前と1単位あたりの平均G数を入れます（液晶の加算とはどちらか一方）。モードを足すと、天井はモードごとに入れます。ベースが設定で違う機種は、設定ごとのベースを全部の設定に入れると、設定ごとにそのベースで計算します（上のベースは空でも構いません）。小役は、通常時に数える設定差のあるもの（共通ベルなど）を設定ごとの確率で入れます。払い出しはベースに含まれるので枚数は入れず、CZやATに直結する小役（強チェリーなど）は入れないでください。
         </p>
       </Show>
-      <div class="flex flex-wrap gap-2">
-        <Show when={isAtMachine(world()) && !hasCz(world())}>
-          <Button variant="secondary" size="small" onClick={() => setWorld(withCz(world()))}>
-            CZを追加
-          </Button>
-        </Show>
-        <Show when={isAtMachine(world())}>
-          <Button variant="secondary" size="small" onClick={() => setWorld({ ...world(), rows: [...world().rows, newRow(world().rows, "role")] })}>
-            小役を追加
-          </Button>
-        </Show>
-        <Show when={isAtMachine(world()) && !hasSideBonus(world())}>
-          <Button variant="secondary" size="small" onClick={() => setWorld({ ...world(), rows: [...world().rows, newRow(world().rows, "side")] })}>
-            別枠ボーナスを追加
-          </Button>
-        </Show>
-        <Button
-          variant="secondary"
-          size="small"
-          onClick={() => setWorld({ ...world(), rows: [...world().rows, newRow(world().rows, isAtMachine(world()) ? "mode" : "bonus")] })}
-        >
-          {isAtMachine(world()) ? "モードを追加" : "ボーナスを追加"}
-        </Button>
-        <Index each={COUNTED_BESIDE}>
-          {(addable) => (
-            <Button variant="secondary" size="small" onClick={() => setWorld({ ...world(), rows: [...world().rows, newRow(world().rows, addable().kind)] })}>
-              {addable().label}
-            </Button>
-          )}
-        </Index>
-      </div>
+      <Additions form={world()} manual onChange={setWorld} />
     </div>
   )
 }

@@ -186,7 +186,9 @@ const describeEngineError = (error: EngineErrorDto): string => {
     case "gate-twice":
       return `「${error.entity}」に${error.game}Gのゾーンが2つあります。1つにまとめてください。`
     case "gates-beside-modes":
-      return `モードのある機種では、ゾーンはCZ「${error.entity}」ではなく、モードごとに入れてください。`
+      return `モードのある機種では、ゾーンは「${error.entity}」ではなく、モードごとに入れてください。`
+    case "gates-beside-cz":
+      return `CZからATに入る機種では、ゾーンはAT「${error.entity}」ではなく、CZに入れてください。`
     case "needs-cz":
       return `モード「${error.entity}」の${componentName(error.component)}は、CZからATに入る機種にだけ入れられます。CZのない機種は、ATを直接引くので失敗しません。`
     case "redraw-to-unknown":

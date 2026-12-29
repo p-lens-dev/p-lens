@@ -11,7 +11,7 @@ import type { JackpotCounting } from "../core/play-log/live"
 import { toPlainString } from "../core/decimal/decimal"
 import * as Pachinko from "../core/pachinko"
 import { parsePlayLog } from "../core/play-log/checkpoint"
-import { withFinish, type Finish } from "../core/play-log/finish"
+import { withFinish, type Finish, type Spent } from "../core/play-log/finish"
 import { inPlayOrder } from "../core/play-log/performance"
 import { withHead } from "../core/play-log/head"
 import { Err, Ok, mapOk } from "../core/result/result"
@@ -100,12 +100,14 @@ export const abandonPlay = async (drafts: DraftStorage, id: PlayId): Promise<Out
 /**
  * Keep a play among the day's once the book has it, marked as recorded with
  * how it was said to have finished: its log is still to be set right, and the
- * book's entry made again from it. A refused record leaves the play as it
- * was.
+ * book's entry made again from it. Only when and on what counter it finished
+ * are kept, the one shape every version of the app reads: a play crosses to
+ * the person's other devices, which may be on an earlier one. A refused
+ * record leaves the play as it was.
  */
 const keptRecorded = async (drafts: DraftStorage, draft: PlayDraft, bookId: BookId, finish: Finish, at: string, recorded: Outcome<CommitId>): Promise<Outcome<CommitId>> => {
   if (!recorded.ok) return recorded
-  const kept = await drafts.updateDraft({ ...draft, bookId, recorded: { at, finish } }, draft.log)
+  const kept = await drafts.updateDraft({ ...draft, bookId, recorded: { at, finish: { at: finish.at, counter: finish.counter } } }, draft.log)
   return kept.ok ? Ok(recorded.value) : Err({ type: "recorded-unmarked", error: kept.error })
 }
 
@@ -193,7 +195,7 @@ const withNetCounts = <T extends TallyHead>(tally: T, draft: PlayDraft, finish: 
  * play now comes to: a reading set right after the fact reaches the book by
  * recording again.
  */
-const writtenInTokens = async (session: BookSession, draft: PlayDraft, bookId: BookId, given: TokenTally, finish: Finish, before: boolean): Promise<Outcome<CommitId>> => {
+const writtenInTokens = async (session: BookSession, draft: PlayDraft, bookId: BookId, given: TokenTally, finish: Finish & Spent, before: boolean): Promise<Outcome<CommitId>> => {
   const held = Number(toPlainString(given.payout))
   const terms = draft.venue.terms
   const opened =
@@ -208,7 +210,7 @@ const writtenInTokens = async (session: BookSession, draft: PlayDraft, bookId: B
 }
 
 /** A finished play with no parlor written into a book as a tally in yen, as `writtenInTokens` writes one at a parlor: its log beside the tally's entry — finished with the tokens in hand, where it was counted by them — and both replaced where the book may have the tally already. */
-const writtenInYen = async (session: BookSession, draft: PlayDraft, bookId: BookId, given: YenTally, finish: Finish, held: number | undefined, before: boolean): Promise<Outcome<CommitId>> => {
+const writtenInYen = async (session: BookSession, draft: PlayDraft, bookId: BookId, given: YenTally, finish: Finish & Spent, held: number | undefined, before: boolean): Promise<Outcome<CommitId>> => {
   const tally = withNetCounts(given, draft, finish)
   const log = withHead(withFinish(draft.log, finish, draft.gameKind, held), headOf(draft, tally))
   const write = (): Promise<Outcome<CommitId>> => recordYenTally(session, bookId, tally, log)
@@ -216,11 +218,11 @@ const writtenInYen = async (session: BookSession, draft: PlayDraft, bookId: Book
 }
 
 /** Record one of the device's plays into a book as a tally in tokens (`writtenInTokens`), and mark the play recorded there. */
-export const finishPlay = async (session: BookSession, drafts: DraftStorage, draft: PlayDraft, bookId: BookId, tally: TokenTally, finish: Finish, at: string): Promise<Outcome<CommitId>> =>
+export const finishPlay = async (session: BookSession, drafts: DraftStorage, draft: PlayDraft, bookId: BookId, tally: TokenTally, finish: Finish & Spent, at: string): Promise<Outcome<CommitId>> =>
   keptRecorded(drafts, draft, bookId, finish, at, await writtenInTokens(session, draft, bookId, tally, finish, draft.recorded !== undefined))
 
 /** Record one of the device's plays with no parlor into a book as a tally in yen (`writtenInYen`), and mark the play recorded there. */
-export const finishPlayInYen = async (session: BookSession, drafts: DraftStorage, draft: PlayDraft, bookId: BookId, tally: YenTally, finish: Finish, at: string, held: number | undefined): Promise<Outcome<CommitId>> =>
+export const finishPlayInYen = async (session: BookSession, drafts: DraftStorage, draft: PlayDraft, bookId: BookId, tally: YenTally, finish: Finish & Spent, at: string, held: number | undefined): Promise<Outcome<CommitId>> =>
   keptRecorded(drafts, draft, bookId, finish, at, await writtenInYen(session, draft, bookId, tally, finish, held, draft.recorded !== undefined))
 
 /**
@@ -229,10 +231,10 @@ export const finishPlayInYen = async (session: BookSession, drafts: DraftStorage
  * nothing marks it; the book has it already where it was recorded before,
  * and its tally there is replaced.
  */
-export const recordSentPlay = (session: BookSession, play: PlayDraft, bookId: BookId, tally: TokenTally, finish: Finish): Promise<Outcome<CommitId>> => writtenInTokens(session, play, bookId, tally, finish, true)
+export const recordSentPlay = (session: BookSession, play: PlayDraft, bookId: BookId, tally: TokenTally, finish: Finish & Spent): Promise<Outcome<CommitId>> => writtenInTokens(session, play, bookId, tally, finish, true)
 
 /** Record a play someone sent with no parlor into the book as a tally in yen, as `recordSentPlay` does one in tokens. */
-export const recordSentPlayInYen = (session: BookSession, play: PlayDraft, bookId: BookId, tally: YenTally, finish: Finish, held: number | undefined): Promise<Outcome<CommitId>> =>
+export const recordSentPlayInYen = (session: BookSession, play: PlayDraft, bookId: BookId, tally: YenTally, finish: Finish & Spent, held: number | undefined): Promise<Outcome<CommitId>> =>
   writtenInYen(session, play, bookId, tally, finish, held, true)
 
 /**
@@ -256,7 +258,7 @@ export const loadTodaysPlays = async (drafts: DraftStorage, businessDay: IsoDate
  * a pachislot play by the setting levels its log saw. None where it cannot
  * be weighed.
  */
-export const theoreticalValueAtFinish = async (engine: PachislotEngine.EngineClient, draft: PlayDraft, finish: Finish, held: number | undefined): Promise<number | undefined> => {
+export const theoreticalValueAtFinish = async (engine: PachislotEngine.EngineClient, draft: PlayDraft, finish: Finish & Spent, held: number | undefined): Promise<number | undefined> => {
   const parsed = parsePlayLog(withFinish(draft.log, finish, draft.gameKind, held))
   const terms = draft.venue.terms
   if (!parsed.ok) return undefined

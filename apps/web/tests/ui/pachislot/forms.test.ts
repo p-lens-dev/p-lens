@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import type { SpecDto } from "@p-lens/contracts/pachislot"
+import type { GateDto, SpecDto } from "@p-lens/contracts/pachislot"
 import atSpec from "@p-lens/contracts/fixtures/pachislot/made-up-at/spec.json"
 import capSpec from "@p-lens/contracts/fixtures/pachislot/made-up-cap/spec.json"
 import czSpec from "@p-lens/contracts/fixtures/pachislot/made-up-cz/spec.json"
@@ -403,6 +403,23 @@ describe("an AT machine typed in by hand", () => {
     const unplaced = { ...form, world: { ...form.world, rows: form.world.rows.map((each) => (each.kind === "cz" ? { ...each, gates: [{ ...EMPTY_GATE, trigger: { "1": "10", "6": "10" } }] } : each)) } }
     const read = readManualForm(unplaced)
     expect(!read.ok && read.error).toEqual([{ field: "CZ ゾーン ゲーム数", reason: "required" }])
+  })
+
+  test("an AT no CZ brings takes zones of its own, typed as the one share the AT comes at, and one stored with two shares is typed as what they come to", () => {
+    const madeUp = atSpec as SpecDto
+    const shares = (low: number, high: number) => [
+      { settingLevel: 1, value: low },
+      { settingLevel: 6, value: high },
+    ]
+    const zonedBy = (gate: GateDto): SpecDto => ({ ...madeUp, components: { ...madeUp.components, gates: { at: [gate] } } })
+    const form = manualFormOf(zonedBy({ game: 350, trigger: shares(1_500, 2_500) }), measured)
+    expect(form.world.rows.find((each) => each.kind === "at")?.gates).toEqual([{ game: "350", span: "", trigger: { "1": "15", "6": "25" }, at: {} }])
+    expect(readManualForm(form)).toEqual({ ok: true, value: { spec: zonedBy({ game: 350, trigger: shares(1_500, 2_500) }), conditions: measured } })
+    const summed = readManualForm(manualFormOf(zonedBy({ game: 350, trigger: shares(1_500, 2_500), at: shares(500, 0) }), measured))
+    expect(summed.ok && summed.value.spec).toEqual(zonedBy({ game: 350, trigger: shares(2_000, 2_500) }))
+    const unsaid = { ...form, world: { ...form.world, rows: form.world.rows.map((each) => ({ ...each, gates: [{ ...EMPTY_GATE, game: "350", trigger: { "1": "10" } }] })) } }
+    const read = readManualForm(unsaid)
+    expect(!read.ok && read.error).toEqual([{ field: "AT ゾーン 350G AT 設定6", reason: "required" }])
   })
 
   test("a CZ's meter its failures fill reads back the same, and a gain with no points is refused", () => {

@@ -92,7 +92,7 @@ const levelFacts = (figures: SettingLevelFiguresDto, basis: Basis): readonly str
     given(`engine(rate(${level}), ${prologNumber(figures.payoutRate)})`),
     ...(side === undefined || sideChance === undefined ? [] : [given(`side_chance(${level}, ${prologNumber(sideChance)})`)]),
     ...(sidePublished === undefined ? [] : [given(`side_first_hit(${level}, ${prologNumber(chanceOf(sidePublished))})`)]),
-    ...((triggerChance) => (cycle === undefined || triggerChance === undefined ? [] : [given(`engine(cycle_triggers(${level}), ${prologNumber(triggerChance / cycle)})`)]))(trigger === undefined ? undefined : figures.bonuses.find((bonus) => bonus.id === trigger)?.chance),
+    ...((triggerChance) => (cycle === undefined || triggerChance === undefined ? [] : [given(`engine(cycle_triggers(${level}), ${prologNumber(triggerChance / cycle)})`)]))(figures.bonuses.find((bonus) => bonus.id === (trigger ?? at))?.chance),
   ]
 }
 

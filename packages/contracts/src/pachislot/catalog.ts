@@ -54,6 +54,18 @@ export type FormulaKindDto = "manual" | "simulated" | "sampled"
  */
 export type NewFormulaKindDto = Exclude<FormulaKindDto, "sampled">
 
+/**
+ * What makes a formula a 仮説条件: the formula it is a hypothesis of, and
+ * the name it was given, 「…説」, left out where it was given none. It is a
+ * whole formula like any other, its figures and its basis its own; what it
+ * supposes otherwise is told by setting it beside the one it is of, which
+ * is of the same machine and never a hypothesis itself.
+ */
+export interface HypothesisDto {
+  readonly of: string
+  readonly name?: string
+}
+
 export interface FormulaDto {
   readonly id: string
   readonly machineId: string
@@ -62,6 +74,8 @@ export interface FormulaDto {
   readonly basis: BasisDto
   readonly sampling?: SamplingDto
   readonly derivedFrom?: string
+  /** What it is a hypothesis of; left out where it is none. */
+  readonly hypothesis?: HypothesisDto
   /** Stored as its sender's device solved it, its 解析値 too heavy for the API to check: 検算なし. Left out where the API checked it. */
   readonly unchecked?: true
   readonly contentHash: string
@@ -78,8 +92,25 @@ export interface NewFormulaDto {
   readonly figures: readonly FormulaSettingLevelFiguresDto[]
   readonly basis: SentBasisDto
   readonly derivedFrom?: string
+  /** What it is a hypothesis of; left out where it is none. A machine's first formula never is one. */
+  readonly hypothesis?: HypothesisDto
   /** The handle its sender signs it with, if any: kept apart from it, and shown only among its machine's `contributors`. */
   readonly contributorName?: string
+  /** The hypotheses of an earlier formula of the machine that come over to this one with it, as many as `HYPOTHESES_CARRIED`: taken all or none, and as the one registration. Left out where none does, and never on a hypothesis or a machine's first formula. */
+  readonly carried?: readonly CarriedHypothesisDto[]
+}
+
+/**
+ * A hypothesis coming over to a new formula of its machine, solved anew over
+ * it: a hypothesis of its own, begun with no mark on it, that says only
+ * which it was. The one it was stays where it hangs.
+ */
+export interface CarriedHypothesisDto {
+  readonly kind: NewFormulaKindDto
+  readonly figures: readonly FormulaSettingLevelFiguresDto[]
+  readonly basis: SentBasisDto
+  readonly derivedFrom: string
+  readonly name?: string
 }
 
 /** 設定配分: a pachislot machine's prior, in hundredths of a percent for each setting level it has, summing to `10000`. */

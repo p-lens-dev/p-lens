@@ -23,6 +23,8 @@ export type ApiError =
   | { readonly type: "conflict"; readonly what: "machine-name" | "model-name" | "tag-name" | "tagging" }
   /** A formula the machine already shows, figures, basis and bonuses alike, by its content hash: `existing` is its id. */
   | { readonly type: "same-formula"; readonly existing: string }
+  /** A 仮説条件 of what is itself one: they hang one deep, each of a formula. */
+  | { readonly type: "hypothesis-of-hypothesis" }
   /** A formula whose basis its game's engine refuses. */
   | { readonly type: "basis-rejected"; readonly error: PachinkoContract.EngineErrorDto | PachislotContract.EngineErrorDto }
   /** A formula whose basis writes a probability otherwise than every other does: a chance as a percentage, or a 継続率 as a ratio. */
@@ -45,6 +47,7 @@ export const statusOf = (error: ApiError): number => {
       return 405
     case "invalid-body":
     case "check-stands":
+    case "hypothesis-of-hypothesis":
     case "not-for-game":
     case "not-markable":
       return 400

@@ -1,6 +1,7 @@
 import type { MachineId } from "../../core/machine/machine"
 import type { Mark } from "../../core/formula/standing"
 import type {
+  CarriedHypothesis,
   CatalogTarget,
   GameKind,
   MachineEntry,
@@ -67,6 +68,8 @@ export type CatalogError =
   | { readonly type: "gave-up" }
   /** The shared catalog would not take the handle a formula was signed with: too long, indecent, or a link. */
   | { readonly type: "contributor-name-refused" }
+  /** The shared catalog would not take the name a hypothesis was given: too long, indecent, or a link. */
+  | { readonly type: "hypothesis-name-refused" }
   /** The shared catalog would not take it, as it said. */
   | { readonly type: "refused"; readonly reason: string }
 
@@ -89,7 +92,8 @@ export interface Catalog {
   readonly search: (query: string, gameKind: GameKind) => Promise<Result<readonly MachineSummary[], CatalogError>>
   readonly read: (machineId: string) => Promise<Result<MachineEntry, CatalogError>>
   readonly register: (machine: NewMachine, formula: NewFormula, solved?: Solved) => Promise<Result<Submitted, CatalogError>>
-  readonly addFormula: (machineId: MachineId, formula: NewFormula, solved?: Solved) => Promise<Result<Submitted, CatalogError>>
+  /** Adds a formula to a machine, and with a pachislot one the hypotheses that come over to it, all of it or none. */
+  readonly addFormula: (machineId: MachineId, formula: NewFormula, solved?: Solved, carried?: readonly CarriedHypothesis[]) => Promise<Result<Submitted, CatalogError>>
   readonly addDistribution: (machineId: MachineId, distribution: NewSettingDistribution) => Promise<Result<Submitted, CatalogError>>
   /** Where this device stands against the quotas on registering: asked of the shared catalog each time, never kept. */
   readonly quota: () => Promise<Result<Quota, CatalogError>>
