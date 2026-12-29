@@ -33,6 +33,7 @@ import type { YenTallyEditing } from "./yen-tally-editing"
 import { ChosenMachineField, type MachineChoosing } from "./MachineChoosing"
 import { HOUR_CHOICES, hoursOfMinutes, MINUTE_CHOICES, minutesToldIn, NEW_AT_WON, returnedOf, savingsTypedAny, yenSidesOf, type AtHistoryForm, type AtWonForm, type YenSides } from "./yen-tally-form"
 import { isNegative, isZero, toPlainString, type Decimal } from "../../../core/decimal/decimal"
+import { actualLook } from "../../theme/emphasis"
 import { amountText, formatYen } from "../../wording/numbers"
 import { useApp } from "../../context"
 import { seal } from "../../../mummer"
@@ -430,7 +431,7 @@ export function SidesFields(props: { readonly editing: YenTallyEditing; readonly
       {props.notes}
       <p class="col-span-3 -mt-1.5 text-xs text-text-secondary">
         収支{" "}
-        <output class="font-bold tabular-nums" classList={{ "text-positive": editing.resultTone() === "positive", "text-negative": editing.resultTone() === "negative", "text-text-primary": editing.resultTone() === "neutral", "text-text-muted": editing.resultTone() === undefined }}>
+        <output class={`font-bold tabular-nums ${((tone) => (tone === undefined ? "text-text-muted" : actualLook(tone)))(editing.resultTone())}`}>
           {editing.resultText()}
         </output>
         <Show when={parts()}>{(text) => <span class="tabular-nums"> ＝ {text()}</span>}</Show>

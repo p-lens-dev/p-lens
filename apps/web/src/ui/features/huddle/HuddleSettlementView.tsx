@@ -15,6 +15,7 @@ import { InlineNumberInput } from "../../primitives/inline-number-input"
 import { TextField } from "../../primitives/text-field"
 import type { Place } from "../../navigation/place"
 import { HUDDLE_DEPARTED, HUDDLE_SETTLE_EXACT, HUDDLE_SETTLEMENT, roomMemberText } from "../../wording/huddle"
+import { actualLook } from "../../theme/emphasis"
 import { amountText, figureToneOf, formatCount, tokenUnit, yenFigureText, type Amount } from "../../wording/numbers"
 import { seal, Secret } from "../../../mummer"
 import { ViewHeader } from "../shell/ViewHeader"
@@ -54,11 +55,8 @@ const reckonedOf = (member: RoomMember, plays: readonly RoomPlay[], typed: strin
 /** The odd tokens a member keeps, of each game they are on: dashes where they are on none. */
 const oddText = (odd: Reckoned["odd"]): string => (odd.length === 0 ? "--" : odd.map(({ gameKind, tokens }) => `${amountText(seal.play(tokens))}${tokenUnit(tokenKindOf(gameKind))}`).join("・"))
 
-/** How a result is coloured: a gain as one, a loss as one, nothing as nothing. */
-const RESULT_LOOKS = { positive: "text-positive", negative: "text-negative", neutral: "text-text-primary" } as const
-
 /** A result in yen, signed and coloured by the way it went. */
-const resultLook = (yen: number): string => RESULT_LOOKS[figureToneOf(seal.play(yen))]
+const resultLook = (yen: number): string => actualLook(figureToneOf(seal.play(yen)))
 
 /** A figure of the settling up under its name, coloured by the way it went. */
 function Figure(props: { readonly label: string; readonly yen: number }): JSX.Element {

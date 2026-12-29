@@ -24,6 +24,7 @@ import { enterLeavesField } from "../../primitives/enter-leaves"
 import { redText, type Nudge } from "../../primitives/nudge"
 import { TextField } from "../../primitives/text-field"
 import { describeError } from "../../wording/errors"
+import { actualLook } from "../../theme/emphasis"
 import { formatTokens, tokenUnit, type toneOf } from "../../wording/numbers"
 import { HandedField } from "./HandedField"
 import { HELD_LIKELY, IN_HAND_LABELS, MACHINE_UNCHOSEN, NO_MACHINE, type FieldProblem, type FormField, type Handing, type SubmitWords } from "./finish-tally-reading"
@@ -219,7 +220,7 @@ export function FinishTallyForm(props: {
       <div class={`flex items-start justify-between gap-3 ${ROW_ON_A_WIDE_SCREEN}`}>
         <div class="flex min-w-0 flex-col gap-1.5">
           <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">実収支（自動計算）</span>
-          <output class="flex h-10 items-center text-lg font-bold tabular-nums" classList={{ "text-positive": editing.resultTone() === "positive", "text-negative": editing.resultTone() === "negative", "text-text-primary": editing.resultTone() === "neutral", "text-text-muted": editing.resultTone() === undefined }}>
+          <output class={`flex h-10 items-center text-lg font-bold tabular-nums ${((tone) => (tone === undefined ? "text-text-muted" : actualLook(tone)))(editing.resultTone())}`}>
             {editing.resultText()}
           </output>
         </div>

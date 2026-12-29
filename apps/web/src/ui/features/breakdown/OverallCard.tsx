@@ -3,40 +3,44 @@ import { Show, type JSX } from "solid-js"
 import { apportioned, isZero, ZERO, type Decimal } from "../../../core/decimal/decimal"
 import { averageOf, daysWonOf, prizesOf, shareOf, type Overall } from "../../../core/report/overall"
 import { inferredShareText, NOT_TALLIED, playTimeText, TOTALS_HEADS } from "../../wording/breakdown"
+import { actualLook, theoreticalLook } from "../../theme/emphasis"
 import { formatCount, formatSignedYen, formatTheoreticalYen, formatYen, toneOf } from "../../wording/numbers"
 import { seal } from "../../../mummer"
 
-const TONES = { positive: "text-positive", negative: "text-negative", neutral: "text-text-primary" } as const
 
 /** One figure under its name; `--` where there is none to show. */
-function Figure(props: { readonly label: string; readonly value: string; readonly tone?: keyof typeof TONES; readonly note?: string | undefined }): JSX.Element {
+function Figure(props: { readonly label: string; readonly value: string; readonly look?: string; readonly note?: string | undefined }): JSX.Element {
   return (
     <div class="flex min-w-0 flex-col gap-0.5 rounded-md bg-surface-1 px-3 py-2">
       <dt class="text-xs text-text-muted">{props.label}</dt>
-      <dd class={`text-base font-semibold tabular-nums ${TONES[props.tone ?? "neutral"]}`}>{props.value}</dd>
+      <dd class={`text-base font-semibold tabular-nums ${props.look ?? "text-text-primary"}`}>{props.value}</dd>
       <Show when={props.note}>{(note) => <dd class="text-xs tabular-nums text-text-muted">{note()}</dd>}</Show>
     </div>
   )
 }
 
-/** A result as a tile shows it, coloured by which way it went; `--` where there is none. */
-const result = (value: Decimal | undefined): { readonly value: string; readonly tone: keyof typeof TONES } =>
-  value === undefined ? { value: "--", tone: "neutral" } : { value: formatSignedYen(seal.tally(value)), tone: toneOf(seal.tally(value)) }
+/** A figure as a tile shows it, and the class it is drawn in. */
+type Drawn = { readonly value: string; readonly look?: string }
 
-/** A theoretical value as a tile shows it: marked either way, `±¥0` for nothing; `--` where there is none. */
-const worth = (value: Decimal | undefined): string => (value === undefined ? "--" : formatTheoreticalYen(seal.tally(value)))
+/** A result as a tile shows it, coloured by which way it went while results are emphasised; `--` where there is none. */
+const result = (value: Decimal | undefined): Drawn =>
+  value === undefined ? { value: "--" } : { value: formatSignedYen(seal.tally(value)), look: actualLook(toneOf(seal.tally(value))) }
+
+/** A theoretical value as a tile shows it: marked either way, `±¥0` for nothing, and coloured by which way while theoretical values are emphasised; `--` where there is none. */
+const worth = (value: Decimal | undefined): Drawn =>
+  value === undefined ? { value: "--" } : { value: formatTheoreticalYen(seal.tally(value)), look: theoreticalLook(toneOf(seal.tally(value))) }
 
 /** A share as a percentage to a tenth, with what it is of; `--` where there is nothing to take a share of. */
 const rateText = (part: number, whole: number): { readonly value: string; readonly note: string | undefined } =>
   ((share) => (share === undefined ? { value: "--", note: undefined } : { value: `${(share * 100).toFixed(1)}%`, note: `${formatCount(part)} / ${formatCount(whole)}` }))(shareOf(part, whole))
 
 /** One total on a line of its own, its name at the left and the figure at the right, as a trial balance lists them. */
-function Total(props: { readonly label: string; readonly value: string; readonly tone?: keyof typeof TONES; readonly note?: string | undefined; readonly minor?: boolean }): JSX.Element {
+function Total(props: { readonly label: string; readonly value: string; readonly look?: string; readonly note?: string | undefined; readonly minor?: boolean }): JSX.Element {
   return (
     <div class={`flex items-baseline justify-between gap-3 border-b border-border last:border-b-0 ${props.minor === true ? "py-1 pl-3" : "py-1.5"}`}>
       <dt class={props.minor === true ? "text-xs text-text-muted" : "text-sm text-text-secondary"}>{props.label}</dt>
       <dd class="flex flex-col items-end">
-        <span class={`text-sm font-semibold tabular-nums ${TONES[props.tone ?? "neutral"]}`}>{props.value}</span>
+        <span class={`text-sm font-semibold tabular-nums ${props.look ?? "text-text-primary"}`}>{props.value}</span>
         <Show when={props.note}>{(note) => <span class="text-xs tabular-nums text-text-muted">{note()}</span>}</Show>
       </dd>
     </div>
@@ -68,7 +72,7 @@ function Totals(props: { readonly head: string; readonly children: JSX.Element }
  */
 export function OverallCard(props: { readonly overall: Overall; readonly theoreticalKept: boolean }): JSX.Element {
   const days = (): number => props.overall.days.length
-  const theoretical = (value: Decimal | undefined): string => (props.theoreticalKept ? worth(value) : NOT_TALLIED)
+  const theoretical = (value: Decimal | undefined): Drawn => (props.theoreticalKept ? worth(value) : { value: NOT_TALLIED })
   const won = () => rateText(props.overall.playsWon, props.overall.plays)
   const wonDays = () => rateText(daysWonOf(props.overall), days())
   /** 景品等合計's parts in whole yen, rounded so that they add up to it as it is shown. */
@@ -89,7 +93,7 @@ export function OverallCard(props: { readonly overall: Overall; readonly theoret
           <Total label="通算収支" {...result(props.overall.actual)} />
           <Total
             label="通算期待値"
-            value={theoretical(props.overall.theoretical)}
+            {...theoretical(props.overall.theoretical)}
             note={props.theoreticalKept && !isZero(props.overall.inferred) ? inferredShareText(props.overall.inferred) : undefined}
           />
         </Totals>
@@ -105,8 +109,8 @@ export function OverallCard(props: { readonly overall: Overall; readonly theoret
       <dl class="grid grid-cols-2 gap-1.5 @roomy:grid-cols-4">
         <Figure label="平均収支（1台）" {...result(averageOf(props.overall.actual, props.overall.plays))} />
         <Figure label="平均収支（1日）" {...result(averageOf(props.overall.actual, days()))} />
-        <Figure label="平均期待値（1台）" value={theoretical(averageOf(props.overall.theoretical, props.overall.plays))} />
-        <Figure label="平均期待値（1日）" value={theoretical(averageOf(props.overall.theoretical, days()))} />
+        <Figure label="平均期待値（1台）" {...theoretical(averageOf(props.overall.theoretical, props.overall.plays))} />
+        <Figure label="平均期待値（1日）" {...theoretical(averageOf(props.overall.theoretical, days()))} />
         <Figure label="勝率（台）" {...won()} />
         <Figure label="勝率（日）" {...wonDays()} />
       </dl>

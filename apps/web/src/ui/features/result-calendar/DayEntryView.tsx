@@ -17,6 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { describeError } from "../../wording/errors"
+import { actualLook } from "../../theme/emphasis"
 import { toneOf } from "../../wording/numbers"
 import { ViewHeader } from "../shell/ViewHeader"
 import { dayAfter, enteredOf, enteredTotal, typedResult, type Sign, type Typed } from "./day-entry"
@@ -27,7 +28,6 @@ import { byDay, monthAfter, monthBefore, monthQuery, weeksOf, type Cell } from "
 import { cellResult, DAY_ENTRY, dayNumber, dayTitle, enteredText, enteredToast, monthTitle, NOT_A_SUM, weekdaysFrom } from "./wording"
 import { seal } from "../../../mummer"
 
-const TONES = { positive: "text-positive", negative: "text-negative", neutral: "text-text-secondary" } as const
 
 const CELL = "flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 rounded-[3px] px-0.5 py-1 text-left @roomy:px-1"
 
@@ -49,7 +49,7 @@ function Day(props: { readonly day: IsoDate; readonly kept: Decimal | undefined;
   const read = () => (props.typed === undefined ? undefined : typedResult(props.typed))
   const figure = (value: Decimal, faint: boolean): JSX.Element => (
     <span
-      class={`block whitespace-nowrap text-right font-figures leading-tight tracking-[-0.02em] tabular-nums ${faint ? "text-text-muted" : `font-bold ${TONES[toneOf(seal.tally(value))]}`}`}
+      class={`block whitespace-nowrap text-right font-figures leading-tight tracking-[-0.02em] tabular-nums ${faint ? "text-text-muted" : `font-bold ${actualLook(toneOf(seal.tally(value)), "text-text-secondary")}`}`}
       style={{ "font-size": FITTED_SIZE.book(cellResult(value)) }}
     >
       {cellResult(value)}

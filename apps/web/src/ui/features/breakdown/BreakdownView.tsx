@@ -17,6 +17,7 @@ import { EmptyState, Loaded, Refreshing } from "../../primitives/states"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { DIMENSION_NAMES, GROUP_FIGURES, OVERALL_NAME, groupName, NOT_TALLIED, NOTHING_NARROWED, playsText, playTimeText, winsAndLossesText } from "../../wording/breakdown"
+import { actualLook, theoreticalLook } from "../../theme/emphasis"
 import { formatSignedYen, formatTheoreticalYen, formatYen, toneOf } from "../../wording/numbers"
 import { PeriodPicker } from "../period/PeriodPicker"
 import { queryFor } from "../period/periods"
@@ -28,10 +29,9 @@ import { OverallCard } from "./OverallCard"
 import { shownOrder } from "./shown-order"
 import { seal } from "../../../mummer"
 
-const TONES = { positive: "text-positive", negative: "text-negative", neutral: "text-text-primary" } as const
 
 function Yen(props: { readonly value: Decimal }): JSX.Element {
-  return <span class={`tabular-nums ${TONES[toneOf(seal.tally(props.value))]}`}>{formatSignedYen(seal.tally(props.value))}</span>
+  return <span class={`tabular-nums ${actualLook(toneOf(seal.tally(props.value)))}`}>{formatSignedYen(seal.tally(props.value))}</span>
 }
 
 /** One figure of a group's card: its name, then the figure set to the right of its column, on one line whatever it says. */
@@ -105,7 +105,7 @@ function GroupFigures(props: { readonly name: string; readonly group: Group; rea
         </GroupFigure>
         <GroupFigure label={GROUP_FIGURES.theoretical}>
           <Show when={props.theoreticalKept} fallback={<span class="text-text-muted">{NOT_TALLIED}</span>}>
-            {formatTheoreticalYen(seal.tally(props.group.theoretical))}
+            <span class={theoreticalLook(toneOf(seal.tally(props.group.theoretical)))}>{formatTheoreticalYen(seal.tally(props.group.theoretical))}</span>
           </Show>
         </GroupFigure>
         <GroupFigure label={GROUP_FIGURES.returned} spaced>

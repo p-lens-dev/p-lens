@@ -16,6 +16,7 @@ import { MenuButton } from "../../ui/primitives/menu-button"
 import { toast } from "../../ui/primitives/toast"
 import { formatDay } from "../../ui/wording/dates"
 import { describeError } from "../../ui/wording/errors"
+import { actualLook, theoreticalLook } from "../../ui/theme/emphasis"
 import { formatSignedYen, toneOf } from "../../ui/wording/numbers"
 import {
   CLOSE,
@@ -52,11 +53,7 @@ import {
 import { seal } from "../../mummer"
 import { parlorNameText } from "../../ui/wording/parlor"
 
-const TONES = {
-  positive: "text-positive",
-  negative: "text-negative",
-  neutral: "text-text-primary",
-} as const
+const LOOKS = { actual: actualLook, theoretical: theoreticalLook } as const
 
 /** Where making a sample book is: not begun, under way and how far, being stopped, made, stopped before anything was written, or failed and why. */
 type Stage =
@@ -72,11 +69,11 @@ type Stage =
 
 const yenOf = (value: number): ReturnType<typeof decimal> => decimal(BigInt(Math.round(value)), 0)
 
-function SignedYen(props: { readonly label: string; readonly value: number }): JSX.Element {
+function SignedYen(props: { readonly label: string; readonly value: number; readonly kind: keyof typeof LOOKS }): JSX.Element {
   return (
     <div class="flex items-baseline justify-between gap-3">
       <dt class="text-xs text-text-muted">{props.label}</dt>
-      <dd class={`text-lg font-semibold tabular-nums ${TONES[toneOf(seal.tally(yenOf(props.value)))]}`}>{formatSignedYen(seal.tally(yenOf(props.value)))}</dd>
+      <dd class={`text-lg font-semibold tabular-nums ${LOOKS[props.kind](toneOf(seal.tally(yenOf(props.value))))}`}>{formatSignedYen(seal.tally(yenOf(props.value)))}</dd>
     </div>
   )
 }
@@ -126,8 +123,8 @@ function Making(props: { readonly report: Extract<SampleReport, { readonly type:
         </Show>
       </div>
       <dl class="flex flex-col gap-1 border-t border-border pt-2">
-        <SignedYen label={RESULT_LABEL} value={props.report.result} />
-        <SignedYen label={THEORETICAL_LABEL} value={props.report.theoreticalValue} />
+        <SignedYen kind="actual" label={RESULT_LABEL} value={props.report.result} />
+        <SignedYen kind="theoretical" label={THEORETICAL_LABEL} value={props.report.theoreticalValue} />
       </dl>
     </div>
   )
@@ -446,8 +443,8 @@ function SampleBookDialog(props: { readonly open: boolean; readonly onClose: () 
                   <>
                     <p class="text-sm text-text-secondary">{madeText(end.days, end.tallies)}</p>
                     <dl class="flex flex-col gap-1">
-                      <SignedYen label={RESULT_LABEL} value={end.result} />
-                      <SignedYen label={THEORETICAL_LABEL} value={end.theoreticalValue} />
+                      <SignedYen kind="actual" label={RESULT_LABEL} value={end.result} />
+                      <SignedYen kind="theoretical" label={THEORETICAL_LABEL} value={end.theoreticalValue} />
                     </dl>
                     <div class="flex justify-end gap-2">
                       <Button type="button" variant="secondary" onClick={close}>

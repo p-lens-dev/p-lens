@@ -22,6 +22,7 @@ import { createNudge, redText } from "../../primitives/nudge"
 import { settleTyping, TextField } from "../../primitives/text-field"
 import { describeError, describeTallyError } from "../../wording/errors"
 import { FIELD_PROBLEM_TEXT, HANDED_TALLY_NOTE, VALUE_FROM_GAMES } from "../../wording/fields"
+import { actualLook } from "../../theme/emphasis"
 import { formatSignedYen, formatTokens, toneOf, tokenUnit, UNSEEN_ACTUAL } from "../../wording/numbers"
 import { parlorNameText } from "../../wording/parlor"
 import { IN_HAND_LABELS, pricesPlayedAt, readTokenTallyForm, type FieldProblem, type FormField, type PlayedAt, type TokenTallyForm, type SubmitWords } from "./form"
@@ -237,7 +238,7 @@ export function TokenTallyEditor(props: {
           <div class="col-span-2 flex items-start justify-between gap-3 @roomy:col-span-1">
             <div class="flex min-w-0 flex-col gap-1.5">
               <span class="text-xs font-bold uppercase tracking-wide text-text-secondary">実収支（自動計算）</span>
-              <span class="flex h-10 items-center text-lg font-bold tabular-nums" classList={{ "text-positive": resultTone() === "positive", "text-negative": resultTone() === "negative", "text-text-primary": resultTone() === "neutral", "text-text-muted": resultTone() === undefined }}>
+              <span class={`flex h-10 items-center text-lg font-bold tabular-nums ${((tone) => (tone === undefined ? "text-text-muted" : actualLook(tone)))(resultTone())}`}>
                 <Show when={result()} keyed fallback={UNSEEN_ACTUAL}>
                   {(yen) => formatSignedYen(seal.tally(yen))}
                 </Show>

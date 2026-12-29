@@ -12,6 +12,7 @@ import { createSwipe, type Swiped } from "../../primitives/swipe"
 import type { Place } from "../../navigation/place"
 import { inferredShareText, NOT_TALLIED } from "../../wording/breakdown"
 import { describeError } from "../../wording/errors"
+import { actualLook, theoreticalLook } from "../../theme/emphasis"
 import { toneOf } from "../../wording/numbers"
 import { Figure } from "../tallies/Figure"
 import { ViewHeader } from "../shell/ViewHeader"
@@ -22,7 +23,6 @@ import { FITTED_SIZE, type CalendarOf } from "./fit"
 import { cellResult, cellWorth, dayNumber, daySays, monthTitle, RESULT_CALENDAR, weekdaysFrom } from "./wording"
 import { seal } from "../../../mummer"
 
-const TONES = { positive: "text-positive", negative: "text-negative", neutral: "text-text-secondary" } as const
 
 /** The groups an answer holds: none while it is awaited, and none where it failed, which is said apart. */
 const groupsIn = (outcome: Outcome<readonly Group[]> | undefined): readonly Group[] => (outcome?.ok === true ? outcome.value : [])
@@ -83,12 +83,12 @@ function Day(props: { readonly day: IsoDate; readonly figures: Group | undefined
           <TodayMark today={props.today} />
           {number()}
           <span class="block w-full [container-type:inline-size]">
-            <span class={`block whitespace-nowrap text-right font-figures font-bold leading-tight tracking-[-0.02em] tabular-nums ${TONES[toneOf(seal.tally(figures.actual))]}`} style={{ "font-size": FITTED_SIZE[props.of](cellResult(figures.actual)) }}>
+            <span class={`block whitespace-nowrap text-right font-figures font-bold leading-tight tracking-[-0.02em] tabular-nums ${actualLook(toneOf(seal.tally(figures.actual)), "text-text-secondary")}`} style={{ "font-size": FITTED_SIZE[props.of](cellResult(figures.actual)) }}>
               {cellResult(figures.actual)}
             </span>
             <Show when={worth()} keyed>
               {(value) => (
-                <span class="block whitespace-nowrap text-right font-figures leading-tight tracking-[-0.02em] tabular-nums text-text-primary" style={{ "font-size": FITTED_SIZE[props.of](cellWorth(value)) }}>
+                <span class={`block whitespace-nowrap text-right font-figures leading-tight tracking-[-0.02em] tabular-nums ${theoreticalLook(toneOf(seal.tally(value)))}`} style={{ "font-size": FITTED_SIZE[props.of](cellWorth(value)) }}>
                   {cellWorth(value)}
                 </span>
               )}

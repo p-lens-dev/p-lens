@@ -61,6 +61,13 @@
  * the same as other colours today and names of their own so that they need
  * not stay so, as `amateur` is.
  *
+ * What a tally was worth, where the person has it drawn in colour in place
+ * of what it made (`emphasis.ts`), is blue above nothing and magenta below
+ * it (`theoretical-…`), never `positive` or `negative`: a reckoning is not
+ * a gain or a loss, and the screen says at a glance which of the two it is
+ * showing. The magenta is deeper on a light surface than on a dark one,
+ * where a deep one sinks.
+ *
  * What a formula's grounds took without checking (`unverified`) is a dark
  * yellow, low enough to read as a sentence and no `warning`: nothing is
  * wrong there, it is only not known to be right.
@@ -121,6 +128,8 @@
   --color-on-bonus-chip: var(--on-bonus-chip);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
+  --color-theoretical-positive: var(--theoretical-positive);
+  --color-theoretical-negative: var(--theoretical-negative);
   --color-warning: var(--warning);
   --color-unverified: var(--unverified);
   --color-focus-ring: var(--focus-ring);
