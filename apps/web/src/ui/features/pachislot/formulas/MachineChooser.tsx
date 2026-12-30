@@ -10,10 +10,10 @@ import { EmptyState, Loaded } from "../../../primitives/states"
 import { TextField } from "../../../primitives/text-field"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../primitives/tooltip"
 import { modelNamesText, UNDELIVERED, UNDELIVERED_TITLE } from "../../../wording/catalog"
-import { machineDiscriminationText, machineReleasedText } from "../../../wording/pachislot/formula"
+import { machineReleasedText } from "../../../wording/pachislot/formula"
+import { MachineDiscrimination } from "./MachineDiscrimination"
 
 function MachineList(props: { readonly machines: readonly MachineSummary[]; readonly onChoose: (machine: MachineSummary) => void }): JSX.Element {
-  const app = useApp()
   return (
     <ul class="flex flex-col gap-0.5">
       <For each={props.machines}>
@@ -30,7 +30,7 @@ function MachineList(props: { readonly machines: readonly MachineSummary[]; read
               </span>
               <span class="flex shrink-0 flex-col items-end text-xs tabular-nums text-text-muted">
                 <span>{machineReleasedText(machine.releasedOn)}</span>
-                <MachineDiscrimination line={machineDiscriminationText(machine.discrimination, machine.formulaUpdatedAt, app.services.now())} />
+                <MachineDiscrimination machine={machine} />
               </span>
             </button>
           </li>
@@ -132,15 +132,5 @@ export function MachineChooser(props: {
         </Loaded>
       </div>
     </div>
-  )
-}
-
-/** A machine's 判別力 on its line, its grade set a little off the words before it. */
-function MachineDiscrimination(props: { readonly line: { readonly lead: string; readonly grade: string } }): JSX.Element {
-  return (
-    <span>
-      {props.line.lead}
-      <span class="ml-0.5">{props.line.grade}</span>
-    </span>
   )
 }

@@ -5,6 +5,7 @@ import { MainContent } from "solid-gathering-shell"
 import { groundsOf, loadFormula } from "../../../../application/pachinko/formulas"
 import type { Figures } from "../../../../core/pachinko/figures"
 import { basisOf, type Formula, type Basis } from "../../../../core/pachinko/formula"
+import { RENTED_PER_THOUSAND } from "../../../../core/pachinko/inference"
 import { borderOf } from "../../../../core/pachinko/theoretical-value"
 import { labelsOf } from "../../../../core/pachinko/world"
 import type { SampledFigure } from "../../../../core/pachinko/grounds/facts"
@@ -15,7 +16,7 @@ import { EmptyState, Loaded } from "../../../primitives/states"
 import { TextField } from "../../../primitives/text-field"
 import { useMoves } from "../../../navigation/moves"
 import type { Place } from "../../../navigation/place"
-import { useStartBallValue } from "../../live/start-form"
+import { useStartBallValue, useStartRental } from "../../live/start-form"
 import { ViewHeader } from "../../shell/ViewHeader"
 import { missingUndelivered } from "../../catalog/undelivered"
 import { AnalysisFigures } from "./AnalysisFigures"
@@ -38,6 +39,7 @@ const USUAL_BALL_VALUE = 4
 function Grounds(props: { readonly basis: Basis; readonly figures: Figures; readonly sampled: SampledFigure | undefined; readonly onBasis: () => void }): JSX.Element {
   const app = useApp()
   const ballValue = useStartBallValue()
+  const rental = useStartRental()
   const [rate, setRate] = createSignal("")
   const [value, setValue] = createSignal("")
   const [grounds] = createResource(() => props.basis, (basis) => groundsOf(app.services.pachinko, basis))
@@ -81,7 +83,7 @@ function Grounds(props: { readonly basis: Basis; readonly figures: Figures; read
                 onFocus={unready.settle}
               />
             </div>
-            <SimulationPanel normalized={props.basis.normalized} conditions={props.basis.conditions} play={play()} exactRounds={analysis.averageRounds} onUnready={unready.nudge} />
+            <SimulationPanel normalized={props.basis.normalized} conditions={props.basis.conditions} play={play()} playedWith={{ type: "held", rentedPerThousand: rental() ?? RENTED_PER_THOUSAND }} exactRounds={analysis.averageRounds} onUnready={unready.nudge} />
           </section>
           <Show
             when={props.basis.normalized.regularEarlyEnd === undefined}

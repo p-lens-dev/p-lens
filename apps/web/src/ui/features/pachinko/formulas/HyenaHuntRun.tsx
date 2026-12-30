@@ -72,6 +72,8 @@ function Sampled(props: { readonly summary: HyenaHuntSummaryDto }): JSX.Element 
  * The button is there whether or not there is yet a spin rate and an
  * exchange rate to run at: pressed without them it runs nothing and says so
  * through `onUnready`, for whoever holds those fields to mark them.
+ * How far it has come and the way to stop it go under what leads the line
+ * where a phone has no room for them beside it.
  */
 export function HyenaHuntRun(props: {
   readonly basis: Basis
@@ -188,7 +190,7 @@ export function HyenaHuntRun(props: {
         >
           <Match when={running()}>
             {(current) => (
-              <div class="flex min-h-10 min-w-0 flex-1 items-center gap-3">
+              <div class="flex min-h-10 min-w-0 grow basis-60 items-center gap-3">
                 <progress class="h-2 flex-1 accent-accent" max={current().planned} value={current().summary?.trials ?? 0} />
                 <span class="shrink-0 text-sm tabular-nums text-text-secondary">
                   {formatMan(current().summary?.trials ?? 0)}回目 / {formatMan(current().planned)}回

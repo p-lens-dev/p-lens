@@ -101,6 +101,12 @@ export const specialTokensAt = (rate: WrittenRate, specialPrizes: Decimal): Deci
   return decimal((scaled + over - 1n) / over, 0)
 }
 
+/** What tokens come to in whole yen, the part of one cut off, by the board a rate was rounded from: 130 medals at 5.2枚 for ¥100 are ¥2,500, where the rate itself makes them a hair under. */
+export const wholeYenAt = (rate: WrittenRate, tokens: Decimal): Decimal => {
+  const exchange = exchangeOf(rate)
+  return decimal((tokens.mantissa * exchange.numerator) / (exchange.denominator * 10n ** BigInt(tokens.places)), 0)
+}
+
 /**
  * The odd prizes of an exchange of so many tokens at a rate for special
  * prizes: the odd tokens the special prizes leave, at what renting as many

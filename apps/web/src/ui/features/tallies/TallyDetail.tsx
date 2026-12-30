@@ -8,9 +8,7 @@ import { modelNameOf, shownNameOf } from "../../../core/catalog/catalog"
 import { memberCan, type BookId } from "../../../core/book/book"
 import { negate, type Decimal } from "../../../core/decimal/decimal"
 import { isWrittenReversed } from "../../../core/journal/accounts"
-import type { PlayTerms } from "../../../core/parlor/terms"
 import type { PlayId } from "../../../core/play/play"
-import type { TallySummary } from "../../../core/report/tallies"
 import { decimalOfQuantity } from "../../../core/report/figures"
 import { userMemoIn } from "../../../core/tally/user-memo"
 import { isPosted } from "../../../core/tally/aside"
@@ -19,22 +17,20 @@ import type { Posting, Transaction } from "../../../hledger/protocol/wire"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { ConfirmDialog } from "../../primitives/dialog"
-import { BooksIcon, ChevronDownIcon, CloseIcon, EditIcon, TrashIcon } from "../../primitives/icons"
+import { BooksIcon, CloseIcon, EditIcon, TrashIcon } from "../../primitives/icons"
 import { Select } from "../../primitives/select"
 import { Loaded } from "../../primitives/states"
 import { GIVES_WAY_AT_ONCE } from "../../primitives/waiting"
 import { toast } from "../../primitives/toast"
-import { Unfolding } from "../../primitives/unfolding"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { bookTitle } from "../../wording/book"
-import { formatDay } from "../../wording/dates"
 import { describeError, describePlayLogError } from "../../wording/errors"
 import { formatCommodityAmount, formatTheoreticalYen } from "../../wording/numbers"
-import { parlorNameText, rateText } from "../../wording/parlor"
-import { POSTED_BY } from "../../wording/postbox"
-import { actualCaptions, NO_MACHINE, NO_PARLOR, shownDescription, spentCaptions, tallyTitle, wonCaptions, workCaptions } from "../../wording/tallies"
+import { actualCaptions, NO_MACHINE, shownDescription, spentCaptions, tallyTitle, wonCaptions, workCaptions } from "../../wording/tallies"
+import { FactLines, Facts } from "./Facts"
 import { Figure } from "./Figure"
+import { Notes } from "./Notes"
 import { SaveAsImage } from "./SaveAsImage"
 import { TallyFiguresCard } from "./TallyFiguresCard"
 import * as PachinkoViews from "../pachinko"
@@ -42,50 +38,7 @@ import * as PachislotViews from "../pachislot"
 import { seal } from "../../../mummer"
 import { Unhatched } from "../../../unhatched-egg"
 import { accountText } from "../../wording/accounts"
-import { cabinetNumberText } from "../../wording/cabinet"
 import { LOG_HEADING } from "../../wording/tally-image"
-import { NOTES_HEADING, USER_TAGS_LABEL, userMemoText } from "../../wording/user-tags"
-
-/**
- * The words a tally is tagged with, a chip each, and the note it was
- * written down with under them, above the entry, where it has either. Its heading is pressed to fold them away
- * and unfold them again, the arrow head at its right end turning with it;
- * it opens unfolded.
- */
-function Notes(props: { readonly tags: readonly string[]; readonly memo: string | undefined }): JSX.Element {
-  const [open, setOpen] = createSignal(true)
-  return (
-    <Show when={props.tags.length > 0 || props.memo !== undefined}>
-      <section data-image-part="notes" class="flex flex-col gap-2">
-        <h3>
-          <button
-            type="button"
-            aria-expanded={open()}
-            onClick={() => setOpen((shown) => !shown)}
-            class="flex w-full items-center justify-between gap-2 rounded text-left text-xs font-bold uppercase tracking-wide text-text-muted hover:text-text-primary focus-visible:outline-2 focus-visible:outline-focus-ring [&_svg]:size-4"
-          >
-            {NOTES_HEADING}
-            <span data-not-in-image="" class="shrink-0 text-text-secondary transition-transform motion-reduce:transition-none" classList={{ "-rotate-90": !open() }}>
-              <ChevronDownIcon />
-            </span>
-          </button>
-        </h3>
-        <Unfolding open={open()} gap="-mt-2">
-          <div class="flex flex-col gap-2">
-            <Show when={props.tags.length > 0}>
-              <ul class="flex flex-wrap gap-1" aria-label={USER_TAGS_LABEL}>
-                <For each={props.tags}>{(tag) => <li class="flex h-7 items-center rounded bg-surface-3 px-2 text-sm text-text-primary">{tag}</li>}</For>
-              </ul>
-            </Show>
-            <Show when={props.memo} keyed>
-              {(memo) => <p class="break-words text-sm text-text-primary">{userMemoText(seal.memo(memo))}</p>}
-            </Show>
-          </div>
-        </Unfolding>
-      </section>
-    </Show>
-  )
-}
 
 /** Whether a tally has words or a memo of the person's own. */
 const hasNotes = (transaction: Transaction): boolean => userTagsIn(transaction.ttags).length > 0 || userMemoIn(transaction.ttags) !== undefined
@@ -94,38 +47,6 @@ const hasNotes = (transaction: Transaction): boolean => userTagsIn(transaction.t
 const captionsFor = (log: TallyLog, captions: readonly string[]): readonly string[] => (log.type === "none" ? [] : captions)
 
 const asRead = (account: string, quantity: Decimal): Decimal => (isWrittenReversed(account) ? negate(quantity) : quantity)
-
-const GAME_KINDS = { pachinko: "パチンコ", pachislot: "スロット" } as const
-
-/** What a tally was, under its machine's name: the model name the book keeps it under, when, where and at which cabinet, then its game and the rate its play was on, as its play's log says it in its head. Each is said even where the tally names none: no parlor in words, the rest as dashes. */
-function Facts(props: { readonly tally: TallySummary; readonly parlorName: string | undefined; readonly modelName: string | undefined; readonly terms: PlayTerms | undefined; readonly posted: boolean }): JSX.Element {
-  const facts = (): readonly (readonly [string, string])[] => [
-    ["型式", props.modelName ?? "--"],
-    ["日付", formatDay(props.tally.date)],
-    ["店舗", props.parlorName === undefined ? NO_PARLOR : parlorNameText(seal.parlor(props.parlorName))],
-    ["台番号", props.tally.cabinetNumber === undefined ? "--" : cabinetNumberText(seal.cabinet(props.tally.cabinetNumber))],
-    ["種別", props.tally.gameKind === undefined ? "--" : GAME_KINDS[props.tally.gameKind]],
-    ["レート", props.tally.gameKind === undefined || props.terms === undefined ? "--" : rateText(props.tally.gameKind, props.terms)],
-    ...(props.posted ? [[POSTED_BY.label, POSTED_BY.value] as const] : []),
-  ]
-  return <FactLines facts={facts()} />
-}
-
-/** Facts, a line each: what it is, and what is said of it. */
-function FactLines(props: { readonly facts: readonly (readonly [string, string])[] }): JSX.Element {
-  return (
-    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-      <For each={props.facts}>
-        {([label, value]) => (
-          <>
-            <dt class="text-text-muted">{label}</dt>
-            <dd class="break-words text-text-primary">{value}</dd>
-          </>
-        )}
-      </For>
-    </dl>
-  )
-}
 
 /** A tally's detail before hledger has said what it was: the screen in its shape, everything not known yet as dashes, with no sign of waiting. */
 function AwaitedTally(): JSX.Element {

@@ -1,21 +1,12 @@
 import type { BackupProblem } from "../../application/errors"
-import type { HandoverFailure } from "../../backup/port/handover"
+import type { CloudDrive } from "../../backup/port/handover"
 import type { Destination, Note, Standing } from "../../core/backup/standing"
 import { NO_CONNECTION, SERVER_TROUBLE } from "./connection"
 import { formatMoment } from "./dates"
+import { describeHandoverFailure } from "./handover"
 
 /** Said where a backup's zip could not be made on the device: room on it, most likely. */
 export const ARCHIVE_UNWRITABLE = "バックアップのファイルを作れませんでした。端末の空き容量を確かめて、もう一度試してください。"
-
-/** Why a file did not reach the person, as they are told. */
-export const describeHandoverFailure = (failure: HandoverFailure): string => {
-  switch (failure.type) {
-    case "handover-cancelled":
-      return "書き出しをやめました。"
-    case "handover-unavailable":
-      return "この端末ではファイルを書き出せません。ブラウザを最新にしてください。"
-  }
-}
 
 /** Why a book could not be backed up or put back, as a person is told. */
 export const describeBackupProblem = (problem: BackupProblem): string => {
@@ -45,6 +36,7 @@ export const describeBackupProblem = (problem: BackupProblem): string => {
     case "refused":
       return "保存先に受け付けられませんでした。保存先の空き容量と、このアプリへのアクセスの許可を確かめて、もう一度試してください。"
     case "handover-cancelled":
+    case "handover-unwritten":
     case "handover-unavailable":
       return describeHandoverFailure(problem)
     case "digest-unavailable":
@@ -69,6 +61,30 @@ export const destinationName = (destination: Destination): string => {
       return "Google ドライブ"
     case "file":
       return "ファイル"
+  }
+}
+
+/** The button that writes a book out as a zip, naming the drive this device's own screen reaches. */
+export const writeOutText = (drive: CloudDrive | undefined): string => {
+  switch (drive) {
+    case "icloud":
+      return "iCloudドライブなど zipで書き出す"
+    case "google":
+      return "zipで書き出し（Googleドライブなど）"
+    case undefined:
+      return "zipで書き出し"
+  }
+}
+
+/** The button that puts a book back from such a zip, named as the one that wrote it out. */
+export const restoreFromZipText = (drive: CloudDrive | undefined): string => {
+  switch (drive) {
+    case "icloud":
+      return "iCloudドライブなど zipから復元"
+    case "google":
+      return "zipから復元（Googleドライブなど）"
+    case undefined:
+      return "zipから復元"
   }
 }
 

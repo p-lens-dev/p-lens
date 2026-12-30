@@ -65,9 +65,6 @@ export const POSTED_NOT_RECORDED = "AIから届いた収支を記録できませ
 export const correctedText = (count: number): string => `AIから届いた修正を${count}件、帳簿に反映しました`
 export const CORRECTION_NOT_MADE = "AIから届いた修正を反映できませんでした"
 
-/** What a tally a program posted says of where it came from, and under what. */
-export const POSTED_BY = { label: "記帳", value: "AIから" } as const
-
 const describePostboxRefusal = (refusal: Refusal): string => {
   switch (refusal.type) {
     case "rate-limited":

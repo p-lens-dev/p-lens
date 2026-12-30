@@ -5,6 +5,7 @@ import { SampleBookGuide } from "../../../sample-book"
 
 import { useApp } from "../../context"
 import type { Place } from "../../navigation/place"
+import { Fold } from "../../primitives/fold"
 import { InfoIcon } from "../../primitives/icons"
 import { formatCount } from "../../wording/numbers"
 import { UNDER_THE_HOOD_TITLE } from "../../wording/under-the-hood"
@@ -12,19 +13,6 @@ import { TRIALS_BEYOND, TRIALS_BY_HAND, TRIALS_ON_IMPORT } from "../../../core/p
 import * as PachinkoViews from "../pachinko"
 import { ViewHeader } from "../shell/ViewHeader"
 import { TopBarMarks } from "./TopBarMarks"
-
-/** One thing the screens do not show, folded under a heading that says it in a line, opened by whoever wants the rest. */
-function Fold(props: { readonly title: string; readonly children: JSX.Element }): JSX.Element {
-  return (
-    <details class="group border-b border-border py-2">
-      <summary class="cursor-pointer list-none py-1 text-sm font-semibold text-text-primary marker:hidden hover:text-accent">
-        <span class="mr-1.5 inline-block text-text-muted transition-transform group-open:rotate-90">›</span>
-        {props.title}
-      </summary>
-      <div class="flex flex-col gap-2 pb-2 pl-4 pt-1 text-sm leading-relaxed text-text-secondary">{props.children}</div>
-    </details>
-  )
-}
 
 /** The circled i a figure's details open from, drawn in a sentence as the screens draw it. */
 const InfoMark = (): JSX.Element => (

@@ -1,7 +1,7 @@
-import { decimal, floored, multiply, subtract, type Decimal } from "../decimal/decimal"
+import { decimal, multiply, subtract, type Decimal } from "../decimal/decimal"
 import { exchangeRateOf, type PlayTerms } from "../parlor/terms"
-import { workedOut } from "../valuation/valuation"
-import { specialTokensAt } from "./prize-exchange"
+import { workedOut, type WrittenRate } from "../valuation/valuation"
+import { specialTokensAt, wholeYenAt } from "./prize-exchange"
 
 /** The special prizes the stages may step down by, in yen: a counter's smallest special prize is one of them. */
 export const STAGE_STEPS = [100, 500, 1000] as const
@@ -31,17 +31,17 @@ export interface Stage {
 
 const whole = (value: number | bigint): Decimal => decimal(BigInt(value), 0)
 
-/** A sum of yen with a broker's fee, a percentage, taken off it: ¥1,000 less 2% is ¥980. */
-const lessFee = (yen: Decimal, feePercent: Decimal): Decimal => multiply(yen, multiply(subtract(whole(100), feePercent), decimal(1n, 2)))
+/** A sum of yen, or tokens for what they are paid for, with a broker's fee, a percentage, taken off: ¥1,000 less 2% is ¥980. */
+const lessFee = (paid: Decimal, feePercent: Decimal): Decimal => multiply(paid, multiply(subtract(whole(100), feePercent), decimal(1n, 2)))
 
 /** A step as it is paid for with a broker's fee taken off it. */
 export const stepLessFee = (step: StageStep, feePercent: Decimal): Decimal => lessFee(whole(step), feePercent)
 
-/** The fewest whole tokens a sum of yen is exchanged from, as a prize exchange counts them: at 5.15枚 for ¥100, ¥9,500 is 489.25 medals, so 490; at 28.57143玉, ¥9,800 is 2,800 balls. */
-const tokensFor = (yen: bigint, exchange: PlayTerms["exchange"]): bigint => specialTokensAt(workedOut(exchangeRateOf({ exchange })), whole(yen)).mantissa
+/** A corner's exchange as a book would write its rate, for the board it is of to be read back from. */
+const writtenRateOf = (exchange: PlayTerms["exchange"]): WrittenRate => workedOut(exchangeRateOf({ exchange }))
 
-/** What so many whole tokens are worth at a corner's exchange, to whatever part of a yen. */
-const worthAt = (tokens: number, exchange: PlayTerms["exchange"]): Decimal => multiply(whole(tokens), exchangeRateOf({ exchange }))
+/** The fewest whole tokens a sum of yen is exchanged from, as a prize exchange counts them: at 5.15枚 for ¥100, ¥9,500 is 489.25 medals, so 490; at 28.57143玉, ¥9,800 is 2,800 balls. */
+const tokensFor = (yen: bigint, exchange: PlayTerms["exchange"]): bigint => specialTokensAt(writtenRateOf(exchange), whole(yen)).mantissa
 
 /**
  * The counts below so many whole tokens to stop at, a special prize of the
@@ -49,7 +49,7 @@ const worthAt = (tokens: number, exchange: PlayTerms["exchange"]): Decimal => mu
  * first twenty: for one who would rather play on than stop at the odd few.
  */
 export const stagesOf = (tokens: number, exchange: PlayTerms["exchange"], step: StageStep): readonly Stage[] => {
-  const most = floored(worthAt(tokens, exchange), 0).mantissa / BigInt(step)
+  const most = wholeYenAt(writtenRateOf(exchange), whole(tokens)).mantissa / BigInt(step)
   return Array.from({ length: Math.min(Number(most) + 1, MOST_STAGES) }, (_, below) => (most - BigInt(below)) * BigInt(step)).map((yen) => {
     const kept = tokensFor(yen, exchange)
     return { kept: Number(kept), specialPrizes: whole(yen), toPlay: tokens - Number(kept) }
@@ -60,4 +60,4 @@ export const stagesOf = (tokens: number, exchange: PlayTerms["exchange"], step: 
 export const stagesLessFee = (stages: readonly Stage[], feePercent: Decimal): readonly Stage[] => stages.map((stage) => ({ ...stage, specialPrizes: lessFee(stage.specialPrizes, feePercent) }))
 
 /** What so many whole tokens are worth at a corner's exchange with a broker's fee taken off, the part of a yen cut off. */
-export const exchangedWorthOf = (tokens: number, exchange: PlayTerms["exchange"], feePercent: Decimal): Decimal => floored(lessFee(worthAt(tokens, exchange), feePercent), 0)
+export const exchangedWorthOf = (tokens: number, exchange: PlayTerms["exchange"], feePercent: Decimal): Decimal => wholeYenAt(writtenRateOf(exchange), lessFee(whole(tokens), feePercent))

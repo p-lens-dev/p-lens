@@ -12,6 +12,7 @@ use pachinko_simulator::combo::PayoutYield;
 use pachinko_simulator::estimate::{Estimate, advance_estimate};
 use pachinko_simulator::hyena_hunt::{HyenaHunt, HyenaHuntSetup, advance_hyena_hunt};
 use pachinko_simulator::inference::{Inference, advance_inference};
+use pachinko_simulator::session::{SessionSetup, follow_session};
 use pachinko_simulator::simulation::{Progress, advance};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -19,9 +20,9 @@ use serde::de::DeserializeOwned;
 use crate::convert;
 use crate::dto::{
     AnalysisDto, AnalyzeRequest, Envelope, ErrorDto, EstimateRequest, EstimateResponse,
-    HyenaHuntRequest, HyenaHuntResponse, HyenaHuntRowDto, HyenaHuntTableRequest, InferenceRequest,
-    InferenceResponse, NormalizeRequest, NormalizedSpecDto, SimulateRequest, SimulateResponse,
-    SourceDto,
+    FollowRequest, FollowedDto, HyenaHuntRequest, HyenaHuntResponse, HyenaHuntRowDto,
+    HyenaHuntTableRequest, InferenceRequest, InferenceResponse, NormalizeRequest,
+    NormalizedSpecDto, SimulateRequest, SimulateResponse, SourceDto,
 };
 
 /// A request read from its JSON text.
@@ -81,15 +82,32 @@ pub(crate) fn payout_yield(
     })
 }
 
+fn followed(request: &FollowRequest) -> Result<FollowedDto, ErrorDto> {
+    let spec = source(&request.source)?;
+    let conditions = convert::conditions(&request.conditions)?;
+    let setup = SessionSetup {
+        spins: convert::spins(request.spins, "spins")?,
+        payout: payout_yield(&spec, &conditions)?,
+        play: convert::play(&request.play)?,
+        played_with: convert::played_with(&request.played_with)?,
+    };
+    Ok(convert::followed_dto(&follow_session(
+        &spec,
+        &setup,
+        convert::seed(&request.seed)?,
+    )))
+}
+
 fn simulation(request: &SimulateRequest) -> Result<SimulateResponse, ErrorDto> {
     let spec = source(&request.source)?;
     let conditions = convert::conditions(&request.conditions)?;
-    let play_conditions = convert::play(&request.play)?;
-    let plan = convert::plan(
-        &request.plan,
-        payout_yield(&spec, &conditions)?,
-        play_conditions,
-    )?;
+    let setup = SessionSetup {
+        spins: convert::spins(request.plan.spins_per_session, "plan.spinsPerSession")?,
+        payout: payout_yield(&spec, &conditions)?,
+        play: convert::play(&request.play)?,
+        played_with: convert::played_with(&request.played_with)?,
+    };
+    let plan = convert::plan(&request.plan, setup)?;
     let progress = match &request.progress {
         Some(carried) => convert::progress(carried)?,
         None => Progress::start(convert::seed(&request.seed)?),
@@ -210,6 +228,11 @@ pub fn normalize(json: &str) -> String {
 /// Exact figures for a spec under a formula's conditions.
 pub fn analyze(json: &str) -> String {
     reply(parse::<AnalyzeRequest>(json).and_then(|request| analysis(&request)))
+}
+
+/// One session played from a seed, turn by turn.
+pub fn follow(json: &str) -> String {
+    reply(parse::<FollowRequest>(json).and_then(|request| followed(&request)))
 }
 
 /// One chunk of a Monte Carlo run, resumable from the progress it returns.

@@ -1131,7 +1131,7 @@ walking down the trail and back keeps the work in hand.
 | `pachinko-domain` | types: `Probability` (checked `0..=1`), `ProbabilitySource` (`1/319.7`, `81%` kept as written), `BasisPoints`, `RoundCount`, `SpinCount`, `Spec`, `NormalizedSpec`, conditions | nothing; no I/O, no serde |
 | `pachinko-engine` | `normalize` (validation, lucky trigger expansion), `analyze` (absorbing Markov chain solved exactly), `hyena_hunt` (遊タイム狙い solved exactly) | domain |
 | `pachinko-simulator` | xoshiro256** seeded from SplitMix64, a spec made ready to be played out (`Course`: the logarithms its draws divide by, taken once a run), combos, sessions, estimates and hyena hunts, a Welford aggregate | domain |
-| `pachinko-wasm` | DTOs, conversions, the calls: `normalize`, `analyze`, `simulateChunk`, `estimateChunk`, `hyenaHuntChunk`, `hyenaHuntTable` | all three |
+| `pachinko-wasm` | DTOs, conversions, the calls: `normalize`, `analyze`, `follow`, `simulateChunk`, `estimateChunk`, `hyenaHuntChunk`, `hyenaHuntTable` | all three |
 | `pachinko-lab` | スペックラボ: a spec's chances read and set otherwise, the 継続率 of a mode through its 残保留, and a published 継続率 worked back to its chance by Newton's steps on the engine, with the chances that moved as a person writes them | domain, engine |
 | `pachinko-lab-wasm` | the lab's calls, `layOut` and `workBack`, in `pachinko-wasm`'s shapes (taken without its `calls`), built as a wasm of its own | `pachinko-lab`, `pachinko-wasm` |
 
@@ -2964,9 +2964,15 @@ chooses. Nothing is ever sent on its own.
   (`Handover`) is the archive handed to the person to save wherever they
   choose: the share sheet on a phone or a tablet that takes it, a download
   everywhere else, and a download too where the sheet said it would take
-  the file and then refused it, as an Android browser refuses a zip. That
+  the file and then refused it, as an Android browser refuses a zip. A
+  backup on Android is therefore given by asking where it is to be kept
+  (`createPlaceAskingHandover`, the browser's `showSaveFilePicker`), whose
+  screen offers Google Drive with no sign-in and none of Google's API, so a
+  build whose OAuth client is gone still backs up there. That
   is how a backup reaches iCloud Drive — no web app can write there itself
-  — and where it went is never learned. An image goes to the sheet on iOS
+  — and where it went is never learned. The buttons name the drive the
+  device reaches (`Handover.cloudDrive`): iCloud Drive, Google Drive, or
+  none on a desk. An image goes to the sheet on iOS
   alone, whose sheet keeps one among the photos; an Android's offers
   people and apps, so there it is a download.
   A backup the app did not make — one taken down to a device and put back

@@ -18,24 +18,22 @@ import type { Submission } from "../../../parlors/port/submission-store"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { Combobox, holdsTypedOnly } from "../../primitives/combobox"
-import { PlusIcon, InfoMarkIcon } from "../../primitives/icons"
-import { leaveFor } from "../../primitives/leaving"
 import { createNudge } from "../../primitives/nudge"
 import { settleTyping, TextField } from "../../primitives/text-field"
 import { toast } from "../../primitives/toast"
 import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
 import { describeError } from "../../wording/errors"
 import { amountText, formatRate, formatYen, signedAmountText } from "../../wording/numbers"
-import { chosenParlorText, locateFailedText, PARLOR_DETAIL_OFFLINE, parlorChoiceText, parlorNameText, SHOW_LISTED_PARLOR, SUBMIT_PARLOR, SURVEY_OFFLINE, TYPED_PARLOR_REFUSED } from "../../wording/parlor"
-import { subjectAddress, submitAddress } from "../live/submission-return"
+import { chosenParlorText, parlorChoiceText, parlorNameText } from "../../wording/parlor"
+import { FORFEITURE_NOTE, OPENING_NOTE } from "../../wording/savings-notes"
+import { TYPED_PARLOR_REFUSED } from "../../wording/typed-parlor"
 import type { WrittenRate } from "../../../core/valuation/valuation"
 import { offersByKey, parlorOffers } from "../parlor-offers/parlor-offers"
 import { seal } from "../../../mummer"
 import { Withheld } from "../mummer/Withheld"
 import { ExchangeFeeCalculator } from "./ExchangeFeeCalculator"
+import { LocateFailure, ParlorButton } from "./ParlorButton"
 import { ALL_PARLORS_FOUND_UP_TO } from "../../../core/parlor/search"
-
-const ROUND_BUTTON = "mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
 
 /** Where a form's saving is: being typed, being written, or failed. */
 type Saving = { readonly type: "typing" } | { readonly type: "saving" } | { readonly type: "failed"; readonly error: ApplicationError }
@@ -119,19 +117,6 @@ export function OpeningBalanceForm(props: {
     setGame(kind)
     setExchange(USUAL[kind].exchange)
   }
-  /** Off to survey.p-lens.jp to submit a parlor the list lacks; a build that names no survey says so instead of going nowhere. */
-  const submitParlor = (): void => {
-    if (app.services.surveyUrl === undefined) {
-      toast({ title: "店舗の申請はまだ準備中です" })
-      return
-    }
-    leaveFor(submitAddress(app.services.surveyUrl, window.location.origin, { type: "savings", game: game(), bookId: props.bookId }, typedOnly() ? typed() : ""), SURVEY_OFFLINE)
-  }
-  /** Where to look up the chosen parlor at the survey, where it is a listed one, no name is typed over it and there is a survey: the plus leads there instead. */
-  const lookingUp = (): string | undefined => {
-    const offer = offerOf().get(parlorKey())
-    return offer?.listedId === undefined || typedOnly() || app.services.surveyUrl === undefined ? undefined : subjectAddress(app.services.surveyUrl, window.location.origin, { type: "savings", game: game(), bookId: props.bookId }, { id: offer.listedId, name: offer.name })
-  }
   const save = async (): Promise<void> => {
     settleTyping()
     const offered = chosen()
@@ -168,7 +153,7 @@ export function OpeningBalanceForm(props: {
         }}
       >
         <h2 class="text-sm font-bold text-text-primary">開始残高の登録</h2>
-        <p class="text-xs text-text-muted">帳簿をつけ始める前から持っていた貯玉・貯メダルです。収支には入りません。</p>
+        <p class="text-xs text-text-muted">{OPENING_NOTE}</p>
         <div class="flex flex-col gap-1.5">
           <div class="flex min-w-0 items-end gap-2">
             <div class="min-w-0 flex-1">
@@ -186,25 +171,9 @@ export function OpeningBalanceForm(props: {
                 onSearching={setSearching}
               />
             </div>
-            <Show
-              when={lookingUp()}
-              keyed
-              fallback={
-                <button type="button" aria-label={SUBMIT_PARLOR} title={SUBMIT_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={submitParlor} class={ROUND_BUTTON}>
-                  <PlusIcon />
-                </button>
-              }
-            >
-              {(address) => (
-                <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={ROUND_BUTTON}>
-                  <InfoMarkIcon />
-                </button>
-              )}
-            </Show>
+            <ParlorButton bookId={props.bookId} game={game()} chosen={typedOnly() ? undefined : offerOf().get(parlorKey())} typed={typedOnly() ? typed() : ""} />
           </div>
-          <Show when={((found) => (found?.ok === false ? found.error : undefined))(here())} keyed>
-            {(error) => <p class="text-xs text-text-muted">{locateFailedText(error)}</p>}
-          </Show>
+          <LocateFailure error={((found) => (found?.ok === false ? found.error : undefined))(here())} />
           <Show when={refused()}>
             <p role="alert" class="text-xs text-negative">
               {TYPED_PARLOR_REFUSED}
@@ -480,7 +449,7 @@ export function ForfeitureForm(props: {
           <TextField label="失効した数" value={tokens()} onChange={setTokens} inputMode="numeric" suffix={props.unit} invalid={nudge.red() && forfeited() === undefined} onFocus={nudge.settle} compact />
           <TextField label="日付" type="date" value={date()} onChange={setDate} invalid={nudge.red() && !parseIsoDate(date()).ok} onFocus={nudge.settle} compact />
         </div>
-        <p class="text-xs text-text-muted">期限切れや会員資格の取り消しで、店に戻った貯玉・貯メダルです。その日の交換率で、収支とは別のその他損益（失効損）になります。稼働にはなりません。</p>
+        <p class="text-xs text-text-muted">{FORFEITURE_NOTE}</p>
         <Failure saving={saving()} />
         <div class="flex gap-2">
           <Button type="submit" size="small">

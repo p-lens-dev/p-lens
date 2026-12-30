@@ -30,6 +30,8 @@ export interface BackupPorts {
   readonly digest: Digest
   readonly receipts: ReceiptStore
   readonly handover: Handover
+  /** What the app is called, at the head of a backup's file name. */
+  readonly appName: string
   /** Whoever uses this device, as a book put back here names its owner. */
   readonly me: Member
   readonly now: () => string
@@ -78,7 +80,7 @@ export const backUpToStore = async (ports: BackupPorts, store: BackupStore, book
   if (!signedIn.ok) return signedIn
   const made = await packed(ports, bookId)
   if (!made.ok) return made
-  const put = fromBackup(await store.put({ key: bookId, name: archiveName(made.value.title, bookId), bytes: made.value.bytes }))
+  const put = fromBackup(await store.put({ key: bookId, name: archiveName(ports.appName, made.value.title, bookId), bytes: made.value.bytes }))
   if (!put.ok) return put
   return receipted(ports, { bookId, destination: store.destination, at: made.value.madeAt, fingerprint: made.value.fingerprint })
 }
@@ -91,7 +93,7 @@ export const backUpToStore = async (ports: BackupPorts, store: BackupStore, book
 export const backUpToFile = async (ports: BackupPorts, bookId: BookId): Promise<Outcome<Receipt>> => {
   const made = await packed(ports, bookId)
   if (!made.ok) return made
-  const given = fromBackup(await ports.handover.give({ name: archiveName(made.value.title, bookId), type: ports.archiver.mediaType, bytes: made.value.bytes }))
+  const given = fromBackup(await ports.handover.give({ name: archiveName(ports.appName, made.value.title, bookId), type: ports.archiver.mediaType, bytes: made.value.bytes }))
   if (!given.ok) return given
   return receipted(ports, { bookId, destination: "file", at: made.value.madeAt, fingerprint: made.value.fingerprint })
 }

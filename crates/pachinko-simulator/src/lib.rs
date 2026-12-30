@@ -8,6 +8,7 @@ pub mod course;
 pub mod estimate;
 pub mod hyena_hunt;
 pub mod inference;
+pub mod purse;
 pub mod rng;
 pub mod session;
 pub mod simulation;

@@ -6,12 +6,15 @@ import type {
   CounterDto,
   EngineErrorDto,
   EstimateSummaryDto,
+  FollowedDto,
+  FollowRequest,
   HyenaHuntRowDto,
   HyenaHuntSummaryDto,
   HyenaHuntTableRequest,
   InferenceSummaryDto,
   PlanDto,
   PlayDto,
+  PlayedWithDto,
   SourceDto,
   SummaryDto,
   SunkSummaryDto,
@@ -23,6 +26,7 @@ export interface SimulationOrder {
   readonly source: SourceDto
   readonly conditions: ConditionsDto
   readonly play: PlayDto
+  readonly playedWith: PlayedWithDto
   readonly plan: PlanDto
   readonly seed: string
 }
@@ -79,6 +83,8 @@ export type EngineFailure = { readonly type: "engine"; readonly error: EngineErr
 /** The calls answered at once, each with its request and its answer. */
 export interface Calls {
   readonly analyze: { readonly request: AnalyzeRequest; readonly answer: AnalysisDto }
+  /** One session of a play, turn by turn. */
+  readonly follow: { readonly request: FollowRequest; readonly answer: FollowedDto }
   /** 遊タイム狙い solved exactly for each of several counts. */
   readonly hyenaHuntTable: { readonly request: HyenaHuntTableRequest; readonly answer: readonly HyenaHuntRowDto[] }
 }

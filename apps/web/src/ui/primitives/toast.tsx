@@ -52,13 +52,14 @@ const MOTION = [
 
 /**
  * Where toasts appear, once for the whole app: bottom centre, above a phone's
- * home bar, a few at a time, each swiped away to the right.
+ * home bar and whatever a frame around the app says stands along its foot
+ * (`--foot`), a few at a time, each swiped away to the right.
  */
 export function ToastRegion(): JSX.Element {
   return (
     <Portal>
       <ToastPrimitive.Region duration={SHOWN_FOR} limit={3} swipeDirection="right" swipeThreshold={SWIPE_AWAY} aria-label="お知らせ">
-        <ToastPrimitive.List class="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-1/2 z-50 flex w-[min(24rem,calc(100%-2rem))] -translate-x-1/2 flex-col gap-2 outline-none" />
+        <ToastPrimitive.List class="fixed bottom-[calc(env(safe-area-inset-bottom)+var(--foot,0rem)+1rem)] left-1/2 z-50 flex w-[min(24rem,calc(100%-2rem))] -translate-x-1/2 flex-col gap-2 outline-none" />
       </ToastPrimitive.Region>
     </Portal>
   )

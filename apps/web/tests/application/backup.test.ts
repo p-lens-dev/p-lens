@@ -33,6 +33,7 @@ const device = async (name: string, failing?: HandoverFailure) => {
     session,
     archiver: createZipArchiver(),
     digest: createWebCryptoDigest(),
+    appName: "P-Lens",
     receipts: memoryReceipts(),
     handover,
     me,
@@ -77,7 +78,7 @@ describe("a book backed up to a store", () => {
     await backUpToStore(here.ports, store, BOOK)
     const listed = await store.list()
     const [backup] = listed.ok ? listed.value : []
-    expect(backup).toMatchObject({ key: BOOK, name: "サンプル帳簿_backup.zip" })
+    expect(backup).toMatchObject({ key: BOOK, name: "P-Lens_サンプル帳簿_backup.zip" })
     const bytes = await store.fetch(backup?.id ?? "")
     const unpacked = bytes.ok ? here.ports.archiver.unpack(bytes.value) : bytes
     const { [MANIFEST_PATH]: manifest, ...files } = unpacked.ok ? unpacked.value : {}
@@ -192,7 +193,7 @@ describe("a book backed up to a file", () => {
     const here = await withBook("here")
     const receipt = await backUpToFile(here.ports, BOOK)
     expect(receipt.ok && receipt.value.destination).toBe("file")
-    expect(here.handover.given().map((file) => file.name)).toEqual(["サンプル帳簿_backup.zip"])
+    expect(here.handover.given().map((file) => file.name)).toEqual(["P-Lens_サンプル帳簿_backup.zip"])
     expect(await here.standing()).toEqual(["kept"])
   })
 

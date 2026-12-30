@@ -16,34 +16,24 @@ import { Select } from "../../primitives/select"
 import { EmptyState, Loaded, Refreshing } from "../../primitives/states"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
-import { DIMENSION_NAMES, GROUP_FIGURES, OVERALL_NAME, groupName, NOT_TALLIED, NOTHING_NARROWED, playsText, playTimeText, winsAndLossesText } from "../../wording/breakdown"
-import { actualLook, theoreticalLook } from "../../theme/emphasis"
-import { formatSignedYen, formatTheoreticalYen, formatYen, toneOf } from "../../wording/numbers"
+import { DIMENSION_NAMES, GROUP_FIGURES, OVERALL_NAME, groupName, NOTHING_NARROWED, playsText, playTimeText, winsAndLossesText } from "../../wording/breakdown"
+import { actualLook } from "../../theme/emphasis"
+import { formatSignedYen, formatYen, toneOf } from "../../wording/numbers"
 import { PeriodPicker } from "../period/PeriodPicker"
 import { queryFor } from "../period/periods"
 import { ViewHeader } from "../shell/ViewHeader"
 import { drilledFrom } from "./drill"
+import { GroupFigure } from "./GroupFigure"
 import { bookOffers, NarrowingFilters } from "./NarrowingFilters"
 import { OtherGainsSection } from "./OtherGainsSection"
 import { OverallCard } from "./OverallCard"
 import { shownOrder } from "./shown-order"
+import { GroupWorth } from "./Worth"
 import { seal } from "../../../mummer"
 
 
 function Yen(props: { readonly value: Decimal }): JSX.Element {
   return <span class={`tabular-nums ${actualLook(toneOf(seal.tally(props.value)))}`}>{formatSignedYen(seal.tally(props.value))}</span>
-}
-
-/** One figure of a group's card: its name, then the figure set to the right of its column, on one line whatever it says. */
-function GroupFigure(props: { readonly label: string; readonly spaced?: boolean; readonly children: JSX.Element }): JSX.Element {
-  return (
-    <>
-      <dt class="whitespace-nowrap text-xs text-text-muted" classList={{ "pl-5": props.spaced === true }}>
-        {props.label}
-      </dt>
-      <dd class="min-w-0 whitespace-nowrap text-right tabular-nums text-text-primary">{props.children}</dd>
-    </>
-  )
 }
 
 /**
@@ -103,11 +93,7 @@ function GroupFigures(props: { readonly name: string; readonly group: Group; rea
         <GroupFigure label={GROUP_FIGURES.spent} spaced>
           {yen(props.group.tallies?.spent)}
         </GroupFigure>
-        <GroupFigure label={GROUP_FIGURES.theoretical}>
-          <Show when={props.theoreticalKept} fallback={<span class="text-text-muted">{NOT_TALLIED}</span>}>
-            <span class={theoreticalLook(toneOf(seal.tally(props.group.theoretical)))}>{formatTheoreticalYen(seal.tally(props.group.theoretical))}</span>
-          </Show>
-        </GroupFigure>
+        <GroupWorth group={props.group} theoreticalKept={props.theoreticalKept} />
         <GroupFigure label={GROUP_FIGURES.returned} spaced>
           {yen(props.group.tallies?.returned)}
         </GroupFigure>

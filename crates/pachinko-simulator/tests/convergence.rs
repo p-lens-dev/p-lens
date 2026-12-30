@@ -18,8 +18,9 @@ use pachinko_engine::normalize::normalize;
 use pachinko_simulator::combo::PayoutYield;
 use pachinko_simulator::estimate::{Estimate, advance_estimate};
 use pachinko_simulator::hyena_hunt::{HyenaHunt, HyenaHuntSetup, advance_hyena_hunt};
+use pachinko_simulator::purse::PlayedWith;
 use pachinko_simulator::rng::Seed;
-use pachinko_simulator::session::SessionSetup;
+use pachinko_simulator::session::{SessionSetup, follow_session};
 use pachinko_simulator::simulation::{Plan, Progress, advance};
 
 fn nonzero(value: u32) -> NonZeroU32 {
@@ -158,6 +159,7 @@ fn plan(sessions: u64, spins: u32) -> Plan {
                 spin_performance: SpinPerformance::new(18.0).expect("a rate"),
                 ball_value: BallValue::new(4.0).expect("a value"),
             },
+            played_with: PlayedWith::Cash,
         },
     }
 }
@@ -194,6 +196,67 @@ fn a_run_stops_at_the_end_of_its_plan() {
     let spec = made_up();
     let plan = plan(10, 1_000);
     assert_eq!(run(&spec, &plan, 3, 4).done(), 10);
+}
+
+/// A plan played at a rate where balls exchange under their rental.
+fn plan_under_the_rental(played_with: PlayedWith) -> Plan {
+    let base = plan(2_000, 3_000);
+    Plan {
+        setup: SessionSetup {
+            play: PlayConditions {
+                ball_value: BallValue::new(3.5).expect("a value"),
+                ..base.setup.play
+            },
+            played_with,
+            ..base.setup
+        },
+        ..base
+    }
+}
+
+const HELD: PlayedWith = PlayedWith::Held {
+    rented_per_thousand: 250.0,
+};
+
+#[test]
+fn playing_the_balls_in_hand_beats_cash_where_they_exchange_under_the_rental() {
+    let spec = made_up();
+    let mean = |with| {
+        run(&spec, &plan_under_the_rental(with), 5, 500)
+            .aggregate
+            .mean_yen()
+            .expect("sessions ran")
+    };
+    assert!(mean(HELD) > mean(PlayedWith::Cash) + 1_000.0);
+}
+
+#[test]
+fn at_an_even_exchange_the_balls_in_hand_come_to_what_cash_does() {
+    let spec = made_up();
+    let day = plan(1, 3_000).setup;
+    (0..50).for_each(|seed| {
+        let of = |played_with| {
+            follow_session(&spec, &SessionSetup { played_with, ..day }, Seed(seed))
+                .result
+                .yen
+        };
+        assert!((of(HELD) - of(PlayedWith::Cash)).abs() < 1e-6);
+    });
+}
+
+#[test]
+fn a_session_followed_is_the_one_a_run_plays() {
+    let spec = made_up();
+    let plan = Plan {
+        sessions: NonZeroU64::MIN,
+        ..plan_under_the_rental(HELD)
+    };
+    let followed = follow_session(&spec, &plan.setup, Seed(12));
+    let ran = run(&spec, &plan, 12, 1).aggregate;
+    let last = followed.turns.last().expect("a last turn");
+    assert_eq!(ran.mean_yen(), Some(followed.result.yen));
+    assert!((last.yen - followed.result.yen).abs() < 1e-9);
+    assert_eq!(last.spins, 3_000);
 }
 
 #[test]

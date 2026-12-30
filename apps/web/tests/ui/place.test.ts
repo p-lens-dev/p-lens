@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { consolidatedBooksOf, focusOf, inConsolidation, parentOf, pathOf, placeOf, screenOf, type Place } from "../../src/ui/navigation/place"
+import { parentOf } from "../../src/ui/navigation/parent"
+import { consolidatedBooksOf, focusOf, inConsolidation, pathOf, placeOf, screenOf, type Place } from "../../src/ui/navigation/place"
 import type { BookId } from "../../src/core/book/book"
 import type { PlayId } from "../../src/core/play/play"
 

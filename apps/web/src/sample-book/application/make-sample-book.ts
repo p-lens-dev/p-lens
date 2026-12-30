@@ -1,7 +1,6 @@
 import type { Catalog } from "../../catalog/port/catalog"
 import type { BookId } from "../../core/book/book"
 import type { IsoDate } from "../../core/calendar/calendar"
-import { bookNameOf, type MachineSummary } from "../../core/catalog/catalog"
 import type { TitleProblem } from "../../core/journal/title"
 import { renderEntry, type Entry } from "../../core/journal/entry"
 import { withEntriesFiled } from "../../core/journal/filing"
@@ -10,25 +9,22 @@ import type { Coordinates } from "../../core/parlor/shared"
 import type { PlayGameKind } from "../../core/play/play"
 import { Err, Ok, type Result } from "../../core/result/result"
 import { openingOf, type SampleWork } from "../core/book"
-import type { DayProblem, Lineup } from "../core/day"
+import type { DayProblem } from "../core/day"
 import { drawsFrom } from "../core/draws"
-import type { OnSale } from "../core/lineup"
-import * as Pachinko from "../core/pachinko"
-import type * as Pachislot from "../core/pachislot"
 import { sampleParlorsOf, type Area } from "../core/parlors"
-import { daysBetween, threeYearsTo } from "../core/schedule"
+import { yearsTo } from "../core/schedule"
 import { reachOf, type Stance } from "../core/stance"
 import type { Locator } from "../../location/port/locator"
 import type { ParlorDirectory } from "../../parlors/port/parlor-directory"
-import type { DaySeen, SampleMaker } from "../port/sample-maker"
+import type { DaysMade, SampleMaker } from "../port/sample-maker"
 import type { StoredBook } from "../../storage/port/book-storage"
 import { addBook } from "../../application/add-book"
 import type { BookSession, ProposedChange } from "../../application/book-session"
-import { loadEntry } from "../../application/catalog"
 import { deleteBook, type DeletionPorts } from "../../application/delete-book"
 import type { ApplicationError, Outcome } from "../../application/errors"
-import { fromCatalog, fromDirectory } from "../../application/lift"
+import { fromDirectory } from "../../application/lift"
 import { withAccountsFor } from "../../application/record-tally"
+import { lineupOf, summariesOf } from "./lineup"
 
 /** Everything making a sample book reaches: the books, the catalog its machines come from, the parlor list and where the device is, where its days are played, and what deleting a book takes, for one left half made. */
 export interface SamplePorts {
@@ -57,14 +53,7 @@ export type SampleReport =
   | { readonly type: "gathering"; readonly done: number; readonly of: number }
   /** The days about to be played: the wait before the first is told of. */
   | { readonly type: "starting" }
-  | {
-      readonly type: "making"
-      readonly done: number
-      readonly of: number
-      readonly day: DaySeen | undefined
-      readonly result: number
-      readonly theoreticalValue: number
-    }
+  | ({ readonly type: "making" } & DaysMade)
   | { readonly type: "writing"; readonly done: number; readonly of: number }
 
 /** Who is told how far it has got, a pause after each step of getting ready so the telling is seen, and the signal the person stops it by. */
@@ -91,71 +80,15 @@ export type SampleEnd =
     }
   | { readonly type: "cancelled" }
 
+/** How many years of play a sample book is. */
+const YEARS = 3
+
 /** What the activity says a sample book's tallies were taken in from. */
 const SAMPLE_SOURCE = "サンプル帳簿"
-
-/** How long before the first day a machine may have come out and still be played: older ones are not read from the catalog. */
-const OLDEST_MACHINE_DAYS = 365
-
-/** Machines read from the catalog at once. */
-const READ_AT_ONCE = 6
 
 const dayProblemOf = (problem: DayProblem): ApplicationError => (problem.type === "tally" ? { type: "tally", error: problem.error } : { type: "prize-exchange", problem: problem.problem })
 
 const hereOf = async (locate: Locator): Promise<Coordinates | undefined> => ((found) => (found.ok ? found.value : undefined))(await locate())
-
-/** The catalog's machines of the game with a formula, out by the last day and not long before the first. */
-const summariesOf = async (catalog: Catalog, gameKind: PlayGameKind, from: IsoDate, through: IsoDate): Promise<Outcome<readonly MachineSummary[]>> => {
-  const found = fromCatalog(await catalog.search("", gameKind))
-  if (!found.ok) return found
-  return Ok(found.value.filter((machine) => machine.formulaCount > 0 && machine.releasedOn <= through && daysBetween(machine.releasedOn, from) <= OLDEST_MACHINE_DAYS))
-}
-
-type Seated = { readonly gameKind: "pachinko"; readonly onSale: OnSale<Pachinko.Seat> } | { readonly gameKind: "pachislot"; readonly onSale: OnSale<Pachislot.Seat> }
-
-/** A machine as a sample book sits at it: its first formula. None where it cannot be read or has no formula, or where a pachinko machine's border is under 16 (`seatsAt`). */
-const seatedOf = async (catalog: Catalog, machine: MachineSummary): Promise<Seated | undefined> => {
-  const onSale = {
-    id: machine.id,
-    name: bookNameOf(machine),
-    releasedOn: machine.releasedOn,
-  }
-  if (machine.gameKind === "pachinko") {
-    const entry = await loadEntry(catalog, machine.id, "pachinko")
-    const figures = entry.ok ? entry.value.formulas[0]?.formula.figures : undefined
-    return figures === undefined || !Pachinko.seatsAt(figures) ? undefined : { gameKind: "pachinko", onSale: { ...onSale, seat: { figures } } }
-  }
-  const entry = await loadEntry(catalog, machine.id, "pachislot")
-  const levels = entry.ok ? entry.value.formulas[0]?.formula.figures : undefined
-  return levels === undefined || !entry.ok
-    ? undefined
-    : {
-        gameKind: "pachislot",
-        onSale: {
-          ...onSale,
-          seat: { levels },
-        },
-      }
-}
-
-/** Every machine read, a few at a time, each read told. */
-const lineupOf = async (catalog: Catalog, machines: readonly MachineSummary[], watch: SampleWatch): Promise<Lineup> => {
-  const read = async (from: number, seated: readonly Seated[]): Promise<readonly Seated[]> => {
-    if (from >= machines.length || watch.stopped.aborted) return seated
-    const batch = await Promise.all(machines.slice(from, from + READ_AT_ONCE).map((machine) => seatedOf(catalog, machine)))
-    watch.onReport({
-      type: "gathering",
-      done: Math.min(machines.length, from + READ_AT_ONCE),
-      of: machines.length,
-    })
-    return read(from + READ_AT_ONCE, [...seated, ...batch.filter((found) => found !== undefined)])
-  }
-  const seated = await read(0, [])
-  return {
-    pachinko: seated.flatMap((found) => (found.gameKind === "pachinko" ? [found.onSale] : [])),
-    pachislot: seated.flatMap((found) => (found.gameKind === "pachislot" ? [found.onSale] : [])),
-  }
-}
 
 const yearsOf = (entries: readonly Entry[]): readonly (readonly Entry[])[] =>
   [...new Set(entries.map((entry) => entry.date.slice(0, 4)))].map((year) => entries.filter((entry) => entry.date.startsWith(year)))
@@ -205,7 +138,7 @@ const writeYears = async (ports: SamplePorts, bookId: BookId, order: SampleWork,
  * deleted again: half a sample is no sample.
  */
 export const makeSampleBook = async (ports: SamplePorts, request: SampleRequest, watch: SampleWatch): Promise<Outcome<Result<SampleEnd, SampleProblem>>> => {
-  const from = threeYearsTo(request.through)
+  const from = yearsTo(request.through, YEARS)
   watch.onReport({ type: "locating" })
   await watch.pause()
   if (watch.stopped.aborted) return CANCELLED
@@ -219,14 +152,14 @@ export const makeSampleBook = async (ports: SamplePorts, request: SampleRequest,
   if (watch.stopped.aborted) return CANCELLED
   const summaries = await summariesOf(ports.catalog, request.gameKind, from, request.through)
   if (!summaries.ok) return summaries
-  const lineup = await lineupOf(ports.catalog, summaries.value, watch)
+  const lineup = await lineupOf(ports.catalog, summaries.value, { onRead: (done, of) => watch.onReport({ type: "gathering", done, of }), stopped: watch.stopped })
   if (lineup[request.gameKind].length === 0) return Ok(Err({ type: "no-machines" }))
   await watch.pause()
   if (watch.stopped.aborted) return CANCELLED
   const order: SampleWork = { from, through: request.through, gameKind: request.gameKind, stance: request.stance, parlors, lineup, seed: request.seed }
   watch.onReport({ type: "starting" })
   const played = await ports.maker.play(order, {
-    onDay: (made) => watch.onReport({ type: "making", done: made.done, of: made.of, day: made.day, result: made.tallied.result, theoreticalValue: made.tallied.theoreticalValue }),
+    onDay: (made) => watch.onReport({ type: "making", done: made.done, of: made.of, day: made.day, tallied: made.tallied }),
     stopped: watch.stopped,
   })
   if (!played.ok) return played.error.type === "day" ? Err(dayProblemOf(played.error.problem)) : Ok(Err({ type: "unreachable" }))

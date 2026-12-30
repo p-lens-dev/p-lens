@@ -64,9 +64,6 @@ export const WALK_AWAY_NOTE_HINT = "残したいことがあれば"
 /** Said where a day has no note and the person may only read the book. */
 export const NO_WALK_AWAY_NOTE = "メモはありません。"
 
-/** Who reads a note besides its writer. */
-export const WALK_AWAY_NOTE_REACH = "あなただけのメモです。帳簿を共有した相手には見えます。"
-
 export const WALK_AWAY_NOTE_NOT_SAVED = "メモを保存できませんでした"
 
 /** A day opened beside the pasture, as its panel is headed: `2026年12月9日(火)`. */

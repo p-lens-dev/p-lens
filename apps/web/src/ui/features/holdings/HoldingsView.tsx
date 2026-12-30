@@ -29,6 +29,7 @@ import { BalanceAdjustmentForm, PrizeExchangeForm, OpeningBalanceForm } from "./
 import { seal } from "../../../mummer"
 import { parlorNameText } from "../../wording/parlor"
 import { rateText } from "../../wording/commodities"
+import { NO_SAVINGS_YET } from "../../wording/savings-notes"
 import { Withheld } from "../mummer/Withheld"
 
 const UNITS = { ball: "玉", medal: "枚" } as const
@@ -103,7 +104,8 @@ function TokenRow(props: { readonly bookId: BookId; readonly place: Place; reado
  * given, the heading is pressed to open the parlor's passbook, and marked
  * while it is `open`. The last day its savings moved, where it is known,
  * stands faint in the card's bottom left corner, in its padding, taking
- * no line of its own.
+ * no line of its own, and is out of the way while a form is open in the
+ * card, whose frame reaches there.
  */
 function ParlorCard(props: { readonly holding: ParlorHolding; readonly lastMoved: IsoDate | undefined; readonly onOpen?: () => void; readonly open?: boolean; readonly children: (token: TokenHolding) => JSX.Element }): JSX.Element {
   const heading = (): JSX.Element => (
@@ -113,7 +115,7 @@ function ParlorCard(props: { readonly holding: ParlorHolding; readonly lastMoved
     </>
   )
   return (
-    <article class="relative rounded-lg bg-surface-1 px-4 py-3">
+    <article class="group/parlor relative rounded-lg bg-surface-1 px-4 py-3">
       <header class="border-b border-border pb-2">
         <Show when={props.onOpen} keyed fallback={<div class="flex items-baseline justify-between gap-3">{heading()}</div>}>
           {(onOpen) => (
@@ -134,7 +136,7 @@ function ParlorCard(props: { readonly holding: ParlorHolding; readonly lastMoved
         <For each={props.holding.tokens}>{(token) => props.children(token)}</For>
       </ul>
       <Show when={props.lastMoved} keyed>
-        {(day) => <p class="pointer-events-none absolute bottom-[13px] left-4 text-[10px] leading-none text-text-muted opacity-70">直近 {slashDay(day)}</p>}
+        {(day) => <p class="pointer-events-none absolute bottom-[13px] left-4 text-[10px] leading-none text-text-muted opacity-70 group-has-[form]/parlor:hidden">直近 {slashDay(day)}</p>}
       </Show>
     </article>
   )
@@ -291,7 +293,7 @@ export function HoldingsView(props: { readonly place: Place; readonly bookId: Bo
                 when={found.parlors.length > 0}
                 fallback={
                   <Show when={props.rates?.length !== 0} fallback={<EmptyState title="レート帯が選ばれていません">右上の絞り込みで、残高を見るレート帯を選んでください。</EmptyState>}>
-                    <EmptyState title="貯玉・貯メダルはありません">収支を記録するか、開始残高を登録すると、店舗ごとの残高がここに並びます。</EmptyState>
+                    <EmptyState title="貯玉・貯メダルはありません">{NO_SAVINGS_YET}</EmptyState>
                   </Show>
                 }
               >

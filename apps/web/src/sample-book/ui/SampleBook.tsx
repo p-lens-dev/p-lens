@@ -6,7 +6,6 @@ import { makeSampleBook, type SampleEnd, type SampleReport } from "../applicatio
 import type { BookId } from "../../core/book/book"
 import { previousDay } from "../../core/calendar/calendar"
 import type { PlayGameKind } from "../../core/play/play"
-import { decimal } from "../../core/decimal/decimal"
 import { DEFAULT_STANCE, STANCES, type Stance } from "../core/stance"
 import { sampleTitleOf } from "../core/title"
 import { useApp } from "../../ui/context"
@@ -14,10 +13,7 @@ import { useMoves } from "../../ui/navigation/moves"
 import { Button } from "../../ui/primitives/button"
 import { MenuButton } from "../../ui/primitives/menu-button"
 import { toast } from "../../ui/primitives/toast"
-import { formatDay } from "../../ui/wording/dates"
 import { describeError } from "../../ui/wording/errors"
-import { actualLook, theoreticalLook } from "../../ui/theme/emphasis"
-import { formatSignedYen, toneOf } from "../../ui/wording/numbers"
 import {
   CLOSE,
   describeSampleProblem,
@@ -25,9 +21,6 @@ import {
   MADE_TOAST,
   madeText,
   MAKE_LABELS,
-  makingText,
-  moreMachinesText,
-  ofDaysText,
   OPEN,
   LOCATING_LINES,
   PASSING_LINES,
@@ -36,24 +29,19 @@ import {
   placedLine,
   UNLOCATED_LINE,
   WAITING_LINE,
-  RESULT_LABEL,
   SAMPLE_ABOUT,
-  sampleTermsOf,
-  stanceLabelOf,
   SAMPLE_HEADING,
   SAMPLE_LABEL,
   SAMPLE_LINES,
   STOP,
   STOPPED_TEXT,
   STOPPING_TEXT,
-  THEORETICAL_LABEL,
   writingText,
   type SaidSometimes,
 } from "./wording"
-import { seal } from "../../mummer"
-import { parlorNameText } from "../../ui/wording/parlor"
-
-const LOOKS = { actual: actualLook, theoretical: theoreticalLook } as const
+import { Making, SignedYen } from "./Making"
+import { RESULT_LABEL, THEORETICAL_LABEL } from "./making-wording"
+import { sampleTermsOf, stanceLabelOf } from "./stance-wording"
 
 /** Where making a sample book is: not begun, under way and how far, being stopped, made, stopped before anything was written, or failed and why. */
 type Stage =
@@ -66,69 +54,6 @@ type Stage =
     }
   | { readonly type: "stopped" }
   | { readonly type: "failed"; readonly reason: string }
-
-const yenOf = (value: number): ReturnType<typeof decimal> => decimal(BigInt(Math.round(value)), 0)
-
-function SignedYen(props: { readonly label: string; readonly value: number; readonly kind: keyof typeof LOOKS }): JSX.Element {
-  return (
-    <div class="flex items-baseline justify-between gap-3">
-      <dt class="text-xs text-text-muted">{props.label}</dt>
-      <dd class={`text-lg font-semibold tabular-nums ${LOOKS[props.kind](toneOf(seal.tally(yenOf(props.value))))}`}>{formatSignedYen(seal.tally(yenOf(props.value)))}</dd>
-    </div>
-  )
-}
-
-/** Lines a day's machines are shown in as it goes by, which the space below the bar holds: more machines than that and the last line counts the rest, so the dialog never grows or shrinks from one day to the next. */
-const MACHINE_LINES = 5
-
-/** A day's machines as they are shown going by: every one where they fit, else all but a line's worth and how many more there were. */
-const shownMachinesOf = (machines: readonly string[]): { readonly named: readonly string[]; readonly more: number } =>
-  machines.length <= MACHINE_LINES ? { named: machines, more: 0 } : { named: machines.slice(0, MACHINE_LINES - 1), more: machines.length - (MACHINE_LINES - 1) }
-
-/** A day being made: its number racing up against them all, the day, where it was played and at which machines, and what the book has come to so far. */
-function Making(props: { readonly report: Extract<SampleReport, { readonly type: "making" }> }): JSX.Element {
-  return (
-    <div class="flex flex-col gap-3">
-      <p class="flex items-baseline gap-2">
-        <span class="text-4xl font-bold tabular-nums text-text-primary">{props.report.done}</span>
-        <span class="text-sm text-text-secondary">{makingText}</span>
-        <span class="ml-auto text-xs tabular-nums text-text-muted">{ofDaysText(props.report.of)}</span>
-      </p>
-      <div class="h-2 w-full overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
-        <div
-          class="h-full rounded-full bg-accent"
-          style={{
-            width: `${String((props.report.done / Math.max(1, props.report.of)) * 100)}%`,
-          }}
-        />
-      </div>
-      <div class="flex min-h-[8.5rem] flex-col gap-1">
-        <Show when={props.report.day} keyed>
-          {(day) => {
-            const shown = shownMachinesOf(day.machines)
-            return (
-              <>
-                <p class="text-xs text-text-muted">
-                  {formatDay(day.date)}・{parlorNameText(seal.parlor(day.parlor))}
-                </p>
-                <ul class="flex flex-col gap-0.5 text-sm text-text-primary">
-                  <Index each={shown.named}>{(machine) => <li class="truncate">{machine()}</li>}</Index>
-                  <Show when={shown.more > 0}>
-                    <li class="text-text-muted">{moreMachinesText(shown.more)}</li>
-                  </Show>
-                </ul>
-              </>
-            )
-          }}
-        </Show>
-      </div>
-      <dl class="flex flex-col gap-1 border-t border-border pt-2">
-        <SignedYen kind="actual" label={RESULT_LABEL} value={props.report.result} />
-        <SignedYen kind="theoretical" label={THEORETICAL_LABEL} value={props.report.theoreticalValue} />
-      </dl>
-    </div>
-  )
-}
 
 /** A line said while a sample book gets ready: what it is really doing, or something said in passing. A count of the machines read stands in for the one before it. */
 interface Line {
@@ -235,7 +160,7 @@ function Writing(props: { readonly report: Extract<SampleReport, { readonly type
 function Running(props: { readonly report: SampleReport | undefined; readonly lines: readonly Line[] }): JSX.Element {
   return (
     <Switch fallback={<Preparing lines={props.lines} />}>
-      <Match when={props.report?.type === "making" ? props.report : undefined}>{(report) => <Making report={report()} />}</Match>
+      <Match when={props.report?.type === "making" ? props.report : undefined}>{(report) => <Making made={report()} />}</Match>
       <Match when={props.report?.type === "writing" ? props.report : undefined}>{(report) => <Writing report={report()} />}</Match>
     </Switch>
   )

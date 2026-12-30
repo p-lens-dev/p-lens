@@ -1,4 +1,4 @@
-import type { ConditionsDto, NormalizedSpecDto, PlayDto, SummaryDto } from "@p-lens/contracts/pachinko"
+import type { ConditionsDto, NormalizedSpecDto, PlayDto, PlayedWithDto, SummaryDto } from "@p-lens/contracts/pachinko"
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js"
 
 import type { RunningRun } from "../../../../pachinko-engine/client/client"
@@ -57,6 +57,7 @@ export function SimulationPanel(props: {
   readonly normalized: NormalizedSpecDto
   readonly conditions: ConditionsDto
   readonly play: PlayDto | undefined
+  readonly playedWith: PlayedWithDto
   readonly exactRounds: number
   readonly onUnready: () => void
 }): JSX.Element {
@@ -91,6 +92,7 @@ export function SimulationPanel(props: {
         source: { type: "normalized", normalized: props.normalized },
         conditions: props.conditions,
         play,
+        playedWith: props.playedWith,
         plan: { sessions: sessions(), spinsPerSession },
         seed: seed(),
       },

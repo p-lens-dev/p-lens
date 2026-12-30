@@ -396,6 +396,12 @@ export const useStartPachislotTerms = (): Accessor<PlayTerms | undefined> => {
   })
 }
 
+/** Balls ¥1,000 rents by the pachinko terms typed in the start form, once they read. */
+export const useStartRental = (): Accessor<number | undefined> => {
+  const terms = useStartPachinkoTerms()
+  return createMemo(() => ((found) => (found === undefined ? undefined : (found.rental.tokens * 1000) / found.rental.yen))(terms()))
+}
+
 /** Yen a ball exchanges for by the pachinko terms typed in the start form, once they read. */
 export const useStartBallValue = (): Accessor<number | undefined> => {
   const terms = useStartPachinkoTerms()

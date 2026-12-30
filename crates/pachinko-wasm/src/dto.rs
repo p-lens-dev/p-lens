@@ -667,6 +667,18 @@ pub struct HyenaHuntRowDto {
     pub relief_drive_probability: f64,
 }
 
+/// What the spins are paid for with: cash for every one, or the balls in hand first.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(
+    tag = "type",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum PlayedWithDto {
+    Cash,
+    Held { rented_per_thousand: f64 },
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanDto {
@@ -701,12 +713,42 @@ pub struct SimulateRequest {
     pub source: SourceDto,
     pub conditions: ConditionsDto,
     pub play: PlayDto,
+    pub played_with: PlayedWithDto,
     pub plan: PlanDto,
     /// A 64-bit seed as a decimal string, for the same reason as the generator.
     pub seed: String,
     pub chunk: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<ProgressDto>,
+}
+
+/// One session asked for turn by turn.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FollowRequest {
+    pub source: SourceDto,
+    pub conditions: ConditionsDto,
+    pub play: PlayDto,
+    pub played_with: PlayedWithDto,
+    pub spins: u32,
+    /// A 64-bit seed as a decimal string.
+    pub seed: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnDto {
+    pub spins: u64,
+    pub yen: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FollowedDto {
+    pub turns: Vec<TurnDto>,
+    pub yen: f64,
+    pub first_hits: u64,
+    pub jackpots: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]

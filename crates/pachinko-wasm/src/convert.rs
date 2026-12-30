@@ -28,18 +28,20 @@ use pachinko_simulator::hyena_hunt::{HyenaHunt, HyenaHuntTally};
 use pachinko_simulator::inference::{
     BINS, Belief, Beyond, Inference, InferenceSetup, InferenceTally, Told, VALUE_BINS, Way, Weighed,
 };
+use pachinko_simulator::purse::PlayedWith;
 use pachinko_simulator::rng::Rng;
+use pachinko_simulator::session::{Followed, SessionSetup};
 use pachinko_simulator::simulation::{Plan, Progress};
 
 use crate::dto::{
     AllotmentDto, AnalysisDto, BeyondDto, BucketDto, ComponentsDto, ConditionsDto, DerivationDto,
     EarlyEndDto, EndingChanceDto, EndingDto, ErrorDto, EstimateProgressDto, EstimateSummaryDto,
-    HyenaHuntProgressDto, HyenaHuntSummaryDto, InferenceProgressDto, InferenceRequest,
+    FollowedDto, HyenaHuntProgressDto, HyenaHuntSummaryDto, InferenceProgressDto, InferenceRequest,
     InferenceSummaryDto, LocationDto, ModeEntryDto, NextDto, NormalizedRegularEarlyEndDto,
     NormalizedReliefDriveDto, NormalizedSpecDto, OriginDto, OtherRoundsDto, OutcomeDto,
-    PaidSpinsDto, PlanDto, PlayDto, ProbabilityDto, ProgressDto, ReadingDto, ReliefDriveFiguresDto,
-    RestartDto, RestartKindDto, RoundPayoutDto, RushingDto, SpecDto, StateDto, SummaryDto,
-    SupportSpinsDto, TargetDto, UnsupportedDto, WayDto, WeighedDto,
+    PaidSpinsDto, PlanDto, PlayDto, PlayedWithDto, ProbabilityDto, ProgressDto, ReadingDto,
+    ReliefDriveFiguresDto, RestartDto, RestartKindDto, RoundPayoutDto, RushingDto, SpecDto,
+    StateDto, SummaryDto, SupportSpinsDto, TargetDto, TurnDto, UnsupportedDto, WayDto, WeighedDto,
 };
 
 fn invalid(field: &str) -> ErrorDto {
@@ -529,16 +531,48 @@ pub fn play(dto: &PlayDto) -> Result<PlayConditions, ErrorDto> {
 }
 
 /// # Errors
-/// A value the domain refuses, named by its path.
-pub fn plan(dto: &PlanDto, payout: PayoutYield, play: PlayConditions) -> Result<Plan, ErrorDto> {
+/// When the balls ¥1,000 rents are no number above nothing.
+pub fn played_with(dto: &PlayedWithDto) -> Result<PlayedWith, ErrorDto> {
+    match *dto {
+        PlayedWithDto::Cash => Ok(PlayedWith::Cash),
+        PlayedWithDto::Held {
+            rented_per_thousand,
+        } if rented_per_thousand.is_finite() && rented_per_thousand > 0.0 => Ok(PlayedWith::Held {
+            rented_per_thousand,
+        }),
+        PlayedWithDto::Held { .. } => Err(invalid("playedWith.rentedPerThousand")),
+    }
+}
+
+/// # Errors
+/// When no spin is to be played.
+pub fn spins(count: u32, field: &str) -> Result<SpinCount, ErrorDto> {
+    nonzero(count, field).map(SpinCount::new)
+}
+
+/// # Errors
+/// When no session is to be played.
+pub fn plan(dto: &PlanDto, setup: SessionSetup) -> Result<Plan, ErrorDto> {
     Ok(Plan {
         sessions: NonZeroU64::new(dto.sessions).ok_or_else(|| invalid("plan.sessions"))?,
-        setup: pachinko_simulator::session::SessionSetup {
-            spins: SpinCount::new(nonzero(dto.spins_per_session, "plan.spinsPerSession")?),
-            payout,
-            play,
-        },
+        setup,
     })
+}
+
+pub fn followed_dto(followed: &Followed) -> FollowedDto {
+    FollowedDto {
+        turns: followed
+            .turns
+            .iter()
+            .map(|turn| TurnDto {
+                spins: turn.spins,
+                yen: turn.yen,
+            })
+            .collect(),
+        yen: followed.result.yen,
+        first_hits: followed.result.first_hits,
+        jackpots: followed.result.combos.hits,
+    }
 }
 
 fn word(text: &str, field: &str) -> Result<u64, ErrorDto> {

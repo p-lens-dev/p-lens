@@ -9,8 +9,6 @@ import { isZero, rounded, type Decimal } from "../../../core/decimal/decimal"
 import type { Parlor } from "../../../core/parlor/parlor"
 import type { ParlorPassbookDay, PoolDay } from "../../../core/report/parlor-passbook"
 import { useApp } from "../../context"
-import { Button, SWITCHED_ON } from "../../primitives/button"
-import { cn } from "../../primitives/cn"
 import { ConfirmDialog } from "../../primitives/dialog"
 import { CloseIcon } from "../../primitives/icons"
 import { TextField } from "../../primitives/text-field"
@@ -26,7 +24,9 @@ import { createParlorNote, ParlorNoteButton, ParlorNoteDialog } from "./ParlorNo
 import { COLUMNS, Earlier, Headings, Lines, ROW_BUTTON, toggledDay, type OpenDays } from "./PassbookPanel"
 import { seal } from "../../../mummer"
 import { parlorNameText } from "../../wording/parlor"
+import { PARLOR_FORFEITURE_NOTE } from "../../wording/savings-notes"
 import { Withheld } from "../mummer/Withheld"
+import { WithoutTalliesButton } from "./WithoutTalliesButton"
 
 /** Yen a token had no rate for: dashes in the figure's shape. */
 const UNVALUED = "¥-,---"
@@ -150,15 +150,7 @@ export function ParlorPassbookPanel(props: { readonly place: Place; readonly boo
       header={
         <div class="flex min-w-0 flex-1 items-center gap-2">
           <h2 class="min-w-0 flex-1 truncate font-semibold text-text-primary">{parlorNameText(seal.parlor(props.parlorName))}の通帳</h2>
-          <Button
-            variant="outline"
-            size="small"
-            class={cn("shrink-0", shown() !== "every" && SWITCHED_ON)}
-            aria-pressed={shown() !== "every"}
-            onClick={() => setShown((was) => (was === "every" ? "without-tallies" : "every"))}
-          >
-            遊技を除く
-          </Button>
+          <WithoutTalliesButton shown={shown()} onShown={setShown} />
           <button type="button" class="flex size-8 items-center justify-center rounded text-text-secondary hover:bg-surface-3 hover:text-text-primary" onClick={() => moves.up(props.place)}>
             <CloseIcon label="閉じる" />
           </button>
@@ -206,7 +198,7 @@ export function ParlorPassbookPanel(props: { readonly place: Place; readonly boo
                   </Withheld>
                   <ConfirmDialog open={forfeiting()} title={`${parlorNameText(seal.parlor(parlor.name))}の貯玉・貯メダルをすべて失効しますか？`} confirm="失効する" decline="やめる" onConfirmed={() => void forfeit(parlor)} onDeclined={() => setForfeiting(false)}>
                     <TextField label="日付" type="date" value={forfeitedOn()} onChange={setForfeitedOn} invalid={forfeitDayMissed() && !parseIsoDate(forfeitedOn()).ok} compact />
-                    <p>この日に残っている貯玉・貯メダルを、すべて店に戻ったものとして記録します。その日の交換率で、収支とは別のその他損益（失効損）になります。</p>
+                    <p>{PARLOR_FORFEITURE_NOTE}</p>
                   </ConfirmDialog>
                 </>
               )}

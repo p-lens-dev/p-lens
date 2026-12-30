@@ -422,16 +422,6 @@ export interface AtEnding {
   readonly label: string
 }
 
-/** One mode of the machine, by its id and as its sheet names it. */
-export interface AtMode {
-  readonly id: string
-  readonly label: string
-}
-
-/** The modes of an AT machine that has more than one, in the engine's order, named as the spec's labels name them; none where it has one or none. */
-export const atModesOf = (normalized: NormalizedSpecDto, labels: Readonly<Record<string, string>>): readonly AtMode[] =>
-  ((modes) => (modes.length > 1 ? modes.map(({ id }) => ({ id, label: labels[id]?.trim() || id })) : []))(normalized.atRules?.modes ?? [])
-
 /** The ways an AT of the machine ends, where its modes are allotted by them, in the engine's order, named as the spec's labels name them; none where they are not. */
 export const atEndingsOf = (normalized: NormalizedSpecDto, labels: Readonly<Record<string, string>>): readonly AtEnding[] =>
   (normalized.atRules?.endings ?? []).map((id) => ({ id, label: labels[id]?.trim() || id }))

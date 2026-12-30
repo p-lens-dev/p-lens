@@ -21,10 +21,8 @@ use pachinko_domain::normalized::NormalizedSpec;
 
 use crate::combo::{PayoutYield, ReliefGauge, WaitEnd, combo_following, gauge_after, wait_from};
 use crate::course::Course;
+use crate::purse::{LOT_YEN, lot_balls, paid};
 use crate::rng::{Rng, Seed};
-
-/// Cash goes in by this many yen at a time.
-const LOT_YEN: u64 = 500;
 
 /// What a cabinet's data counter shows, and how it is played out.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -93,30 +91,13 @@ struct Played {
     since_last: u64,
 }
 
-/// The balls in hand and the lots bought after spins costing `needed` balls:
-/// what is in hand is played first, and cash goes in a lot at a time for the rest.
-fn paid(balls: f64, lots: u64, needed: f64, lot_balls: f64) -> (f64, u64) {
-    if balls >= needed {
-        (balls - needed, lots)
-    } else {
-        let more = ((needed - balls) / lot_balls).ceil();
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let bought = more.max(0.0) as u64;
-        (balls + more * lot_balls - needed, lots + bought)
-    }
-}
-
-fn lot_balls(setup: &SunkSetup) -> f64 {
-    setup.rented_per_thousand * real(LOT_YEN) / 1000.0
-}
-
 /// A day after so many more regular spins, paid for.
 fn spun(setup: &SunkSetup, day: &Day, spins: u64) -> Day {
     let (balls, lots) = paid(
         day.balls,
         day.lots,
         real(spins) * setup.rented_per_thousand / setup.spin_performance,
-        lot_balls(setup),
+        lot_balls(setup.rented_per_thousand),
     );
     Day {
         spins_left: day.spins_left.saturating_sub(spins),
@@ -271,7 +252,7 @@ fn dry_lots(setup: &SunkSetup) -> u64 {
         0.0,
         0,
         real(setup.spins) * setup.rented_per_thousand / setup.spin_performance,
-        lot_balls(setup),
+        lot_balls(setup.rented_per_thousand),
     )
     .1
 }

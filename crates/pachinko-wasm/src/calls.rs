@@ -14,6 +14,11 @@ pub fn analyze(request: &str) -> String {
     api::analyze(request)
 }
 
+#[wasm_bindgen]
+pub fn follow(request: &str) -> String {
+    api::follow(request)
+}
+
 #[wasm_bindgen(js_name = simulateChunk)]
 pub fn simulate_chunk(request: &str) -> String {
     api::simulate_chunk(request)

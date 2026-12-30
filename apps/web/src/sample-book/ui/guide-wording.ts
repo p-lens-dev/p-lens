@@ -1,5 +1,5 @@
 import { mostSittingsFor, type Stance } from "../core/stance"
-import { stanceLabelOf } from "./wording"
+import { stanceLabelOf } from "./stance-wording"
 
 /** What このアプリの仕様 says of every sample book alike, beside what its dialog says. */
 export const GUIDE_LINES = {

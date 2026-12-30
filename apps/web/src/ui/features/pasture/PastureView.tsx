@@ -5,7 +5,7 @@ import type { ApplicationError } from "../../../application/errors"
 import { loadPastureGround, pressWalkAway, type PastureGround } from "../../../application/pasture"
 import type { BookId } from "../../../core/book/book"
 import type { IsoDate } from "../../../core/calendar/calendar"
-import { daysUntilBegun, everSpan, GROWTHS, grownOf, lastYearSpan, pastureOf, pastureYears, pressOn, stampable, yearSpan, type FirstWeekday, type Ground, type Growth, type Pasture, type PastureSpan, type Spot } from "../../../core/pasture/pasture"
+import { daysUntilBegun, everSpan, grownOf, lastYearSpan, pastureOf, pastureYears, pressOn, stampable, yearSpan, type FirstWeekday, type Ground, type Growth, type Pasture, type PastureSpan, type Spot } from "../../../core/pasture/pasture"
 import { useApp } from "../../context"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
@@ -21,7 +21,9 @@ import { feelHold } from "../../primitives/vibration"
 import { grownInSight } from "./grown-in-sight/grown-in-sight"
 import { PastureList } from "./PastureList"
 import { pastureBegan, pastureShown, showPasture } from "./shown"
-import { askWalkAways, daysText, GROWS_AT_TEXT, growthWord, grownText, HIDDEN_TEXT, LAST_YEAR, SHOW, SHOW_LIST, SO_FAR, monthMarkText, PASTURE, SPAN, tuftLabel, untilBegunText, weekdayMarks, yearText } from "./wording"
+import { askWalkAways, GROWS_AT_TEXT, grownText, HIDDEN_TEXT, LAST_YEAR, SHOW, SHOW_LIST, SO_FAR, monthMarkText, PASTURE, SPAN, tuftLabel, untilBegunText, weekdayMarks, yearText } from "./wording"
+import { GROWTH_CLASS } from "./growth-class"
+import { Legend } from "./Legend"
 
 /** The days shown: a year back from today, every day since the book began, or a calendar year. */
 type Shown = { readonly type: "last-year" } | { readonly type: "so-far" } | { readonly type: "year"; readonly year: number }
@@ -34,15 +36,6 @@ const LAST_YEAR_VALUE = "last-year"
 const SO_FAR_VALUE = "so-far"
 
 const FIRST_WEEKDAY: Readonly<Record<WeekStart, FirstWeekday>> = { sunday: 0, monday: 1 }
-
-const GROWTH_CLASS: Readonly<Record<Growth, string>> = {
-  unplayed: "bg-pasture-unplayed",
-  "walked-away": "bg-pasture-walked-away",
-  "played-and-walked-away": "bg-pasture-played-and-walked-away",
-  played: "bg-pasture-played",
-  bare: "bg-pasture-bare",
-  growing: "bg-pasture-growing",
-}
 
 const TUFT = "size-5 shrink-0 rounded-[4px] @roomy:size-4 @roomy:rounded-[3px]"
 
@@ -162,25 +155,6 @@ function PastureField(props: { readonly pasture: Pasture; readonly beganChosen: 
       </div>
       <WeekdayMarks />
     </div>
-  )
-}
-
-/** What each growth looks like and how many days of the days shown grew it — but for days played, which are not counted, so that the pasture is never a tally of them, and today still growing, which is always said, so that its colour is known before it is seen; bare ground only where there is any. */
-function Legend(props: { readonly counts: Pasture["counts"]; readonly beganChosen: boolean }): JSX.Element {
-  return (
-    <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
-      <For each={GROWTHS.filter((growth) => growth !== "bare" || props.counts.bare > 0)}>
-        {(growth) => (
-          <li class="flex items-center gap-1.5">
-            <span class={`size-3 rounded-[2px] ${GROWTH_CLASS[growth]}`} />
-            {growthWord(growth, props.beganChosen)}
-            <Show when={growth !== "played" && growth !== "growing"}>
-              <span class="tabular-nums text-text-muted">{daysText(props.counts[growth])}</span>
-            </Show>
-          </li>
-        )}
-      </For>
-    </ul>
   )
 }
 

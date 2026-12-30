@@ -1,6 +1,8 @@
 import { createBookSession, type BookSession } from "../../application/book-session"
 import { consolidationPorts, createOutdatedNotice } from "../../application/consolidation"
 import { createBrowserHandover } from "../../backup/browser/browser-handover"
+import { browserAskPlace, createPlaceAskingHandover } from "../../backup/browser/place-asking-handover"
+import type { Handover } from "../../backup/port/handover"
 import { createGoogleAuthorizer } from "../../backup/google-drive/google-authorizer"
 import { createGooglePicker } from "../../backup/google-drive/google-picker"
 import { createGoogleDriveStore, DRIVE_SCOPE } from "../../backup/google-drive/google-drive-store"
@@ -143,6 +145,12 @@ const withLines = (data: DeviceData): DeviceData => ({
   },
 })
 
+/** How a backup's file is handed over: on Android by asking where it is to be kept, where the browser can, for Google Drive to be among the places; elsewhere as any file is. */
+const backupHandover = (handover: Handover): Handover => {
+  const ask = browserAskPlace()
+  return handover.cloudDrive === "google" && ask !== undefined ? createPlaceAskingHandover(ask, handover) : handover
+}
+
 /**
  * The one place that names concrete adapters. Everything else knows ports.
  * The engines' and the reasoner's workers are only spawned the first time
@@ -190,8 +198,9 @@ export const createServices = (): Services => {
       session,
       archiver,
       digest: createWebCryptoDigest(),
+      appName: DEPLOYMENT.name,
       receipts,
-      handover,
+      handover: backupHandover(handover),
       me,
       now: () => clock().toISOString(),
     },

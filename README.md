@@ -132,7 +132,8 @@ To try backing up to Google Drive, make an OAuth 2.0 client in Google Cloud
 JavaScript origins), enable the Google Drive API in the same project, and add
 `VITE_GOOGLE_CLIENT_ID=<the client id>` to `.env.local`. The app asks only for
 the `drive.file` scope: the files it made itself. Without it, a book is still
-backed up to a file. To put back a backup the app did not make (one uploaded
+backed up to a zip, which Chrome on Android saves straight into Google Drive and
+an iPhone into iCloud Drive, nothing having to be set up. To put back a backup the app did not make (one uploaded
 to Drive by hand), enable the Google Picker API in the same project, make a
 browser API key restricted to your origin and `https://docs.google.com/*`, and
 add `VITE_GOOGLE_API_KEY=<the key>`.
@@ -235,7 +236,7 @@ values, and build.
 | `VITE_SURVEY_URL` | where a parlor is submitted; empty if there is none |
 | `VITE_TURNSTILE_SITE_KEY` | the Turnstile site key |
 | `VITE_RELAY_URL` | the address of the relay of step 2 (`wss://…`); empty if there is none, and then nothing crosses devices and the app plays alone |
-| `VITE_GOOGLE_CLIENT_ID` | the OAuth client id for backing up to Google Drive; empty if there is none (a book can still be backed up to a file) |
+| `VITE_GOOGLE_CLIENT_ID` | the OAuth client id for backing up to Google Drive; empty if there is none (a book can still be backed up to a zip, which Chrome on Android saves into Google Drive too) |
 | `VITE_GOOGLE_API_KEY` | the browser API key the Google Picker is shown with, for putting back a backup uploaded to Drive by hand |
 
 ```sh

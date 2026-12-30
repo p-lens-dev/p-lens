@@ -266,6 +266,34 @@ export interface AnalysisDto {
   }
 }
 
+/** What the spins are paid for with: cash for every one, every ball won being kept to exchange; or the balls in hand first, and cash ¥500 at a time once there are none. */
+export type PlayedWithDto = { readonly type: "cash" } | { readonly type: "held"; readonly rentedPerThousand: number }
+
+/** One session asked for turn by turn. */
+export interface FollowRequest {
+  readonly source: SourceDto
+  readonly conditions: ConditionsDto
+  readonly play: PlayDto
+  readonly playedWith: PlayedWithDto
+  readonly spins: number
+  /** A 64-bit seed as a decimal string. */
+  readonly seed: string
+}
+
+/** Where a session stood: so many spins paid for, and what it came to if it had stopped there. */
+export interface TurnDto {
+  readonly spins: number
+  readonly yen: number
+}
+
+export interface FollowedDto {
+  /** Its start, then as each wait ended and as each combo did, in their order. */
+  readonly turns: readonly TurnDto[]
+  readonly yen: number
+  readonly firstHits: number
+  readonly jackpots: number
+}
+
 export interface PlanDto {
   readonly sessions: number
   readonly spinsPerSession: number
@@ -278,6 +306,7 @@ export interface SimulateRequest {
   readonly source: SourceDto
   readonly conditions: ConditionsDto
   readonly play: PlayDto
+  readonly playedWith: PlayedWithDto
   readonly plan: PlanDto
   /** A 64-bit seed as a decimal string. */
   readonly seed: string

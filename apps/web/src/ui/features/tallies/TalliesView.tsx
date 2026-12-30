@@ -8,124 +8,19 @@ import type { ListedTally } from "../../../core/report/tallies"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
 import { filterButtonClass, FilterMark } from "../../primitives/filter"
-import { createLongPress } from "../../primitives/long-press"
 import { NearEnd } from "../../primitives/near-end"
-import { CloseIcon, PlusIcon } from "../../primitives/icons"
+import { CloseIcon } from "../../primitives/icons"
 import { EmptyState, Loaded } from "../../primitives/states"
 import { GIVES_WAY_AT_ONCE } from "../../primitives/waiting"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
-import { formatDay } from "../../wording/dates"
-import { actualLook, theoreticalLook } from "../../theme/emphasis"
-import { formatCount, formatSignedYen, formatTheoreticalYen, toneOf, UNSEEN_ACTUAL, UNSEEN_THEORETICAL } from "../../wording/numbers"
-import { memoHeadOf, tallyTitleOf, TITLE_SEPARATOR, type TallyTitle } from "../../wording/tallies"
+import { formatCount } from "../../wording/numbers"
 import { PeriodPicker } from "../period/PeriodPicker"
-import { ViewHeader } from "../shell/ViewHeader"
-import { seal } from "../../../mummer"
-
+import { NoTallies } from "./NoTallies"
+import { TalliesHeader } from "./TalliesHeader"
+import { TallyRow } from "./TallyRow"
 
 const selectedTally = (place: Place): string | undefined => (place.kind === "tally" ? place.playId : undefined)
-
-/** How many full-width characters of a note a list keeps in sight however long the parlor's name beside it. */
-const MEMO_KEPT = 4
-
-/** How wide a text runs in full-width characters: a half-width one, ASCII or half-width kana, counts half. */
-const fullWidthsOf = (text: string): number =>
-  Array.from(text).reduce((sum, character) => {
-    const point = character.codePointAt(0) ?? 0
-    return sum + (point < 0x100 || (point >= 0xff61 && point <= 0xff9f) ? 0.5 : 1)
-  }, 0)
-
-/**
- * A tally's title on one line. A parlor with a note is two pieces: a long
- * note gives way first, down to its first few characters, and the
- * parlor's name is clipped after it; a note no longer than that is kept
- * whole and takes no more room than it needs. Only the note's head is
- * shown, and it is cut off with no ellipsis, which would take the room of
- * a character the parlor's name could have.
- */
-function TitleLine(props: { readonly title: TallyTitle }): JSX.Element {
-  return (
-    <Show
-      when={props.title.type === "parlor-and-memo" ? props.title : undefined}
-      keyed
-      fallback={<span class="truncate text-text-primary">{props.title.type === "whole" ? props.title.text : ""}</span>}
-    >
-      {(title) => <MemoLine shownParlor={title.shownParlor} shownMemo={memoHeadOf(title.shownMemo)} />}
-    </Show>
-  )
-}
-
-/** A parlor's name and the head of its note, on one line. */
-function MemoLine(props: { readonly shownParlor: string; readonly shownMemo: string }): JSX.Element {
-  const kept = (): boolean => fullWidthsOf(props.shownMemo) <= MEMO_KEPT
-  return (
-    <span class="flex min-w-0 whitespace-nowrap text-text-primary">
-      <span class="min-w-0 truncate">{props.shownParlor}</span>
-      <span class="shrink-0 whitespace-pre text-text-muted">{TITLE_SEPARATOR}</span>
-      <span class="overflow-hidden" classList={{ "shrink-0": kept(), "shrink-[100]": !kept() }} style={{ "min-width": kept() ? undefined : `${MEMO_KEPT}em` }}>
-        {props.shownMemo}
-      </span>
-    </span>
-  )
-}
-
-/**
- * One tally of the list: what it is and its day, and at the row's end what
- * it made, in the colour of which way it went, over what it was worth by
- * its formula, which has none — said to be inferred where nobody measured
- * it. A tally hledger could not value, and one with no theoretical value
- * written, each keeps the
- * figure's shape with nothing in it. Held down, as a play in the live
- * space is to be removed, it shakes its head: a tally is removed from its
- * detail, not here.
- */
-function TallyRow(props: { readonly tally: ListedTally; readonly selected: boolean; readonly onSelect: () => void }): JSX.Element {
-  const app = useApp()
-  const [refusing, setRefusing] = createSignal(false)
-  const hold = createLongPress(() => setRefusing(true))
-  return (
-    <li>
-      <button
-        type="button"
-        aria-current={props.selected ? "true" : undefined}
-        onClick={() => {
-          if (!hold.wasLong()) props.onSelect()
-        }}
-        onPointerDown={hold.onPointerDown}
-        onPointerMove={hold.onPointerMove}
-        onPointerUp={hold.onPointerUp}
-        onPointerLeave={hold.onPointerLeave}
-        onPointerCancel={hold.onPointerCancel}
-        onContextMenu={hold.onContextMenu}
-        onAnimationEnd={() => setRefusing(false)}
-        class="flex w-full select-none items-center gap-3 rounded px-3 py-2 text-left transition-colors [-webkit-touch-callout:none]"
-        classList={{ "bg-surface-3": props.selected, "hover:bg-surface-3/60": !props.selected, "animate-[refuse_480ms_ease-out]": refusing() }}
-      >
-        <div class="flex min-w-0 flex-1 flex-col">
-          <TitleLine title={tallyTitleOf(props.tally, props.tally.parlorName, app.machineNames())} />
-          <span class="text-xs text-text-muted">{formatDay(props.tally.date)}</span>
-        </div>
-        <div class="flex flex-col items-end text-sm tabular-nums text-text-secondary">
-          <Show when={props.tally.actual} keyed fallback={<span class="text-text-muted">実収支 {UNSEEN_ACTUAL}</span>}>
-            {(actual) => <span class={actualLook(toneOf(seal.tally(actual)))}>実収支 {formatSignedYen(seal.tally(actual))}</span>}
-          </Show>
-          <Show
-            when={props.tally.theoreticalValue}
-            keyed
-            fallback={
-              <Show when={props.tally.inferredValue} keyed fallback={<span class="text-text-muted">期待値 {UNSEEN_THEORETICAL}</span>}>
-                {(value) => <span class={theoreticalLook(toneOf(seal.tally(value)), "text-text-secondary")}>推定期待値 {formatTheoreticalYen(seal.tally(value))}</span>}
-              </Show>
-            }
-          >
-            {(value) => <span class={theoreticalLook(toneOf(seal.tally(value)), "text-text-secondary")}>期待値 {formatTheoreticalYen(seal.tally(value))}</span>}
-          </Show>
-        </div>
-      </button>
-    </li>
-  )
-}
 
 const FILTER = "絞り込み"
 
@@ -204,7 +99,7 @@ export function TalliesView(props: { readonly place: Place; readonly bookId: Boo
   const countText = (): string => (firstRead()?.outcome.ok !== true ? "" : listed().length < total() ? `新しい順に${formatCount(listed().length)}件を表示（全${formatCount(total())}件）` : `全${formatCount(total())}件`)
 
   return (
-    <MainContent header={<ViewHeader place={props.place} title="最近の収支" />}>
+    <MainContent header={<TalliesHeader place={props.place} />}>
       <div class="max-w-5xl">
         <div class="flex flex-col gap-2 p-2">
           <div ref={(element) => (held.top = element)} class="flex items-center justify-between gap-2 pl-3 pr-1 pt-1">
@@ -235,13 +130,7 @@ export function TalliesView(props: { readonly place: Place; readonly bookId: Boo
                 when={found.tallies.length > 0}
                 fallback={
                   <Show when={props.query === ""} fallback={<EmptyState title="この期間の収支はありません" />}>
-                    <EmptyState title="収支はまだありません">
-                      <p>収支の横の「＋」（収支を追加）から収支を記録できます。</p>
-                      <button type="button" class="mt-3 inline-flex h-8 items-center gap-1 rounded-[3px] border border-accent px-3 text-accent transition-colors hover:bg-accent/10 [&_svg]:size-4" onClick={() => moves.go({ kind: "tally-new", bookId: props.bookId })}>
-                        <PlusIcon />
-                        収支を追加
-                      </button>
-                    </EmptyState>
+                    <NoTallies bookId={props.bookId} />
                   </Show>
                 }
               >

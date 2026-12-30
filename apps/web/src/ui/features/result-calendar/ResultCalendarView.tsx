@@ -9,14 +9,15 @@ import { UNSENT, type SenderNames } from "../../../core/report/senders"
 import { rangeTerm } from "../../../hledger/query/terms"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
-import { TickFilter, type Offered } from "../../primitives/filter"
+import type { Offered } from "../../primitives/filter"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { bookTitle } from "../../wording/book"
 import { senderName, unsentName } from "../../wording/breakdown"
 import { monthQuery } from "./month"
+import { PlayersFilter } from "./PlayersFilter"
 import { ResultCalendar } from "./ResultCalendar"
-import { BY_PLAYERS, DAY_ENTRY, NO_PLAYERS } from "./wording"
+import { DAY_ENTRY } from "./wording"
 
 /** What the calendar asks hledger about: a month of a book, of the tallies of those chosen, as the book now stands. */
 interface Asked {
@@ -82,9 +83,7 @@ export function ResultCalendarView(props: { readonly place: Place; readonly book
           {DAY_ENTRY}
         </Button>
       }
-      filter={
-        <TickFilter label={BY_PLAYERS} offered={names().size > 0 ? offered() : []} none={NO_PLAYERS} chosen={props.senders} onChosen={(senders) => moves.go({ kind: "book-view", bookId: props.bookId, view: "result-calendar", senders })} />
-      }
+      filter={<PlayersFilter offered={names().size > 0 ? offered() : []} chosen={props.senders} onChosen={(senders) => moves.go({ kind: "book-view", bookId: props.bookId, view: "result-calendar", senders })} />}
     />
   )
 }

@@ -9,8 +9,6 @@ import { Button, SWITCHED_ON } from "../../primitives/button"
 import { cn } from "../../primitives/cn"
 import { ConfirmDialog, PanelDialog } from "../../primitives/dialog"
 import { createHourStruck } from "../../primitives/hour"
-import { CloseIcon, SendIcon } from "../../primitives/icons"
-import { createLongPress } from "../../primitives/long-press"
 import { Loaded } from "../../primitives/states"
 import { toast } from "../../primitives/toast"
 import { useMoves } from "../../navigation/moves"
@@ -20,12 +18,12 @@ import { describeError } from "../../wording/errors"
 import { parlorText } from "../../wording/parlor"
 import { HUDDLE_GIVEN_UP, HUDDLE_JOINED, HUDDLE_OPEN } from "../../wording/huddle"
 import { HuddleDialog } from "../huddle/HuddleDialog"
-import { captionOf } from "./play-caption"
+import { DraftRow } from "./DraftRow"
 import { cabinetText } from "../../wording/cabinet"
 import { seal } from "../../../mummer"
 import { RECORDED_MARK } from "../../wording/tallies"
 import { FOLLOWED_MARK } from "../../wording/play-line"
-import { arrivedMark, CHOOSE_DESTINATION, CHOOSE_DESTINATION_DECLINE, NOT_SENT, SEND_PLAY, SENDING_MARK, sendingProblemText, sentToText, STOP_SENDING, STOPPED_SENDING, stopSendingWording } from "../../wording/sending"
+import { arrivedMark, CHOOSE_DESTINATION, CHOOSE_DESTINATION_DECLINE, NOT_SENT, SENDING_MARK, sendingProblemText, sentToText, STOPPED_SENDING, stopSendingWording } from "../../wording/sending"
 import { titleText } from "../../wording/book"
 import type { Destination, PlaySender } from "../../../crossing"
 
@@ -53,84 +51,6 @@ const listedOf = (own: readonly PlayDraft[], followed: readonly PlayDraft[], arr
     ...followed.filter((draft) => !own.some((each) => each.id === draft.id)).map((draft): Listed => ({ kind: "followed", draft })),
     ...arrived.filter(({ play }) => !own.some((each) => each.id === play.id)).map(({ play, sender }): Listed => ({ kind: "arrived", draft: play, sender })),
   ].toSorted((left, right) => right.draft.startedAt.localeCompare(left.draft.startedAt))
-
-/**
- * One of the day's plays: pressed, it opens; held — by a finger or a mouse
- * — it asks to be given up, and where a pointer can hover, a small cross
- * shows there for the same. A red dot stands before one left over from a
- * day before, still to be recorded. Where the device sends plays to a book,
- * a paper plane at the row's end sends the play, painted while it is sent.
- * A play another device holds, or someone sent, is given up there, and has
- * none of these.
- */
-function DraftRow(props: {
-  readonly listed: Listed
-  readonly leftOver: boolean
-  readonly selected: boolean
-  /** Whether the play is being sent; none where the device sends plays nowhere, or the play is not its own. */
-  readonly sending: boolean | undefined
-  readonly onSelect: () => void
-  readonly onAbandon: () => void
-  readonly onSend: () => void
-}): JSX.Element {
-  const app = useApp()
-  const own = (): boolean => props.listed.kind === "own"
-  const abandon = (): void => {
-    if (own()) props.onAbandon()
-  }
-  const hold = createLongPress(abandon)
-  return (
-    <li class="group relative">
-      <button
-        type="button"
-        aria-current={props.selected ? "page" : undefined}
-        onClick={() => {
-          if (!hold.wasLong()) props.onSelect()
-        }}
-        onPointerDown={hold.onPointerDown}
-        onPointerMove={hold.onPointerMove}
-        onPointerUp={hold.onPointerUp}
-        onPointerLeave={hold.onPointerLeave}
-        onPointerCancel={hold.onPointerCancel}
-        onContextMenu={hold.onContextMenu}
-        class="flex w-full select-none flex-col rounded px-2 py-1.5 text-left transition-colors [-webkit-touch-callout:none]"
-        classList={{ "bg-surface-3 text-text-primary": props.selected, "text-text-muted hover:bg-surface-3/60 hover:text-text-secondary": !props.selected, "pr-9": props.sending !== undefined }}
-      >
-        <span class="flex items-center gap-1.5 truncate text-[15px]">
-          <Show when={props.leftOver}>
-            <span class="size-2 shrink-0 rounded-full bg-negative" role="img" aria-label="前の日の、まだ記帳していない稼働" />
-          </Show>
-          <span class="truncate">{shownNameOf(app.machineNames(), props.listed.draft.machine)}</span>
-        </span>
-        <span class="truncate text-xs text-text-muted">{captionOf(props.listed.draft, app.services.businessDay())}</span>
-        <Show when={marksOf(props.listed, props.sending === true).length > 0}>
-          <span class="truncate text-xs text-text-secondary">{marksOf(props.listed, props.sending === true).join("・")}</span>
-        </Show>
-      </button>
-      <Show when={props.sending !== undefined}>
-        <button
-          type="button"
-          onClick={() => props.onSend()}
-          class="absolute bottom-1 right-1 flex size-7 items-center justify-center rounded hover:bg-surface-0 [&_svg]:size-4"
-          classList={{ "text-accent [&_path]:fill-accent/25": props.sending === true, "text-text-secondary hover:text-text-primary": props.sending !== true }}
-        >
-          <SendIcon label={props.sending === true ? STOP_SENDING : SEND_PLAY} />
-        </button>
-      </Show>
-      <Show when={own()}>
-        <button
-          type="button"
-          aria-label="この稼働を削除"
-          title="この稼働を削除"
-          onClick={abandon}
-          class="absolute right-0.5 top-0.5 hidden size-5 items-center justify-center rounded text-text-muted hover:bg-surface-0 hover:text-text-primary focus-visible:flex group-hover:flex [&_svg]:size-3.5"
-        >
-          <CloseIcon label="" />
-        </button>
-      </Show>
-    </li>
-  )
-}
 
 /** A play as a sentence names it: its machine, as the halls call it, and cabinet, or its parlor where it has no machine. */
 const draftName = (draft: PlayDraft, machineNames: MachineNames): string => {
@@ -249,7 +169,9 @@ export function LiveSide(props: { readonly place: Place }): JSX.Element {
                 <For each={listedOf(found, followed(), app.bookLines.arrived())}>
                   {(listed) => (
                     <DraftRow
-                      listed={listed}
+                      draft={listed.draft}
+                      own={listed.kind === "own"}
+                      marks={marksOf(listed, sendingOf(listed) === true)}
                       leftOver={listed.kind === "own" && isLeftOver(listed.draft, app.services.businessDay())}
                       selected={openPlay(props.place) === listed.draft.id}
                       sending={sendingOf(listed)}

@@ -10,7 +10,7 @@ import type { HistoryError } from "../../history/port/history-port"
 import type { DirectoryError } from "../../parlors/port/parlor-directory"
 import type { KeptKind, StorageError } from "../../storage/port/book-storage"
 import type { DraftError } from "../../storage/port/draft-storage"
-import { ARCHIVE_UNWRITABLE, describeBackupProblem, describeHandoverFailure } from "./backup"
+import { ARCHIVE_UNWRITABLE, describeBackupProblem } from "./backup"
 import { describeCatalogError } from "./catalog"
 import { ENGINE_UNLOADED, NO_CONNECTION, SERVER_TROUBLE } from "./connection"
 import * as PachinkoWording from "./pachinko/engine"
@@ -20,6 +20,7 @@ import { commodityText } from "./commodities"
 import { seal } from "../../mummer"
 import { parlorNameText } from "./parlor"
 import { bookTitle } from "./book"
+import { describeHandoverFailure } from "./handover"
 
 const NUMERIC_FIELDS: Readonly<Record<NumericField, string>> = {
   outlay: "投資額",

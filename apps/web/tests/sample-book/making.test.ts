@@ -9,7 +9,7 @@ import * as Pachinko from "../../src/sample-book/core/pachinko"
 import * as Pachislot from "../../src/sample-book/core/pachislot"
 import { settingLevelOf } from "../../src/sample-book/core/pachislot/setting-level"
 import { sampleParlorsOf } from "../../src/sample-book/core/parlors"
-import { breaksOf, daysBetween, daysFrom, playDaysOf, threeYearsTo } from "../../src/sample-book/core/schedule"
+import { breaksOf, daysBetween, daysFrom, playDaysOf, yearsTo } from "../../src/sample-book/core/schedule"
 import type { Sitting, SittingTerms } from "../../src/sample-book/core/sitting"
 import { homewardOf, keepsSavings, playDaysFor, reachOf, takingsOf, type Stance } from "../../src/sample-book/core/stance"
 import { sampleTitleOf } from "../../src/sample-book/core/title"
@@ -71,8 +71,8 @@ describe("the days a sample book is played on", () => {
   })
 
   test("are three years to the day", () => {
-    expect(threeYearsTo("2026-10-17" as IsoDate)).toBe("2023-10-18" as IsoDate)
-    expect(threeYearsTo("2028-02-29" as IsoDate)).toBe("2025-03-01" as IsoDate)
+    expect(yearsTo("2026-10-17" as IsoDate, 3)).toBe("2023-10-18" as IsoDate)
+    expect(yearsTo("2028-02-29" as IsoDate, 3)).toBe("2025-03-01" as IsoDate)
   })
 })
 

@@ -41,16 +41,16 @@ describe("an archive", () => {
 
 describe("an archive's name", () => {
   test("is the book's title", () => {
-    expect(archiveName("サンプル帳簿", BOOK)).toBe("サンプル帳簿_backup.zip")
+    expect(archiveName("P-Lens", "サンプル帳簿", BOOK)).toBe("P-Lens_サンプル帳簿_backup.zip")
   })
 
   test("sets aside what a file's name cannot hold", () => {
-    expect(archiveName('a/b\\c:d*e?f"g<h>i|j\n', BOOK)).toBe("a_b_c_d_e_f_g_h_i_j__backup.zip")
-    expect(archiveName(" ..帳簿. ", BOOK)).toBe("帳簿_backup.zip")
+    expect(archiveName("P-Lens", 'a/b\\c:d*e?f"g<h>i|j\n', BOOK)).toBe("P-Lens_a_b_c_d_e_f_g_h_i_j__backup.zip")
+    expect(archiveName("P-Lens", " ..帳簿. ", BOOK)).toBe("P-Lens_帳簿_backup.zip")
   })
 
   test("is the book's id where it has no title", () => {
-    expect(archiveName(undefined, BOOK)).toBe(`${BOOK}_backup.zip`)
-    expect(archiveName(" . ", BOOK)).toBe(`${BOOK}_backup.zip`)
+    expect(archiveName("P-Lens", undefined, BOOK)).toBe(`P-Lens_${BOOK}_backup.zip`)
+    expect(archiveName("P-Lens", " . ", BOOK)).toBe(`P-Lens_${BOOK}_backup.zip`)
   })
 })

@@ -15,16 +15,17 @@ import type { SavingsUndone } from "../../../core/change/journal-change"
 import { useApp } from "../../context"
 import { Revealed } from "../../primitives/revealed"
 import { EmptyState, Loaded } from "../../primitives/states"
-import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { describeActivity } from "../../wording/activity"
 import { formatMoment } from "../../wording/dates"
 import { describeError, unreadableFileText } from "../../wording/errors"
 import { toast } from "../../primitives/toast"
 import { formatTheoreticalYen } from "../../wording/numbers"
+import { NO_ACTIVITY_YET } from "../../wording/no-activity"
 import { ViewHeader } from "../shell/ViewHeader"
 import { seal } from "../../../mummer"
 import { sourceName } from "../../../other-apps"
+import { createTallyOpener } from "./tally-opener"
 
 const authorName = (book: Book | undefined, line: ActivityLine): string => book?.members.find((member) => member.id === line.by)?.displayName ?? line.by
 
@@ -85,15 +86,11 @@ interface TakingBack {
  */
 export function ActivityView(props: { readonly place: Place; readonly bookId: BookId }): JSX.Element {
   const app = useApp()
-  const moves = useMoves()
   const [activity] = createResource(
     () => ({ bookId: props.bookId, revision: app.revision() }),
     (source) => loadActivity(app.services.session, app.services.history, source.bookId),
   )
-  const openerOf = (line: ActivityLine): (() => void) | undefined => {
-    const tally = line.parts.play
-    return tally === undefined ? undefined : () => moves.go({ kind: "tally", bookId: props.bookId, playId: tally.id })
-  }
+  const openerOf = createTallyOpener(props.bookId)
   const removalRestored: TakingBack = {
     take: (line) => restoreTally(app.services.session, props.bookId, line),
     done: "収支の削除を取り消しました",
@@ -151,7 +148,7 @@ export function ActivityView(props: { readonly place: Place; readonly bookId: Bo
                   {unreadableFileText(ACTIVITY_LOG, found.unreadable)}その行は下の一覧に入っていません。
                 </p>
               </Show>
-              <Show when={found.lines.length > 0} fallback={<EmptyState title="操作履歴はまだありません">収支を記録すると、ここに並びます。</EmptyState>}>
+              <Show when={found.lines.length > 0} fallback={<EmptyState title="操作履歴はまだありません">{NO_ACTIVITY_YET}</EmptyState>}>
                 <ul class="flex flex-col gap-0.5 p-2">
                   <Revealed count={found.lines.length}>
                     {(shown) => (

@@ -11,9 +11,9 @@ const dateAt = (millis: number): IsoDate => new Date(millis).toISOString().slice
 /** How many days lie from one day to another, the first not counted: a day to itself is none. */
 export const daysBetween = (from: IsoDate, to: IsoDate): number => Math.round((utcOf(to) - utcOf(from)) / DAY_MILLIS)
 
-/** The day three years before the one after this one, so that from it to this day is three years to the day: 29 February goes back to the 28th. */
-export const threeYearsTo = (through: IsoDate): IsoDate => {
-  const back = `${String(Number(through.slice(0, 4)) - 3).padStart(4, "0")}${through.slice(4) === "-02-29" ? "-02-28" : through.slice(4)}` as IsoDate
+/** The day so many years before the one after this one, so that from it to this day is as many years to the day: 29 February goes back to the 28th. */
+export const yearsTo = (through: IsoDate, years: number): IsoDate => {
+  const back = `${String(Number(through.slice(0, 4)) - years).padStart(4, "0")}${through.slice(4) === "-02-29" ? "-02-28" : through.slice(4)}` as IsoDate
   return dateAt(utcOf(back) + DAY_MILLIS)
 }
 

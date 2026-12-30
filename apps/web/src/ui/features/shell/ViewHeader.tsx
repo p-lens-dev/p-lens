@@ -3,7 +3,8 @@ import { Breadcrumb, type Crumb, useArrangement } from "solid-gathering-shell"
 
 import { BackIcon, UrgedBackIcon } from "../../primitives/icons"
 import { useMoves } from "../../navigation/moves"
-import { parentOf, type Place } from "../../navigation/place"
+import { parentOf } from "../../navigation/parent"
+import type { Place } from "../../navigation/place"
 
 /** How loudly the way back is urged: hot, or only to be looked at. */
 export type Urge = "loud" | "quiet"

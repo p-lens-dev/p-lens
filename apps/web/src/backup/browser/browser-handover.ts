@@ -1,5 +1,6 @@
 import { Err, Ok, type Result } from "../../core/result/result"
 import type { Handover, HandoverFailure } from "../port/handover"
+import { cloudDriveOf } from "./cloud-drive"
 
 /** How long a download's address is kept after it is pressed, for the browser to have begun reading it, in milliseconds. */
 const HELD_FOR = 60_000
@@ -54,6 +55,7 @@ const shared = async (file: File): Promise<Result<void, HandoverFailure>> => {
  * still counts, as the browser says — and where it says nothing, never.
  */
 export const createBrowserHandover = (): Handover => ({
+  cloudDrive: cloudDriveOf(navigator),
   give: async ({ name, type, bytes }) => {
     const file = new File([bytes], name, { type })
     return sharesFiles(file) ? shared(file) : downloaded(file)

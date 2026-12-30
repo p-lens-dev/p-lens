@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test"
 
 import type { NormalizedSpecDto } from "@p-lens/contracts/pachislot"
 
-import { atEndingsOf, atModesOf, atSeatCheckpoint, ceilingsOf, czMissedAt, hasCz, huntSeatsOf, inAt, pathOf, resetMatters, standingOf, withLastTakenBack } from "../../../src/core/pachislot/path"
+import { atModesOf } from "../../../src/core/pachislot/at-modes"
+import { atEndingsOf, atSeatCheckpoint, ceilingsOf, czMissedAt, hasCz, huntSeatsOf, inAt, pathOf, resetMatters, standingOf, withLastTakenBack } from "../../../src/core/pachislot/path"
 import { appendCheckpoint, parsePlayLog, type Checkpoint } from "../../../src/core/play-log/checkpoint"
 
 const at = "2026-10-05T10:00:00.000Z"
@@ -407,6 +408,10 @@ describe("a seat that says the mode play is in", () => {
     expect(path === undefined ? undefined : ceilingsOf(path.start, kept).trigger).toBe(49)
     expect(huntSeatsOf(kept, false, 0, undefined, undefined, "short").every((seat) => seat.mode === "short" && seat.sinceAt < 299)).toBe(true)
     expect(atModesOf(kept, { long: "599G", short: "299G" })).toEqual([{ id: "long", label: "599G" }, { id: "short", label: "299G" }])
+  })
+
+  test("is not asked for where a setting change alone shortens the ceiling: the mode the engine makes of it is no one's to choose", () => {
+    expect(atModesOf(direct, {})).toEqual([])
   })
 
   test("is kept past a missed CZ where play stays in its mode, and let go of where a miss may move it, or at an AT", () => {

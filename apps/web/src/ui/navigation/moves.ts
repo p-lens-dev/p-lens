@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "@solidjs/router"
 
-import { parentOf, pathOf, type Place } from "./place"
+import { parentOf } from "./parent"
+import { pathOf, type Place } from "./place"
 
 /** What a history entry made by a move remembers: the address it was made from. */
 interface Came {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { focusOf, inLiveSpace, parentOf, pathOf, placeOf, screenOf, type Place } from "../../../src/ui/navigation/place"
+import { parentOf } from "../../../src/ui/navigation/parent"
+import { focusOf, inLiveSpace, pathOf, placeOf, screenOf, type Place } from "../../../src/ui/navigation/place"
 
 const PLACES: readonly Place[] = [
   { kind: "pachinko-machine-search" },

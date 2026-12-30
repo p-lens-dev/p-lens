@@ -3,8 +3,8 @@
 #![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use pachinko_wasm::api::{
-    analyze, estimate_chunk, hyena_hunt_chunk, hyena_hunt_table, inference_chunk, normalize,
-    simulate_chunk,
+    analyze, estimate_chunk, follow, hyena_hunt_chunk, hyena_hunt_table, inference_chunk,
+    normalize, simulate_chunk,
 };
 use serde_json::{Value, json};
 
@@ -209,6 +209,7 @@ fn chunk(progress: Option<&Value>, size: u64) -> Value {
             "source": { "type": "spec", "spec": value(SPEC) },
             "conditions": { "roundPayout": { "type": "from-spec" } },
             "play": { "spinPerformance": 18.0, "ballValue": 4.0 },
+            "playedWith": { "type": "held", "rentedPerThousand": 250.0 },
             "plan": { "sessions": 300, "spinsPerSession": 2000 },
             "seed": "18446744073709551615",
             "chunk": size,
@@ -216,6 +217,45 @@ fn chunk(progress: Option<&Value>, size: u64) -> Value {
         })
         .to_string(),
     ))
+}
+
+#[test]
+fn a_day_followed_ends_at_what_it_came_to() {
+    let reply = value(&follow(
+        &json!({
+            "source": { "type": "spec", "spec": value(SPEC) },
+            "conditions": { "roundPayout": { "type": "from-spec" } },
+            "play": { "spinPerformance": 18.0, "ballValue": 4.0 },
+            "playedWith": { "type": "held", "rentedPerThousand": 250.0 },
+            "spins": 2000,
+            "seed": "7",
+        })
+        .to_string(),
+    ));
+    let turns = reply["value"]["turns"].as_array().expect("turns");
+    assert_eq!(turns[0], json!({ "spins": 0, "yen": 0.0 }));
+    let last = turns.last().expect("a last turn");
+    assert_eq!(last["yen"], reply["value"]["yen"]);
+    assert_eq!(last["spins"], json!(2000));
+}
+
+#[test]
+fn balls_rented_for_nothing_are_refused() {
+    let reply = value(&follow(
+        &json!({
+            "source": { "type": "spec", "spec": value(SPEC) },
+            "conditions": { "roundPayout": { "type": "from-spec" } },
+            "play": { "spinPerformance": 18.0, "ballValue": 4.0 },
+            "playedWith": { "type": "held", "rentedPerThousand": 0.0 },
+            "spins": 2000,
+            "seed": "7",
+        })
+        .to_string(),
+    ));
+    assert_eq!(
+        reply["error"]["field"],
+        json!("playedWith.rentedPerThousand")
+    );
 }
 
 #[test]

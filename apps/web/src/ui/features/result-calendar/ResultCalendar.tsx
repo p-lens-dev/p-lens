@@ -10,7 +10,6 @@ import { Button } from "../../primitives/button"
 import { Refreshing } from "../../primitives/states"
 import { createSwipe, type Swiped } from "../../primitives/swipe"
 import type { Place } from "../../navigation/place"
-import { inferredShareText, NOT_TALLIED } from "../../wording/breakdown"
 import { describeError } from "../../wording/errors"
 import { actualLook, theoreticalLook } from "../../theme/emphasis"
 import { toneOf } from "../../wording/numbers"
@@ -19,6 +18,7 @@ import { ViewHeader } from "../shell/ViewHeader"
 import { EarlierIcon, LaterIcon } from "./icons"
 import { weekStart } from "../../theme/week-start"
 import { byDay, monthAfter, monthBefore, weeksOf, type Cell } from "./month"
+import { MonthWorth } from "./MonthWorth"
 import { FITTED_SIZE, type CalendarOf } from "./fit"
 import { cellResult, cellWorth, dayNumber, daySays, monthTitle, RESULT_CALENDAR, weekdaysFrom } from "./wording"
 import { seal } from "../../../mummer"
@@ -171,13 +171,7 @@ export function ResultCalendar(props: {
               <div class="flex flex-col gap-4">
                 <dl class="grid grid-cols-2 gap-2">
                   <Figure label="実収支" value={total().actual} kind="actual" />
-                  <Figure
-                    label="期待値"
-                    value={total().theoretical}
-                    kind="theoretical"
-                    instead={props.theoreticalKept ? undefined : NOT_TALLIED}
-                    {...(props.theoreticalKept && !isZero(total().inferred) ? { captions: [inferredShareText(total().inferred)] } : {})}
-                  />
+                  <MonthWorth total={total()} theoreticalKept={props.theoreticalKept} />
                 </dl>
                 <Show when={failure()} keyed>
                   {(words) => (

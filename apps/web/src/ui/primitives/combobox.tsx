@@ -70,6 +70,9 @@ const roomBelow = (element: Element): number => {
  * and the field turns a wheel where its arrow was. Typing is
  * debounced: the list follows once the typing has stood still, not key by key.
  *
+ * Choosing what is chosen already keeps it: only emptying the input chooses
+ * nothing.
+ *
  * Choosing is the end of what the input was for, so it lets go of the
  * focus: left in it, the chosen label would stand selected, a phone's
  * keyboard up over the rest of the form. The list closing hands the focus
@@ -155,6 +158,7 @@ export function Combobox(props: {
       triggerMode="focus"
       flip={held.input === undefined || roomBelow(held.input) < LEAST_ROOM_BELOW}
       noResetInputOnBlur
+      disallowEmptySelection
       defaultFilter={() => true}
       validationState={props.error === undefined ? "valid" : "invalid"}
       itemComponent={(item) => (

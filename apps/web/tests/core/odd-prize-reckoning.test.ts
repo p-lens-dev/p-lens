@@ -78,6 +78,17 @@ describe("the odd-prize reckoning", () => {
     expect(stages(2800, BALLS_28_LESS_2, 100)[1]).toEqual([2772, "9700", 28])
   })
 
+  test("gives tokens that come to a prize exactly that prize, at an exchange no rate writes exactly", () => {
+    const MEDALS_5_2 = { yen: 10_000, tokens: 520 }
+    expect(toPlainString(exchangedWorthOf(130, MEDALS_5_2, ZERO))).toBe("2500")
+    expect(toPlainString(exchangedWorthOf(130, MEDALS_5_2, decimal(2n, 0)))).toBe("2450")
+    expect(stages(130, MEDALS_5_2, 500)[0]).toEqual([130, "2500", 0])
+    const short = [500, 510, 515, 520, 525, 550, 560, 600, 2500, 2750, 2800, 3000, 3030, 3300].flatMap((board) =>
+      Array.from({ length: 1000 }, (_, below) => below + 1).flatMap((tokens) => (Number(toPlainString(exchangedWorthOf(tokens, { yen: 10_000, tokens: board }, ZERO))) === Math.floor((tokens * 10_000) / board) ? [] : [`${String(tokens)} at ${String(board)}`])),
+    )
+    expect(short).toEqual([])
+  })
+
   test("steps by whole medals where they are", () => {
     expect(stages(120, MEDALS_5_1, 1000)).toEqual([
       [102, "2000", 18],

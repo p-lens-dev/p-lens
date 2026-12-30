@@ -53,6 +53,7 @@ export const memoryReceipts = (): ReceiptStore => {
 export const memoryHandover = (failing?: HandoverFailure): Handover & { readonly given: () => readonly HandedFile[] } => {
   const held: { files: readonly HandedFile[] } = { files: [] }
   return {
+    cloudDrive: undefined,
     given: () => held.files,
     give: async (file) => {
       if (failing !== undefined) return Err(failing)
