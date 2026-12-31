@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import type { HyenaHuntRowDto, NormalizedSpecDto, OutcomeDto } from "@p-lens/contracts/pachinko"
 
-import { ASKED_AT, carriesOf, figuresOfSitting, sittingsOf, sittingValueOf } from "../../../src/core/pachinko/sitting"
+import { ASKED_AT, carriesOf, figuresOfSitting, sittingsOf, sittingValueOf, untypedShareOf } from "../../../src/core/pachinko/sitting"
 import { sheetBordersOf } from "../../../src/core/pachinko/theoretical-value"
 
 const jackpot = (probability: number, next: OutcomeDto["next"]): OutcomeDto => ({ probability, rounds: 10, hits: 1, next })
@@ -61,6 +61,17 @@ describe("a sitting", () => {
     const sitting = { initialSpins: 0, balls: 1000, spins: 80 }
     const corner = { rentedPerThousand: 250, exchangedPerHundred: 28, ownShare: 0.65 }
     expect(sittingValueOf(sitting, corner, { spinPerformance: sheetBordersOf(figuresOfSitting(sitting), corner).mixed, spinsPerHour: 200 }).theoreticalValue).toBeCloseTo(0, 6)
+  })
+
+  test("left at the first win is played on cash until a share is typed, and one played on through wins at the share measured", () => {
+    expect([untypedShareOf("first-win", 0.71), untypedShareOf("first-win", undefined), untypedShareOf("relief-drive", 0.71), untypedShareOf("relief-drive", undefined)]).toEqual([0, 0, 0.71, undefined])
+  })
+
+  test("left at the first win and played on cash is worth what the engine says of it", () => {
+    const [ballValue, spinPerformance] = [100 / 28, ASKED_AT.spinPerformance]
+    const [sitting] = sittings["first-win"]
+    const value = sitting === undefined ? undefined : sittingValueOf(sitting, { rentedPerThousand: 250, exchangedPerHundred: 28, ownShare: 0 }, { spinPerformance, spinsPerHour: undefined })
+    expect(value?.theoreticalValue).toBeCloseTo(1000 * ballValue - (80 * 1000) / spinPerformance, 6)
   })
 
   test("begun at the 遊タイム itself pays for no spin, and has no spin's worth", () => {

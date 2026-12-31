@@ -6,6 +6,14 @@ import type { SheetCorner, SheetValue } from "./theoretical-value"
 /** Until when a cabinet with a 遊タイム is played: through every jackpot until the 遊タイム has come, or until the first of a jackpot and the 遊タイム; its combo played out either way. */
 export type PlayedUntil = "relief-drive" | "first-win"
 
+/**
+ * The share played with one's own balls that is gone by where none is typed.
+ * Left at the first win, a cabinet is played on cash alone, there being no
+ * ball in hand until it comes; played on through wins, the share measured
+ * over a long play (`measured`) stands for it.
+ */
+export const untypedShareOf = <Measured extends number | undefined>(until: PlayedUntil, measured: Measured): Measured | 0 => (until === "first-win" ? 0 : measured)
+
 /** What sitting down at a count comes to on average until it is left: the balls it wins, and the spins it pays for. */
 export interface Sitting {
   readonly initialSpins: number
