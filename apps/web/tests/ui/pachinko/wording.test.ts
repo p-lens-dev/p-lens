@@ -76,7 +76,7 @@ describe("a bonus's rounds as they read", () => {
 
 describe("a formula's border", () => {
   test("says its 電サポ増減 always, a spin's balls, and the setting level it was read at where it says one", () => {
-    expect(formulaBorderText(19.9, -5, 1)).toBe("19.9回転/千円・電サポ増減-0.05玉/回転・設定1で計算")
+    expect(formulaBorderText(19.9, -5, 1)).toBe("19.9回転/千円・電サポ増減-0.05玉/回転・設定1")
     expect(formulaBorderText(20.7, 0, undefined)).toBe("20.7回転/千円・電サポ増減0玉/回転")
     expect(formulaBorderText(20.7, 30, undefined)).toBe("20.7回転/千円・電サポ増減+0.3玉/回転")
     expect(formulaBorderLines(19.9, -5, 1)).toEqual(["19.9回転/千円", "電サポ増減-0.05玉/回転", "設定1で計算"])

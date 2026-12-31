@@ -29,8 +29,8 @@ export const bookOffers =
   async (by, query) =>
     by === "rate" ? loadRates(session, bookId) : by === "tag" ? loadUserTags(session, bookId, query) : mapOk(await loadBreakdown(session, bookId, by, queryFor(by, query)), (groups) => groups.map((group) => group.key).filter((key) => key !== UNSAID))
 
-/** A filter's button drawn tighter than elsewhere: five of them, each a short word beside its funnel, stand on one line of a phone as narrow as 375px. */
-const TIGHT = "gap-1 px-2"
+/** A filter's button drawn tighter than elsewhere: five of them, each a short word beside its funnel, stand on one line of a phone as narrow as 360px. */
+const TIGHT = "gap-1 px-1.5"
 
 /**
  * The filters a breakdown is narrowed by, one beside the next, each saying
@@ -62,7 +62,7 @@ export function NarrowingFilters(props: { readonly scope: string; readonly offer
     ((keys) => (keys === undefined ? [] : [...keys, ...(props.narrowing[by] ?? []).filter((key) => !keys.includes(key))].map((key) => ({ key, label: narrowedName(by, key, app.machineNames()) }))))(keysOf(by))
   const names = (by: NarrowedBy): readonly string[] | undefined => props.narrowing[by]?.map((key) => narrowedName(by, key, app.machineNames()))
   return (
-    <div class="flex flex-wrap items-center gap-1.5">
+    <div class="flex flex-wrap items-center gap-x-1 gap-y-1.5">
       <For each={NARROWED_BY}>
         {(by) => (
           <TickFilter

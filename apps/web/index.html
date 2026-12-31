@@ -3,6 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!--
+      The screens are laid out for 375 across and wider: on a narrower one
+      they are laid out at 375 and shrunk whole. Looked at again as the
+      screen changes, a phone unfolded or lain on its side being wide enough
+      as it is; an iPhone gives its width upright however it is held.
+    -->
+    <script>
+      ;(() => {
+        const viewport = document.querySelector('meta[name="viewport"]')
+        const own = viewport.content
+        const across = () => (screen.orientation?.type.startsWith("landscape") ? Math.max(screen.width, screen.height) : screen.width)
+        const layOut = () => {
+          const wanted = across() < 375 ? "width=375, viewport-fit=cover" : own
+          if (viewport.content !== wanted) viewport.content = wanted
+        }
+        layOut()
+        addEventListener("resize", layOut)
+      })()
+    </script>
     <meta name="theme-color" content="%DEPLOYMENT_THEME_COLOR%" />
     <meta name="description" content="%DEPLOYMENT_DESCRIPTION%" />
     <meta name="robots" content="%DEPLOYMENT_ROBOTS%" />

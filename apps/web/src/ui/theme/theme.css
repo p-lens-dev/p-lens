@@ -374,6 +374,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * Two quick taps never enlarge the page, as an iPhone has them do: buttons
+ * here are pressed one after another. Two fingers still do.
+ */
+html {
+  touch-action: manipulation;
+}
+
 body {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);

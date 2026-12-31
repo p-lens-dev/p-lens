@@ -34,9 +34,9 @@ export const formulaBorderLines = (spinPerformance: number, supportDrift: number
   ...(settingLevel === undefined ? [] : [assumedSettingLevelText(settingLevel)]),
 ]
 
-/** The same on one line: `20.7回転/千円・電サポ増減-0.05玉/回転・設定1で計算`. */
+/** The same on one line, the setting level by its name alone, so that all of it stands on one of a phone's: `20.7回転/千円・電サポ増減-0.05玉/回転・設定1`. */
 export const formulaBorderText = (spinPerformance: number, supportDrift: number, settingLevel: number | undefined): string =>
-  formulaBorderLines(spinPerformance, supportDrift, settingLevel).join("・")
+  [borderText(spinPerformance), supportDriftText(supportDrift), ...(settingLevel === undefined ? [] : [`設定${settingLevel}`])].join("・")
 
 /**
  * A formula's name among its machine's, as a box to choose one shows it:
