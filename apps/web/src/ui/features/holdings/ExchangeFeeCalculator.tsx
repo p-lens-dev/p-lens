@@ -16,7 +16,7 @@ import { exchangeLessFeeTyped, USUAL_EXCHANGE_FEE, type FeeForm } from "../live/
  */
 export function ExchangeFeeCalculator(props: { readonly game: PlayGameKind; readonly unit: string; readonly exchange: string; readonly onEnter: (exchange: string) => void }): JSX.Element {
   return (
-    <ChipPopover label="交換手数料を加味">
+    <ChipPopover label="交換手数料を加算">
       {(close) => {
         const [form, setForm] = createSignal<FeeForm>({ exchange: untrack(() => props.exchange), fee: USUAL_EXCHANGE_FEE })
         const less = (): ReturnType<typeof exchangeLessFeeTyped> => exchangeLessFeeTyped(form(), props.game)

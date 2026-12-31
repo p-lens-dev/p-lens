@@ -1,14 +1,14 @@
 ---
 title: Appendix A — Official Interpretations
 lang: en
-version: "1.0.6"
+version: "1.0.7"
 enacted: "2026-12-31"
 translationOf: ja
 ---
 
 # Appendix A — Official Interpretations
 
-These interpretations set out how the P-Lens Accounting Standards (PLAS), Edition 1.0.6 (enacted 13 October 2026, amended 31 December 2026; hereinafter "the Standards"), are to be read. This text is a translation; the Japanese text is the original, and where the two differ the Japanese holds.
+These interpretations set out how the P-Lens Accounting Standards (PLAS), Edition 1.0.7 (enacted 13 October 2026, amended 31 December 2026; hereinafter "the Standards"), are to be read. This text is a translation; the Japanese text is the original, and where the two differ the Japanese holds.
 
 ### Q1. Why are special prizes not entered as assets?
 
@@ -38,11 +38,11 @@ A. Your understanding is correct.
 
 A. It is not. Limiting the scope of what is booked and the accuracy of the booking are separate matters.
 
-### Q8. Is Yakult received as a prize equity too?
+### Q8. Is a fermented milk drink received as a prize equity too?
 
 A. In general accounting theory, not necessarily. In this system's terminal accounts it is treated as equity (Article 10, paragraph 2 of the Standards).
 
-### Q9. Does equity not fall when the Yakult is drunk?
+### Q9. Does equity not fall when the fermented milk drink is drunk?
 
 A. This system does not follow the consumption of prizes (Article 12, paragraph 1 of the Standards).
 

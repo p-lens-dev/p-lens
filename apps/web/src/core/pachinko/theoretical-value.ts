@@ -174,10 +174,10 @@ export interface SheetBorders {
   readonly own: number
 }
 
-/** What a play typed in comes to: the theoretical value over its spins, a spin's, the balls it gains net of those it plays, and an hour's where the spins an hour are said. */
+/** What a play typed in comes to: the theoretical value over its spins, a spin's where it pays for any, the balls it gains net of those it plays, and an hour's where the spins an hour are said. */
 export interface SheetValue {
   readonly theoreticalValue: number
-  readonly yenPerSpin: number
+  readonly yenPerSpin: number | undefined
   readonly ballsGained: number
   readonly yenPerHour: number | undefined
 }

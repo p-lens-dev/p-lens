@@ -1,7 +1,7 @@
 ---
 title: P-Lens Accounting Standards
 lang: en
-version: "1.0.6"
+version: "1.0.7"
 enacted: "2026-12-31"
 translationOf: ja
 ---
@@ -12,7 +12,7 @@ translationOf: ja
 
 Pレンズ遊技会計基準 (PLAS)
 
-- Edition: 1.0.6
+- Edition: 1.0.7
 - Enacted: 13 October 2026
 - Amended: 31 December 2026
 - Scope: P-Lens and those who use its accounting model
@@ -172,7 +172,7 @@ These Standards make that boundary clear.
 
 2. Whether a prize is sweets, household goods or some other article, the basic nature of the terminal account does not change.
 
-3. These Standards set up no class system in accounting between Yakult and the like and fine confectionery.
+3. These Standards set up no class system in accounting between fermented milk drinks and the like and fine confectionery.
 
 4. All general prizes are, as a rule, terminated equally; provided, however, that this does not mean the prizes themselves are of equal value.
 
@@ -214,7 +214,7 @@ These Standards make that boundary clear.
 
 5. So long as odd balls exist, odd prizes too may exist.
 
-6. So long as odd prizes exist, the possibility that Yakult becomes equity also exists.
+6. So long as odd prizes exist, the possibility that a fermented milk drink becomes equity also exists.
 
 7. This Article reinforces Article 10.
 
@@ -335,7 +335,7 @@ These Standards may be amended according to the circumstances of users, the spec
 
 ### Paragraph 4 (Management of prizes after the fact)
 
-An amendment of these Standards does not require a retrospective stocktaking of prizes acquired in the past. The same applies to Yakult that has already been drunk.
+An amendment of these Standards does not require a retrospective stocktaking of prizes acquired in the past. The same applies to a fermented milk drink that has already been drunk.
 
 ## History of Amendments
 
@@ -346,10 +346,11 @@ An amendment of these Standards does not require a retrospective stocktaking of 
 - Edition 1.0.4, 6 November 2026: Article 14-2 added, stating that tokens handed between players are not counted in the win or loss of play
 - Edition 1.0.5, 30 December 2026: Article 16 amended, to allow the use of a library that reads and writes books in hledger's notation, and to state that hledger is taken as correct over what it answers; Q18 of Appendix A amended accordingly
 - Edition 1.0.6, 31 December 2026: Article 14-3 added, laying down how books are merged and split, and stating that a real count of savings is taken to be that of the end of its day; Q22 to Q25 added to Appendix A accordingly
+- Edition 1.0.7, 31 December 2026: a product's name in Articles 11 and 14, in Paragraph 4 of the Supplementary Provisions and in Q8 and Q9 of Appendix A replaced by a general one; no accounting treatment is changed
 
 ---
 
-P-Lens Accounting Standards (PLAS), Edition 1.0.6, enacted 13 October 2026, amended 31 December 2026
+P-Lens Accounting Standards (PLAS), Edition 1.0.7, enacted 13 October 2026, amended 31 December 2026
 
 Enacted by: the P-Lens project
 

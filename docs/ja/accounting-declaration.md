@@ -1,7 +1,7 @@
 ---
 title: 付録B　会計処理に関する重要な宣言
 lang: ja
-version: "1.0.6"
+version: "1.0.7"
 enacted: "2026-12-31"
 ---
 

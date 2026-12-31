@@ -25,6 +25,7 @@ import { ViewHeader } from "../../shell/ViewHeader"
 import { BonusTable } from "./BonusTable"
 import { Counts } from "./Counts"
 import { HyenaHuntTable } from "./HyenaHuntTable"
+import { ReliefDriveValueSheet } from "./ReliefDriveValueSheet"
 import { remadeIn } from "./remaking"
 import { trailTo } from "./trail"
 import { useActions } from "./use-actions"
@@ -72,6 +73,8 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
     return found?.ok === true ? trailTo(moves, "formula", found.value.machine, found.value.listing.formula) : undefined
   }
   const valuePlace = (): Place => ({ kind: "pachinko-formula-value", machineId: props.machineId, formulaId: props.formulaId })
+  const openValue = (): void => moves.go(valuePlace())
+  const closeValue = (): void => moves.up(valuePlace())
   return (
     <MainContent header={<ViewHeader place={props.place} title="算出条件" trail={trail()} />}>
       <div class="max-w-5xl">
@@ -79,6 +82,10 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
           {(found) => {
             const listing = () => found.listing
             const formula = () => found.listing.formula
+            const useFromValue = (): void => {
+              app.services.welcome.setWelcomed()
+              actions.use(formula(), bookNameOf(found.machine))
+            }
             return (
               <div class="flex flex-col gap-5 p-4">
                 <dl class="rounded-lg border border-border px-4 py-2">
@@ -124,16 +131,9 @@ export function FormulaView(props: { readonly place: Place; readonly machineId: 
                   <Button variant="amateur" onClick={() => actions.use(formula(), bookNameOf(found.machine))}>
                     これを使う
                   </Button>
-                  <ValueSheet
-                    figures={formula().figures}
-                    open={props.valueShown}
-                    onOpen={() => moves.go(valuePlace())}
-                    onClosed={() => moves.up(valuePlace())}
-                    onUse={() => {
-                      app.services.welcome.setWelcomed()
-                      actions.use(formula(), bookNameOf(found.machine))
-                    }}
-                  />
+                  <Show when={hyenaHuntOf(formula())} keyed fallback={<ValueSheet formula={formula()} open={props.valueShown} onOpen={openValue} onClosed={closeValue} onUse={useFromValue} />}>
+                    {(hyenaHunt) => <ReliefDriveValueSheet formula={formula()} basis={hyenaHunt.basis} reliefDrive={hyenaHunt.reliefDrive} open={props.valueShown} onOpen={openValue} onClosed={closeValue} onUse={useFromValue} />}
+                  </Show>
                 </div>
                 <Show when={hyenaHuntOf(formula())} keyed>
                   {(hyenaHunt) => <HyenaHuntTable basis={hyenaHunt.basis} figures={formula().figures} reliefDrive={hyenaHunt.reliefDrive} brought={props.huntShown} />}

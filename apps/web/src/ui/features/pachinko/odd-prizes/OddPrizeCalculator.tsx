@@ -59,7 +59,7 @@ function ExchangeFee(props: { readonly fee: Decimal | undefined; readonly onChan
     <Show
       when={props.fee}
       fallback={
-        <ChipPopover label="交換手数料を加味">
+        <ChipPopover label="交換手数料を控除">
           {(close) => {
             const [typed, setTyped] = createSignal(USUAL_FEE)
             const nudge = createNudge()
@@ -76,7 +76,7 @@ function ExchangeFee(props: { readonly fee: Decimal | undefined; readonly onChan
                 </div>
                 <div class="flex justify-end gap-2">
                   <Button size="small" onClick={reckonIn}>
-                    加味計算する
+                    控除計算する
                   </Button>
                 </div>
               </div>
@@ -85,7 +85,7 @@ function ExchangeFee(props: { readonly fee: Decimal | undefined; readonly onChan
         </ChipPopover>
       }
     >
-      {(fee) => <ChipButton label={`手数料${toPlainString(fee())}%を加味中`} pressed onPress={() => props.onChange(undefined)} />}
+      {(fee) => <ChipButton label={`手数料${toPlainString(fee())}%を控除中`} pressed onPress={() => props.onChange(undefined)} />}
     </Show>
   )
 }
@@ -154,7 +154,7 @@ function Calculator(): JSX.Element {
         <dd class="text-lg font-semibold tabular-nums text-text-primary">{((found) => (found === undefined ? UNREAD.yen : formatYen(seal.play(found))))(exchanged())}</dd>
       </dl>
       <div class="flex flex-col gap-2">
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <ToggleGroup
             value={String(step())}
             onChange={(value: string | null) => {
@@ -165,7 +165,7 @@ function Calculator(): JSX.Element {
             }}
             aria-label="区切り"
           >
-            <For each={STAGE_STEPS}>{(each) => <ToggleGroupItem value={String(each)}>{`${formatCount(stepPaid(each))}円`}</ToggleGroupItem>}</For>
+            <For each={STAGE_STEPS}>{(each) => <ToggleGroupItem value={String(each)} class="px-2 @roomy:px-3">{`${formatCount(stepPaid(each))}円`}</ToggleGroupItem>}</For>
           </ToggleGroup>
           <ExchangeFee fee={fee()} onChange={setFee} />
         </div>

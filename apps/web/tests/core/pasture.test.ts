@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { IsoDate } from "../../src/core/calendar/calendar"
-import { daysUntilBegun, everSpan, grownOf, growthOn, unplayedGrownBy, unplayedGrowsAt, lastYearSpan, pastureOf, pastureYears, pressOn, stampable, yearSpan, type Ground } from "../../src/core/pasture/pasture"
+import { daysSaidOf, daysUntilBegun, everSpan, grownOf, growthOn, unplayedGrownBy, unplayedGrowsAt, lastYearSpan, pastureOf, pastureYears, pressOn, stampable, yearSpan, type Ground } from "../../src/core/pasture/pasture"
 
 const day = (text: string): IsoDate => text as IsoDate
 
@@ -81,6 +81,13 @@ describe("a pasture", () => {
     const pasture = pastureOf({ from: day("2026-11-29"), through: day("2026-12-09") }, ground({ played: new Set([day("2026-12-02"), day("2026-12-05")]), walkedAway: new Set([day("2026-12-05"), day("2026-12-07")]) }), 0)
     expect(pasture.counts).toEqual({ bare: 2, played: 1, "played-and-walked-away": 1, "walked-away": 1, unplayed: 6, growing: 0 })
     expect(grownOf(pasture.counts)).toBe(8)
+  })
+
+  test("says a day walked away on among the days not played, which saying so of a day never lessens", () => {
+    const counts = { bare: 0, played: 1, "played-and-walked-away": 1, "walked-away": 0, unplayed: 7, growing: 0 }
+    const stamped = { ...counts, "walked-away": 1, unplayed: 6 }
+    expect([counts, stamped].map((each) => daysSaidOf("unplayed", each))).toEqual([7, 7])
+    expect([counts, stamped].map((each) => daysSaidOf("walked-away", each))).toEqual([0, 1])
   })
 })
 

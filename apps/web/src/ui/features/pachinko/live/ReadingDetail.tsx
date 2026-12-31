@@ -2,7 +2,7 @@ import type { JSX } from "solid-js"
 
 import { DetailButton } from "../../../primitives/detail-button"
 import { TextField } from "../../../primitives/text-field"
-import { feelHot } from "../../../primitives/vibration"
+import { feelCaveat } from "../../../primitives/vibration"
 import { DRIFT_NOTE, HANDED_NOTE } from "../../../wording/pachinko/play"
 import type { Drift, Handing } from "./reading-form"
 
@@ -17,10 +17,13 @@ const signButtonClass = "flex h-10 w-7 shrink-0 items-center justify-center roun
  * gained or lost. The sign and the field's name are in the text's
  * own colour while it says the balls went down, and in the nerdpro colour
  * once it is turned to a gain: balls won on the 電サポ by one's own hand,
- * the hardest of play. Turned so, it buzzes as a held spin turning purple
- * does, where the device can. Left empty it was not counted: the border
- * takes the formula's 電サポ中の増減, and the spin performance is not
- * measured across the 電サポ; a nought typed is a count of none. The second
+ * the hardest of play. Turned so, it buzzes the ブッブー of a wrong answer,
+ * where the device can: a caveat, no more, that a parlor may ban a person
+ * for playing so. Whoever is ready for that goes ahead: don't let the white
+ * shirts (白服, the parlor's floor managers) catch you. Good luck. Left empty
+ * it was not counted: the border takes the formula's 電サポ中の増減, and the
+ * spin performance is not measured across the 電サポ; a nought typed is a
+ * count of none. The second
  * is 玉の受渡し: balls handed in by other players or handed to them, which
  * the hand moves by from the next line on where it is not counted again,
  * kept out of the spin rate and the border. The button is in the semipro
@@ -69,7 +72,7 @@ export function ReadingDetail(props: {
             type="button"
             aria-label={props.drift === "loss" ? "電サポで減った（押すと増えたに切替）" : "電サポで増えた（押すと減ったに切替）"}
             onClick={() => {
-              if (!gained()) feelHot()
+              if (!gained()) feelCaveat()
               props.onDrift(gained() ? "loss" : "gain")
             }}
             class={signButtonClass}

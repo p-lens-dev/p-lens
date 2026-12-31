@@ -3289,7 +3289,10 @@ stopping, so it is no score.
   bare ground before the book began; and today, still growing, a cool
   blue-green that is not yet grass. No growth is worth more than another,
   and a pasture of days not played alone is as whole as any. The colours
-  are the theme's (`pasture-…`), never a name in the code.
+  are the theme's (`pasture-…`), never a name in the code. The legend
+  counts a day walked away on without playing among the days not played,
+  and says it as of them (打たなかった日 207日, うち踏みとどまった日 19日;
+  `daysSaidOf`): saying so of a day never lessens another count.
 - **Before the pasture begins** only plays are shown, as they happened, and
   nothing else grows: a walk-away said of such a day is neither shown nor
   counted, and stays in the book, to show again if the pasture begins

@@ -90,8 +90,11 @@ const GROWTH_WORDS: Readonly<Record<Growth, string>> = {
   growing: "育ち中",
 }
 
-/** What each growth is called, in the legend and read out on its day: bare ground is before the book where the pasture begins with it, and before the start date where the person chose one. */
+/** What each growth is called, read out on its day and, all but one, in the legend: bare ground is before the book where the pasture begins with it, and before the start date where the person chose one. */
 export const growthWord = (growth: Growth, beganChosen: boolean): string => (growth === "bare" && beganChosen ? "開始日より前" : GROWTH_WORDS[growth])
+
+/** What each growth is called in the legend, where a day walked away on is counted among the days not played said before it: うち踏みとどまった日. */
+export const legendWord = (growth: Growth, beganChosen: boolean): string => `${growth === "walked-away" ? "うち" : ""}${growthWord(growth, beganChosen)}`
 
 /** When a day not played grows, said under the pasture: about its likeliest time, and no more exactly, since each day grows at its own minute. */
 export const GROWS_AT_TEXT = `打たなかった日の草は、毎日${clockTimeText(UNPLAYED_GROWS_BETWEEN.likeliest)}ごろに生えます。`

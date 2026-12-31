@@ -182,3 +182,6 @@ export const pastureOf = (span: PastureSpan, ground: Ground, first: FirstWeekday
 
 /** How many days of a pasture grew anything other than a play, bare ground or a day still growing: what the pasture has grown. */
 export const grownOf = (counts: Readonly<Record<Growth, number>>): number => counts.unplayed + counts["walked-away"] + counts["played-and-walked-away"]
+
+/** How many days are said beside a growth: its own, but for days not played, which a day walked away on is one of too, so that saying so of a day never lessens them. */
+export const daysSaidOf = (growth: Growth, counts: Readonly<Record<Growth, number>>): number => (growth === "unplayed" ? counts.unplayed + counts["walked-away"] : counts[growth])
