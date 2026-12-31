@@ -37,6 +37,9 @@ const NAMBA: PoolOpening = {
   date: "2026-10-01" as IsoDate,
 }
 
+/** An entry about savings as it is headed: its tags, an id of its own after them, and an adjustment's count last. */
+const headOf = (description: string, tags: string, counted = ""): RegExp => new RegExp(`${description.replace("|", "\\|")}  ; ${tags}, savings-id: [0-9a-f-]{36}${counted}\n`)
+
 const held = async (session: Awaited<ReturnType<typeof setUp>>["session"], query = "") => {
   const holdings = await loadHoldings(session, BOOK, query)
   return holdings.ok ? holdings.value.parlors.flatMap((parlor) => parlor.tokens.map((token) => [parlor.parlorName, token.tier, toPlainString(token.quantity)])) : holdings
@@ -50,7 +53,7 @@ describe("the savings a person already had", () => {
     const overview = await loadOverall(session, BOOK, "")
     expect(overview.ok && toPlainString(overview.value.actual)).toBe("0")
     const stored = await storage.readBook(BOOK)
-    expect(stored.ok && transactionsOf(stored.value.files)).toContain("2026-10-01 ダイナモなんかつ新館 | 開始残高  ; parlor-id: osm-9, savings: opening\n")
+    expect(stored.ok && transactionsOf(stored.value.files)).toMatch(headOf("2026-10-01 ダイナモなんかつ新館 | 開始残高", "parlor-id: osm-9, savings: opening"))
     const activity = await loadActivity(session, history, BOOK)
     expect(activity.ok && activity.value.lines.map((line) => line.did)).toContain("savings-opened")
   })
@@ -110,7 +113,17 @@ describe("a pool's savings put right", () => {
     const overview = await loadOverall(session, BOOK, "")
     expect(overview.ok && toPlainString(overview.value.actual)).toBe("0")
     const stored = await storage.readBook(BOOK)
-    expect(stored.ok && transactionsOf(stored.value.files)).toContain("2026-10-05 ダイナモなんかつ新館 | 残高調整  ; parlor-id: osm-9, savings: adjustment\n")
+    expect(stored.ok && transactionsOf(stored.value.files)).toMatch(headOf("2026-10-05 ダイナモなんかつ新館 | 残高調整", "parlor-id: osm-9, savings: adjustment", ", savings-counted: 4820"))
+  })
+
+  test("say an id of their own each, no two alike, though the entries are", async () => {
+    const { session, storage } = await setUp()
+    await registerOpeningBalance(session, BOOK, NAMBA, dec("5000"))
+    const parlor = { identity: NAMBA.identity, name: NAMBA.parlorName, pools: [NAMBA.pool] }
+    for (const count of ["4900", "4800"]) await adjustBalance(session, BOOK, parlor, NAMBA.pool, "2026-10-05" as IsoDate, dec(count))
+    const stored = await storage.readBook(BOOK)
+    const ids = stored.ok ? [...transactionsOf(stored.value.files).matchAll(/savings-id: ([^,\n]+)/g)].map(([, id]) => id) : []
+    expect([ids.length, new Set(ids).size]).toEqual([3, 3])
   })
 
   test("are told in the activity as the count they were set to on the day, and not as the difference", async () => {
@@ -146,7 +159,7 @@ describe("savings exchanged for prizes", () => {
     expect(await results(session, "date:2026-10-04")).toEqual(["0", "0", "54808"])
     const files = storage.peek(BOOK)?.files
     expect(files?.[BOOK_FILES.accounts]).toContain("account 純資産:特殊景品\naccount 純資産:端玉景品等\naccount 純資産:換算調整勘定")
-    expect(transactionsOf(files)).toContain("2026-10-04 マレハン東京皇国第8支店 | 景品交換  ; parlor-id: malehan-tokyokoukoku, savings: prize-exchange")
+    expect(transactionsOf(files)).toMatch(headOf("2026-10-04 マレハン東京皇国第8支店 | 景品交換", "parlor-id: malehan-tokyokoukoku, savings: prize-exchange"))
     const activity = await loadActivity(session, history, BOOK)
     expect(activity.ok && activity.value.lines.map((line) => [line.did, saidIn(line.parts)]).at(0)).toEqual(["savings-exchanged", { pool: { parlor: "マレハン東京皇国第8支店", tier: "4円" }, savings: { date: "2026-10-04" as IsoDate, kind: "ball", tokens: dec("4000") }, prizes: { specialPrizes: dec("13800") } }])
   })
@@ -201,7 +214,7 @@ describe("savings a parlor took back", () => {
     expect(gains.ok && toPlainString(gains.value.forfeited)).toBe("14000")
     const files = storage.peek(BOOK)?.files
     expect(files?.[BOOK_FILES.accounts]).toContain("account 費用:失効損\n")
-    expect(transactionsOf(files)).toContain("2026-10-04 マレハン東京皇国第8支店 | 失効  ; parlor-id: malehan-tokyokoukoku, savings: forfeiture")
+    expect(transactionsOf(files)).toMatch(headOf("2026-10-04 マレハン東京皇国第8支店 | 失効", "parlor-id: malehan-tokyokoukoku, savings: forfeiture"))
     expect(transactionsOf(files)).not.toContain("資産:現金                         -14000")
     const activity = await loadActivity(session, history, BOOK)
     expect(activity.ok && activity.value.lines.map((line) => line.did).at(0)).toBe("savings-forfeited")

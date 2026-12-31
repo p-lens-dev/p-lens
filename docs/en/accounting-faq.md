@@ -1,14 +1,14 @@
 ---
 title: Appendix A — Official Interpretations
 lang: en
-version: "1.0.4"
-enacted: "2026-11-06"
+version: "1.0.6"
+enacted: "2026-12-31"
 translationOf: ja
 ---
 
 # Appendix A — Official Interpretations
 
-These interpretations set out how the P-Lens Accounting Standards (PLAS), Edition 1.0.4 (enacted 13 October 2026, amended 6 November 2026; hereinafter "the Standards"), are to be read. This text is a translation; the Japanese text is the original, and where the two differ the Japanese holds.
+These interpretations set out how the P-Lens Accounting Standards (PLAS), Edition 1.0.6 (enacted 13 October 2026, amended 31 December 2026; hereinafter "the Standards"), are to be read. This text is a translation; the Japanese text is the original, and where the two differ the Japanese holds.
 
 ### Q1. Why are special prizes not entered as assets?
 
@@ -80,7 +80,7 @@ A. By turning the amount of the special prizes into tokens at the exchange rate 
 
 ### Q18. Then what is entered in the translation adjustment?
 
-A. The difference between what the tokens taken out for the exchange were worth at the exchange rate and the amount of the special prizes and odd prizes together (Article 13, paragraph 1 of the Standards). For example, where 1,455 balls are taken out at a parlor whose exchange rate is 3.57 yen and special prizes worth 5,000 yen are taken, the odd tokens are 55 balls, the odd prizes 220 yen, and the translation adjustment −25.65 yen. This system does not work that amount out; hledger arrives at it by balancing the entry.
+A. The difference between what the tokens taken out for the exchange were worth at the exchange rate and the amount of the special prizes and odd prizes together (Article 13, paragraph 1 of the Standards). For example, where 1,455 balls are taken out at a parlor whose exchange rate is 3.57 yen and special prizes worth 5,000 yen are taken, the odd tokens are 55 balls, the odd prizes 220 yen, and the translation adjustment −25.65 yen. This system does not work that amount out; hledger or a compatible library (Article 16, paragraph 1 of the Standards) arrives at it by balancing the entry.
 
 ### Q19. Can the translation adjustment be negative?
 
@@ -93,6 +93,22 @@ A. No. A difference arising on translation does not necessarily coincide with th
 ### Q21. Are 25.65 yen not rather large to be called a fraction?
 
 A. Article 13, paragraph 1 of the Standards covers, besides the part of a yen, "other differences arising from the valuation and translation of tokens". Size does not enter into it.
+
+### Q22. What if the savings were counted partway through the day?
+
+A. The number is taken to be that of the end of the day (Article 14-3, paragraph 3 of the Standards). Where it agrees to the very ball with the number before that day's play, however, it is taken to have been counted in the morning (paragraph 6 of the same Article). Of those who counted at noon, this system does not know the circumstances.
+
+### Q23. I merged my books and was told that 125 balls are missing.
+
+A. A difference like this readily arises where, on hitting a jackpot, only the balls won were entered and the savings used until then were forgotten. If a play comes to mind, set its record right. If none does, the difference is entered as an adjustment of the balance (Article 14-3, paragraph 5 of the Standards).
+
+### Q24. Is there any harm in entering all of it as adjustments?
+
+A. The savings become right, but the result goes on looking better by 125 balls (Article 14-3, paragraph 7 of the Standards). So does the mood.
+
+### Q25. I merged the same book twice by mistake.
+
+A. No matter. Nothing is added the second time (Article 14-3, paragraph 2 of the Standards). Nor are any savings.
 
 ---
 

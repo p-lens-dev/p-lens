@@ -246,6 +246,16 @@ at the head of its year's file, and an adjustment, tagged
 `savings: adjustment` and dated the day the count was put right. A book made
 before either existed has the two accounts declared when it first needs them.
 
+Every entry about savings and no tally — these two, a prize exchange and a
+forfeiture — says an id of its own (`savings-id`), given once as it is
+written, as a tally says its `play-id`: where two copies of a book are put
+together, the same entry met twice is then told from two alike. An
+adjustment also says the count it was made from (`savings-counted`), the
+tokens there at the end of its day: with plays from another book beside it,
+the difference is another and the count is what it was (Article 14-3 of
+`docs/en/accounting-policy.md`). Nothing in the app reads either, and
+entries written before they were have neither.
+
 Every book's `main.journal` opens with comments saying what the book is,
 that P-Lens made it and where its source is, that hledger reads it, what each
 file holds, and that this document describes the rest: whoever is handed the
@@ -3101,7 +3111,7 @@ a group made off with were not lost to the parlor, and the pool is put
 right to what is there (残高調整).
 
 ```hledger
-2026-10-04 マレハン東京皇国第8支店 | 失効  ; parlor-id: malehan-tokyokoukoku, savings: forfeiture
+2026-10-04 マレハン東京皇国第8支店 | 失効  ; parlor-id: malehan-tokyokoukoku, savings: forfeiture, savings-id: 019b72a4-6c00-7000-8000-000000000001
     費用:失効損                        4000 "玉(4円・マレハン東京皇国第8支店)"
     資産:貯玉:マレハン東京皇国第8支店:4円      -4000 "玉(4円・マレハン東京皇国第8支店)"
 ```

@@ -56,7 +56,7 @@ export const registerOpeningBalance = async (session: BookSession, bookId: BookI
   if (registered.value) return Err({ type: "opening-balance-registered", parlor: opening.parlorName, tier: opening.pool.tier })
   const parlor = await openPool(session, bookId, opening)
   if (!parlor.ok) return parlor
-  const entry = renderEntry(openingBalanceEntry({ parlor: parlor.value, pool: opening.pool, date: opening.date }, tokens))
+  const entry = renderEntry(openingBalanceEntry({ id: session.newEntryId(), parlor: parlor.value, pool: opening.pool, date: opening.date }, tokens))
   return mapOk(
     await session.write(bookId, async (_journal, stored) =>
       Ok({
@@ -88,7 +88,7 @@ export const adjustBalance = async (session: BookSession, bookId: BookId, parlor
   if (!held.ok) return held
   const difference = subtract(actual, held.value)
   if (isZero(difference)) return Ok({ type: "unchanged" })
-  const entry = renderEntry(balanceAdjustmentEntry({ parlor, pool, date }, difference))
+  const entry = renderEntry(balanceAdjustmentEntry({ id: session.newEntryId(), parlor, pool, date }, difference, actual))
   return mapOk(
     await session.write(bookId, async (_journal, stored) =>
       Ok({
@@ -118,7 +118,7 @@ export const recordPrizeExchange = async (session: BookSession, bookId: BookId, 
   return mapOk(
     await session.write(bookId, async (journal, stored) =>
       andThen(fromHledger(await journal.ask(pricesRequest(""))), (directives): Outcome<ProposedChange> => {
-        const entry = prizeExchangeEntry(exchange, pricePointsOf(directives))
+        const entry = prizeExchangeEntry(exchange, pricePointsOf(directives), session.newEntryId())
         return entry.ok
           ? Ok({
               files: withEntryFiled({ ...stored.files, [BOOK_FILES.accounts]: withPrizesDeclared(stored.files[BOOK_FILES.accounts] ?? "") }, exchange.date, renderEntry(entry.value)),
@@ -141,7 +141,7 @@ export const recordForfeiture = async (session: BookSession, bookId: BookId, for
   const held = await heldOn(session, bookId, forfeiture.parlor, forfeiture.pool, forfeiture.date)
   if (!held.ok) return held
   if (compare(held.value, forfeiture.tokens) < 0) return Err({ type: "forfeiture", problem: { type: "savings-short", kind: forfeiture.pool.kind, held: held.value } })
-  const entry = forfeitureEntry(forfeiture)
+  const entry = forfeitureEntry(forfeiture, session.newEntryId())
   if (!entry.ok) return Err({ type: "forfeiture", problem: entry.error })
   return mapOk(
     await session.write(bookId, async (_journal, stored) =>

@@ -3,11 +3,11 @@ import { YEN, tokenCommodity, type TokenKind } from "../commodity/commodity"
 import { decimal, isNegative, isZero, multiply, negate, rounded, subtract, type Decimal } from "../decimal/decimal"
 import { ACCOUNTS, savingsAccount } from "../journal/accounts"
 import { describedBy, type Entry, type StatedPosting } from "../journal/entry"
-import { identityTags, type Parlor, type SavingsPool } from "../parlor/parlor"
+import type { Parlor, SavingsPool } from "../parlor/parlor"
 import { rentalPriceOfTier } from "../parlor/terms"
 import { Err, Ok, type Result } from "../result/result"
 import { rateOn, type PricePoint, type WrittenRate } from "../valuation/valuation"
-import { SAVINGS_TAG, withEquityDeclared } from "./balance"
+import { savingsTags, withEquityDeclared } from "./balance"
 
 /**
  * Savings exchanged for prizes at a parlor's counter: so many tokens out of
@@ -151,7 +151,7 @@ export const withPrizesDeclaredFor = (accounts: string, entry: Entry): string =>
  * home is no tally's result, so no income statement counts it, and the book
  * never says money came of it.
  */
-export const prizeExchangeEntry = (exchange: PrizeExchange, prices: readonly PricePoint[]): Result<Entry, PrizeExchangeProblem> => {
+export const prizeExchangeEntry = (exchange: PrizeExchange, prices: readonly PricePoint[], id: string): Result<Entry, PrizeExchangeProblem> => {
   const valid = checked(exchange)
   if (!valid.ok) return valid
   const commodity = tokenCommodity(exchange.pool.kind, exchange.parlor.name, exchange.pool.tier)
@@ -161,7 +161,7 @@ export const prizeExchangeEntry = (exchange: PrizeExchange, prices: readonly Pri
   return Ok({
     date: exchange.date,
     description: describedBy(exchange.parlor.name, "景品交換"),
-    tags: [...identityTags(exchange.parlor.identity), [SAVINGS_TAG, "prize-exchange"]],
+    tags: savingsTags(exchange.parlor, "prize-exchange", id),
     postings: [
       { ...real(savingsAccount(exchange.pool.kind, exchange.parlor.name, exchange.pool.tier), negate(exchange.tokens), commodity), cost: { rate: point.rate, commodity: YEN } },
       ...unlessZero(exchange.specialPrizes, real(ACCOUNTS.specialPrizes, exchange.specialPrizes, YEN)),

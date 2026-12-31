@@ -17,7 +17,7 @@ export interface SessionPorts {
   readonly storage: BookStorage
   readonly history: HistoryPort
   readonly clock: () => Date
-  /** An id nothing else has, for a line of a book's activity. */
+  /** An id nothing else has, for a line of a book's activity or an entry about savings. */
   readonly newId: () => string
   readonly member: MemberId
   /** The order a person put the books in on this device, where they did (`onDevice`). */
@@ -58,6 +58,8 @@ export interface Folded {
  * interleave with anything else.
  */
 export interface BookSession {
+  /** An id nothing else has, for an entry about savings to be known by. */
+  readonly newEntryId: () => string
   /** Every book on the device as it is listed, in the order books stand in everywhere: as the person put them on this device, then the rest as they came. */
   readonly books: () => Promise<Outcome<readonly ListedBook[]>>
   readonly createBook: (stored: StoredBook) => Promise<Outcome<CommitId>>
@@ -175,6 +177,8 @@ export const createBookSession = (ports: SessionPorts): BookSession => {
   }
 
   return {
+    newEntryId: ports.newId,
+
     books: async () => {
       const covers = fromStorage(await ports.storage.listBooks())
       if (!covers.ok) return covers

@@ -339,6 +339,7 @@ export const dayOf = (
             specialPrizes: whole(exchange.specialPrizes),
           },
           playing.prices,
+          playing.playIdOn(date, gone.tallies.length),
         )
   if (!exchanged.ok) return Err({ type: "exchange", problem: exchanged.error })
   return Ok({

@@ -136,9 +136,13 @@ export function HuddleSettlementView(props: { readonly place: Place }): JSX.Elem
                 <For each={settlement()?.transfers ?? []}>
                   {(transfer) => (
                     <li class="flex items-center gap-2 rounded-md bg-surface-1 px-3 py-2 text-sm text-text-primary">
-                      <span class="min-w-0 truncate">{nameOf(transfer.from)}</span>
-                      <span class="shrink-0 text-text-muted">→</span>
-                      <span class="min-w-0 truncate">{nameOf(transfer.to)}</span>
+                      <span class="flex min-w-0 flex-wrap gap-x-2 wrap-anywhere">
+                        <span class="min-w-0">{nameOf(transfer.from)}</span>
+                        <span class="flex min-w-0 gap-x-2">
+                          <span class="shrink-0 text-text-muted">→</span>
+                          <span class="min-w-0">{nameOf(transfer.to)}</span>
+                        </span>
+                      </span>
                       <span class="ml-auto shrink-0 font-bold tabular-nums">¥{amountText(seal.play(transfer.yen))}</span>
                     </li>
                   )}

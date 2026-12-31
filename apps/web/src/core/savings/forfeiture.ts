@@ -3,9 +3,9 @@ import { tokenCommodity, type TokenKind } from "../commodity/commodity"
 import { isNegative, isZero, negate, type Decimal } from "../decimal/decimal"
 import { ACCOUNTS, savingsAccount } from "../journal/accounts"
 import { describedBy, type Entry } from "../journal/entry"
-import { identityTags, type Parlor, type SavingsPool } from "../parlor/parlor"
+import type { Parlor, SavingsPool } from "../parlor/parlor"
 import { Err, Ok, type Result } from "../result/result"
-import { SAVINGS_TAG } from "./balance"
+import { savingsTags } from "./balance"
 
 /**
  * Savings a parlor took back: so many tokens out of one pool on a day,
@@ -43,14 +43,14 @@ export const withForfeitureDeclared = (accounts: string): string => (declares(ac
  * yen is hledger's to say at the rate of the day. Cash is not touched —
  * none was paid — and no prize is said to have been handed over.
  */
-export const forfeitureEntry = (forfeiture: Forfeiture): Result<Entry, ForfeitureProblem> => {
+export const forfeitureEntry = (forfeiture: Forfeiture, id: string): Result<Entry, ForfeitureProblem> => {
   if (isZero(forfeiture.tokens) || isNegative(forfeiture.tokens)) return Err({ type: "nothing-forfeited" })
   if (forfeiture.tokens.places > 0) return Err({ type: "fractional-tokens" })
   const commodity = tokenCommodity(forfeiture.pool.kind, forfeiture.parlor.name, forfeiture.pool.tier)
   return Ok({
     date: forfeiture.date,
     description: describedBy(forfeiture.parlor.name, "失効"),
-    tags: [...identityTags(forfeiture.parlor.identity), [SAVINGS_TAG, "forfeiture"]],
+    tags: savingsTags(forfeiture.parlor, "forfeiture", id),
     postings: [
       { account: ACCOUNTS.forfeiture, amount: { quantity: forfeiture.tokens, commodity }, kind: "real" },
       { account: savingsAccount(forfeiture.pool.kind, forfeiture.parlor.name, forfeiture.pool.tier), amount: { quantity: negate(forfeiture.tokens), commodity }, kind: "real" },

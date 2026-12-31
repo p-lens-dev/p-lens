@@ -52,11 +52,11 @@ const ENTRIES: readonly Entry[] = [
   ...SIDES.flatMap(([outlay, takings]) => made(composeYenTallyEntry({ ...TALLIED, parlor: MALEHAN, outlay: dec(outlay), takings: dec(takings), savings: { drawn: dec("500"), deposited: dec("0"), redeemed: dec("1000"), tokenRental: dec("4"), tokenExchange: dec("28"), pool: POOL } }))),
   ...SIDES.map(([outlay, takings]) => importedTallyEntry({ id: "taken-in" as PlayId, from: "precord", source: { ...SOURCE, outlay: dec(outlay), takings: dec(takings) }, machine: undefined, parlor: undefined, inferred: undefined })),
   ...["-12000", "8500", "0.5"].map((result) => dayResultEntry("typed-in" as PlayId, { date: DAY, result: dec(result) })),
-  ...["16500", "16800", "17000", "0"].flatMap((specialPrizes) => made(prizeExchangeEntry({ parlor: MALEHAN, pool: POOL, date: DAY, tokens: dec("4800"), specialPrizes: dec(specialPrizes) }, PRICES))),
-  openingBalanceEntry({ parlor: MALEHAN, pool: POOL, date: DAY }, dec("12000")),
-  balanceAdjustmentEntry({ parlor: MALEHAN, pool: POOL, date: DAY }, dec("300")),
-  balanceAdjustmentEntry({ parlor: MALEHAN, pool: POOL, date: DAY }, dec("-300")),
-  ...made(forfeitureEntry({ parlor: MALEHAN, pool: POOL, date: DAY, tokens: dec("4800") })),
+  ...["16500", "16800", "17000", "0"].flatMap((specialPrizes) => made(prizeExchangeEntry({ parlor: MALEHAN, pool: POOL, date: DAY, tokens: dec("4800"), specialPrizes: dec(specialPrizes) }, PRICES, "x-1"))),
+  openingBalanceEntry({ id: "o-1", parlor: MALEHAN, pool: POOL, date: DAY }, dec("12000")),
+  balanceAdjustmentEntry({ id: "a-1", parlor: MALEHAN, pool: POOL, date: DAY }, dec("300"), dec("12300")),
+  balanceAdjustmentEntry({ id: "a-2", parlor: MALEHAN, pool: POOL, date: DAY }, dec("-300"), dec("12000")),
+  ...made(forfeitureEntry({ parlor: MALEHAN, pool: POOL, date: DAY, tokens: dec("4800") }, "f-1")),
 ]
 
 const sourceFiles = async (): Promise<readonly string[]> => (await readdir(SRC, { recursive: true })).filter((path) => /\.tsx?$/.test(path)).sort()

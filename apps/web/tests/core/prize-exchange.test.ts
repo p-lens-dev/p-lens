@@ -9,13 +9,13 @@ import { PRICES, MALEHAN, dec } from "../support/values"
 
 const EXCHANGE: PrizeExchange = { parlor: MALEHAN, pool: { kind: "ball", tier: "4円" }, date: "2026-09-10" as IsoDate, tokens: dec("1455"), specialPrizes: dec("5000") }
 
-const rendered = (exchange: PrizeExchange): string => ((entry) => (entry.ok ? renderEntry(entry.value) : entry.error.type))(prizeExchangeEntry(exchange, PRICES))
+const rendered = (exchange: PrizeExchange): string => ((entry) => (entry.ok ? renderEntry(entry.value) : entry.error.type))(prizeExchangeEntry(exchange, PRICES, "x-1"))
 
 describe("a prize exchange as an entry", () => {
   test("takes the tokens out at the day's rate, as special prizes, the odd tokens left as odd prizes at the rental price, and the translation adjustment for hledger to balance — and moves no cash", () => {
     expect(rendered(EXCHANGE)).toBe(
       [
-        "2026-09-10 マレハン東京皇国第8支店 | 景品交換  ; parlor-id: malehan-tokyokoukoku, savings: prize-exchange",
+        "2026-09-10 マレハン東京皇国第8支店 | 景品交換  ; parlor-id: malehan-tokyokoukoku, savings: prize-exchange, savings-id: x-1",
         '    資産:貯玉:マレハン東京皇国第8支店:4円  -1455 "玉(4円・マレハン東京皇国第8支店)" @ 3.57 JPY',
         "    純資産:特殊景品                     5000 JPY",
         "    純資産:端玉景品等                   220 JPY",
@@ -34,7 +34,7 @@ describe("a prize exchange as an entry", () => {
   test("takes tokens exchanged for no special prize at all — sweets or general prizes alone — as odd prizes at the rental price, the rest to the translation adjustment", () => {
     expect(rendered({ ...EXCHANGE, tokens: dec("1400"), specialPrizes: dec("0") })).toBe(
       [
-        "2026-09-10 マレハン東京皇国第8支店 | 景品交換  ; parlor-id: malehan-tokyokoukoku, savings: prize-exchange",
+        "2026-09-10 マレハン東京皇国第8支店 | 景品交換  ; parlor-id: malehan-tokyokoukoku, savings: prize-exchange, savings-id: x-1",
         '    資産:貯玉:マレハン東京皇国第8支店:4円  -1400 "玉(4円・マレハン東京皇国第8支店)" @ 3.57 JPY',
         "    純資産:端玉景品等                   5600 JPY",
         "    純資産:換算調整勘定",

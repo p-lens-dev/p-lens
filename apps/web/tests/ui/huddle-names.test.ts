@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
 import { huddleNameOf } from "../../src/core/huddle/huddle"
-import { HUDDLE_BEAST_SHARE, HUDDLE_JOKE_NAMES, HUDDLE_JOKE_SHARE, HUDDLE_NAME_ANIMALS, HUDDLE_NAME_BEASTS, HUDDLE_NAME_MOODS, suggestedHuddleName } from "../../src/ui/wording/huddle-names"
+import { HUDDLE_BEAST_SHARE, HUDDLE_JOKE_SHARE, HUDDLE_NAME_ANIMALS, HUDDLE_NAME_BEASTS, HUDDLE_NAME_MOODS } from "../../src/ui/wording/drawn-names"
+import { HUDDLE_JOKE_NAMES, suggestedHuddleName } from "../../src/ui/wording/huddle-names"
 
 /** A random source that gives back `draws` in turn. */
 const drawing = (draws: readonly number[]): (() => number) => {

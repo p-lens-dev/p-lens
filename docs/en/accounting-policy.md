@@ -1,8 +1,8 @@
 ---
 title: P-Lens Accounting Standards
 lang: en
-version: "1.0.4"
-enacted: "2026-11-06"
+version: "1.0.6"
+enacted: "2026-12-31"
 translationOf: ja
 ---
 
@@ -12,9 +12,9 @@ translationOf: ja
 
 Pレンズ遊技会計基準 (PLAS)
 
-- Edition: 1.0.4
+- Edition: 1.0.6
 - Enacted: 13 October 2026
-- Amended: 6 November 2026
+- Amended: 31 December 2026
 - Scope: P-Lens and those who use its accounting model
 - Base currencies: Japanese yen, and the balls and medals particular to each parlor
 - Basic principles: debits equal credits, honesty of the record, silence after the prize exchange
@@ -235,6 +235,26 @@ These Standards make that boundary clear.
 
 6. Nothing prevents a player from being grateful for tokens received; provided, however, that the gratitude shall not be entered as revenue of play.
 
+### Article 14-3 (Merging and splitting books)
+
+1. Making several books into one (hereinafter "merging") and making one book into several (hereinafter "splitting") are not transactions. No closing entry, carrying-forward entry or other entry shall be made by reason of merging or splitting.
+
+2. What happened only once shall be treated as having happened only once, in however many books it is recorded. For this purpose, an entry for play and an entry concerning savings shall bear a mark by which it is identified.
+
+3. A real count of savings shall be taken to be the number found by a stocktaking at the end of its day; provided, however, that an opening balance is the number before the play of its day.
+
+4. In merging, adjustments of the balance shall not be added together. They shall be made anew against the merged book, on the basis of the real counts in the preceding paragraph. An increase or decrease that one book could not account for shall, where the other book has a record of play for it, be that play's.
+
+5. Where a difference remains even after the adjustment in the preceding paragraph, the player shall be asked whether all of it is to be entered as adjustments of the balance, or whether they will put it right themselves. Where the player says that a use of savings was left out of a record, the record of that play shall be set right, and the adjustment in the preceding paragraph made once more.
+
+6. A real count that agrees with the number before the play of its day shall be taken to have been counted before that play, and shall not be treated as a difference.
+
+7. An adjustment of the balance shall not be counted in the win or loss of play. Where a difference is entered as an adjustment, therefore, the savings become right while the result may not. This system shall not keep silent about this.
+
+8. A book that has been split shall, when merged, be the book it was.
+
+9. Merging two books does not mean that two people's worth of play was had.
+
 ## Chapter 5 — Estimation
 
 ### Article 15 (Treatment of the theoretical value)
@@ -251,15 +271,23 @@ These Standards make that boundary clear.
 
 ### Article 16 (Respect for hledger)
 
-1. This system uses hledger as the core of its accounting.
+1. This system uses, as the core of its accounting, hledger or a library that reads and writes books in hledger's notation (hereinafter a "compatible library").
 
-2. The accounting functions that hledger provides shall not be implemented again independently, except where there is reasonable cause.
+2. The accounting functions that hledger provides shall not be implemented again independently, except by a compatible library or where there is other reasonable cause.
 
-3. The accounting policy particular to this system shall be managed apart from standard accounting theory and from hledger's functions.
+3. A book that a compatible library writes must be one that hledger can read.
 
-4. This committee has not confirmed whether the developers of hledger foresaw the accounting for prizes laid down in these Standards.
+4. Where what a compatible library answers differs from what hledger answers, hledger is taken as correct, except for differences stated in advance.
 
-5. For the fact that it has not been confirmed, deep respect is expressed.
+5. A compatible library shall not silently pass over notation it cannot read.
+
+6. Providing a compatible library does not mean that hledger is no longer needed. There would be nobody left to check the answers against.
+
+7. The accounting policy particular to this system shall be managed apart from standard accounting theory and from the functions of hledger and of a compatible library.
+
+8. This committee has not confirmed whether the developers of hledger foresaw the accounting for prizes laid down in these Standards.
+
+9. For the fact that it has not been confirmed, deep respect is expressed.
 
 ### Article 17 (Knowledge asked of users)
 
@@ -316,10 +344,12 @@ An amendment of these Standards does not require a retrospective stocktaking of 
 - Edition 1.0.2, 21 October 2026: Q16 to Q21 added to Appendix A, to state how odd prizes are worked out, how the tokens that went to special prizes are counted, and how the amount of the translation adjustment is arrived at
 - Edition 1.0.3, 6 November 2026: the account of Article 10 renamed `純資産:端玉景品等`, making plain that what odd balls are worth is not held to the sweets a parlor offers for them
 - Edition 1.0.4, 6 November 2026: Article 14-2 added, stating that tokens handed between players are not counted in the win or loss of play
+- Edition 1.0.5, 30 December 2026: Article 16 amended, to allow the use of a library that reads and writes books in hledger's notation, and to state that hledger is taken as correct over what it answers; Q18 of Appendix A amended accordingly
+- Edition 1.0.6, 31 December 2026: Article 14-3 added, laying down how books are merged and split, and stating that a real count of savings is taken to be that of the end of its day; Q22 to Q25 added to Appendix A accordingly
 
 ---
 
-P-Lens Accounting Standards (PLAS), Edition 1.0.4, enacted 13 October 2026, amended 6 November 2026
+P-Lens Accounting Standards (PLAS), Edition 1.0.6, enacted 13 October 2026, amended 31 December 2026
 
 Enacted by: the P-Lens project
 
