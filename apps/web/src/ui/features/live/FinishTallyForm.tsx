@@ -9,7 +9,6 @@ import { NotepadIcon } from "../../primitives/icons"
 
 import type { ApplicationError } from "../../../application/errors"
 import type { Decimal } from "../../../core/decimal/decimal"
-import type { TokenKind } from "../../../core/commodity/commodity"
 import { tokenKindOf, type PlayGameKind } from "../../../core/play/play"
 import { boxSizeAt, readBoxSizes, withBoxSize, writtenBoxSizes } from "../../../core/live-play/box-count"
 import type { ParlorIdentity } from "../../../core/parlor/parlor"
@@ -26,15 +25,13 @@ import { TextField } from "../../primitives/text-field"
 import { describeError } from "../../wording/errors"
 import { actualLook } from "../../theme/emphasis"
 import { formatTokens, tokenUnit, type toneOf } from "../../wording/numbers"
+import type { GameLook } from "./game-look"
 import { HandedField } from "./HandedField"
-import { HELD_LIKELY, IN_HAND_LABELS, MACHINE_UNCHOSEN, NO_MACHINE, type FieldProblem, type FormField, type Handing, type SubmitWords } from "./finish-tally-reading"
+import { HELD_LIKELY, MACHINE_UNCHOSEN, NO_MACHINE, type FieldProblem, type FormField, type Handing, type SubmitWords } from "./finish-tally-reading"
 import { seal } from "../../../mummer"
 import { Unhatched } from "../../../unhatched-egg"
 import { cabinetText } from "../../wording/cabinet"
 import { JournalText } from "../mummer/JournalText"
-
-/** What the tokens drawn from savings are called, for each kind of token. */
-const SAVINGS_DRAWN: Readonly<Record<TokenKind, string>> = { ball: "貯玉引出", medal: "貯メダル引出" }
 
 /** How wide a row of the form grows on a screen with room: no wider than four sums read well side by side, the machine and what it all comes to kept to the same. */
 const ROW_ON_A_WIDE_SCREEN = "@roomy:max-w-xl"
@@ -138,6 +135,7 @@ function MachineAndCabinet(props: { readonly editing: FinishTallyEditing }): JSX
 export function FinishTallyForm(props: {
   readonly editing: FinishTallyEditing
   readonly gameKind: PlayGameKind
+  readonly look: GameLook
   readonly place?: JSX.Element
   readonly outlayBeside?: JSX.Element
   /** What drawing on savings took, where the play counts tokens: the savings field stands after the cash. */
@@ -171,7 +169,7 @@ export function FinishTallyForm(props: {
         <Show when={props.savings} keyed>
           {(savings) => (
             <div class="flex flex-col gap-1">
-              <TextField label={SAVINGS_DRAWN[tokenKindOf(props.gameKind)]} value={editing.value("replayPaidOut")} onChange={editing.set("replayPaidOut")} inputMode="numeric" suffix={unit()} error={editing.problemOf("replay-paid-out")} invalid={editing.nudged("replay-paid-out")} onFocus={editing.nudge.settle} />
+              <TextField label={props.look.savingsDrawn} value={editing.value("replayPaidOut")} onChange={editing.set("replayPaidOut")} inputMode="numeric" suffix={unit()} error={editing.problemOf("replay-paid-out")} invalid={editing.nudged("replay-paid-out")} onFocus={editing.nudge.settle} />
               <Show when={savings.deducted()} keyed>
                 {(deducted) => <span class="text-xs text-text-muted">貯{unit()}減 {formatTokens(seal.play(deducted), tokenKindOf(props.gameKind))}</span>}
               </Show>
@@ -182,15 +180,16 @@ export function FinishTallyForm(props: {
           when={props.takings}
           fallback={
             <div class="col-span-2 grid grid-cols-2 gap-x-3 gap-y-4">
-              <TextField label={IN_HAND_LABELS[tokenKindOf(props.gameKind)].carriedIn} value={editing.value("carriedIn")} onChange={editing.set("carriedIn")} inputMode="numeric" suffix={unit()} error={editing.problemOf("carried-in")} invalid={editing.nudged("carried-in")} onFocus={editing.nudge.settle} />
+              <TextField label={props.look.carriedIn} value={editing.value("carriedIn")} onChange={editing.set("carriedIn")} inputMode="numeric" suffix={unit()} error={editing.problemOf("carried-in")} invalid={editing.nudged("carried-in")} onFocus={editing.nudge.settle} />
               <div class="flex min-w-0 items-start gap-1.5">
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
-                  <TextField label={IN_HAND_LABELS[tokenKindOf(props.gameKind)].left} value={editing.value("payout")} onChange={editing.set("payout")} inputMode="numeric" suffix={unit()} error={editing.problemOf("payout")} invalid={editing.nudged("payout")} onFocus={editing.nudge.settle} />
+                  <TextField label={props.look.left} value={editing.value("payout")} onChange={editing.set("payout")} inputMode="numeric" suffix={unit()} error={editing.problemOf("payout")} invalid={editing.nudged("payout")} onFocus={editing.nudge.settle} />
                   <Show when={props.heldLikely}>
                     <span class="text-xs text-text-muted">{HELD_LIKELY}</span>
                   </Show>
                 </div>
                 <BoxCount
+                  face={props.look.boxIcon()}
                   kind={tokenKindOf(props.gameKind)}
                   perBox={boxSizeAt(readBoxSizes(app.services.preferences.boxSizes()), props.parlor, tokenKindOf(props.gameKind))}
                   onCounted={(tokens, perBox) => {
@@ -200,7 +199,7 @@ export function FinishTallyForm(props: {
                 />
               </div>
               <HandedField
-                label={IN_HAND_LABELS[tokenKindOf(props.gameKind)].handed}
+                label={props.look.handed}
                 unit={unit()}
                 value={editing.value("handed")}
                 handing={editing.handing()}

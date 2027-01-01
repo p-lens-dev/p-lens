@@ -104,15 +104,44 @@ export const CalculatorIcon = (props: { readonly label?: string }) => (
   </Icon>
 )
 
-/** Counted by the box: a box of tokens, heaped. */
-export const BoxIcon = (props: { readonly label?: string }) => (
-  <Icon label={props.label}>
-    <path d="M3 13h18l-1.500 7h-15z" />
-    <circle cx="8" cy="10" r="2" />
-    <circle cx="12" cy="10" r="2" />
-    <circle cx="16" cy="10" r="2" />
-    <circle cx="10" cy="6" r="2" />
-    <circle cx="14" cy="6" r="2" />
+/** Balls in hand, counted by the box: a box of them, heaped. */
+export const BallsInHandIcon = () => (
+  <Icon>
+    <g stroke-width="1.75">
+      <path d="M3.69 12.5A3.05 3.05 0 0 1 5.9 7.35A3.05 3.05 0 0 1 8.11 12.5" />
+      <path d="M4.9 10.37A1 1 0 0 1 5.78 9.41" />
+      <path d="M9.79 12.5A3.05 3.05 0 0 1 12 7.35A3.05 3.05 0 0 1 14.21 12.5" />
+      <path d="M11 10.37A1 1 0 0 1 11.88 9.41" />
+      <path d="M15.89 12.5A3.05 3.05 0 0 1 18.1 7.35A3.05 3.05 0 0 1 20.31 12.5" />
+      <path d="M17.1 10.37A1 1 0 0 1 17.98 9.41" />
+      <path d="M12 5.12A3.05 3.05 0 0 1 5.9 5.12A3.05 3.05 0 0 1 12 5.12" />
+      <path d="M7.95 5.09A1 1 0 0 1 8.83 4.13" />
+      <path d="M18.1 5.12A3.05 3.05 0 0 1 12 5.12A3.05 3.05 0 0 1 18.1 5.12" />
+      <path d="M14.05 5.09A1 1 0 0 1 14.93 4.13" />
+      <path d="M2.8 12.5h18.4a.8.8 0 0 1 .8.8v1.4a.8.8 0 0 1-.8.8H2.8a.8.8 0 0 1-.8-.8v-1.4a.8.8 0 0 1 .8-.8z" />
+      <path d="M3.4 15.5l.7 5a1.4 1.4 0 0 0 1.4 1.2h13a1.4 1.4 0 0 0 1.4-1.2l.7-5" />
+      <path d="M9.8 18.6h4.4" />
+    </g>
+  </Icon>
+)
+
+/** Medals in hand, counted by the box: a box of them, standing on edge. */
+export const MedalsInHandIcon = () => (
+  <Icon>
+    <g stroke-width="1.75">
+      <path d="M3.83 12.5A5.5 2.8 -56 0 1 9.36 3.38A5.5 2.8 -56 0 1 6.71 12.5" />
+      <path d="M12.18 4.93A5.5 2.8 -56 0 1 10.25 12.5" />
+      <path d="M10.28 3.64L12.18 4.93" />
+      <path d="M11.95 4.77A5.5 2.8 -46 0 1 16.27 6.29A5.5 2.8 -46 0 1 10.64 12.5" />
+      <path d="M17.48 5.94A5.5 2.8 -46 0 1 14.97 12.5" />
+      <path d="M15.82 4.34L17.48 5.94" />
+      <path d="M17.5 5.96A5.2 2.6 -32 0 1 20.82 7.98A5.2 2.6 -32 0 1 15.57 12.5" />
+      <path d="M21.93 8.49A5.2 2.6 -32 0 1 20.18 12.5" />
+      <path d="M20.71 6.54L21.93 8.49" />
+      <path d="M2.8 12.5h18.4a.8.8 0 0 1 .8.8v1.4a.8.8 0 0 1-.8.8H2.8a.8.8 0 0 1-.8-.8v-1.4a.8.8 0 0 1 .8-.8z" />
+      <path d="M3.4 15.5l.7 5a1.4 1.4 0 0 0 1.4 1.2h13a1.4 1.4 0 0 0 1.4-1.2l.7-5" />
+      <path d="M9.8 18.6h4.4" />
+    </g>
   </Icon>
 )
 
@@ -231,7 +260,7 @@ export const AimIcon = () => (
 /** What is saved at the parlors: a safe, its dial and its handle apart. In finer strokes than the rest, having more to show in the same box. */
 export const SavingsIcon = () => (
   <Icon>
-    <g stroke-width="1.5">
+    <g stroke-width="1.75">
       <path d="M5.5 19.5v2M18.5 19.5v2" />
       <path d="M15.5 9v4" />
       <rect x="2" y="2.5" width="20" height="17" rx="2" />
@@ -244,7 +273,7 @@ export const SavingsIcon = () => (
 /** Two pachinko balls, each with its light. */
 export const BallsIcon = () => (
   <Icon>
-    <g stroke-width="1.5">
+    <g stroke-width="1.75">
       <path d="M5.36 15.49A2.9 2.9 0 0 1 7.85 12.88" />
       <path d="M10.81 17.11A2.9 2.9 0 0 1 9.79 18.21" />
       <path d="M12.86 8A2.9 2.9 0 0 1 15.34 5.38" />
@@ -258,7 +287,7 @@ export const BallsIcon = () => (
 /** Medals as they fall: two leaning, one lying. */
 export const MedalsIcon = () => (
   <Icon>
-    <g stroke-width="1.5">
+    <g stroke-width="1.75">
       <path d="M10.21 5.29A6.87 3.57 -53 0 1 1.94 16.26A6.87 3.57 -53 0 1 10.21 5.29" />
       <path d="M12.36 6.91A6.87 3.57 -53 0 1 11.08 14.55A6.87 3.57 -53 0 1 4.09 17.89" />
       <path d="M10.21 5.29L12.36 6.91" />
@@ -277,9 +306,9 @@ export const MedalsIcon = () => (
 /** The mark a new driver puts on a car. */
 export const BeginnerIcon = () => (
   <Icon>
-    <g stroke-width="1.5">
-      <path d="M12 7.5L6.2 2.3a1 1 0 0 0-1.7.7V14.6a2 2 0 0 0 .7 1.5L12 22l6.8-5.9a2 2 0 0 0 .7-1.5V3a1 1 0 0 0-1.7-.7z" />
-      <path d="M12 7.5V22" />
+    <g stroke-width="1.75">
+      <path d="M12 7.9L7.15 3.3a1 1 0 0 0-1.65.7V14.4a2 2 0 0 0 .7 1.5L12 21l5.8-5.1a2 2 0 0 0 .7-1.5V4a1 1 0 0 0-1.65-.7z" />
+      <path d="M12 7.9V21" />
     </g>
   </Icon>
 )
@@ -542,7 +571,7 @@ export const SearchIcon = () => (
 /** A breakdown: a table of one thing by another, headings along the top and the side, nothing where they meet. */
 export const BreakdownIcon = () => (
   <Icon>
-    <g stroke-width="1.5">
+    <g stroke-width="1.75">
       <path d="M8.5 8.5v-4.5a1.5 1.5 0 0 1 1.5-1.5h9.5a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-9.5a1.5 1.5 0 0 1 1.5-1.5z" />
       <path d="M8.5 8.5h13M8.5 8.5v13" />
       <path d="M15 8.5v13M8.5 15h13" />

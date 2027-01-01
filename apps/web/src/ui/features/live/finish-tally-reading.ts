@@ -1,4 +1,3 @@
-import type { TokenKind } from "../../../core/commodity/commodity"
 import { ZERO, isNegative, negate, parseDecimal, type Decimal } from "../../../core/decimal/decimal"
 import type { NumericField } from "../../../core/tally/tally"
 import { Err, Ok, type Result } from "../../../core/result/result"
@@ -37,12 +36,6 @@ export interface PlayedSoFar {
   readonly heldLikely: boolean
   readonly spinPerformance: number | undefined
   readonly realBorder: number | undefined
-}
-
-/** What the tokens in hand are called where they are typed, for each kind of token: those a play was begun with — brought from the play before — those handed between players, and those in hand as it finished, which are what it leaves. */
-export const IN_HAND_LABELS: Readonly<Record<TokenKind, { readonly carriedIn: string; readonly handed: string; readonly left: string }>> = {
-  ball: { carriedIn: "開始時の持ち玉", handed: "玉の受渡し", left: "持ち玉" },
-  medal: { carriedIn: "開始時の持ちメダル", handed: "メダルの受渡し", left: "持ちメダル" },
 }
 
 /** Which way tokens went between the person and other players over a play: handed in to them, or handed away. The count typed is how many, never signed. */

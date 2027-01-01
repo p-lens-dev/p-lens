@@ -6,7 +6,6 @@ import { tidyTyped } from "../../../core/text/tidy"
 import { seal } from "../../../mummer"
 import { Button } from "../../primitives/button"
 import { DetailButton } from "../../primitives/detail-button"
-import { BoxIcon } from "../../primitives/icons"
 import { TextField } from "../../primitives/text-field"
 import { amountText, tokenUnit } from "../../wording/numbers"
 
@@ -20,9 +19,10 @@ const countOf = (text: string): number | undefined => ((plain) => (COUNT.test(pl
  * where they are typed: the full boxes, how many one holds — opening on
  * what it held when last used at the parlor — and those loose beside them,
  * and what they come to, put into the field at a press that closes the
- * bubble. Boxes left empty are none, and so are loose tokens.
+ * bubble. Boxes left empty are none, and so are loose tokens. The button
+ * wears the `face` the play's game gives it.
  */
-export function BoxCount(props: { readonly kind: TokenKind; readonly perBox: number | undefined; readonly onCounted: (tokens: number, perBox: number) => void }): JSX.Element {
+export function BoxCount(props: { readonly kind: TokenKind; readonly face: JSX.Element; readonly perBox: number | undefined; readonly onCounted: (tokens: number, perBox: number) => void }): JSX.Element {
   const unit = (): string => tokenUnit(props.kind)
   const [boxes, setBoxes] = createSignal("")
   const [perBox, setPerBox] = createSignal(props.perBox === undefined ? "" : String(props.perBox))
@@ -34,7 +34,7 @@ export function BoxCount(props: { readonly kind: TokenKind; readonly perBox: num
     return each === undefined || each <= 0 || full === undefined || rest === undefined ? undefined : { boxes: full, perBox: each, loose: rest }
   }
   return (
-    <DetailButton label={" "} face={<BoxIcon />} says="箱で数える" marked={false} invalid={false} tone="semipro" placement="top-end" fitted>
+    <DetailButton label={" "} face={props.face} says="箱で数える" marked={false} invalid={false} tone="semipro" placement="top-end" fitted>
       {(close) => (
         <div class="flex w-56 flex-col gap-2">
           <div class="grid grid-cols-3 gap-2">

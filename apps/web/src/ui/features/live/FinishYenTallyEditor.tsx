@@ -14,6 +14,7 @@ import type { SubmitWords } from "./finish-tally-reading"
 import { createFinishYenTallyEditing } from "./finish-yen-tally-editing"
 import { heldIn, type FinishYenTallyForm } from "./finish-yen-tally-form"
 import { FinishTallyForm } from "./FinishTallyForm"
+import type { GameLook } from "./game-look"
 import type { WorthAt } from "./followed-worth"
 import type { ParlorChoice } from "./parlor-choice"
 import { seal } from "../../../mummer"
@@ -39,6 +40,7 @@ function Unfolding(props: { readonly children: JSX.Element }): JSX.Element {
  */
 export function FinishYenTallyEditor(props: {
   readonly initial: FinishYenTallyForm
+  readonly look: GameLook
   /** Whether the tokens in hand open on what is likely in hand rather than a count, which is said under them. */
   readonly heldLikely: boolean
   /** Whether the play opens with its outlay said by nobody, its value told from its games, which is said under the outlay until it is typed. */
@@ -77,6 +79,7 @@ export function FinishYenTallyEditor(props: {
     <FinishTallyForm
       editing={editing.tally}
       gameKind={props.gameKind}
+      look={props.look}
       parlor={props.parlor.chosen()?.identity}
       heldLikely={props.heldLikely}
       words={props.words}
@@ -93,8 +96,8 @@ export function FinishYenTallyEditor(props: {
             afterHand: (
               <div class="flex flex-col gap-2">
                 <div class="flex flex-col gap-1.5">
-                  <span class="text-xs font-bold tracking-wide text-text-secondary">{`持ち${tokenUnit(tokenKindOf(props.gameKind))}`}</span>
-                  <ToggleGroup value={editing.exchanged() ? "exchanged" : "carried"} onChange={(value: string | null) => value !== null && editing.setExchanged(value === "exchanged")} aria-label={`持ち${tokenUnit(tokenKindOf(props.gameKind))}`}>
+                  <span class="text-xs font-bold tracking-wide text-text-secondary">{props.look.left}</span>
+                  <ToggleGroup value={editing.exchanged() ? "exchanged" : "carried"} onChange={(value: string | null) => value !== null && editing.setExchanged(value === "exchanged")} aria-label={props.look.left}>
                     <ToggleGroupItem value="carried">持ち越す（簿外）</ToggleGroupItem>
                     <ToggleGroupItem value="exchanged">景品に交換した</ToggleGroupItem>
                   </ToggleGroup>

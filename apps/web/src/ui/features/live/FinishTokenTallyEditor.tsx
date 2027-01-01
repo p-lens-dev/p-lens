@@ -18,6 +18,7 @@ import { type FieldProblem, type FormField, type SubmitWords } from "./finish-ta
 import { FinishTallyForm, type FinishTallyEditing } from "./FinishTallyForm"
 import { pricesPlayedOn, readFinishTokenTallyForm, type FinishTokenTallyForm, type PlayedOnTerms } from "./finish-token-tally-form"
 import type { Spent } from "../../../core/play-log/finish"
+import type { GameLook } from "./game-look"
 import { createFollowedWorth, heldTyped, type WorthAt } from "./followed-worth"
 import { seal } from "../../../mummer"
 import { bookNameText, parlorNameText } from "../../wording/parlor"
@@ -41,6 +42,7 @@ export function FinishTokenTallyEditor(props: {
   /** What the form calls the parlor the play was at, the list's name for it: none where the parlor was chosen above it as the play was recorded. */
   readonly placeName: string | undefined
   readonly initial: FinishTokenTallyForm
+  readonly look: GameLook
   /** Whether the tokens in hand open on what is likely in hand rather than a count, which is said under them. */
   readonly heldLikely: boolean
   /** Whether the play opens with its outlay said by nobody, its value told from its games, which is said under the outlay until it is typed. */
@@ -166,6 +168,7 @@ export function FinishTokenTallyEditor(props: {
     <FinishTallyForm
       editing={editing}
       gameKind={props.at.gameKind}
+      look={props.look}
       parlor={props.at.parlor.identity}
       heldLikely={props.heldLikely}
       words={props.words}
@@ -176,7 +179,7 @@ export function FinishTokenTallyEditor(props: {
             <div>
               <p class="text-sm text-text-secondary">
                 {parlorNameText(seal.parlor(name()))}・{props.at.pool.tier}
-                {props.at.gameKind === "pachinko" ? "パチンコ" : "スロット"}
+                {props.look.game}
               </p>
               <Show when={name() !== props.at.parlor.name}>
                 <p class="text-xs text-text-muted">{bookNameText(seal.parlor(props.at.parlor.name))}</p>
