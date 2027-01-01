@@ -241,6 +241,49 @@ export const SavingsIcon = () => (
   </Icon>
 )
 
+/** Two pachinko balls, each with its light. */
+export const BallsIcon = () => (
+  <Icon>
+    <g stroke-width="1.5">
+      <path d="M5.36 15.49A2.9 2.9 0 0 1 7.85 12.88" />
+      <path d="M10.81 17.11A2.9 2.9 0 0 1 9.79 18.21" />
+      <path d="M12.86 8A2.9 2.9 0 0 1 15.34 5.38" />
+      <path d="M18.31 9.61A2.9 2.9 0 0 1 17.28 10.71" />
+      <circle cx="8.25" cy="15.75" r="5.3" />
+      <circle cx="15.75" cy="8.25" r="5.3" />
+    </g>
+  </Icon>
+)
+
+/** Medals as they fall: two leaning, one lying. */
+export const MedalsIcon = () => (
+  <Icon>
+    <g stroke-width="1.5">
+      <path d="M10.21 5.29A6.87 3.57 -53 0 1 1.94 16.26A6.87 3.57 -53 0 1 10.21 5.29" />
+      <path d="M12.36 6.91A6.87 3.57 -53 0 1 11.08 14.55A6.87 3.57 -53 0 1 4.09 17.89" />
+      <path d="M10.21 5.29L12.36 6.91" />
+      <path d="M1.94 16.26L4.09 17.89" />
+      <path d="M11.95 6.59A6.87 3.57 -42 0 1 16.56 9.42A6.87 3.57 -42 0 1 9.32 16.44" />
+      <path d="M17.99 8.77A6.87 3.57 -42 0 1 15.27 16.02A6.87 3.57 -42 0 1 7.78 17.96" />
+      <path d="M16.18 6.76L17.99 8.77" />
+      <path d="M7.54 17.7L7.78 17.96" />
+      <path d="M18.5 10.72A6.87 2.94 0 0 1 14.86 16.37" />
+      <path d="M22.95 16.17A6.87 2.94 0 0 1 11.45 18.35" />
+      <path d="M22.95 13.47L22.95 16.17" />
+    </g>
+  </Icon>
+)
+
+/** The mark a new driver puts on a car. */
+export const BeginnerIcon = () => (
+  <Icon>
+    <g stroke-width="1.5">
+      <path d="M12 7.5L6.2 2.3a1 1 0 0 0-1.7.7V14.6a2 2 0 0 0 .7 1.5L12 22l6.8-5.9a2 2 0 0 0 .7-1.5V3a1 1 0 0 0-1.7-.7z" />
+      <path d="M12 7.5V22" />
+    </g>
+  </Icon>
+)
+
 export const TalliesIcon = () => (
   <Icon>
     <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
@@ -496,12 +539,14 @@ export const SearchIcon = () => (
   </Icon>
 )
 
-/** A breakdown: results set out in rows of differing length, group by group. */
+/** A breakdown: a table of one thing by another, headings along the top and the side, nothing where they meet. */
 export const BreakdownIcon = () => (
   <Icon>
-    <path d="M4 6h16" />
-    <path d="M4 12h10" />
-    <path d="M4 18h13" />
+    <g stroke-width="1.5">
+      <path d="M8.5 8.5v-4.5a1.5 1.5 0 0 1 1.5-1.5h9.5a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-9.5a1.5 1.5 0 0 1 1.5-1.5z" />
+      <path d="M8.5 8.5h13M8.5 8.5v13" />
+      <path d="M15 8.5v13M8.5 15h13" />
+    </g>
   </Icon>
 )
 

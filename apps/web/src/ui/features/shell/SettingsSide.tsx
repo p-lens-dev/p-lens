@@ -1,7 +1,7 @@
 import { createResource, Show, type JSX } from "solid-js"
 import { SidePanel } from "solid-gathering-shell"
 
-import { BackupIcon, BooksIcon, ClosingIcon, ConsolidatedIcon, ExportIcon, FileIcon, ImportIcon, MaskIcon, NotepadIcon, PaletteIcon, PeopleIcon, PostboxIcon, RefreshIcon, TrashIcon } from "../../primitives/icons"
+import { BackupIcon, BeginnerIcon, BooksIcon, ClosingIcon, ConsolidatedIcon, ExportIcon, FileIcon, ImportIcon, MaskIcon, NotepadIcon, PaletteIcon, PeopleIcon, PostboxIcon, RefreshIcon, TrashIcon } from "../../primitives/icons"
 import { DOCUMENT_KINDS } from "../../../core/document/document"
 import { useApp } from "../../context"
 import { useMoves } from "../../navigation/moves"
@@ -166,7 +166,7 @@ export function SettingsSide(props: { readonly place: Place }): JSX.Element {
           {
             id: "first-touch",
             label: FIRST_TOUCH_RESET,
-            icon: <RefreshIcon />,
+            icon: <BeginnerIcon />,
             selected: props.place.kind === "settings-section" && props.place.section === "first-touch",
             onSelect: () => moves.go({ kind: "settings-section", section: "first-touch" }),
           },
