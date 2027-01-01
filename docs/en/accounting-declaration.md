@@ -1,7 +1,7 @@
 ---
 title: Appendix B — An Important Declaration on the Accounting
 lang: en
-version: "1.0.7"
+version: "1.0.8"
 enacted: "2026-12-31"
 translationOf: ja
 ---

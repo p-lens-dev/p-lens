@@ -1,7 +1,7 @@
 ---
 title: P-Lens Accounting Standards
 lang: en
-version: "1.0.7"
+version: "1.0.8"
 enacted: "2026-12-31"
 translationOf: ja
 ---
@@ -12,7 +12,7 @@ translationOf: ja
 
 Pレンズ遊技会計基準 (PLAS)
 
-- Edition: 1.0.7
+- Edition: 1.0.8
 - Enacted: 13 October 2026
 - Amended: 31 December 2026
 - Scope: P-Lens and those who use its accounting model
@@ -237,7 +237,7 @@ These Standards make that boundary clear.
 
 ### Article 14-3 (Merging and splitting books)
 
-1. Making several books into one (hereinafter "merging") and making one book into several (hereinafter "splitting") are not transactions. No closing entry, carrying-forward entry or other entry shall be made by reason of merging or splitting.
+1. Making several books into one (hereinafter "merging") and making one book into several (hereinafter "splitting") are not transactions. No closing entry, carrying-forward entry or other entry shall be made by reason of merging or splitting; provided, however, that a book parted by period shall state, as an opening balance, the savings there were before its first day. That opening balance shall not remain where the book is merged with the book it was parted from, or with the book of the period before it.
 
 2. What happened only once shall be treated as having happened only once, in however many books it is recorded. For this purpose, an entry for play and an entry concerning savings shall bear a mark by which it is identified.
 
@@ -347,10 +347,11 @@ An amendment of these Standards does not require a retrospective stocktaking of 
 - Edition 1.0.5, 30 December 2026: Article 16 amended, to allow the use of a library that reads and writes books in hledger's notation, and to state that hledger is taken as correct over what it answers; Q18 of Appendix A amended accordingly
 - Edition 1.0.6, 31 December 2026: Article 14-3 added, laying down how books are merged and split, and stating that a real count of savings is taken to be that of the end of its day; Q22 to Q25 added to Appendix A accordingly
 - Edition 1.0.7, 31 December 2026: a product's name in Articles 11 and 14, in Paragraph 4 of the Supplementary Provisions and in Q8 and Q9 of Appendix A replaced by a general one; no accounting treatment is changed
+- Edition 1.0.8, 1 January 2027: a proviso added to paragraph 1 of Article 14-3, stating that a book parted by period states its savings as an opening balance
 
 ---
 
-P-Lens Accounting Standards (PLAS), Edition 1.0.7, enacted 13 October 2026, amended 31 December 2026
+P-Lens Accounting Standards (PLAS), Edition 1.0.8, enacted 13 October 2026, amended 1 January 2027
 
 Enacted by: the P-Lens project
 
