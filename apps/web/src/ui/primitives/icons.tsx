@@ -228,10 +228,16 @@ export const AimIcon = () => (
   </Icon>
 )
 
-export const HoldingsIcon = () => (
+/** What is saved at the parlors: a safe, its dial and its handle apart. In finer strokes than the rest, having more to show in the same box. */
+export const SavingsIcon = () => (
   <Icon>
-    <circle cx="8" cy="15" r="5" />
-    <circle cx="16" cy="9" r="5" />
+    <g stroke-width="1.5">
+      <path d="M5.5 19.5v2M18.5 19.5v2" />
+      <path d="M15.5 9v4" />
+      <rect x="2" y="2.5" width="20" height="17" rx="2" />
+      <rect x="5.2" y="5.7" width="13.6" height="10.6" rx="1" />
+      <circle cx="10" cy="11" r="2.2" />
+    </g>
   </Icon>
 )
 

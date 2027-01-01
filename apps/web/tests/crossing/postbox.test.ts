@@ -236,7 +236,7 @@ describe("how long a posted tally was played", () => {
 describe("savings a posted tally moved", () => {
   const SAVINGS_AT = "資産:貯玉:パチンコ ネルフ 第3新東京店:4円"
 
-  const journalLines = async (device: Device): Promise<readonly string[]> => ((await device.files())["transactions/2026.journal"] ?? "").split("\n").map((line) => line.trim().replace(/\s+/g, " "))
+  const journalLines = async (device: Device): Promise<readonly string[]> => Object.entries(await device.files()).filter(([path]) => path.startsWith("transactions/")).flatMap(([, text]) => text.split("\n")).map((line) => line.trim().replace(/\s+/g, " "))
 
   test("are drawn from and put into the parlor's savings of the corner said, its pool opened, as one typed in by hand", async () => {
     const device = await oneDevice()

@@ -2,7 +2,7 @@ import type { JSX } from "solid-js"
 import { SidePanel } from "solid-gathering-shell"
 
 import { OVERALL } from "../../../core/report/breakdown"
-import { BreakdownIcon, HoldingsIcon } from "../../primitives/icons"
+import { BreakdownIcon, SavingsIcon } from "../../primitives/icons"
 import { useApp } from "../../context"
 import { useMoves } from "../../navigation/moves"
 import { consolidatedBooksOf, type Place } from "../../navigation/place"
@@ -28,7 +28,7 @@ export function ConsolidatedSide(props: { readonly place: Place }): JSX.Element 
           {
             id: "holdings",
             label: "貯玉・貯メダル",
-            icon: <HoldingsIcon />,
+            icon: <SavingsIcon />,
             selected: props.place.kind === "consolidated-holdings",
             onSelect: () => moves.go({ kind: "consolidated-holdings", bookIds: bookIds() }),
           },

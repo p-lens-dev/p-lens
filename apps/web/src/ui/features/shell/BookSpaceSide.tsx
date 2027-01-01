@@ -3,7 +3,7 @@ import { SidePanel } from "solid-gathering-shell"
 
 import type { BookId, ListedBook } from "../../../core/book/book"
 import { OVERALL } from "../../../core/report/breakdown"
-import { ActivityIcon, BreakdownIcon, FileIcon, HoldingsIcon, TalliesIcon, PlusIcon } from "../../primitives/icons"
+import { ActivityIcon, BreakdownIcon, FileIcon, SavingsIcon, TalliesIcon, PlusIcon } from "../../primitives/icons"
 import { useApp } from "../../context"
 import { useMoves } from "../../navigation/moves"
 import type { BookView, Place } from "../../navigation/place"
@@ -15,7 +15,7 @@ import { SideList, type SideListItem } from "./SideList"
 
 const VIEWS: readonly { readonly view: BookView; readonly label: string; readonly icon: () => JSX.Element }[] = [
   { view: "tallies", label: "収支", icon: TalliesIcon },
-  { view: "holdings", label: "貯玉・貯メダル", icon: HoldingsIcon },
+  { view: "holdings", label: "貯玉・貯メダル", icon: SavingsIcon },
   { view: "result-calendar", label: RESULT_CALENDAR, icon: ResultCalendarIcon },
   { view: "pasture", label: PASTURE, icon: PastureIcon },
   { view: "files", label: "生ファイル", icon: FileIcon },
