@@ -1,8 +1,6 @@
 import type { SettingLevelFigures } from "../../../core/pachislot/figures"
-import type { Stretch } from "../../../core/pachislot/fitting"
 import type { Formula, FormulaKind, SettingLevelShare } from "../../../core/pachislot/formula"
 import { gradeOf } from "../../../core/pachislot/measure"
-import type { HypothesisNameProblem } from "../../../core/pachislot/hypothesis"
 import type { Prior, StockSpreadKey } from "../../../core/pachislot/prior"
 import type { TakeBackRefusal } from "../../../core/pachislot/path"
 import type { CounterRefusal } from "../../../core/pachislot/reading"
@@ -39,50 +37,8 @@ const payoutRangeText = (figures: readonly SettingLevelFigures[]): string => {
   return lowest === highest ? payoutRateText(lowest) : `${payoutRateText(lowest)}〜${payoutRateText(highest)}`
 }
 
-/** What a formula or a hypothesis is headed by on a card of its own: the hypothesis's name, or its 機械割 where nobody named it. */
-export const formulaTitle = (formula: Pick<Formula, "figures" | "hypothesis">): string => formula.hypothesis?.name ?? formulaText(formula.figures)
-
-/** What the figures without any hypothesis go by where they stand beside the hypotheses'. */
-export const WITHOUT_HYPOTHESIS = "仮説なし（算出条件のまま）"
-
-/** The same, in a line with no room for more. */
-export const NO_HYPOTHESIS = "仮説なし"
-
-/** What stands in place of the hypotheses' figures where they are all one. */
-export const ALIKE_FROM_HERE = "ここからなら、どの仮説条件でも同じです。"
-
-/** What stands in place of the bars where a play tells nothing of which hypothesis is right. */
-export const TELLS_NOTHING = "この稼働では、どの仮説条件でも同じくらい起きやすいです。"
-
-/** What stands in place of a hypothesis's bar where the play could not have gone as it did by it. */
-export const COULD_NOT_HAVE_GONE_SO = "この通りには起きません"
-
-const stretchText = (stretch: Stretch): string => {
-  switch (stretch.type) {
-    case "won":
-      return `${stretch.from}Gから打って${stretch.to}Gで当たった`
-    case "left":
-      return `${stretch.from}Gから打って${stretch.to}Gまで当たらなかった`
-    case "several":
-      return "この稼働で当たった所と、当たらなかった所"
-  }
-}
-
-/** What the order of the hypotheses by a play rests on, and how little one play settles. */
-export const fittingText = (stretch: Stretch): string => `${stretchText(stretch)}${stretch.type === "several" ? "から" : "ことから"}比べています。1回だけでは決まりません。記録は端末の外に出ません。`
-
-/** Which formula a play's worth is worked out by, set beside its hypotheses: one of them by its name, or none. */
-export const weighedByText = (hypothesis: string | undefined): string =>
-  hypothesis === undefined ? "上の期待値は、仮説なしの算出条件だけの数字です。" : `上の期待値は、仮説条件「${hypothesis}」の数字です。`
-
-/** What a formula is, as a screen of its own is titled. */
-export const formulaNoun = (formula: Pick<Formula, "hypothesis">): string => (formula.hypothesis === undefined ? "算出条件" : "仮説条件")
-
-/** A pachislot formula as a box to choose one shows it: what its counter tells first, then its 機械割 — `判別力S・機械割97.8%〜114.3%` — or a hypothesis by its name. */
-export const formulaChoiceText = (formula: Formula): string =>
-  formula.hypothesis === undefined ? choiceText(formula) : (formula.hypothesis.name ?? `仮説条件・機械割${payoutRangeText(formula.figures)}`)
-
-const choiceText = (formula: Formula): string => `判別力${gradeOf(formula)}・機械割${payoutRangeText(formula.figures)}`
+/** A pachislot formula as a box to choose one shows it: what its counter tells first, then its 機械割 — `判別力S・機械割97.8%〜114.3%`. */
+export const formulaChoiceText = (formula: Formula): string => `判別力${gradeOf(formula)}・機械割${payoutRangeText(formula.figures)}`
 
 /** The same among its machine's, with its id where another says the same. */
 export const formulaChoiceAmong = (formula: Formula, among: readonly Formula[]): string => {
@@ -99,18 +55,6 @@ export const formulaDifferenceText = (formula: Formula, among: readonly Formula[
   const labelsOf = (each: Formula): readonly string[] => Object.values(each.basis.spec.components.label ?? {})
   const own = labelsOf(formula).filter((label) => among.some((other) => !labelsOf(other).includes(label)))
   return own.length === 0 ? "違い：なし（どれにもある項目だけ）" : `違い：${own.join("・")}`
-}
-
-/** What a hypothesis's name typed is wrong with, beside its field. */
-export const describeHypothesisNameProblem = (problem: HypothesisNameProblem): string => {
-  switch (problem.type) {
-    case "too-long":
-      return `「説」のほかに${problem.longest}文字までです。`
-    case "unreadable":
-      return "記号だけの名前は入れられません。"
-    case "link":
-      return "URLは入れられません。"
-  }
 }
 
 /** A 設定配分's shares, the levels it gives any: `設定1 60%・設定6 10%`. */

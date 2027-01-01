@@ -2,7 +2,6 @@ import type { ConditionsDto, NormalizedSpecDto, SpecDto } from "@p-lens/contract
 
 import type { MachineId } from "../machine/machine"
 import type { SettingLevelFigures } from "./figures"
-import type { Hypothesis } from "./hypothesis"
 
 export type FormulaId = string & { readonly __brand: "FormulaId" }
 export type SettingDistributionId = string & { readonly __brand: "SettingDistributionId" }
@@ -54,8 +53,6 @@ export type Formula = {
   readonly machineId: MachineId
   readonly figures: readonly SettingLevelFigures[]
   readonly derivedFrom: FormulaId | undefined
-  /** What it is a hypothesis of; none where it is a formula in its own right. */
-  readonly hypothesis: Hypothesis | undefined
   /** 検算なし: kept as its maker's device solved it, its 解析値 too heavy for the shared catalog to check. */
   readonly unchecked: boolean
   readonly createdAt: string

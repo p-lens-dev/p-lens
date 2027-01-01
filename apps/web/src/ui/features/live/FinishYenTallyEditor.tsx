@@ -57,8 +57,6 @@ export function FinishYenTallyEditor(props: {
   readonly words: SubmitWords
   /** What the play comes to finished as said above the form, asked again as what is typed here changes. */
   readonly worthAt: Accessor<WorthAt>
-  /** What the play says beyond its figures, drawn at the form's end. */
-  readonly reading: JSX.Element
   /** Given the tokens in hand as the play finished, where it is counted by them. */
   readonly submit: (tally: YenTally, held: number | undefined, spent: Spent) => Promise<Outcome<unknown>>
   /** Told the tokens in hand as the play finished, where it was counted by them. */
@@ -83,7 +81,6 @@ export function FinishYenTallyEditor(props: {
       parlor={props.parlor.chosen()?.identity}
       heldLikely={props.heldLikely}
       words={props.words}
-      reading={props.reading}
       outlayBeside={
         <Show when={editing.rented()} keyed fallback={<Show when={props.outlayLikely && editing.outlayUntyped()}><span class="text-xs text-text-muted">{VALUE_FROM_GAMES}</span></Show>}>
           {(rented) => <span class="text-xs text-text-muted">貸{tokenUnit(tokenKindOf(props.gameKind))} {formatTokens(seal.play(rented), tokenKindOf(props.gameKind))}</span>}

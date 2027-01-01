@@ -8,7 +8,6 @@ import type { ProbabilityDto } from "@p-lens/contracts/pachinko"
 import type * as PachislotContract from "@p-lens/contracts/pachislot"
 
 import type {
-  CarriedHypothesis,
   CatalogTarget,
   GameKind,
   MachineEntry,
@@ -65,7 +64,6 @@ export const pachislotFormulaOf = (dto: PachislotContract.FormulaDto): Pachislot
     machineId: dto.machineId as MachineId,
     figures: dto.figures.map((figures) => settingLevelFiguresOf(figures, labels)),
     derivedFrom: dto.derivedFrom as Pachislot.FormulaId | undefined,
-    hypothesis: dto.hypothesis === undefined ? undefined : { of: dto.hypothesis.of as Pachislot.FormulaId, name: dto.hypothesis.name },
     unchecked: dto.unchecked === true,
     createdAt: dto.createdAt,
   }
@@ -158,7 +156,6 @@ export const entryOf = (detail: MachineDetailDto): MachineEntry => {
     gameKind: "pachislot",
     machine,
     formulas: pachislot.formulas.map((dto) => listingOf(pachislotFormulaOf(dto), dto.standing)),
-    hypotheses: (pachislot.hypotheses ?? []).map((dto) => listingOf(pachislotFormulaOf(dto), dto.standing)),
     distributions: pachislot.distributions.map((dto) => listingOf(distributionOf(dto), dto.standing)),
     contributors: pachislot.contributors ?? [],
   }
@@ -189,10 +186,8 @@ export const pachinkoFormulaDto = (formula: NewPachinkoFormula): PachinkoContrac
   ...(formula.contributorName === undefined ? {} : { contributorName: formula.contributorName }),
 })
 
-const hypothesisDto = (hypothesis: Pachislot.Hypothesis): PachislotContract.HypothesisDto => ({ of: hypothesis.of, ...(hypothesis.name === undefined ? {} : { name: hypothesis.name }) })
-
-/** How a pachislot formula was made and its figures, as they are sent: with the normalised spec this device made where the shared catalog found its 解析値 too heavy to solve. */
-const solvedDto = (formula: Pick<NewPachislotFormula, "kind" | "figures" | "basis">, onDevice: boolean): Pick<PachislotContract.NewFormulaDto, "kind" | "figures" | "basis"> => ({
+/** A pachislot formula as it is sent: with the normalised spec this device made where the shared catalog found its 解析値 too heavy to solve. */
+export const pachislotFormulaDto = (formula: NewPachislotFormula, onDevice: boolean): PachislotContract.NewFormulaDto => ({
   kind: formula.kind,
   figures: formula.figures.map((figures) => ({
     settingLevel: figures.settingLevel,
@@ -202,20 +197,8 @@ const solvedDto = (formula: Pick<NewPachislotFormula, "kind" | "figures" | "basi
     ...(figures.at === undefined ? {} : { at: figures.at }),
   })),
   basis: { spec: formula.basis.spec, conditions: formula.basis.conditions, ...(onDevice ? { normalized: formula.basis.normalized } : {}) },
-})
-
-export const pachislotFormulaDto = (formula: NewPachislotFormula, onDevice: boolean): PachislotContract.NewFormulaDto => ({
-  ...solvedDto(formula, onDevice),
-  ...(formula.hypothesis === undefined ? {} : { hypothesis: hypothesisDto(formula.hypothesis) }),
   ...(formula.derivedFrom === undefined ? {} : { derivedFrom: formula.derivedFrom }),
   ...(formula.contributorName === undefined ? {} : { contributorName: formula.contributorName }),
-})
-
-/** A hypothesis coming over to a new formula, as it is sent with it. */
-export const carriedHypothesisDto = (hypothesis: CarriedHypothesis, onDevice: boolean): PachislotContract.CarriedHypothesisDto => ({
-  ...solvedDto(hypothesis, onDevice),
-  derivedFrom: hypothesis.derivedFrom,
-  ...(hypothesis.name === undefined ? {} : { name: hypothesis.name }),
 })
 
 export const distributionDto = (distribution: NewSettingDistribution): PachislotContract.NewSettingDistributionDto => ({
@@ -233,8 +216,8 @@ export interface Located {
 export const locate = (machines: readonly MachineDetailDto[], target: CatalogTarget): Located | undefined => {
   const found = machines.flatMap((detail): readonly Located[] => {
     if (target.type === "formula") {
-      const formulas: readonly { readonly id: string }[] = [...detail.formulas, ...("hypotheses" in detail ? (detail.hypotheses ?? []) : [])]
-      return formulas.some((each) => each.id === target.id) ? [{ machineId: detail.machine.id }] : []
+      const formula = (detail.formulas as readonly { readonly id: string; readonly kind: string }[]).find((each) => each.id === target.id)
+      return formula === undefined ? [] : [{ machineId: detail.machine.id }]
     }
     const distributions = detail.machine.gameKind === "pachislot" ? (detail as Extract<MachineDetailDto, { readonly distributions: readonly PachislotContract.SettingDistributionDto[] }>).distributions : []
     return distributions.some((each) => each.id === target.id) ? [{ machineId: detail.machine.id }] : []

@@ -51,7 +51,6 @@ import { AtCounting, AtFigures, AtReadingComposer, createAtReading } from "./AtP
 import { awaitsAtResult } from "./at-result-form"
 import { CornerTerms } from "./CornerTerms"
 import { createNoticeBoard, NoticeStack, type Post } from "./NoticeBoard"
-import { createHuntSpread, HuntSpread } from "../HuntSpread"
 import { OutlookPanel } from "./OutlookPanel"
 import { StepReviser, type RevisedStep } from "./StepReviser"
 import { Timeline } from "./Timeline"
@@ -275,11 +274,7 @@ function Outlook(props: { readonly draft: PachislotDraft; readonly weighing: Wei
     () => ({ weighing: props.weighing, ordered: props.ordered, terms: props.draft.venue.terms }),
     (source) => weighPlay(app.services.pachislot, source.weighing, source.ordered, source.terms),
   )
-  const spread = createHuntSpread(
-    () => ({ weighing: props.weighing, ordered: props.ordered, terms: props.draft.venue.terms }),
-    () => !outlook.loading,
-  )
-  return <Loaded outcome={outlook()}>{(found) => <OutlookPanel outlook={found} prior={priorName(props.weighing.prior)} spread={<HuntSpread state={spread} current={props.weighing.formula.id} priced={found.priced} />} />}</Loaded>
+  return <Loaded outcome={outlook()}>{(found) => <OutlookPanel outlook={found} prior={priorName(props.weighing.prior)} />}</Loaded>
 }
 
 const orderedOf = (draft: PlayDraft) => {

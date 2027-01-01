@@ -1634,8 +1634,8 @@ decides the shape of all hung on it (`core/catalog`).
   against the quotas (`Catalog.quota`, never kept) and says it above the
   button — how many more today, and from when the next if not now. A
   formula the shared catalog did not take, whatever the reason, is kept on
-  the device with what it was for (`core/catalog/draft`, one a game and one for
-  a hypothesis, in the preferences): the formula as it was sent and a new machine as it was
+  the device with what it was for (`core/catalog/draft`, one a game, in the
+  preferences): the formula as it was sent and a new machine as it was
   typed. The editor offers it back the next time it opens, and it is let go
   of when a formula is sent or the person throws it away. Its basis is the
   spec, not the form, so a draft outlives a change to the form.
@@ -1685,61 +1685,6 @@ only the primitives, the core and the application.
   `MissingComponent`, `ConflictingComponents`, `StrayComponent`,
   `PartOfNonBonus` — and a component table the engine does not know is
   refused by its name rather than misread.
-- **A hypothesis is a formula, hung on another.** A 仮説条件 guesses at a
-  machine's formula otherwise: a zone nobody published, a rate thought
-  higher. It is kept as any formula is — whole, solved, immutable, with
-  marks of its own — and says besides which formula of its machine it is of
-  and what it is called (`hypothesis`: `of`, `name`). It hangs one deep:
-  one begun from another hypothesis is of the same formula, and says the
-  other by `derivedFrom`, which one begun from the formula leaves out. What
-  it guesses otherwise is never stored; it is read by setting the two side
-  by side (`differs`). The catalog serves hypotheses beside a machine's
-  formulas, not among them (`hypotheses`), so that ranking, counting and an
-  app from before them know nothing of them; whatever looks one up by its
-  id looks in both (`playable`), and only a person's choice or favourite
-  opens a play with one (`selectFormula`). The person making one is asked
-  only for what they think is otherwise, and never which formula to begin
-  from: it is the best ranked (`HypothesisEditorView`, `hypothesis-form`).
-  On the machine's screen each formula has its own under it (`hangingOn`),
-  a line each saying only what it guesses otherwise (`guessesOf`): the four
-  best by their marks alone (`hypothesisMeasure`), and all of them on a
-  screen of their own (`HypothesesView`). One whose formula is listed no
-  more hangs under the best. Only the best formula is open there; the
-  others are folded.
-- **Nobody chose, and the middle hypothesis weighs the play.** Where three
-  or more of the hypotheses shown under a machine's best formula stand, none
-  refuted more than verified (`contendingIn`), a play is weighed by the one
-  least far from all the others (`middleOf`), measured by what playing on is
-  worth seat by seat (`createMiddleFinder`): one of them, never a mean of
-  them, which nobody guessed. Of two neither lies between, and the formula
-  stands. A choice by hand and a favourite come first (`selectFormula`). It
-  is the machine's own — in medals, at no parlor's terms — and each outline
-  is worked out once a session, a heavy machine's taking seconds. How far a
-  play's worth goes by which is right is drawn under it (`HuntSpread`,
-  `huntBeside`), after the play's own figures and holding none of them up.
-- **A hypothesis comes over to a new formula solved anew, and with no mark.**
-  Whoever registers a new formula of a machine chooses, at its form's end,
-  which of the hypotheses shown under the earlier one come with it. What
-  each guesses otherwise than its own formula, and nothing else, is laid
-  over the new one (`carriedOver`), spot by spot — an entity, what a
-  component says of it, a zone, a resource. Where the analysis changed the
-  same spot to something else the two clash, and it comes only once the
-  person lets the analysis stand there; its name, which said what it
-  guessed, is then dropped. What comes over is a new hypothesis that says
-  which it was by `derivedFrom`; the old one stays where it hangs, its marks
-  with it. The formula and what comes with it are one request (`carried`),
-  one registration against the quota, and stored all or none, at most
-  `HYPOTHESES_CARRIED`. A formula is the same as another only among
-  formulas: one the analysis proves right is not refused for having been
-  guessed first.
-- **A play is set against the hypotheses, and stays on the device.** The
-  engine tells how likely what was seen was beside the setting levels
-  (`logEvidence`), which says something only between formulas over one same
-  play, so one that reads something else of it is left out
-  (`evidenceBeside`). As a play is recorded each hypothesis is drawn by how
-  near the likeliest it comes (`FittingHypotheses`), the formula without one
-  among them; a play that won nothing tells as one that did. Nothing there is
-  pressed, kept or sent.
 - **What is watched over a bonus or a moment is a watch and its cues.** A
   `moment` is something a player counts by hand that is no regular game's
   outcome — a CZ inside the AT, a CZ missed, an AT's end, a meter run down —
@@ -4097,7 +4042,6 @@ is not written out here a second time.
 | 期待値 | theoretical value |
 | 手入力の収支 | a `YenTally` typed in by hand |
 | 算出条件 / 計算根拠 / 期待値基礎値 | formula / grounds / basis |
-| 仮説条件 | hypothesis (`Hypothesis`, `Formula.hypothesis`): a pachislot formula hung on another of its machine, guessing at it otherwise; named 「…説」 where it is named |
 | 解析値（パチスロの期待値基礎値） | basis (a pachislot formula's world) |
 | 設定 / 設定配分 | setting level (`SettingLevel`, `settingLevels`) / setting distribution, the prior |
 | 小役 / ボーナス / リプレイ / 単独・重複 | small win (role) / bonus / replay / parts of a bonus (`partOf`) |

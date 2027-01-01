@@ -4,7 +4,6 @@ import { type FormulaListing, type MyMarks } from "../../../../core/formula/stan
 import { discriminationOf } from "../../../../core/pachislot/discrimination"
 import { combinedTellsMore } from "../../../../core/pachislot/figures"
 import type { Formula, SettingDistribution } from "../../../../core/pachislot/formula"
-import { Button } from "../../../primitives/button"
 import { HeartIcon, QuestionIcon } from "../../../primitives/icons"
 import { formulaIdLabel } from "../../../wording/catalog"
 import { discriminationText, formulaText, oddsText, payoutRateText, sharesText, UNCHECKED } from "../../../wording/pachislot/formula"
@@ -32,25 +31,14 @@ function Standing(props: {
   readonly mine: MyMarks
   readonly favorite: boolean
   readonly verifiable: boolean
-  /** Whether one of its hypotheses is used in its place where nobody chooses: it is then taken as itself, without them. */
-  readonly passedOver?: boolean
   readonly onUse: () => void
 }): JSX.Element {
   return (
     <footer class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-      <Counts standing={props.listing.standing} mine={props.mine} favorite={props.favorite} verifiable={props.verifiable} favoritesShown />
-      <Show
-        when={props.passedOver === true}
-        fallback={
-          <button type="button" onClick={() => props.onUse()} class="ml-auto shrink-0 whitespace-nowrap rounded bg-amateur px-3 py-1 text-sm font-medium text-on-amateur hover:bg-amateur-hover">
-            これを使う
-          </button>
-        }
-      >
-        <Button variant="outline" size="small" class="ml-auto shrink-0" onClick={() => props.onUse()}>
-          仮説なしで使う
-        </Button>
-      </Show>
+      <Counts standing={props.listing.standing} mine={props.mine} favorite={props.favorite} verifiable={props.verifiable} />
+      <button type="button" onClick={() => props.onUse()} class="ml-auto shrink-0 whitespace-nowrap rounded bg-amateur px-3 py-1 text-sm font-medium text-on-amateur hover:bg-amateur-hover">
+        これを使う
+      </button>
     </footer>
   )
 }
@@ -60,7 +48,7 @@ function Standing(props: {
  * to the highest, which is its name, its id under it, its 判別力 — what it
  * ranks by first — each level's rate and odds — its 合算 where that says
  * more than its bonuses, else each bonus's, a CZ's beside an AT's — and
- * what people have done with it; and under all that its hypotheses.
+ * what people have done with it.
  */
 export function FormulaCard(props: {
   readonly listing: FormulaListing<Formula>
@@ -68,9 +56,6 @@ export function FormulaCard(props: {
   readonly favorite: boolean
   /** What this member has done with it, as their own books say. */
   readonly mine: MyMarks
-  readonly passedOver: boolean
-  /** The hypotheses hung under it, none where it has none. */
-  readonly hypotheses: JSX.Element
   readonly onHelp: () => void
   readonly onToggleFavorite: () => void
   readonly onUse: () => void
@@ -114,8 +99,7 @@ export function FormulaCard(props: {
           )}
         </Index>
       </ul>
-      <Standing listing={props.listing} mine={props.mine} favorite={props.favorite} verifiable passedOver={props.passedOver} onUse={props.onUse} />
-      {props.hypotheses}
+      <Standing listing={props.listing} mine={props.mine} favorite={props.favorite} verifiable onUse={props.onUse} />
     </article>
   )
 }

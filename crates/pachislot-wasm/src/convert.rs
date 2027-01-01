@@ -1856,7 +1856,6 @@ pub fn posterior_dto(posterior: &Posterior) -> PosteriorDto {
                 probability: *probability,
             })
             .collect(),
-        log_evidence: posterior.log_evidence,
     }
 }
 

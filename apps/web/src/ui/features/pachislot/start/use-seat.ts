@@ -2,11 +2,12 @@ import { createMemo, createResource, type Accessor } from "solid-js"
 
 import { loadMachine } from "../../../../application/pachislot/formulas"
 import type { PachislotMachineDetail } from "../../../../core/catalog/catalog"
+import { autoSelect, selectById, type Selection } from "../../../../core/formula/standing"
 import { atToBonusOf, counterIsSinceTrigger, type AtToBonus } from "../../../../core/pachislot/at-counter"
-import { distributionMeasure } from "../../../../core/pachislot/measure"
+import { distributionMeasure, measure } from "../../../../core/pachislot/measure"
+import type { Formula } from "../../../../core/pachislot/formula"
 import { atModesOf, type AtMode } from "../../../../core/pachislot/at-modes"
 import { selectPrior, type PriorSelection } from "../../../../core/pachislot/prior"
-import { playable, selectFormula, type Choice } from "../../../../core/pachislot/selecting"
 import { snapshotOf } from "../../../../core/pachislot/snapshot"
 import { counterBonusesOf, type Countable, type Weighing } from "../../../../core/pachislot/weighing"
 import type { Checkpoint } from "../../../../core/play-log/checkpoint"
@@ -14,15 +15,12 @@ import type { Result } from "../../../../core/result/result"
 import { useApp } from "../../../context"
 import { useBookFavorites } from "../../live/book-favorites"
 import { useStartForm } from "../../live/start-form"
-import { useMiddle } from "../use-middle"
 import { readSeat, seatLineOf, type Seat, type SeatForm, type SeatProblem } from "./seat-form"
 
 /** What the pachislot start form has come to for a machine from the catalog: what it is weighed by, and the seat's counter as read. */
 export interface SeatState {
   readonly detail: Accessor<PachislotMachineDetail | undefined>
-  readonly formulaSelection: Accessor<Choice | undefined>
-  /** Whether the machine's formula waits on which of its hypotheses is the middle one. */
-  readonly finding: Accessor<boolean>
+  readonly formulaSelection: Accessor<Selection<Formula> | undefined>
   readonly priorSelection: Accessor<PriorSelection | undefined>
   readonly weighing: Accessor<Weighing | undefined>
   readonly counterBonuses: Accessor<readonly Countable[]>
@@ -68,17 +66,13 @@ export const useSeat = (): SeatState => {
   const favorites = useBookFavorites()
   const chosenFormula = createMemo(() => start.form().pachislot.formulaId)
   const chosenPrior = createMemo(() => start.form().pachislot.prior)
-  const middle = useMiddle(detail)
-  const formulaSelection = createMemo((): Choice | undefined => {
+  const formulaSelection = createMemo((): Selection<Formula> | undefined => {
     const found = detail()
     const chosen = chosenFormula()
-    const kept = found === undefined ? undefined : favorites.keptAmong(playable(found).map((listing) => listing.formula.id))
+    const kept = found === undefined ? undefined : favorites.keptAmong(found.formulas.map((listing) => listing.formula.id))
     if (found === undefined || kept === undefined) return undefined
-    const between = middle()
-    const selected = selectFormula(found, chosen, kept, between.type === "found" ? between.id : undefined)
-    return selected?.by === "ranking" && between.type === "finding" ? undefined : selected
+    return (chosen === undefined ? undefined : selectById(found.formulas, chosen)) ?? autoSelect(found.formulas, measure, kept)
   })
-  const finding = (): boolean => middle().type === "finding" && formulaSelection() === undefined
   const priorSelection = createMemo((): PriorSelection | undefined => {
     const found = detail()
     const kept = found === undefined ? undefined : favorites.keptAmong(found.distributions.map((listing) => listing.formula.id))
@@ -117,5 +111,5 @@ export const useSeat = (): SeatState => {
     const read = seat()
     return read.ok ? seatLineOf(weighing()?.formula.normalized, read.value, start.form().pachislot.seatSettingChange, at) : undefined
   }
-  return { detail, formulaSelection, finding, priorSelection, weighing, counterBonuses, seat, atMachine, atToBonus, counterIsSinceTrigger: sinceTrigger, modes, firstLine }
+  return { detail, formulaSelection, priorSelection, weighing, counterBonuses, seat, atMachine, atToBonus, counterIsSinceTrigger: sinceTrigger, modes, firstLine }
 }

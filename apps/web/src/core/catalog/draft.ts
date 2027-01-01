@@ -22,16 +22,8 @@ export interface FormulaDraft {
   readonly formula: NewFormula
 }
 
-/** What a key's kept draft comes to: none written, one that reads, or one written that does not read. */
+/** What a game's kept draft comes to: none written, one that reads, or one written that does not read. */
 export type KeptFormulaDraft = { readonly type: "none" } | { readonly type: "kept"; readonly draft: FormulaDraft } | { readonly type: "unreadable" }
-
-/** What a draft is kept as: one a game, and one for a pachislot hypothesis, made on a screen of its own. */
-export type DraftKey = GameKind | "pachislot-hypothesis"
-
-const isHypothesis = (formula: NewFormula): boolean => formula.gameKind === "pachislot" && formula.formula.hypothesis !== undefined
-
-/** What a formula not taken is kept as. */
-export const draftKeyOf = (formula: NewFormula): DraftKey => (isHypothesis(formula) ? "pachislot-hypothesis" : formula.gameKind)
 
 /** The shape a draft is written in; one written in another does not read. */
 const DRAFT_VERSION = 1
@@ -56,16 +48,16 @@ const isTarget = (value: unknown): value is DraftTarget =>
     (value["type"] === "new" && isRecord(value["machine"]) && MACHINE_FIELDS.every((field) => typeof (value["machine"] as Readonly<Record<string, unknown>>)[field] === "string")))
 
 /**
- * A key's draft read back: none where nothing is written, and one that
- * does not read where what is written is in another shape, another key's,
+ * A game's draft read back: none where nothing is written, and one that
+ * does not read where what is written is in another shape, another game's,
  * or for no machine it can name. The formula's basis is not checked here —
  * the engine refuses one it cannot read when the form is filled from it.
  */
-export const readDraft = (written: string | undefined, key: DraftKey): KeptFormulaDraft => {
+export const readDraft = (written: string | undefined, gameKind: GameKind): KeptFormulaDraft => {
   if (written === undefined) return { type: "none" }
   const read = parsed(written)
   if (!isRecord(read) || read["v"] !== DRAFT_VERSION) return { type: "unreadable" }
   const { target, formula } = read
-  if (!isTarget(target) || !isRecord(formula) || !isRecord(formula["formula"]) || draftKeyOf(formula as unknown as NewFormula) !== key) return { type: "unreadable" }
+  if (!isTarget(target) || !isRecord(formula) || formula["gameKind"] !== gameKind || !isRecord(formula["formula"])) return { type: "unreadable" }
   return { type: "kept", draft: { target, formula } as unknown as FormulaDraft }
 }

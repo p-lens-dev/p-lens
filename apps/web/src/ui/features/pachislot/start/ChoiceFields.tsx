@@ -1,11 +1,11 @@
 import { Show, type JSX } from "solid-js"
 
-import type { FormulaId } from "../../../../core/pachislot/formula"
+import type { Selection } from "../../../../core/formula/standing"
+import type { Formula, FormulaId } from "../../../../core/pachislot/formula"
 import type { ChosenPrior, PriorSelection } from "../../../../core/pachislot/prior"
-import { playable, type Choice } from "../../../../core/pachislot/selecting"
 import type { PachislotMachineDetail } from "../../../../core/catalog/catalog"
-import { HeartIcon, MedalIcon, MiddleIcon, PointerIcon, QuestionIcon } from "../../../primitives/icons"
-import { redRing, type Nudge } from "../../../primitives/nudge"
+import { HeartIcon, MedalIcon, PointerIcon, QuestionIcon } from "../../../primitives/icons"
+import { createNudge, redRing } from "../../../primitives/nudge"
 import { HintedIconButton } from "../../../primitives/popover"
 import { Select, type SelectOption } from "../../../primitives/select"
 import { useMoves } from "../../../navigation/moves"
@@ -14,12 +14,11 @@ import { KindMark } from "../formulas/KindMark"
 import { distributionMeasure } from "../../../../core/pachislot/measure"
 import { chosenPriorOf, priorOptions, priorValue } from "../prior-choice"
 
-type Reason = Choice["by"] | PriorSelection["by"]
+type Reason = Selection<Formula>["by"] | PriorSelection["by"]
 
 const REASONS: Readonly<Record<Exclude<Reason, "default">, { readonly icon: () => JSX.Element; readonly label: string }>> = {
   favorite: { icon: () => <HeartIcon filled />, label: "お気に入りから選ばれました" },
   ranking: { icon: () => <MedalIcon />, label: "検証とイチオシの順位で選ばれました" },
-  middle: { icon: () => <MiddleIcon />, label: "仮説条件のうち、いちばん平均的なものが選ばれました" },
   person: { icon: () => <PointerIcon />, label: "自分で選びました" },
 }
 
@@ -43,8 +42,7 @@ export function ChoiceReason(props: { readonly by: Reason }): JSX.Element {
 
 /**
  * The formula a pachislot play will be weighed against, beside its machine:
- * chosen for you — your favourite, the middle of its hypotheses, or else the
- * best ranked — with an icon
+ * chosen for you — your favourite, or else the best ranked — with an icon
  * saying which, or chosen by hand on the machine's page, which pressing it
  * opens: the machine's formulas side by side, one of them taken with
  * 「これを使う」. The question mark opens the one chosen. Before a machine
@@ -55,26 +53,23 @@ export function ChoiceReason(props: { readonly by: Reason }): JSX.Element {
 export function FormulaPicker(props: {
   readonly detail: PachislotMachineDetail | undefined
   readonly machineChosen: boolean
-  readonly selection: Choice | undefined
-  /** Whether which hypothesis is the middle one is still being worked out, and nothing is chosen until it is. */
-  readonly finding: boolean
-  /** The field's own nudge, for a press on it, or on starting the play, while nothing is chosen yet. */
-  readonly nudge: Nudge
+  readonly selection: Selection<Formula> | undefined
   /** Opens the machine's page, where its formulas are chosen from. */
   readonly onOpenMachine: (machineId: string) => void
   readonly onWaitingOnMachine: () => void
 }): JSX.Element {
   const moves = useMoves()
+  const empty = createNudge()
   const press = (): void => {
     if (!props.machineChosen) props.onWaitingOnMachine()
-    else if (props.detail === undefined) props.nudge.nudge()
+    else if (props.detail === undefined) empty.nudge()
     else props.onOpenMachine(props.detail.machine.id)
   }
-  const waitingText = (): string => (props.finding ? "仮説条件を計算中" : props.machineChosen ? "算出条件を選ぶ" : "先に機種を選んでください")
-  const nameOf = (chosen: Choice): string =>
+  const waitingText = (): string => (props.machineChosen ? "算出条件を選ぶ" : "先に機種を選んでください")
+  const nameOf = (chosen: Selection<Formula>): string =>
     formulaChoiceAmong(
       chosen.listing.formula,
-      (props.detail === undefined ? [] : playable(props.detail)).map((listing) => listing.formula),
+      (props.detail?.formulas ?? []).map((listing) => listing.formula),
     )
   const open = (formulaId: FormulaId): void => {
     if (props.detail !== undefined) moves.go({ kind: "pachislot-formula", machineId: props.detail.machine.id, formulaId })
@@ -94,10 +89,10 @@ export function FormulaPicker(props: {
         <button
           type="button"
           aria-labelledby="pachislot-formula-field-label"
-          aria-invalid={props.nudge.red()}
+          aria-invalid={empty.red()}
           onClick={press}
-          onFocus={props.nudge.settle}
-          classList={redRing(props.nudge.red())}
+          onFocus={empty.settle}
+          classList={redRing(empty.red())}
           class="flex h-10 items-center justify-between gap-2 rounded-[3px] bg-surface-input px-3 text-left focus:outline-2 focus:outline-offset-0 focus:outline-focus-ring"
         >
           <Show when={props.selection} keyed fallback={<span class="truncate text-text-placeholder">{waitingText()}</span>}>

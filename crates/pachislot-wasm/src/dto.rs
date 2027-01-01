@@ -999,7 +999,6 @@ pub struct WeightDto {
 #[serde(rename_all = "camelCase")]
 pub struct PosteriorDto {
     pub setting_levels: Vec<WeightDto>,
-    pub log_evidence: f64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]

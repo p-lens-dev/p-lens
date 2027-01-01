@@ -59,7 +59,6 @@ export function Start(props: {
   /** What the parlor field holds, chosen or only typed: a name typed that chose no parlor stops the play starting. */
   const [parlorTyped, setParlorTyped] = createSignal("")
   const machineNudge = createNudge()
-  const formulaNudge = createNudge()
   const termsNudge = createNudge()
   const seatNudge = createNudge()
   const seat = useSeat()
@@ -113,10 +112,9 @@ export function Start(props: {
   const nudgeWhatIsMissing = (): boolean => {
     const seatUnread = !seat.seat().ok
     if (machineMissing()) machineNudge.nudge()
-    if (seat.finding()) formulaNudge.nudge()
     if (termsProblems().length > 0) termsNudge.nudge()
     if (seatUnread) seatNudge.nudge()
-    return holdsTypedOnly(parlorTyped(), chosenParlorText(chosenParlor()?.name)) || machineMissing() || seat.finding() || termsProblems().length > 0 || seatUnread || textProblems().some((problem) => problem !== undefined)
+    return holdsTypedOnly(parlorTyped(), chosenParlorText(chosenParlor()?.name)) || machineMissing() || termsProblems().length > 0 || seatUnread || textProblems().some((problem) => problem !== undefined)
   }
 
   /** The formula and the 設定配分 the play starts with each count one more use. */
@@ -213,8 +211,6 @@ export function Start(props: {
             detail={seat.detail()}
             machineChosen={!machineMissing()}
             selection={seat.formulaSelection()}
-            finding={seat.finding()}
-            nudge={formulaNudge}
             onOpenMachine={(machineId) => moves.go({ kind: "pachislot-machine", machineId })}
             onWaitingOnMachine={machineNudge.nudge}
           />

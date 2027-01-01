@@ -6,10 +6,9 @@ import type {
 } from "@p-lens/contracts/pachislot"
 
 import { figuresFromAnalysis, type SettingLevelFigures } from "../../core/pachislot/figures"
-import type { CarriedHypothesis, NewMachine, NewPachislotFormula, NewSettingDistribution, PachislotFormulaDetail, PachislotMachineDetail } from "../../core/catalog/catalog"
+import type { NewMachine, NewPachislotFormula, NewSettingDistribution, PachislotFormulaDetail, PachislotMachineDetail } from "../../core/catalog/catalog"
 import type { MachineId } from "../../core/machine/machine"
 import type { Basis } from "../../core/pachislot/formula"
-import { playable } from "../../core/pachislot/selecting"
 import { Err, Ok, mapOk, type Result } from "../../core/result/result"
 import { tidyTyped } from "../../core/text/tidy"
 import type { EngineClient, RunningRun } from "../../pachislot-engine/client/client"
@@ -24,7 +23,7 @@ export const loadMachine = async (catalog: Catalog, id: string): Promise<Outcome
 export const loadFormula = async (catalog: Catalog, machineId: string, formulaId: string): Promise<Outcome<PachislotFormulaDetail>> => {
   const detail = await loadMachine(catalog, machineId)
   if (!detail.ok) return detail
-  const listing = playable(detail.value).find((candidate) => candidate.formula.id === formulaId)
+  const listing = detail.value.formulas.find((candidate) => candidate.formula.id === formulaId)
   return listing === undefined ? Err({ type: "catalog", error: { type: "formula-missing", id: formulaId } }) : Ok({ machine: detail.value.machine, listing, distributions: detail.value.distributions })
 }
 
@@ -53,9 +52,8 @@ const sentSolving = async (send: (solved: Solved) => Promise<Result<Submitted, C
 export const registerMachine = (catalog: Catalog, machine: NewMachine, formula: NewPachislotFormula, onResending: () => void): Promise<Outcome<Shared>> =>
   sentSolving((solved) => catalog.register({ ...machine, name: tidyTyped(machine.name) }, { gameKind: "pachislot", formula }, solved), onResending)
 
-/** A formula added to its machine, with the hypotheses of an earlier one that come over to it: sent as one, all of it taken or none. */
-export const addFormula = (catalog: Catalog, machineId: MachineId, formula: NewPachislotFormula, onResending: () => void, carried: readonly CarriedHypothesis[] = []): Promise<Outcome<Shared>> =>
-  sentSolving((solved) => catalog.addFormula(machineId, { gameKind: "pachislot", formula }, solved, carried), onResending)
+export const addFormula = (catalog: Catalog, machineId: MachineId, formula: NewPachislotFormula, onResending: () => void): Promise<Outcome<Shared>> =>
+  sentSolving((solved) => catalog.addFormula(machineId, { gameKind: "pachislot", formula }, solved), onResending)
 
 export const addSettingDistribution = async (catalog: Catalog, machineId: MachineId, distribution: NewSettingDistribution): Promise<Outcome<Submitted>> =>
   fromCatalog(await catalog.addDistribution(machineId, { ...distribution, label: tidyTyped(distribution.label) }))

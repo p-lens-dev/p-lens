@@ -52,23 +52,6 @@ export const CONTRIBUTOR_NAME = { length: 12 } as const
 /** Whether a handle can be read out at all: it holds a letter or a digit, not punctuation and symbols alone (`、。`, `・・・`). */
 export const readableContributorName = (name: string): boolean => /[\p{L}\p{N}]/u.test(name)
 
-/**
- * What a 仮説条件 is named: 「…説」, so that wherever it is shown its name
- * alone tells it from a formula of published figures. `length` is the
- * longest it may be, its ending counted.
- */
-export const HYPOTHESIS_NAME = { ending: "説", length: 20 } as const
-
-/** The most hypotheses that come over to a new formula with it: as many as a formula is shown with, and each one more for the catalog to solve in the one request. */
-export const HYPOTHESES_CARRIED = 4
-
-/** Whether a name is a 仮説条件's: it ends as one does, once, and something that can be read out stands before the ending. */
-export const isHypothesisName = (name: string): boolean => {
-  const { ending } = HYPOTHESIS_NAME
-  const before = name.slice(0, -ending.length)
-  return name.endsWith(ending) && !before.endsWith(ending) && /[\p{L}\p{N}]/u.test(before)
-}
-
 /** The most bonuses a machine lists, the longest a bonus's name may be, the most balls one may pay out, and the most jackpots one may be won over. */
 export const MACHINE_BONUSES = { count: 20, nameLength: 20, payout: 100_000, jackpots: 50 } as const
 

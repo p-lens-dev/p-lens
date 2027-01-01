@@ -19,7 +19,7 @@ import { seal } from "../../../../mummer"
  * inferred and shown, and the figures after them are that level's, which
  * is said in bold above them.
  */
-export function OutlookPanel(props: { readonly outlook: PlayOutlook; readonly prior: string; readonly spread: JSX.Element }): JSX.Element {
+export function OutlookPanel(props: { readonly outlook: PlayOutlook; readonly prior: string }): JSX.Element {
   const valued = (): boolean => props.outlook.grounded || props.outlook.diagnosedSettingLevel !== undefined
   return (
     <div class="flex flex-col gap-3">
@@ -47,7 +47,7 @@ export function OutlookPanel(props: { readonly outlook: PlayOutlook; readonly pr
         <p class="text-xs text-text-muted">{OUTLAY_LIKELY}</p>
       </Show>
       <Show when={props.outlook.hunt} keyed>
-        {(hunt) => <HuntOutlook hunt={hunt} priced={props.outlook.priced} grounded={valued()} spread={props.spread} />}
+        {(hunt) => <HuntOutlook hunt={hunt} priced={props.outlook.priced} grounded={valued()} />}
       </Show>
       <Show when={!props.outlook.priced}>
         <p class="text-xs text-text-muted">貸枚のレートと交換率を入れると、期待値が円で出ます。</p>

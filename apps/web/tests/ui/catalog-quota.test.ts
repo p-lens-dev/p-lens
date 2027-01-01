@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { FormulaDraft } from "../../src/core/catalog/draft"
-import { readDraft, draftKeyOf, writtenDraft } from "../../src/core/catalog/draft"
+import { readDraft, writtenDraft } from "../../src/core/catalog/draft"
 import { quotaOf, standingFor } from "../../src/core/catalog/quota"
 import type { MachineId } from "../../src/core/machine/machine"
 import { describeCatalogError, quotaStandingText } from "../../src/ui/wording/catalog"
@@ -38,13 +38,6 @@ describe("a formula that could not be sent", () => {
   test("is read back as it was written, for its own game alone", () => {
     expect(readDraft(writtenDraft(draft), "pachinko")).toEqual({ type: "kept", draft })
     expect(readDraft(writtenDraft(draft), "pachislot")).toEqual({ type: "unreadable" })
-  })
-
-  test("is kept apart where it is a hypothesis, which the formula's own editor never offers back", () => {
-    const guess = { target: { type: "catalog", machineId: "m", name: "S" }, formula: { gameKind: "pachislot", formula: { kind: "manual", hypothesis: { of: "f", name: undefined } } } } as unknown as FormulaDraft
-    expect(draftKeyOf(guess.formula)).toBe("pachislot-hypothesis")
-    expect(readDraft(writtenDraft(guess), "pachislot-hypothesis").type).toBe("kept")
-    expect(readDraft(writtenDraft(guess), "pachislot")).toEqual({ type: "unreadable" })
   })
 
   test("for a machine in the catalog names it", () => {

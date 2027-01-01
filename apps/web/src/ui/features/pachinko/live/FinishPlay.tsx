@@ -33,5 +33,5 @@ const playedOf = (draft: PachinkoDraft): PlayedSoFar =>
 
 /** Recording a pachinko play followed live: its balls in hand, and the spin performance and the border it measured written beside the tally. */
 export function FinishPlay(props: { readonly opened: Opened<PachinkoDraft> }): JSX.Element {
-  return <PlayFinishing opened={props.opened} played={playedOf(props.opened.draft)} look={LOOK} reading={() => undefined} />
+  return <PlayFinishing opened={props.opened} played={playedOf(props.opened.draft)} look={LOOK} />
 }

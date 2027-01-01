@@ -2,7 +2,7 @@ import type { Crumb } from "solid-gathering-shell"
 
 import type { Formula } from "../../../../core/pachislot/formula"
 import type { Moves } from "../../../navigation/moves"
-import { formulaNoun, formulaTitle } from "../../../wording/pachislot/formula"
+import { formulaText } from "../../../wording/pachislot/formula"
 
 /** How deep into a pachislot machine's formulas a screen is. */
 export type Depth = "machine" | "formula" | "grounds" | "basis"
@@ -17,7 +17,7 @@ export const trailTo = (
   moves: Moves,
   depth: Depth,
   machine: { readonly id: string; readonly name: string },
-  formula: Pick<Formula, "id" | "figures" | "hypothesis"> | undefined,
+  formula: Pick<Formula, "id" | "figures"> | undefined,
 ): readonly Crumb[] => {
   const reach = DEPTHS.indexOf(depth)
   const steps: readonly (Crumb | undefined)[] = [
@@ -26,7 +26,7 @@ export const trailTo = (
     formula === undefined || reach < 1
       ? undefined
       : {
-          label: `${formulaNoun(formula)}「${formulaTitle(formula)}」`,
+          label: `算出条件「${formulaText(formula.figures)}」`,
           onSelect: () => moves.go({ kind: "pachislot-formula", machineId: machine.id, formulaId: formula.id }),
         },
     formula === undefined || reach < 2

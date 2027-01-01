@@ -9,7 +9,6 @@ import {
   machineNamed,
   markable,
   pachinkoFormulaDto,
-  carriedHypothesisDto,
   pachislotFormulaDto,
   searchDelivered,
 } from "../../core/catalog/delivered"
@@ -69,10 +68,10 @@ const fromStorageError = (error: StorageError): CatalogError => (error.type === 
 
 const fromStorage = <T>(result: Result<T, StorageError>): Result<T, CatalogError> => (result.ok ? result : Err(fromStorageError(result.error)))
 
-/** What was being sent, for an answer to be told against: the machine it was for, with the formula a hypothesis sent to it is of or was, or the machine being registered and those delivered. */
+/** What was being sent, for an answer to be told against: the machine it was for, or the machine being registered and those delivered. */
 type Sending =
   | { readonly type: "other" }
-  | { readonly type: "to-machine"; readonly machineId: MachineId; readonly hypothesisOf?: string | undefined }
+  | { readonly type: "to-machine"; readonly machineId: MachineId }
   | { readonly type: "registering"; readonly machine: RegisterMachineDto; readonly machines: readonly MachineDetailDto[] }
 
 const OTHER: Sending = { type: "other" }
@@ -102,14 +101,12 @@ const fromApi = (failure: ApiFailure, sending: Sending): CatalogError => {
       if (error.type === "conflict" && error["what"] === "model-name" && sending.type === "registering") return { type: "model-name-taken", modelName: sending.machine.modelName ?? "" }
       if (error.type === "conflict" && sending.type === "registering")
         return { type: "name-taken", name: sending.machine.name, existing: machineNamed(sending.machines, sending.machine.name, sending.machine.gameKind) }
-      if (error.type === "not-found" && error["what"] === "formula" && sending.type === "to-machine" && sending.hypothesisOf !== undefined) return { type: "formula-missing", id: sending.hypothesisOf }
       if (error.type === "not-found" && sending.type === "to-machine") return { type: "machine-missing", id: sending.machineId }
       if (error.type === "same-formula" && typeof error["existing"] === "string") return { type: "same-formula", existing: error["existing"] }
       if (sending.type !== "other" && tooHeavy(failure)) return { type: "too-heavy" }
       if (sending.type !== "other" && failure.status === 503 && failure.error.type === "unexpected") return { type: "gave-up" }
       if (error.type === "check-stands") return { type: "check-stands" }
       if (error.type === "invalid-body" && error["field"] === "contributorName") return { type: "contributor-name-refused" }
-      if (error.type === "invalid-body" && error["field"] === "hypothesis.name") return { type: "hypothesis-name-refused" }
       if (error.type === "quota-reached" && typeof error["nextAt"] === "string" && (error["kind"] === "machine" || error["kind"] === "addition"))
         return { type: "quota-reached", kind: error["kind"], nextAt: error["nextAt"] }
       return { type: "refused", reason: error.type }
@@ -197,10 +194,9 @@ export const createDeliveredCatalog = (database: Connection, api: CatalogApi, ef
     return Err(fromApi(sent.error, { type: "registering", machine: dto, machines: delivered.ok ? delivered.value : [] }))
   }
 
-  const addFormula: Catalog["addFormula"] = async (machineId, formula, solved = "by-catalog", carried = []) => {
-    const sent = await api.addFormula(machineId, { ...newFormulaDto(formula, solved), ...(carried.length === 0 ? {} : { carried: carried.map((hypothesis) => carriedHypothesisDto(hypothesis, solved === "on-device")) }) })
-    const hypothesisOf = formula.gameKind === "pachislot" ? (formula.formula.hypothesis?.of ?? carried[0]?.derivedFrom) : undefined
-    return sent.ok ? Ok({ machineId, id: sent.value.id }) : Err(fromApi(sent.error, { type: "to-machine", machineId, hypothesisOf }))
+  const addFormula: Catalog["addFormula"] = async (machineId, formula, solved = "by-catalog") => {
+    const sent = await api.addFormula(machineId, newFormulaDto(formula, solved))
+    return sent.ok ? Ok({ machineId, id: sent.value.id }) : Err(fromApi(sent.error, { type: "to-machine", machineId }))
   }
 
   const addDistribution: Catalog["addDistribution"] = async (machineId, distribution) => {

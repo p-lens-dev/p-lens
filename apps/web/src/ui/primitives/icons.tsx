@@ -181,14 +181,6 @@ export const MedalIcon = () => (
   </Icon>
 )
 
-/** Chosen as the one between the others: a point in the middle of a line's two ends. */
-export const MiddleIcon = () => (
-  <Icon>
-    <path d="M3 7v10M21 7v10M3 12h5M16 12h5" />
-    <circle cx="12" cy="12" r="4" fill="currentColor" />
-  </Icon>
-)
-
 /** Chosen by hand: a pointer. */
 export const PointerIcon = () => (
   <Icon>

@@ -16,9 +16,6 @@ const PLACES: readonly Place[] = [
   { kind: "pachislot-machine-lineage", machineId: "m 1" },
   { kind: "pachislot-formula-new", tab: "basis" },
   { kind: "pachislot-distribution-new", machineId: "m1" },
-  { kind: "pachislot-hypotheses", machineId: "m 1", formulaId: "f/1" },
-  { kind: "pachislot-hypothesis-new", machineId: "m 1", from: undefined },
-  { kind: "pachislot-hypothesis-new", machineId: "m1", from: "f/1" },
 ]
 
 describe("pachislot places", () => {
@@ -40,7 +37,6 @@ describe("pachislot places", () => {
     expect(parentOf({ kind: "pachislot-machine-search" })).toEqual({ kind: "live-new", game: "pachislot" })
     expect(parentOf({ kind: "pachislot-formula-new", tab: "manual" })).toEqual({ kind: "live-new", game: "pachislot" })
     expect(parentOf({ kind: "pachislot-distribution-new", machineId: "m1" })).toEqual({ kind: "pachislot-machine", machineId: "m1" })
-    expect(parentOf({ kind: "pachislot-hypothesis-new", machineId: "m1", from: "f1" })).toEqual({ kind: "pachislot-machine", machineId: "m1" })
     expect(parentOf({ kind: "pachislot-formula-basis", machineId: "m1", formulaId: "f1" })).toEqual({
       kind: "pachislot-formula-grounds",
       machineId: "m1",

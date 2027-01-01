@@ -557,8 +557,6 @@ export interface WeightDto {
 
 export interface PosteriorDto {
   readonly settingLevels: readonly WeightDto[]
-  /** How likely what was seen was, as a natural logarithm less what its counts alone come to: for setting formulas against each other over one same play, and nothing by itself. */
-  readonly logEvidence: number
 }
 
 export interface TheoreticalValueRequest {

@@ -254,7 +254,7 @@ function ChanceKindToggle(props: { readonly row: EntityRow; readonly onChange: (
   )
 }
 
-export function RowEditor(props: {
+function RowEditor(props: {
   readonly row: EntityRow
   readonly form: WorldForm
   /** Typed in by hand: only bonuses, and a payout that may be left out. */
@@ -985,7 +985,7 @@ function Rows(props: { readonly form: WorldForm; readonly manual: boolean; reado
 }
 
 /** A button for each thing that may be added to a machine as it stands typed. */
-export function Additions(props: { readonly form: WorldForm; readonly manual: boolean; readonly onChange: (form: WorldForm) => void }): JSX.Element {
+function Additions(props: { readonly form: WorldForm; readonly manual: boolean; readonly onChange: (form: WorldForm) => void }): JSX.Element {
   return (
     <div class="flex flex-wrap gap-2">
       <Index each={additionsTo(props.form, props.manual)}>
@@ -1083,7 +1083,7 @@ function PayoutRows(props: { readonly world: WorldForm; readonly law: AtLawForm;
  * on after an AT short of the cap, and how play starts again once an AT
  * reaches it.
  */
-export function AtDepths(props: { readonly world: WorldForm; readonly opened?: boolean; readonly onChange: (world: WorldForm) => void }): JSX.Element {
+function AtDepths(props: { readonly world: WorldForm; readonly opened?: boolean; readonly onChange: (world: WorldForm) => void }): JSX.Element {
   const index = (): number => props.world.rows.findIndex((row) => row.kind === "at")
   const law = (): AtLawForm => props.world.rows[index()]?.law ?? EMPTY_LAW
   const setLaw = (changed: AtLawForm): void => {
@@ -1215,7 +1215,7 @@ function MachineShape(props: { readonly form: ManualForm; readonly onChange: (fo
 }
 
 /** What a machine's games and ceilings are counted by: its ベース, what its screen adds, and the unit a ceiling is in where it is no games. */
-export function CountedIn(props: { readonly world: WorldForm; readonly onChange: (world: WorldForm) => void }): JSX.Element {
+function CountedIn(props: { readonly world: WorldForm; readonly onChange: (world: WorldForm) => void }): JSX.Element {
   return (
     <>
       <div class="w-36">
@@ -1252,7 +1252,7 @@ export function CountedIn(props: { readonly world: WorldForm; readonly onChange:
 }
 
 /** The ベース under each setting level, where it is not one for all. */
-export function LevelBases(props: { readonly world: WorldForm; readonly onChange: (world: WorldForm) => void }): JSX.Element {
+function LevelBases(props: { readonly world: WorldForm; readonly onChange: (world: WorldForm) => void }): JSX.Element {
   return (
     <section class="flex flex-col gap-2 rounded-lg border border-border px-4 py-3">
       <Named label="設定ごとのベース（任意）" note={BASES_NOTE} />
@@ -1262,7 +1262,7 @@ export function LevelBases(props: { readonly world: WorldForm; readonly onChange
 }
 
 /** Each setting level's 機械割, as published or measured. */
-export function LevelRates(props: { readonly form: ManualForm; readonly onChange: (form: ManualForm) => void }): JSX.Element {
+function LevelRates(props: { readonly form: ManualForm; readonly onChange: (form: ManualForm) => void }): JSX.Element {
   return (
     <section class="flex flex-col gap-2 rounded-lg border border-border px-4 py-3">
       <span class={LABEL}>機械割</span>

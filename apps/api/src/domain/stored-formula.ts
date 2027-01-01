@@ -1,5 +1,4 @@
 import type { GameKindDto } from "@p-lens/contracts"
-import type { HypothesisDto } from "@p-lens/contracts/pachislot"
 
 import * as Pachinko from "./pachinko/formula"
 import * as Pachislot from "./pachislot/formula"
@@ -25,8 +24,6 @@ export interface StoredFormula {
   /** A pachinko formula's bonuses; none for a pachislot one, whose bonuses are its world's. */
   readonly bonuses: unknown
   readonly derivedFrom: string | undefined
-  /** What it is a 仮説条件 of, and the name it was given; none for a formula that is none, and for every pachinko one. */
-  readonly hypothesis: HypothesisDto | undefined
   /** The handle its sender signed it with: no part of the formula, shown only among its machine's contributors. */
   readonly contributorName: string | undefined
   /** Whether the API checked it: false only for a pachislot formula too heavy to solve here, stored as its sender's device solved it. */
@@ -40,7 +37,7 @@ export type PreparedOfGame =
 
 const storedPachinko = (formula: Pachinko.PreparedFormula): StoredFormula =>
   formula.kind === "manual"
-    ? { kind: "manual", figures: formula.figures, basis: undefined, normalized: undefined, engineSchemaVersion: undefined, engineVersion: undefined, bonuses: formula.bonuses, derivedFrom: formula.derivedFrom, hypothesis: undefined, contributorName: formula.contributorName, checked: true }
+    ? { kind: "manual", figures: formula.figures, basis: undefined, normalized: undefined, engineSchemaVersion: undefined, engineVersion: undefined, bonuses: formula.bonuses, derivedFrom: formula.derivedFrom, contributorName: formula.contributorName, checked: true }
     : {
         kind: formula.kind,
         figures: formula.figures,
@@ -50,7 +47,6 @@ const storedPachinko = (formula: Pachinko.PreparedFormula): StoredFormula =>
         engineVersion: formula.engineVersion,
         bonuses: formula.bonuses,
         derivedFrom: formula.derivedFrom,
-        hypothesis: undefined,
         contributorName: formula.contributorName,
         checked: true,
       }
@@ -64,7 +60,6 @@ const storedPachislot = (formula: Pachislot.PreparedFormula): StoredFormula => (
   engineVersion: formula.engineVersion,
   bonuses: undefined,
   derivedFrom: formula.derivedFrom,
-  hypothesis: formula.hypothesis,
   contributorName: formula.contributorName,
   checked: formula.checked,
 })

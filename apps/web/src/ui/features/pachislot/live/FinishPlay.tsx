@@ -1,18 +1,14 @@
-import { createMemo, Show, type JSX } from "solid-js"
+import type { JSX } from "solid-js"
 
 import type { PachislotDraft } from "../../../../core/live-play/draft"
 import { likelyHeldOf } from "../../../../core/pachislot/hand"
-import { parsePlayLog } from "../../../../core/play-log/checkpoint"
-import { withFinish, type Finish } from "../../../../core/play-log/finish"
 import { liveSummary } from "../../../../core/play-log/live"
 import { outlayToldOf } from "../../../../core/play-log/outlay-told"
-import { inPlayOrder } from "../../../../core/play-log/performance"
 import { MedalsInHandIcon } from "../../../primitives/icons"
 import type { PlayedSoFar } from "../../live/finish-tally-reading"
 import type { GameLook } from "../../live/game-look"
 import { playedByLog } from "../../live/played-by-log"
 import { PlayFinishing, type Opened } from "../../live/PlayFinishing"
-import { FittingHypotheses } from "../FittingHypotheses"
 
 const LOOK: GameLook = {
   game: "スロット",
@@ -39,17 +35,7 @@ const playedOf = (draft: PachislotDraft): PlayedSoFar =>
     }
   })
 
-/** What the play says of its machine's hypotheses, finished as the form says; nothing for one no formula weighs. */
-function Reading(props: { readonly draft: PachislotDraft; readonly finish: Finish }): JSX.Element {
-  const ordered = createMemo(() => ((read) => (read.ok ? inPlayOrder(read.value) : undefined))(parsePlayLog(withFinish(props.draft.log, props.finish, "pachislot", undefined))))
-  return (
-    <Show when={props.draft.pachislot} keyed>
-      {(weighing) => <Show when={ordered()}>{(log) => <FittingHypotheses weighing={weighing} ordered={log()} />}</Show>}
-    </Show>
-  )
-}
-
-/** Recording a pachislot play followed live: its medals in hand, likely ones where none were counted, and what it says of its machine's hypotheses read last. */
+/** Recording a pachislot play followed live: its medals in hand, likely ones where none were counted. */
 export function FinishPlay(props: { readonly opened: Opened<PachislotDraft> }): JSX.Element {
-  return <PlayFinishing opened={props.opened} played={playedOf(props.opened.draft)} look={LOOK} reading={(finish) => <Reading draft={props.opened.draft} finish={finish()} />} />
+  return <PlayFinishing opened={props.opened} played={playedOf(props.opened.draft)} look={LOOK} />
 }

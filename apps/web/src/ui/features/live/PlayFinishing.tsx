@@ -124,7 +124,6 @@ function AtNoParlor(props: {
   readonly words: SubmitWords
   readonly worthAt: Accessor<WorthAt>
   readonly look: GameLook
-  readonly reading: JSX.Element
   readonly recordInTokens: (tally: TokenTally, spent: Spent) => Promise<Outcome<unknown>>
   readonly recordInYen: (tally: YenTally, held: number | undefined, spent: Spent) => Promise<Outcome<unknown>>
   readonly onRecordedInTokens: (tally: TokenTally) => void
@@ -157,7 +156,6 @@ function AtNoParlor(props: {
             aside={props.aside}
             words={props.words}
             worthAt={props.worthAt}
-            reading={props.reading}
             submit={props.recordInYen}
             onRecorded={props.onRecordedInYen}
           />
@@ -176,7 +174,6 @@ function AtNoParlor(props: {
             aside={props.aside}
             words={props.words}
             worthAt={props.worthAt}
-            reading={props.reading}
             submit={props.recordInTokens}
             onRecorded={props.onRecordedInTokens}
           />
@@ -198,8 +195,6 @@ export function PlayFinishing(props: {
   readonly opened: Opened<PlayDraft>
   readonly played: PlayedSoFar
   readonly look: GameLook
-  /** What the play says beyond its figures, finished as the form says; none where the game says nothing. */
-  readonly reading: (finish: Accessor<Finish>) => JSX.Element
 }): JSX.Element {
   const app = useApp()
   const moves = useMoves()
@@ -252,7 +247,6 @@ export function PlayFinishing(props: {
             }
             worthAt={worthAt}
             look={props.look}
-            reading={props.reading(finished)}
             onRecordedInTokens={(record) => {
               keepInHand(leftBy(record))
               recorded(record.id)
@@ -279,7 +273,6 @@ export function PlayFinishing(props: {
               words={words}
               worthAt={worthAt}
               look={props.look}
-              reading={props.reading(finished)}
               submit={(record, spent) => (sender === undefined ? finishPlay(app.services.session, app.services.drafts, draft, bookId, record, { ...finished(), ...spent }, app.services.now()) : recordSentPlay(app.services.session, draft, bookId, record, { ...finished(), ...spent }))}
               onRecorded={(record) => {
                 keepInHand(leftBy({ ...record, parlor: venue.parlor }))

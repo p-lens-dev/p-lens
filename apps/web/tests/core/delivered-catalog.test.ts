@@ -101,21 +101,6 @@ describe("the delivered catalog", () => {
     expect(entry.distributions[0]?.formula.shares).toEqual([{ settingLevel: 1, basisPoints: 10000 }])
   })
 
-  test("gives a machine's hypotheses apart from its formulas, which neither counts nor ranks them, and locates a mark on one", () => {
-    const guess: PachislotContract.FormulaDto = {
-      ...formula("guess", "pierrot", "manual"),
-      figures: [],
-      basis: { spec: { components: {} }, conditions: {}, normalized: { tables: [] } } as never,
-      hypothesis: { of: "published", name: "350Gで約25%説" },
-    } as never
-    const guessed = { ...JUGGLER, hypotheses: [guess] } as MachineDetailDto
-    const entry = entryOf(guessed)
-    expect(entry.gameKind === "pachislot" && [entry.formulas.length, entry.hypotheses.map((listing) => listing.formula.hypothesis)]).toEqual([0, [{ of: "published", name: "350Gで約25%説" }]] as never)
-    expect(entry.machine.formulaUpdatedAt).toBeUndefined()
-    expect(locate([guessed], { type: "formula", id: "guess" })).toEqual({ machineId: "pierrot" })
-    expect(entryOf(JUGGLER)).toMatchObject({ hypotheses: [] })
-  })
-
   test("gives the handles a machine's formulas were signed with as the machine's, none where nobody signed", () => {
     expect(entryOf({ ...UMI, contributors: ["流しの旅打ち", "あ"] }).contributors).toEqual(["流しの旅打ち", "あ"])
     expect(entryOf(UMI).contributors).toEqual([])

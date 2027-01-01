@@ -24,13 +24,12 @@ function Count(props: { readonly icon: JSX.Element; readonly count: number; read
   )
 }
 
-/** What people have done with a formula or a 設定配分, a count to an icon: its checks where it can be checked, its adoptions, and its favourites where there is room for them. */
+/** What people have done with a formula or a 設定配分, a count to an icon: its checks where it can be checked, its adoptions, and its favourites. */
 export function Counts(props: {
   readonly standing: Standing
   readonly mine: MyMarks
   readonly favorite: boolean
   readonly verifiable: boolean
-  readonly favoritesShown: boolean
 }): JSX.Element {
   const checkPaint = () => ownPaintOf(["verification", "refutation"], props.mine)
   const adoptionPaint = () => ownPaintOf(["adoption", "rejection"], props.mine)
@@ -41,9 +40,7 @@ export function Counts(props: {
         <Count icon={<ShieldIcon paint={checkPaint()} />} count={netVerifications(props.standing)} label="検証OK−検証NG" filled={checkPaint() !== undefined} signed />
       </Show>
       <Count icon={<HandIcon paint={adoptionPaint()} />} count={netAdoptions(props.standing)} label="イチオシ−非推奨" filled={adoptionPaint() !== undefined} />
-      <Show when={props.favoritesShown}>
-        <Count icon={<HeartIcon filled={keeps()} />} count={props.standing.favorites} label="お気に入り" filled={keeps()} />
-      </Show>
+      <Count icon={<HeartIcon filled={keeps()} />} count={props.standing.favorites} label="お気に入り" filled={keeps()} />
     </>
   )
 }

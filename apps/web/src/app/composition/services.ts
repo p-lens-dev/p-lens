@@ -36,7 +36,6 @@ import { createIndexedDbParlorCache } from "../../parlors/local/indexed-db-cache
 import { createIndexedDbSubmissions } from "../../parlors/local/indexed-db-submissions"
 import { createReasonerClient } from "../../reasoning/client/client"
 import * as PachinkoEngine from "../../pachinko-engine/client/client"
-import { createMiddleFinder } from "../../application/pachislot/middle"
 import * as PachislotEngine from "../../pachislot-engine/client/client"
 import { createSampleMakerClient } from "../../sample-book"
 import { createSpecLabClient } from "../../spec-lab"
@@ -172,7 +171,6 @@ export const createServices = (): Services => {
   const receipts = createIndexedDbReceiptStore(database)
   const handover = createBrowserHandover()
   const archiver = createZipArchiver()
-  const pachislot = PachislotEngine.createEngineClient(() => new Worker(new URL("../../pachislot-engine/worker/pachislot-worker.ts", import.meta.url), { type: "module" }))
   return {
     session,
     consolidation: consolidationPorts({
@@ -298,8 +296,9 @@ export const createServices = (): Services => {
       () => new Worker(new URL("../../pachinko-engine/worker/pachinko-worker.ts", import.meta.url), { type: "module" }),
     ),
     pachinkoReasoner: createReasonerClient(() => new Worker(new URL("../../reasoning/pachinko/reasoner-worker.ts", import.meta.url), { type: "module" })),
-    pachislot,
-    pachislotMiddle: createMiddleFinder(pachislot),
+    pachislot: PachislotEngine.createEngineClient(
+      () => new Worker(new URL("../../pachislot-engine/worker/pachislot-worker.ts", import.meta.url), { type: "module" }),
+    ),
     pachislotReasoner: createReasonerClient(() => new Worker(new URL("../../reasoning/pachislot/reasoner-worker.ts", import.meta.url), { type: "module" })),
     sampleMaker: createSampleMakerClient(() => new Worker(new URL("../../sample-book/worker/sample-worker.ts", import.meta.url), { type: "module" })),
     specLab: createSpecLabClient(() => new Worker(new URL("../../spec-lab/worker/pachinko-lab-worker.ts", import.meta.url), { type: "module" })),

@@ -16,7 +16,7 @@ import type { Effects } from "../infrastructure/effects"
 import type * as PachinkoEngine from "../infrastructure/pachinko/engine"
 import type * as PachislotEngine from "../infrastructure/pachislot/engine"
 import { addDistribution } from "../repositories/pachislot/distributions"
-import { addFormula, type Carried, type Mark, type MarkTarget, recordUse, setMark } from "../repositories/formulas"
+import { addFormula, type Mark, type MarkTarget, recordUse, setMark } from "../repositories/formulas"
 import { catalogVersion, favoriteMachine, gameOfMachine, type MachineDescription, readCatalog, readMachine, readNames, registerMachine, searchMachines } from "../repositories/machines"
 import { recordPresence } from "../repositories/presence"
 import { recordRegistration, registeredLately } from "../repositories/registrations"
@@ -220,7 +220,7 @@ export const descriptionOf = (body: Body): Result<MachineDescription, ApiError> 
   })
 
 /**
- * A machine with its first formula, which is a hypothesis of nothing, both or neither, in the game it says it is. A machine is registered with its
+ * A machine with its first formula, both or neither, in the game it says it is. A machine is registered with its
  * model name and never with a 大当り確率 or other model names: those are the administrator's to give, a 大当り確率 as
  * the spec sheet writes it, and a machine without one is shown with the chances its formulas' bases give.
  */
@@ -237,26 +237,10 @@ const postMachine = registering("machine", async (context, user, body) => {
   if (fields.value.description.otherModelNames.length > 0) return Err({ type: "invalid-body", field: "otherModelNames", reason: "unknown-value" })
   const prepared = preparedFor(context, fields.value.gameKind, fields.value.formula)
   if (!prepared.ok) return prepared
-  const formula = storedOf(prepared.value)
-  if (formula.hypothesis !== undefined) return Err({ type: "invalid-body", field: "formula.hypothesis", reason: "unknown-value" })
-  if (fields.value.formula["carried"] !== undefined) return Err({ type: "invalid-body", field: "formula.carried", reason: "unknown-value" })
   const machine = { ...fields.value.description, gameKind: fields.value.gameKind, releasedOn: fields.value.releasedOn }
-  const registered = await registerMachine(context.database, context.effects, user, machine, formula)
+  const registered = await registerMachine(context.database, context.effects, user, machine, storedOf(prepared.value))
   return registered.ok ? created(registered.value) : registered
 })
-
-/** The hypotheses sent to come over to a new formula, each made ready as a formula is; none for a pachinko machine, which has none. */
-const carriedWith = (context: Context, gameKind: GameKindDto, body: Body): Result<readonly Carried[], ApiError> => {
-  if (body["carried"] === undefined) return Ok([])
-  if (gameKind === "pachinko") return Err({ type: "invalid-body", field: "carried", reason: "unknown-value" })
-  const sent = Pachislot.readCarried(body)
-  if (!sent.ok) return sent
-  return sent.value.reduce<Result<readonly Carried[], ApiError>>((made, one) => {
-    if (!made.ok) return made
-    const prepared = Pachislot.prepareFormula(one.formula, context.pachislotEngine())
-    return prepared.ok ? Ok([...made.value, { formula: storedOf({ gameKind, formula: prepared.value }), derivedFrom: one.derivedFrom, name: one.name }]) : prepared
-  }, Ok([]))
-}
 
 /** The game of the machine a route names, or not found. */
 const machineGame = async (context: Context): Promise<Result<GameKindDto, ApiError>> => {
@@ -270,9 +254,7 @@ const postFormula = registering("addition", async (context, user, body) => {
   if (!game.ok) return game
   const prepared = preparedFor(context, game.value, body)
   if (!prepared.ok) return prepared
-  const carried = carriedWith(context, game.value, body)
-  if (!carried.ok) return carried
-  const added = await addFormula(context.database, context.effects, user, param(context, "id"), storedOf(prepared.value), carried.value)
+  const added = await addFormula(context.database, context.effects, user, param(context, "id"), storedOf(prepared.value))
   return added.ok ? created(added.value) : added
 })
 

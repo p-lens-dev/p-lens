@@ -48,7 +48,7 @@ const setUp = async () => {
   const summary = { id: "m" as MachineId, name: "試しの機種", modelName: "試し型式", gameKind: "pachislot" }
   const catalog = {
     search: async () => Ok([summary]),
-    read: async (id: string) => (id === "m" ? Ok({ gameKind: "pachislot", machine: summary, formulas: [{ formula, standing: {} }], hypotheses: [], distributions: [], contributors: [] }) : Err({ type: "machine-missing", id })),
+    read: async (id: string) => (id === "m" ? Ok({ gameKind: "pachislot", machine: summary, formulas: [{ formula, standing: {} }], distributions: [], contributors: [] }) : Err({ type: "machine-missing", id })),
   } as unknown as Catalog
   const loaded = (log: string, theoreticalValue: number | undefined, spent: Spent = { outlay: 0, replay: 0 }) =>
     loadRecordedValue(

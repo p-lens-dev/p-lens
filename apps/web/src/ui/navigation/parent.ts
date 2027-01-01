@@ -69,8 +69,6 @@ export const parentOf = (place: Place): Place | undefined => {
       return { kind: "live-new", game: "pachislot" }
     case "pachislot-formula":
     case "pachislot-distribution-new":
-    case "pachislot-hypotheses":
-    case "pachislot-hypothesis-new":
       return { kind: "pachislot-machine", machineId: place.machineId }
     case "pachislot-formula-grounds":
     case "pachislot-formula-value":

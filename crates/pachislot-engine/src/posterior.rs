@@ -13,11 +13,6 @@ use crate::error::InferenceError;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Posterior {
     pub setting_levels: Vec<(SettingLevel, f64)>,
-    /// How likely what was seen was under the prior, as a natural logarithm
-    /// and without the coefficients of its counts. It says nothing alone:
-    /// it is for setting two specs against each other over one same play,
-    /// whose coefficients are one.
-    pub log_evidence: f64,
 }
 
 /// The prior as log-weights in the spec's order of settings: an even spread
@@ -383,9 +378,7 @@ fn weighed(
     prior: Option<&Distribution>,
     seen: impl Fn(&SettingLevelTable) -> f64,
 ) -> Result<Posterior, InferenceError> {
-    let before = log_prior(spec, prior)?;
-    let whole = log_sum_exp(&before);
-    let logs: Vec<f64> = before
+    let logs: Vec<f64> = log_prior(spec, prior)?
         .into_iter()
         .zip(&spec.tables)
         .map(|(log_prior, table)| log_prior + seen(table))
@@ -401,6 +394,5 @@ fn weighed(
             .zip(logs)
             .map(|(setting_level, log)| (setting_level, (log - total).exp()))
             .collect(),
-        log_evidence: total - whole,
     })
 }

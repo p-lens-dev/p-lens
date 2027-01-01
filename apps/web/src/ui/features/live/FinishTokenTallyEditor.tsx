@@ -53,8 +53,6 @@ export function FinishTokenTallyEditor(props: {
   readonly words: SubmitWords
   /** What the play comes to finished as said above the form, asked again as what is typed here changes. */
   readonly worthAt: Accessor<WorthAt>
-  /** What the play says beyond its figures, drawn at the form's end. */
-  readonly reading: JSX.Element
   readonly submit: (tally: TokenTally, spent: Spent) => Promise<Outcome<unknown>>
   readonly onRecorded: (tally: TokenTally) => void
 }): JSX.Element {
@@ -172,7 +170,6 @@ export function FinishTokenTallyEditor(props: {
       parlor={props.at.parlor.identity}
       heldLikely={props.heldLikely}
       words={props.words}
-      reading={props.reading}
       place={
         <Show when={props.placeName}>
           {(name) => (

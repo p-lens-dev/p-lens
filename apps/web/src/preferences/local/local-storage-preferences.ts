@@ -1,4 +1,3 @@
-import type { DraftKey } from "../../core/catalog/draft"
 import type { BookId } from "../../core/book/book"
 import { type BusinessDayTurn, type IsoDate, parseIsoDate, readBusinessDayTurn } from "../../core/calendar/calendar"
 import type { GameKind } from "../../core/catalog/catalog"
@@ -23,7 +22,7 @@ const BOOK_ORDER = "p-lens.book-order"
 const PRESSES = "p-lens.presses"
 const RECENTLY_PLAYED: Readonly<Record<PlayGameKind, string>> = { pachinko: "p-lens.recently-played.pachinko", pachislot: "p-lens.recently-played.pachislot" }
 const FIGURES_UNFOLDED: Readonly<Record<GameKind, string>> = { pachinko: "p-lens.figures-unfolded.pachinko", pachislot: "p-lens.figures-unfolded.pachislot" }
-const FORMULA_DRAFT: Readonly<Record<DraftKey, string>> = { pachinko: "p-lens.formula-draft.pachinko", pachislot: "p-lens.formula-draft.pachislot", "pachislot-hypothesis": "p-lens.formula-draft.pachislot-hypothesis" }
+const FORMULA_DRAFT: Readonly<Record<GameKind, string>> = { pachinko: "p-lens.formula-draft.pachinko", pachislot: "p-lens.formula-draft.pachislot" }
 const weighedUnwrittenKey = (bookId: BookId): string => `p-lens.weighed-unwritten.${bookId}`
 const pastureSeenKey = (bookId: BookId): string => `p-lens.pasture-seen.${bookId}`
 
@@ -77,7 +76,7 @@ const forget = (key: string): void => {
 export const createLocalStoragePreferences = (): Preferences => {
   const weighedUnwritten = new Map<BookId, ReadonlySet<PlayId>>()
   const weighedUnwrittenOf = (bookId: BookId): ReadonlySet<PlayId> => weighedUnwritten.get(bookId) ?? idsIn(stored(weighedUnwrittenKey(bookId)))
-  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; lastTerms: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; tallyGame: PlayGameKind; tallyParlor: string | undefined; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<DraftKey, string | undefined> } = {
+  const held: { businessDayTurn: BusinessDayTurn; parlorSetting: string | undefined; lastTerms: string | undefined; tokensInHand: string | undefined; huddle: string | undefined; consolidationShown: boolean; stageStep: StageStep; tallyGame: PlayGameKind; tallyParlor: string | undefined; boxSizes: string | undefined; bookOrder: readonly BookId[] | undefined; presses: string | undefined; recentlyPlayed: Record<PlayGameKind, readonly MachineId[]>; figuresUnfolded: Record<GameKind, boolean>; formulaDraft: Record<GameKind, string | undefined> } = {
     businessDayTurn: readBusinessDayTurn(stored(BUSINESS_DAY_TURN)),
     parlorSetting: stored(PARLOR_SETTING),
     lastTerms: stored(LAST_TERMS),
@@ -92,7 +91,7 @@ export const createLocalStoragePreferences = (): Preferences => {
     presses: stored(PRESSES),
     recentlyPlayed: { pachinko: machineIdsIn(stored(RECENTLY_PLAYED.pachinko)), pachislot: machineIdsIn(stored(RECENTLY_PLAYED.pachislot)) },
     figuresUnfolded: { pachinko: stored(FIGURES_UNFOLDED.pachinko) === ON, pachislot: stored(FIGURES_UNFOLDED.pachislot) === ON },
-    formulaDraft: { pachinko: stored(FORMULA_DRAFT.pachinko), pachislot: stored(FORMULA_DRAFT.pachislot), "pachislot-hypothesis": stored(FORMULA_DRAFT["pachislot-hypothesis"]) },
+    formulaDraft: { pachinko: stored(FORMULA_DRAFT.pachinko), pachislot: stored(FORMULA_DRAFT.pachislot) },
   }
   return {
     businessDayTurn: () => held.businessDayTurn,
@@ -132,11 +131,11 @@ export const createLocalStoragePreferences = (): Preferences => {
       if (written === undefined) forget(HUDDLE)
       else keep(HUDDLE, written)
     },
-    formulaDraft: (key) => held.formulaDraft[key],
-    setFormulaDraft: (key, written) => {
-      held.formulaDraft[key] = written
-      if (written === undefined) forget(FORMULA_DRAFT[key])
-      else keep(FORMULA_DRAFT[key], written)
+    formulaDraft: (gameKind) => held.formulaDraft[gameKind],
+    setFormulaDraft: (gameKind, written) => {
+      held.formulaDraft[gameKind] = written
+      if (written === undefined) forget(FORMULA_DRAFT[gameKind])
+      else keep(FORMULA_DRAFT[gameKind], written)
     },
     figuresUnfolded: (gameKind) => held.figuresUnfolded[gameKind],
     setFiguresUnfolded: (gameKind, unfolded) => {

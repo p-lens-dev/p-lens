@@ -88,16 +88,10 @@ export interface PachinkoMachineDetail {
   readonly contributors: readonly string[]
 }
 
-/**
- * A pachislot machine with every formula and every 設定配分 of it, each with
- * what people have done with it, and the handles its formulas were signed
- * with. Its hypotheses stand apart from its formulas, so that nothing
- * ranking or counting those takes one for them.
- */
+/** A pachislot machine with every formula and every 設定配分 of it, each with what people have done with it, and the handles its formulas were signed with. */
 export interface PachislotMachineDetail {
   readonly machine: MachineSummary
   readonly formulas: readonly FormulaListing<Pachislot.Formula>[]
-  readonly hypotheses: readonly FormulaListing<Pachislot.Formula>[]
   readonly distributions: readonly FormulaListing<Pachislot.SettingDistribution>[]
   readonly contributors: readonly string[]
 }
@@ -138,16 +132,8 @@ export type NewPachinkoFormula = {
 export type NewPachislotFormula = {
   readonly figures: readonly Pachislot.SettingLevelFigures[]
   readonly derivedFrom: Pachislot.FormulaId | undefined
-  readonly hypothesis: Pachislot.Hypothesis | undefined
   /** The handle its sender signs it with, none where they leave it empty: shown among its machine's contributors, never beside it. */
   readonly contributorName: string | undefined
-} & Pachislot.NewFormulaMaking
-
-/** A hypothesis about to come over to a new formula of its machine, solved over it: which it was, and its name. */
-export type CarriedHypothesis = {
-  readonly figures: readonly Pachislot.SettingLevelFigures[]
-  readonly derivedFrom: Pachislot.FormulaId
-  readonly name: string | undefined
 } & Pachislot.NewFormulaMaking
 
 /** A 設定配分 about to be registered. */

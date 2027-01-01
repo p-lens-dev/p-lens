@@ -31,8 +31,8 @@ export const insertFormula = async (database: Database, effects: Effects, user: 
   database
     .prepare(
       `INSERT INTO formulas (id, machine_id, kind, figures_json, basis_json, normalized_spec_json, engine_schema_version,
-         sampling_json, derived_from, content_hash, created_by, created_at, bonuses_json, checked, engine_version, contributor_name, hypothesis_of, hypothesis_name)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)`,
+         sampling_json, derived_from, content_hash, created_by, created_at, bonuses_json, checked, engine_version, contributor_name)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`,
     )
     .bind(
       id,
@@ -51,8 +51,6 @@ export const insertFormula = async (database: Database, effects: Effects, user: 
       formula.checked ? 1 : 0,
       formula.engineVersion ?? null,
       formula.contributorName ?? null,
-      formula.hypothesis?.of ?? null,
-      formula.hypothesis?.name ?? null,
     )
 
 /** What two formulas are told the same by: their figures, basis and bonuses, with whatever holds nothing left out, as a component written empty is one not written. */
@@ -64,8 +62,6 @@ interface Content {
 }
 
 const samenessOf = (content: Content): string => canonicalJson(withoutEmptyMembers(content))
-
-const contentIn = (formula: StoredFormula): string => samenessOf({ figures: formula.figures, basis: formula.basis, normalized: formula.normalized, bonuses: formula.bonuses })
 
 interface ShownContentRow {
   readonly id: string
@@ -85,81 +81,31 @@ const contentOf = (row: ShownContentRow): Content => ({
 })
 
 /**
- * What the machine shows already with the same content, if any: of a
- * formula, another formula — a hypothesis that said so before the analysis
- * did takes nothing from it — and of a hypothesis, a formula or another
- * hung where it is. A hidden one does not count, so what was taken down can
- * be put back. They are compared afresh rather than by their stored hash,
+ * The formula the machine shows already with the same content, if any: a
+ * hidden one does not count, so what was taken down can be put back. The
+ * machine's formulas are compared afresh rather than by their stored hash,
  * which tells apart a component written empty from one not written.
  */
 const shownAlike = async (database: Database, machineId: string, formula: StoredFormula): Promise<Result<string | undefined, ApiError>> => {
   const shown = await allRows<ShownContentRow>(
-    database
-      .prepare("SELECT id, figures_json, basis_json, normalized_spec_json, bonuses_json FROM formulas WHERE machine_id = ?1 AND hidden_at IS NULL AND (hypothesis_of IS NULL OR hypothesis_of = ?2)")
-      .bind(machineId, formula.hypothesis?.of ?? null),
+    database.prepare("SELECT id, figures_json, basis_json, normalized_spec_json, bonuses_json FROM formulas WHERE machine_id = ?1 AND hidden_at IS NULL").bind(machineId),
   )
   if (!shown.ok) return Err(unexpected(shown.error))
-  const wanted = contentIn(formula)
+  const wanted = samenessOf({ figures: formula.figures, basis: formula.basis, normalized: formula.normalized, bonuses: formula.bonuses })
   return Ok(shown.value.find((row) => samenessOf(contentOf(row)) === wanted)?.id)
 }
 
-/** Whether the machine shows what a 仮説条件 is of, and that is a formula and no hypothesis itself; nothing to ask of a formula that is none. */
-const hangable = async (database: Database, machineId: string, hypothesis: StoredFormula["hypothesis"]): Promise<Result<void, ApiError>> => {
-  if (hypothesis === undefined) return Ok(undefined)
-  const found = await firstRow<{ hypothesis_of: string | null }>(
-    database.prepare("SELECT hypothesis_of FROM formulas WHERE id = ?1 AND machine_id = ?2 AND hidden_at IS NULL").bind(hypothesis.of, machineId),
-  )
-  if (!found.ok) return Err(unexpected(found.error))
-  if (found.value === undefined) return Err({ type: "not-found", what: "formula" })
-  return found.value.hypothesis_of === null ? Ok(undefined) : Err({ type: "hypothesis-of-hypothesis" })
-}
-
-/** A hypothesis ready to come over to a new formula: solved anew over it, which it was, and its name. */
-export interface Carried {
-  readonly formula: StoredFormula
-  readonly derivedFrom: string
-  readonly name: string | undefined
-}
-
 /**
- * Whether these hypotheses may come over to a formula: each was one of the
- * machine's, shown, and none comes to the formula itself or to another of
- * them. One that comes to what the machine shows elsewhere is taken: hung
- * on another formula it guesses something else.
- */
-const carriable = async (database: Database, machineId: string, formula: StoredFormula, carried: readonly Carried[]): Promise<Result<void, ApiError>> => {
-  if (carried.length === 0) return Ok(undefined)
-  const contents = [formula, ...carried.map((one) => one.formula)].map(contentIn)
-  const repeated = contents.findIndex((content, index) => contents.indexOf(content) !== index)
-  if (repeated !== -1) return Err({ type: "invalid-body", field: `carried[${repeated - 1}]`, reason: "unknown-value" })
-  const shown = await allRows<{ id: string }>(database.prepare("SELECT id FROM formulas WHERE machine_id = ?1 AND hypothesis_of IS NOT NULL AND hidden_at IS NULL").bind(machineId))
-  if (!shown.ok) return Err(unexpected(shown.error))
-  const ids = new Set(shown.value.map((row) => row.id))
-  return carried.every((one) => ids.has(one.derivedFrom)) ? Ok(undefined) : Err({ type: "not-found", what: "formula" })
-}
-
-/**
- * Stores a formula for a machine, with the hypotheses that come over to it
- * — all of it or none, so that what was sent as one is never found half
- * there — unless the machine shows one with the same
+ * Stores a formula for a machine, unless the machine shows one with the same
  * content already: a formula remade with nothing changed is the one it was
- * remade from, and a second copy would only split its marks. A 仮説条件 that
- * supposes nothing otherwise is the same way the formula it is of.
+ * remade from, and a second copy would only split its marks.
  */
-export const addFormula = async (database: Database, effects: Effects, user: UserId, machineId: string, formula: StoredFormula, carried: readonly Carried[] = []): Promise<Result<CreatedDto, ApiError>> => {
-  const hung = await hangable(database, machineId, formula.hypothesis)
-  if (!hung.ok) return hung
+export const addFormula = async (database: Database, effects: Effects, user: UserId, machineId: string, formula: StoredFormula): Promise<Result<CreatedDto, ApiError>> => {
   const existing = await shownAlike(database, machineId, formula)
   if (!existing.ok) return existing
   if (existing.value !== undefined) return Err({ type: "same-formula", existing: existing.value })
-  const free = await carriable(database, machineId, formula, carried)
-  if (!free.ok) return free
   const id = effects.newId()
-  const coming = carried.map((one): StoredFormula => ({ ...one.formula, derivedFrom: one.derivedFrom, hypothesis: { of: id, ...(one.name === undefined ? {} : { name: one.name }) } }))
-  const inserted = await executeAll(database, [
-    await insertFormula(database, effects, user, id, machineId, formula),
-    ...(await Promise.all(coming.map((hypothesis) => insertFormula(database, effects, user, effects.newId(), machineId, hypothesis)))),
-  ])
+  const inserted = await execute(await insertFormula(database, effects, user, id, machineId, formula))
   return inserted.ok ? Ok({ id }) : Err(unexpected(inserted.error))
 }
 
@@ -194,8 +140,6 @@ export interface FormulaRow extends StandingRow {
   readonly created_at: string
   readonly checked: number
   readonly contributor_name: string | null
-  readonly hypothesis_of: string | null
-  readonly hypothesis_name: string | null
 }
 
 /** A stored formula as served, in its machine's game's shape; SQL's nulls stop here, and absent fields are left out. */
@@ -210,7 +154,6 @@ export const formulaOf = <F extends PachinkoContract.FormulaDto | PachislotContr
       : { basis: { ...JSON.parse(row.basis_json), normalized: JSON.parse(row.normalized_spec_json), engineSchemaVersion: row.engine_schema_version } }),
     ...(row.sampling_json === null ? {} : { sampling: JSON.parse(row.sampling_json) }),
     ...(row.derived_from === null ? {} : { derivedFrom: row.derived_from }),
-    ...(row.hypothesis_of === null ? {} : { hypothesis: { of: row.hypothesis_of, ...(row.hypothesis_name === null ? {} : { name: row.hypothesis_name }) } }),
     ...(row.checked === 0 ? { unchecked: true } : {}),
     contentHash: row.content_hash,
     createdAt: row.created_at,

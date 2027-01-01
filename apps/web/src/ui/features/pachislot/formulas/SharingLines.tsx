@@ -7,7 +7,7 @@ import { Resending } from "./Resending"
 import type { Sharing } from "./sharing"
 
 /** What is said over the button a formula is shared with: that it goes again, what was refused, and how many more may be sent. */
-export function SharingLines(props: { readonly sharing: Sharing; readonly kind: RegistrationKind | "hypothesis" }): JSX.Element {
+export function SharingLines(props: { readonly sharing: Sharing; readonly kind: RegistrationKind }): JSX.Element {
   return (
     <>
       <Show when={props.sharing.sending() === "resending"}>
