@@ -32,6 +32,19 @@ const slashed = (day: IsoDate | undefined): string => (day === undefined ? "" : 
 /** What is said under the period where a grouping by month or year is asked about more days than were typed: which days it sums, so a whole month's figure is not taken for a part's. */
 export const widenedNote = (span: keyof typeof SPANS, from: IsoDate | undefined, to: IsoDate | undefined): string => `${SPANS[span]}を集計します（${slashed(from)}〜${slashed(to)}）。`
 
+/** What is said of a period with no tally in it. */
+export const NOTHING_IN_PERIOD = "この期間の収支はありません"
+
+/** What is said under that at a phone's width, where a finger drawn across turns the period. */
+export const PERIOD_TURNS = "左右で期間スワイプできます。"
+
+/** What is said where a period has none beside it, a day of it being left empty. */
+export const NO_PERIOD_TO_TURN = "開始日と終了日を入れてください"
+
+/** What the arrows either side of a period do. */
+export const EARLIER_PERIOD = "前の期間"
+export const LATER_PERIOD = "次の期間"
+
 /** What grouping several books' tallies book by book is called: a grouping only a consolidation has. */
 export const BY_BOOK = "帳簿別"
 

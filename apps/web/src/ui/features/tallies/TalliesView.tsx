@@ -14,6 +14,7 @@ import { EmptyState, Loaded } from "../../primitives/states"
 import { GIVES_WAY_AT_ONCE } from "../../primitives/waiting"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
+import { NOTHING_IN_PERIOD } from "../../wording/breakdown"
 import { formatCount } from "../../wording/numbers"
 import { PeriodPicker } from "../period/PeriodPicker"
 import { NoTallies } from "./NoTallies"
@@ -129,7 +130,7 @@ export function TalliesView(props: { readonly place: Place; readonly bookId: Boo
               <Show
                 when={found.tallies.length > 0}
                 fallback={
-                  <Show when={props.query === ""} fallback={<EmptyState title="この期間の収支はありません" />}>
+                  <Show when={props.query === ""} fallback={<EmptyState title={NOTHING_IN_PERIOD} />}>
                     <NoTallies bookId={props.bookId} />
                   </Show>
                 }

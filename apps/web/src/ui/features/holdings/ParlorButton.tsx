@@ -4,7 +4,7 @@ import type { BookId } from "../../../core/book/book"
 import type { PlayGameKind } from "../../../core/play/play"
 import type { LocateError } from "../../../location/port/locator"
 import { useApp } from "../../context"
-import { InfoMarkIcon, PlusIcon } from "../../primitives/icons"
+import { BareInfoIcon, PlusIcon } from "../../primitives/icons"
 import { leaveFor } from "../../primitives/leaving"
 import { toast } from "../../primitives/toast"
 import { locateFailedText, PARLOR_DETAIL_OFFLINE, SHOW_LISTED_PARLOR, SUBMIT_PARLOR, SURVEY_OFFLINE } from "../../wording/parlor"
@@ -39,7 +39,7 @@ export function ParlorButton(props: { readonly bookId: BookId; readonly game: Pl
     >
       {(address) => (
         <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={ROUND_BUTTON}>
-          <InfoMarkIcon />
+          <BareInfoIcon />
         </button>
       )}
     </Show>

@@ -1,4 +1,4 @@
-import { parseIsoDate, previousDay, type IsoDate } from "../../../core/calendar/calendar"
+import { daysAfter, parseIsoDate, previousDay, type IsoDate } from "../../../core/calendar/calendar"
 import { rangeTerm } from "../../../hledger/query/terms"
 
 /**
@@ -79,6 +79,36 @@ export const widenedFor = (by: string, query: string): { readonly span: Span; re
   if (range === undefined || span === undefined) return undefined
   const wide = widened(range, span)
   return sameRange(wide, range) ? undefined : { span, range: wide }
+}
+
+/** The first day of the month so many months on from a day's. */
+const monthsOn = (day: IsoDate, months: number): IsoDate => {
+  const [year = 0, month = 1] = day.split("-").map(Number)
+  return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 10) as IsoDate
+}
+
+const DAY_MILLIS = 24 * 60 * 60 * 1000
+
+/** How many days two days take in, both counted. */
+const daysFrom = (from: IsoDate, to: IsoDate): number => (Date.parse(to) - Date.parse(from)) / DAY_MILLIS + 1
+
+/** What a range is turned by: the calendar, a month going to a month and a year to a year whatever their days, or its own days. */
+export type TurnedBy = "calendar" | "days"
+
+/**
+ * The range next to one, the one ending where the other begins. By the
+ * calendar a whole month goes to a month and a whole year to a year; any
+ * other range, and every range by its days, goes by as many days as it has.
+ * None for a range with an end left open, or ending before it begins.
+ */
+export const besideRange = (range: DateRange, way: "earlier" | "later", by: TurnedBy): DateRange | undefined => {
+  const { from, to } = range
+  if (from === undefined || to === undefined || to < from) return undefined
+  const step = way === "later" ? 1 : -1
+  const span = by === "days" ? undefined : (["month", "year"] as const).find((each) => sameRange(range, { from: firstDayOf(from, each), to: lastDayOf(from, each) }))
+  return span === undefined
+    ? ((days) => ({ from: daysAfter(from, step * days), to: daysAfter(to, step * days) }))(daysFrom(from, to))
+    : ((first) => ({ from: first, to: lastDayOf(first, span) }))(monthsOn(from, span === "year" ? step * 12 : step))
 }
 
 /** A range under a short name, pressed to fill the two fields in. */

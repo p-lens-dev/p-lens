@@ -9,6 +9,16 @@ const ACROSS_OVER_DOWN = 1.5
 /** The way a swipe went: towards the left, bringing on what comes after, or towards the right, bringing back what came before. */
 export type Swiped = "later" | "earlier"
 
+/** Whether a touch is on the thing itself: one on a popover it opened is told to it too, which stands elsewhere in the page. */
+const isOnThing = (event: TouchEvent): boolean => event.currentTarget instanceof Node && event.target instanceof Node && event.currentTarget.contains(event.target)
+
+/**
+ * The look of a swiped thing: a finger across it is its own, and only one
+ * down it or two apart the browser's. Without this Chrome took a finger drawn
+ * to the right for its own way back, and left the page.
+ */
+export const SWIPED = "touch-pan-y touch-pinch-zoom"
+
 /** What a swiped thing is given so that a finger drawn across it does something of its own. */
 export interface Swipe {
   readonly onTouchStart: (event: TouchEvent) => void
@@ -22,7 +32,8 @@ export const swipedOf = (dx: number, dy: number): Swiped | undefined =>
 
 /**
  * A finger drawn across a thing, told once it lets go: `swiped` hears the
- * way it went. Only one finger is followed; a second, a pinch, is let be.
+ * way it went. Only one finger is followed; a second, a pinch, is let be,
+ * and so is one on what the thing opened over the page, a list of choices.
  * Nothing moves while the finger does: the thing is not dragged.
  */
 export const createSwipe = (swiped: (way: Swiped) => void): Swipe => {
@@ -33,7 +44,7 @@ export const createSwipe = (swiped: (way: Swiped) => void): Swipe => {
   return {
     onTouchStart: (event) => {
       const first = event.touches.item(0)
-      touch.from = event.touches.length === 1 && first !== null ? { x: first.clientX, y: first.clientY } : undefined
+      touch.from = event.touches.length === 1 && first !== null && isOnThing(event) ? { x: first.clientX, y: first.clientY } : undefined
     },
     onTouchEnd: (event) => {
       const from = touch.from

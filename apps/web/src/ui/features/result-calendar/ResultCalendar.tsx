@@ -1,5 +1,5 @@
-import { createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js"
-import { MainContent, useArrangement } from "solid-gathering-shell"
+import { createMemo, For, Show, type JSX } from "solid-js"
+import { MainContent } from "solid-gathering-shell"
 
 import type { Outcome } from "../../../application/errors"
 import { monthOf, type IsoDate, type IsoMonth } from "../../../core/calendar/calendar"
@@ -7,8 +7,9 @@ import { isZero, type Decimal } from "../../../core/decimal/decimal"
 import { totalOf, type Group } from "../../../core/report/breakdown"
 import { useApp } from "../../context"
 import { Button } from "../../primitives/button"
-import { Refreshing } from "../../primitives/states"
-import { createSwipe, type Swiped } from "../../primitives/swipe"
+import { createPageTurn } from "../../primitives/page-turn"
+import { Refreshing, TurnedPage } from "../../primitives/states"
+import { SWIPED } from "../../primitives/swipe"
 import type { Place } from "../../navigation/place"
 import { describeError } from "../../wording/errors"
 import { actualLook, theoreticalLook } from "../../theme/emphasis"
@@ -26,12 +27,6 @@ import { seal } from "../../../mummer"
 
 /** The groups an answer holds: none while it is awaited, and none where it failed, which is said apart. */
 const groupsIn = (outcome: Outcome<readonly Group[]> | undefined): readonly Group[] => (outcome?.ok === true ? outcome.value : [])
-
-/** How long the page stands empty after a swipe turns the month, in milliseconds: long enough to see that it turned, with nothing sliding. */
-const BLANK_FOR = 200
-
-/** Whether the calendar is shown, or the page stands empty a moment as a swipe turns the month. */
-type Face = "shown" | "blank"
 
 const CELL = "relative flex min-h-[3.75rem] min-w-0 flex-col gap-0.5 rounded-[3px] px-0.5 py-1 text-left @roomy:px-1"
 
@@ -111,8 +106,9 @@ function Day(props: { readonly day: IsoDate; readonly figures: Group | undefined
  * inferred, how much is said under it, so a figure nobody measured is not
  * taken for one somebody did. A filter the caller gives stands at the
  * end of the month's row, after 今月. At a phone's width a finger drawn
- * across turns the month, and the page stands empty for a moment as it
- * does, so the turn is seen without anything sliding.
+ * across turns the month, and the page stands empty until the new one is
+ * read, and for a moment at the least, so the turn is seen without anything
+ * sliding.
  */
 export function ResultCalendar(props: {
   readonly place: Place
@@ -136,22 +132,17 @@ export function ResultCalendar(props: {
   const total = createMemo(() => totalOf(groupsIn(props.whole)))
   const failure = (): string | undefined => [props.days, props.whole].flatMap((outcome) => (outcome?.ok === false ? [describeError(outcome.error)] : [])).at(0)
   const weeks = createMemo(() => weeksOf(props.month, weekStart()))
-  const arrangement = useArrangement()
-  const [face, setFace] = createSignal<Face>("shown")
-  const blanking: { timer: ReturnType<typeof setTimeout> | undefined } = { timer: undefined }
-  onCleanup(() => clearTimeout(blanking.timer))
-  const turn = (way: Swiped): void => {
-    if (arrangement() !== "narrow") return
-    props.onMonth(way === "later" ? monthAfter(props.month) : monthBefore(props.month))
-    clearTimeout(blanking.timer)
-    setFace("blank")
-    blanking.timer = setTimeout(() => setFace("shown"), BLANK_FOR)
-  }
-  const swipe = createSwipe(turn)
+  const { swipe, blank } = createPageTurn({
+    turned: (way) => {
+      props.onMonth(way === "later" ? monthAfter(props.month) : monthBefore(props.month))
+      return true
+    },
+    loading: () => props.loading,
+  })
   return (
     <MainContent header={<ViewHeader place={props.place} title={RESULT_CALENDAR} actions={props.actions} framed="3xl" />}>
-      <div class="min-h-full max-w-3xl" onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel}>
-        <Show when={face() === "shown"}>
+      <div class={`min-h-full max-w-3xl ${SWIPED}`} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel}>
+        <TurnedPage blank={blank()}>
           <div class="flex flex-col gap-4 p-2 @roomy:p-4">
             <div class="flex items-center gap-1">
               <Button type="button" variant="ghost" size="icon" onClick={() => props.onMonth(monthBefore(props.month))}>
@@ -167,7 +158,7 @@ export function ResultCalendar(props: {
               </Button>
               {props.filter}
             </div>
-            <Refreshing loading={props.loading}>
+            <Refreshing loading={!blank() && props.loading}>
               <div class="flex flex-col gap-4">
                 <dl class="grid grid-cols-2 gap-2">
                   <Figure label="実収支" value={total().actual} kind="actual" />
@@ -203,7 +194,7 @@ export function ResultCalendar(props: {
               </div>
             </Refreshing>
           </div>
-        </Show>
+        </TurnedPage>
       </div>
     </MainContent>
   )

@@ -13,12 +13,15 @@ import { hasOtherGains, type OtherGains } from "../../../core/report/other-gains
 import { useApp } from "../../context"
 import { ChevronRightIcon } from "../../primitives/icons"
 import { Select } from "../../primitives/select"
-import { EmptyState, Loaded, Refreshing } from "../../primitives/states"
+import { EmptyState, Loaded, Refreshing, TurnedPage } from "../../primitives/states"
+import { SWIPED } from "../../primitives/swipe"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { DIMENSION_NAMES, GROUP_FIGURES, OVERALL_NAME, groupName, NOTHING_NARROWED, playsText, playTimeText, winsAndLossesText } from "../../wording/breakdown"
 import { actualLook } from "../../theme/emphasis"
 import { formatSignedYen, formatYen, toneOf } from "../../wording/numbers"
+import { NothingInPeriod } from "../period/NothingInPeriod"
+import { createPeriodTurn } from "../period/period-turn"
 import { PeriodPicker } from "../period/PeriodPicker"
 import { queryFor } from "../period/periods"
 import { ViewHeader } from "../shell/ViewHeader"
@@ -116,7 +119,10 @@ export const BREAKDOWN_OPTIONS = [{ value: OVERALL, label: OVERALL_NAME }, ...DI
  * address in place, so that back leaves the breakdown for the screen it was
  * opened from however much it was turned about. hledger does the grouping
  * and the sums; this lays out what it answers. その他損益 is no tally's, and
- * is left out while the breakdown is narrowed.
+ * is left out while the breakdown is narrowed. At a phone's width a finger
+ * drawn across turns the period to the one beside it, as long as it is, in place
+ * too: the figures are gone until the new ones are read, keeping their room, so
+ * that the screen stays scrolled where the same figure is read of each.
  */
 export function BreakdownView(props: { readonly place: Place; readonly bookId: BookId; readonly by: BreakdownBy; readonly narrowing: Narrowing; readonly query: string }): JSX.Element {
   const app = useApp()
@@ -143,9 +149,10 @@ export function BreakdownView(props: { readonly place: Place; readonly bookId: B
   const placed = (by: BreakdownBy, narrowing: Narrowing): Place => ({ kind: "book-breakdown", bookId: props.bookId, by, narrowing })
   const opener = (dimension: Dimension, key: string): (() => void) | undefined =>
     ((drilled) => (drilled === undefined ? undefined : () => moves.go(placed(drilled.by, drilled.narrowing), drilled.query)))(drilledFrom(dimension, key, props.narrowing, props.query))
+  const { swipe, blank, onTyped, onPressed, onTurned } = createPeriodTurn({ query: () => props.query, today: () => app.services.businessDay(), onChanged: (query) => moves.refine(props.place, query) , loading: () => groups.loading || overall.loading || othered.loading })
   return (
     <MainContent header={<ViewHeader place={props.place} title="集計" />}>
-      <div class="max-w-5xl">
+      <div class={`min-h-full max-w-5xl ${SWIPED}`} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel}>
         <div class="flex flex-col gap-4 p-4">
           <div class="flex flex-wrap items-end gap-3">
             <div class="w-[8.5rem]">
@@ -159,44 +166,48 @@ export function BreakdownView(props: { readonly place: Place; readonly bookId: B
                 placeholder="切り口を選ぶ"
               />
             </div>
-            <PeriodPicker by={props.by} query={props.query} today={app.services.businessDay()} onTyped={(query) => moves.refine(props.place, query)} onPressed={(query) => moves.refine(props.place, query)} />
+            <PeriodPicker by={props.by} query={props.query} today={app.services.businessDay()} onTyped={onTyped} onPressed={onPressed} onTurned={onTurned()} />
           </div>
           <NarrowingFilters scope={props.bookId} offersOf={bookOffers(app.services.session, props.bookId)} query={props.query} narrowing={props.narrowing} onNarrowed={(narrowing) => moves.refine(placed(props.by, narrowing), props.query)} />
-          <Show when={matchesNothing(props.narrowing)}>
-            <EmptyState title={NOTHING_NARROWED} />
-          </Show>
-          <Show when={props.by === OVERALL && !matchesNothing(props.narrowing)}>
-            <Refreshing loading={overall.state === "refreshing"}>
-              <Loaded outcome={overall()}>
-                {(found) => (
-                  <Show when={found.plays > 0} fallback={<EmptyState title="この期間の収支はありません" />}>
-                    <OverallCard overall={found} theoreticalKept={theoreticalKept()} />
-                  </Show>
+          <TurnedPage blank={blank()}>
+            <div class="flex flex-col gap-4">
+              <Show when={matchesNothing(props.narrowing)}>
+                <EmptyState title={NOTHING_NARROWED} />
+              </Show>
+              <Show when={props.by === OVERALL && !matchesNothing(props.narrowing)}>
+                <Refreshing loading={!blank() && overall.state === "refreshing"}>
+                  <Loaded outcome={overall()}>
+                    {(found) => (
+                      <Show when={found.plays > 0} fallback={<NothingInPeriod query={props.query} />}>
+                        <OverallCard overall={found} theoreticalKept={theoreticalKept()} />
+                      </Show>
+                    )}
+                  </Loaded>
+                </Refreshing>
+              </Show>
+              <Show when={matchesNothing(props.narrowing) ? undefined : grouping()} keyed>
+                {(dimension) => (
+                  <Refreshing loading={!blank() && groups.state === "refreshing"}>
+                    <Loaded outcome={groups()}>
+                      {(found) => (
+                        <Show when={found.length > 0} fallback={<NothingInPeriod query={props.query} />}>
+                          <ul class="flex max-w-xl flex-col gap-1">
+                            <GroupRow name="合計" group={totalOf(found)} strong theoreticalKept={theoreticalKept()} />
+                            <For each={shownOrder(found, dimension)}>
+                              {(group) => <GroupRow name={groupName(dimension, group.key, app.machineNames())} group={group} strong={false} theoreticalKept={theoreticalKept()} onOpen={opener(dimension, group.key)} />}
+                            </For>
+                          </ul>
+                        </Show>
+                      )}
+                    </Loaded>
+                  </Refreshing>
                 )}
-              </Loaded>
-            </Refreshing>
-          </Show>
-          <Show when={matchesNothing(props.narrowing) ? undefined : grouping()} keyed>
-            {(dimension) => (
-              <Refreshing loading={groups.state === "refreshing"}>
-                <Loaded outcome={groups()}>
-                  {(found) => (
-                    <Show when={found.length > 0} fallback={<EmptyState title="この期間の収支はありません" />}>
-                      <ul class="flex max-w-xl flex-col gap-1">
-                        <GroupRow name="合計" group={totalOf(found)} strong theoreticalKept={theoreticalKept()} />
-                        <For each={shownOrder(found, dimension)}>
-                          {(group) => <GroupRow name={groupName(dimension, group.key, app.machineNames())} group={group} strong={false} theoreticalKept={theoreticalKept()} onOpen={opener(dimension, group.key)} />}
-                        </For>
-                      </ul>
-                    </Show>
-                  )}
-                </Loaded>
-              </Refreshing>
-            )}
-          </Show>
-          <Show when={otherGains()} keyed>
-            {(found) => <OtherGainsSection gains={found} />}
-          </Show>
+              </Show>
+              <Show when={otherGains()} keyed>
+                {(found) => <OtherGainsSection gains={found} />}
+              </Show>
+            </div>
+          </TurnedPage>
         </div>
       </div>
     </MainContent>

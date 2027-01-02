@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { IsoDate } from "../../src/core/calendar/calendar"
-import { EVERY_DAY, openingQueryOn, queryFor, queryOf, rangeOf, sameRange, shortcutsOn, widened, widenedFor, type DateRange } from "../../src/ui/features/period/periods"
+import { besideRange, EVERY_DAY, openingQueryOn, queryFor, queryOf, rangeOf, sameRange, shortcutsOn, widened, widenedFor, type DateRange, type TurnedBy } from "../../src/ui/features/period/periods"
 
 const day = (text: string): IsoDate => text as IsoDate
 
@@ -94,5 +94,34 @@ describe("a period, for a grouping by month or by year", () => {
     expect(widenedFor("month", queryOf(range("2026-10-01", "2026-10-31")))).toBeUndefined()
     expect(widenedFor("day", queryOf(range("2026-10-05", "2026-11-20")))).toBeUndefined()
     expect(widenedFor("year", "")).toBeUndefined()
+  })
+})
+
+describe("the period beside one", () => {
+  const beside = (from: string, to: string, by: TurnedBy) => [besideRange(range(from, to), "earlier", by), besideRange(range(from, to), "later", by)]
+
+  test("is the day, the month or the year before or after by the calendar, whatever their days", () => {
+    expect(beside("2027-01-01", "2027-01-01", "calendar")).toEqual([range("2026-12-31", "2026-12-31"), range("2027-01-02", "2027-01-02")])
+    expect(beside("2027-01-01", "2027-01-31", "calendar")).toEqual([range("2026-12-01", "2026-12-31"), range("2027-02-01", "2027-02-28")])
+    expect(beside("2028-02-01", "2028-02-29", "calendar")).toEqual([range("2028-01-01", "2028-01-31"), range("2028-03-01", "2028-03-31")])
+    expect(beside("2027-01-01", "2027-12-31", "calendar")).toEqual([range("2026-01-01", "2026-12-31"), range("2028-01-01", "2028-12-31")])
+  })
+
+  test("is as many days by its days, a whole month's too", () => {
+    expect(beside("2027-02-01", "2027-02-28", "days")).toEqual([range("2027-01-04", "2027-01-31"), range("2027-03-01", "2027-03-28")])
+    expect(beside("2026-11-01", "2026-11-30", "days")).toEqual([range("2026-10-02", "2026-10-31"), range("2026-12-01", "2026-12-30")])
+  })
+
+  test("is as many days for any other period, whichever it is turned by: a week, ten days, thirty", () => {
+    for (const by of ["calendar", "days"] as const) {
+      expect(beside("2026-12-28", "2027-01-03", by)).toEqual([range("2026-12-21", "2026-12-27"), range("2027-01-04", "2027-01-10")])
+      expect(beside("2027-01-01", "2027-01-10", by)).toEqual([range("2026-12-22", "2026-12-31"), range("2027-01-11", "2027-01-20")])
+      expect(beside("2026-12-04", "2027-01-02", by)).toEqual([range("2026-11-04", "2026-12-03"), range("2027-01-03", "2027-02-01")])
+    }
+  })
+
+  test("is none where an end is open, or the last day is before the first", () => {
+    expect([besideRange(EVERY_DAY, "later", "days"), besideRange(range("2027-01-01"), "later", "calendar"), besideRange(range(undefined, "2027-01-01"), "earlier", "days")]).toEqual([undefined, undefined, undefined])
+    expect(beside("2027-01-10", "2027-01-01", "days")).toEqual([undefined, undefined])
   })
 })

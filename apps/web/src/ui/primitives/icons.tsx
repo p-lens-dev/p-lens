@@ -331,10 +331,11 @@ export const PlusIcon = () => (
   </Icon>
 )
 
-/** An i with no ring, as tall as the plus, to stand in its place inside the same round button. */
-export const InfoMarkIcon = () => (
+/** An i with no ring, to stand in the plus's place inside the same round button: drawn in the plus's own stroke, and as tall as its box, its dot larger than the stroke, so that it is read as an i at that size. */
+export const BareInfoIcon = () => (
   <Icon>
-    <path d="M12 10.5V19M12 5.5h.01" />
+    <path d="M12 10V22" />
+    <path d="M12 3h.01" stroke-width="4" />
   </Icon>
 )
 

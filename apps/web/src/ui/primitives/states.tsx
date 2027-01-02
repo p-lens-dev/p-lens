@@ -2,7 +2,7 @@ import { Match, Show, Switch, type JSX } from "solid-js"
 
 import type { Outcome } from "../../application/errors"
 import { describeError } from "../wording/errors"
-import { createWait, STAYS_TO_BE_READ, type Pace } from "./waiting"
+import { createWait, ON_AN_EMPTY_PAGE, STAYS_TO_BE_READ, type Pace } from "./waiting"
 
 /** What is shown while something is on its way. */
 export function Loading(): JSX.Element {
@@ -45,6 +45,17 @@ export function Loaded<T>(props: {
   )
 }
 
+/** The sign of waiting, laid over the top of what is waited for. */
+function SignOver(): JSX.Element {
+  return (
+    <div class="absolute inset-0 flex items-start justify-center pt-16">
+      <p class="rounded-md border border-border bg-surface-2 px-3 py-1.5 text-sm text-text-secondary shadow-lg" role="status">
+        読み込み中…
+      </p>
+    </div>
+  )
+}
+
 /**
  * Something shown while a new answer for it is on its way: left where it
  * is, faded, with the sign of waiting laid over it — so a screen asked
@@ -59,11 +70,24 @@ export function Refreshing(props: { readonly loading: boolean; readonly children
         {props.children}
       </div>
       <Show when={wait().type === "shown"}>
-        <div class="absolute inset-0 flex items-start justify-center pt-16">
-          <p class="rounded-md border border-border bg-surface-2 px-3 py-1.5 text-sm text-text-secondary shadow-lg" role="status">
-            読み込み中…
-          </p>
-        </div>
+        <SignOver />
+      </Show>
+    </div>
+  )
+}
+
+/**
+ * A page a finger turns (`createPageTurn`), standing empty as it is turned
+ * with its room kept, so that it stays scrolled where it was. Where what it
+ * will say is long in coming, the sign of waiting is laid over the empty page.
+ */
+export function TurnedPage(props: { readonly blank: boolean; readonly children: JSX.Element }): JSX.Element {
+  const wait = createWait(() => props.blank, ON_AN_EMPTY_PAGE)
+  return (
+    <div class="relative">
+      <div classList={{ invisible: props.blank }}>{props.children}</div>
+      <Show when={wait().type === "shown"}>
+        <SignOver />
       </Show>
     </div>
   )

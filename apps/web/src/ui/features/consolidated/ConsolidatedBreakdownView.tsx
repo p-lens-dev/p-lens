@@ -23,7 +23,8 @@ import { mergedOverall } from "../../../core/report/overall"
 import type { SenderNames } from "../../../core/report/senders"
 import { useApp } from "../../context"
 import { Select } from "../../primitives/select"
-import { EmptyState, Loaded, Refreshing } from "../../primitives/states"
+import { EmptyState, Loaded, Refreshing, TurnedPage } from "../../primitives/states"
+import { SWIPED } from "../../primitives/swipe"
 import { useMoves } from "../../navigation/moves"
 import type { Place } from "../../navigation/place"
 import { bookTitle } from "../../wording/book"
@@ -34,6 +35,8 @@ import { OverallCard } from "../breakdown/OverallCard"
 import { drilledFrom } from "../breakdown/drill"
 import { NarrowingFilters, type OffersOf } from "../breakdown/NarrowingFilters"
 import { byShownResult, shownBestFirst, shownOrder } from "../breakdown/shown-order"
+import { NothingInPeriod } from "../period/NothingInPeriod"
+import { createPeriodTurn } from "../period/period-turn"
 import { PeriodPicker } from "../period/PeriodPicker"
 import { queryFor } from "../period/periods"
 import { ViewHeader } from "../shell/ViewHeader"
@@ -126,9 +129,10 @@ export function ConsolidatedBreakdownView(props: { readonly place: Place; readon
         ? undefined
         : ((drilled) => (drilled === undefined ? undefined : () => moves.go(placed(drilled.by, drilled.narrowing), drilled.query)))(drilledFrom(by, key, props.narrowing, props.query)))(grouping())
   const groups = createMemo(() => ((found, by) => (found?.ok === true && by !== undefined ? grouped(found.value, by, app.machineNames(), names()) : undefined))(consolidation(), grouping()))
+  const { swipe, blank, onTyped, onPressed, onTurned } = createPeriodTurn({ query: () => props.query, today: () => app.services.businessDay(), onChanged: (query) => moves.refine(props.place, query) , loading: () => consolidation.loading || overall.loading || othered.loading })
   return (
     <MainContent header={<ViewHeader place={props.place} title="集計" />}>
-      <div class="max-w-5xl">
+      <div class={`min-h-full max-w-5xl ${SWIPED}`} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel}>
         <div class="flex flex-col gap-4 p-4">
           <div class="flex flex-wrap items-end gap-3">
             <div class="w-[8.5rem]">
@@ -142,7 +146,7 @@ export function ConsolidatedBreakdownView(props: { readonly place: Place; readon
                 placeholder="切り口を選ぶ"
               />
             </div>
-            <PeriodPicker by={props.by} query={props.query} today={app.services.businessDay()} onTyped={(query) => moves.refine(props.place, query)} onPressed={(query) => moves.refine(props.place, query)} />
+            <PeriodPicker by={props.by} query={props.query} today={app.services.businessDay()} onTyped={onTyped} onPressed={onPressed} onTurned={onTurned()} />
             <ConsolidatedBooks bookIds={props.bookIds} unread={(id) => (props.by === OVERALL ? unreadIn(overall(), id) : unreadIn(consolidation(), id))} onChosen={(bookIds) => moves.refine({ kind: "consolidated-breakdown", by: props.by, bookIds, narrowing: props.narrowing }, props.query)} />
           </div>
           <NarrowingFilters
@@ -152,39 +156,43 @@ export function ConsolidatedBreakdownView(props: { readonly place: Place; readon
             narrowing={props.narrowing}
             onNarrowed={(narrowing) => moves.refine(placed(props.by, narrowing), props.query)}
           />
-          <Show when={matchesNothing(props.narrowing)}>
-            <EmptyState title={NOTHING_NARROWED} />
-          </Show>
-          <Show when={props.by === OVERALL && !matchesNothing(props.narrowing)}>
-            <Refreshing loading={overall.state === "refreshing"}>
-              <Loaded outcome={overall()}>
-                {(books) => (
-                  <Show when={mergedOverall(readOf(books)).plays > 0} fallback={<EmptyState title="この期間の収支はありません" />}>
-                    <OverallCard overall={mergedOverall(readOf(books))} theoreticalKept={theoreticalKept()} />
-                  </Show>
-                )}
-              </Loaded>
-            </Refreshing>
-          </Show>
-          <Show when={grouping() !== undefined && !matchesNothing(props.narrowing)}>
-            <Refreshing loading={consolidation.state === "refreshing"}>
-              <Loaded outcome={consolidation()}>
-                {() => (
-                  <Show when={(groups() ?? []).length > 0} fallback={<EmptyState title="この期間の収支はありません" />}>
-                    <ul class="flex max-w-xl flex-col gap-1">
-                      <GroupRow name="合計" group={totalOf((groups() ?? []).map((each) => each.group))} strong theoreticalKept={theoreticalKept()} />
-                      <For each={groups() ?? []}>
-                        {(each) => <GroupRow name={each.name} group={each.group} strong={false} theoreticalKept={theoreticalKept()} onOpen={opener(each.group.key)} />}
-                      </For>
-                    </ul>
-                  </Show>
-                )}
-              </Loaded>
-            </Refreshing>
-          </Show>
-          <Show when={otherGains()} keyed>
-            {(found) => <OtherGainsSection gains={found} />}
-          </Show>
+          <TurnedPage blank={blank()}>
+            <div class="flex flex-col gap-4">
+              <Show when={matchesNothing(props.narrowing)}>
+                <EmptyState title={NOTHING_NARROWED} />
+              </Show>
+              <Show when={props.by === OVERALL && !matchesNothing(props.narrowing)}>
+                <Refreshing loading={!blank() && overall.state === "refreshing"}>
+                  <Loaded outcome={overall()}>
+                    {(books) => (
+                      <Show when={mergedOverall(readOf(books)).plays > 0} fallback={<NothingInPeriod query={props.query} />}>
+                        <OverallCard overall={mergedOverall(readOf(books))} theoreticalKept={theoreticalKept()} />
+                      </Show>
+                    )}
+                  </Loaded>
+                </Refreshing>
+              </Show>
+              <Show when={grouping() !== undefined && !matchesNothing(props.narrowing)}>
+                <Refreshing loading={!blank() && consolidation.state === "refreshing"}>
+                  <Loaded outcome={consolidation()}>
+                    {() => (
+                      <Show when={(groups() ?? []).length > 0} fallback={<NothingInPeriod query={props.query} />}>
+                        <ul class="flex max-w-xl flex-col gap-1">
+                          <GroupRow name="合計" group={totalOf((groups() ?? []).map((each) => each.group))} strong theoreticalKept={theoreticalKept()} />
+                          <For each={groups() ?? []}>
+                            {(each) => <GroupRow name={each.name} group={each.group} strong={false} theoreticalKept={theoreticalKept()} onOpen={opener(each.group.key)} />}
+                          </For>
+                        </ul>
+                      </Show>
+                    )}
+                  </Loaded>
+                </Refreshing>
+              </Show>
+              <Show when={otherGains()} keyed>
+                {(found) => <OtherGainsSection gains={found} />}
+              </Show>
+            </div>
+          </TurnedPage>
         </div>
       </div>
     </MainContent>

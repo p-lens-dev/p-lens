@@ -1,6 +1,6 @@
 import { Show, type JSX } from "solid-js"
 
-import { InfoMarkIcon, PlusIcon } from "../../primitives/icons"
+import { BareInfoIcon, PlusIcon } from "../../primitives/icons"
 import { leaveFor } from "../../primitives/leaving"
 import { PARLOR_DETAIL_OFFLINE, SHOW_LISTED_PARLOR, SUBMIT_PARLOR } from "../../wording/parlor"
 import type { YenTallyEditing } from "./yen-tally-editing"
@@ -22,7 +22,7 @@ export function ParlorButton(props: { readonly editing: YenTallyEditing }): JSX.
     >
       {(address) => (
         <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={ROUND_BUTTON}>
-          <InfoMarkIcon />
+          <BareInfoIcon />
         </button>
       )}
     </Show>

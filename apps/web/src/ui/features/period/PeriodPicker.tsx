@@ -1,10 +1,22 @@
 import { Show, type JSX } from "solid-js"
 
 import { parseIsoDate, type IsoDate } from "../../../core/calendar/calendar"
+import { Button } from "../../primitives/button"
+import { MoreAfterIcon, MoreBeforeIcon } from "../../primitives/icons"
+import type { Swiped } from "../../primitives/swipe"
 import { TextField } from "../../primitives/text-field"
 import { ToggleGroup, ToggleGroupItem } from "../../primitives/toggle-group"
-import { widenedNote } from "../../wording/breakdown"
+import { EARLIER_PERIOD, LATER_PERIOD, widenedNote } from "../../wording/breakdown"
 import { EVERY_DAY, queryOf, rangeOf, sameRange, shortcutsOn, widenedFor, type DateRange } from "./periods"
+
+/** An arrow beside the fields, as tall as they are and narrow, so that it stands between them and what is next to them without spreading the row. */
+function Arrow(props: { readonly way: Swiped; readonly onTurned: (way: Swiped) => void }): JSX.Element {
+  return (
+    <Button type="button" variant="ghost" size="icon" class="h-10 w-7 shrink-0" aria-label={props.way === "earlier" ? EARLIER_PERIOD : LATER_PERIOD} onClick={() => props.onTurned(props.way)}>
+      {props.way === "earlier" ? <MoreBeforeIcon /> : <MoreAfterIcon />}
+    </Button>
+  )
+}
 
 const dayTyped = (text: string): IsoDate | undefined => ((read) => (read.ok ? read.value : undefined))(parseIsoDate(text))
 
@@ -18,7 +30,8 @@ const dayTyped = (text: string): IsoDate | undefined => ((read) => (read.ok ? re
  * kept here: the fields show what the address says, and a change is told
  * as the query it makes. A grouping by month or by year sums whole months
  * or years (`queryFor`), and a line says which days where they are more
- * than the days typed. It is laid out by the row it is put in — the
+ * than the days typed. Where the view can turn the period, an arrow stands
+ * either side of the two fields. It is laid out by the row it is put in — the
  * names, the fields and then the line, which takes a row of its own under
  * everything beside them, put after it in the row or not — so whatever
  * stands in that row stays level with the fields.
@@ -33,6 +46,8 @@ export function PeriodPicker(props: {
   readonly onPressed: (query: string) => void
   /** How the tallies are grouped, where they are: by month or by year, the days summed are whole months or years, and are said where they are more than the days typed. */
   readonly by?: string | undefined
+  /** Turns to the period beside this one; no arrows where there is none. */
+  readonly onTurned?: ((way: Swiped) => void) | undefined
 }): JSX.Element {
   const range = (): DateRange | undefined => rangeOf(props.query)
   const held = (): DateRange => range() ?? EVERY_DAY
@@ -47,13 +62,17 @@ export function PeriodPicker(props: {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <div class="flex min-w-0 items-end gap-3">
-        <div class="w-[8.5rem] min-w-0">
-          <TextField label="開始日" type="date" value={held().from ?? ""} onChange={(text) => props.onTyped(queryOf({ ...held(), from: dayTyped(text) }))} />
+      <div class="flex min-w-0 items-end gap-1">
+        <Show when={props.onTurned} keyed>{(turned) => <Arrow way="earlier" onTurned={turned} />}</Show>
+        <div class="flex min-w-0 items-end gap-3">
+          <div class="w-[8.5rem] min-w-0">
+            <TextField label="開始日" type="date" value={held().from ?? ""} onChange={(text) => props.onTyped(queryOf({ ...held(), from: dayTyped(text) }))} />
+          </div>
+          <div class="w-[8.5rem] min-w-0">
+            <TextField label="終了日" type="date" value={held().to ?? ""} onChange={(text) => props.onTyped(queryOf({ ...held(), to: dayTyped(text) }))} />
+          </div>
         </div>
-        <div class="w-[8.5rem] min-w-0">
-          <TextField label="終了日" type="date" value={held().to ?? ""} onChange={(text) => props.onTyped(queryOf({ ...held(), to: dayTyped(text) }))} />
-        </div>
+        <Show when={props.onTurned} keyed>{(turned) => <Arrow way="later" onTurned={turned} />}</Show>
       </div>
       <Show when={note()} keyed>
         {(words) => <p class="order-last -mt-1.5 w-full text-xs text-text-muted">{words}</p>}

@@ -2,7 +2,7 @@ import { createSignal, Show, type JSX } from "solid-js"
 
 import { identityKey } from "../../../core/parlor/parlor"
 import { Combobox } from "../../primitives/combobox"
-import { PlusIcon, InfoMarkIcon } from "../../primitives/icons"
+import { PlusIcon, BareInfoIcon } from "../../primitives/icons"
 import { leaveFor, stayWhileOffline } from "../../primitives/leaving"
 import { locateFailedText, PARLOR_DETAIL_OFFLINE, parlorChoiceText, SHOW_LISTED_PARLOR, SUBMIT_PARLOR, SURVEY_OFFLINE } from "../../wording/parlor"
 import { TYPED_PARLOR_REFUSED } from "../../wording/typed-parlor"
@@ -46,7 +46,7 @@ export function ParlorChoiceField(props: { readonly parlor: ParlorChoice }): JSX
         >
           {(address) => (
             <button type="button" aria-label={SHOW_LISTED_PARLOR} title={SHOW_LISTED_PARLOR} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => leaveFor(address, PARLOR_DETAIL_OFFLINE)} class={ROUND_BUTTON}>
-              <InfoMarkIcon />
+              <BareInfoIcon />
             </button>
           )}
         </Show>

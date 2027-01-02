@@ -9,7 +9,7 @@ import type { Result } from "../../../../core/result/result"
 import type { LocateError } from "../../../../location/port/locator"
 import type { Submission } from "../../../../parlors/port/submission-store"
 import { Combobox } from "../../../primitives/combobox"
-import { PlusIcon, InfoMarkIcon } from "../../../primitives/icons"
+import { PlusIcon, BareInfoIcon } from "../../../primitives/icons"
 import { toast } from "../../../primitives/toast"
 import { locateRequest, parlorChoiceText, parlorNote } from "../../../wording/parlor"
 import { TYPED_PARLOR_REFUSED } from "../../../wording/typed-parlor"
@@ -177,7 +177,7 @@ export function ParlorField(props: {
               onClick={() => leaveFor(subjectAddress(found.survey, window.location.origin, { type: "start", game: "pachislot" }, found.parlor), PARLOR_DETAIL_OFFLINE)}
               class="mb-1 flex size-8 shrink-0 items-center justify-center rounded-full border-[1.333px] border-current text-text-secondary hover:text-text-primary [&_svg]:size-4"
             >
-              <InfoMarkIcon />
+              <BareInfoIcon />
             </button>
           )}
         </Show>
